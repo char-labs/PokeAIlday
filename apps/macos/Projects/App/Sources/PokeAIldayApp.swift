@@ -39,6 +39,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
     private static let existingPetNotification = Notification.Name("\(bundleID).showExistingPet")
     private var instanceLock: SingleInstanceLock?
     private var petPanel: FloatingPetPanel?
+    private var menuBarItem: PetMenuBarItem?
     private var petSizeSubscription: AnyCancellable?
     private var quitShortcutMonitor: Any?
     private var waitingToQuit = false
@@ -211,6 +212,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
                                display: true)
             }
         petPanel = panel
+        menuBarItem = PetMenuBarItem { [weak tokenUsageStore] in tokenUsageStore?.game.active != nil }
         panel.allowsWalking = UserDefaults.standard.bool(forKey: PetDisplayPreferences.walkingKey)
         panel.isRoamingActive = tokenUsageStore.isAgentActive
         panel.orderFrontRegardless()
