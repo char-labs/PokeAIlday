@@ -19,6 +19,10 @@ struct HGSSBattleHUD: View {
         let level = levelOverride ?? pokemon.progression.profile.level
         // A long name trades level size for name size. Below 1 the pixel art drops rows and looks squashed.
         let levelScale: CGFloat = compact ? 1 : 1.125
+        let levelWidth = CGFloat(32 + 16 * String(max(0, level)).count) * levelScale
+        // The original row reserves 76pt, which leaves 4pt left of a two-digit level. Lv.100 keeps that gap
+        // from the gender mark instead of spilling into it.
+        let twoDigitSlack = 76 - CGFloat(32 + 16 * 2) * levelScale
         return HStack(spacing: compact ? 2 : 4) {
             Group {
                 if compact {
@@ -42,8 +46,8 @@ struct HGSSBattleHUD: View {
             }
             .colorInvert().colorMultiply(Color(white: 0.65))
             .scaleEffect(levelScale, anchor: .trailing)
-            // The original row reserves 76pt; the compact one only what the scaled digits cover.
-            .frame(width: compact ? CGFloat(32 + 16 * String(max(0, level)).count) * levelScale : 76, height: 24, alignment: .trailing)
+            // The compact row reserves only what the scaled digits cover.
+            .frame(width: compact ? levelWidth : max(76, levelWidth + twoDigitSlack), height: 24, alignment: .trailing)
         }
     }
 
@@ -66,8 +70,13 @@ struct HGSSBattleHUD: View {
             ViewThatFits(in: .horizontal) {
                 nameRow(compact: false)
                 // The compact row also takes the free strip left of the name (16pt for the player, 6pt for the opponent).
+                // A full-size row tries that strip first, so a short name at Lv.100 keeps the full-size gaps.
                 Color.clear.overlay(alignment: .trailing) {
-                    nameRow(compact: true).frame(width: 216)
+                    ViewThatFits(in: .horizontal) {
+                        nameRow(compact: false)
+                        nameRow(compact: true)
+                    }
+                    .frame(width: 216)
                 }
             }
             .frame(width: isPlayer ? 200 : 210, height: 26)

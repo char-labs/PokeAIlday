@@ -166,6 +166,28 @@ struct HGSSBattleReproductionTests {
         try write(try #require(renderer.cgImage), name: "battle-hud-nicknames")
     }
 
+    /// 2026-12-17 report: at Lv.100 the gender mark touched "Lv". The gap stays the two-digit one on both sides.
+    @Test func genderMarkKeepsTheTwoDigitGapFromAThreeDigitLevel() throws {
+        let bundle = try resources()
+        for isPlayer in [true, false] {
+            func gap(level: Int) throws -> Int {
+                let pokemon = GamePokemon(species: "Nidoran♂", level: level)
+                let image = try capture(HGSSBattleHUD(pokemon: pokemon, isPlayer: isPlayer, languageOverride: .korean).environment(\.hgssAssetBundle, bundle))
+                try write(image, name: "battle-hud-gender-gap-\(isPlayer ? "player" : "opponent")-\(level)")
+                let measure = PixelMeasure(image)
+                let nameRows = isPlayer ? 18..<44 : 14..<40
+                let blue = try #require(measure.span(measure.columns(inRows: nameRows) { $0.blueComponent > 0.6 && $0.redComponent < 0.45 }))
+                // The level lettering is grey ink right of the mark.
+                let level = try #require(measure.columns(inRows: nameRows) { abs($0.redComponent - $0.blueComponent) < 0.05 && $0.redComponent < 0.5 }
+                    .filter { $0 > blue.upperBound }.min())
+                return level - blue.upperBound
+            }
+            let twoDigits = try gap(level: 34)
+            #expect(twoDigits >= 4)
+            #expect(abs(try gap(level: 100) - twoDigits) <= 1, "player: \(isPlayer)")
+        }
+    }
+
     @Test func statusPlatesRenderInBattleAndPartyWithoutOverlappingHealth() throws {
         let bundle = try resources()
         for index in 0...6 {
