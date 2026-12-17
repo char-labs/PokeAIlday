@@ -27,7 +27,7 @@ def main():
     heights, height_sha = load('pokemon-height-5.narc', 'files/poketool/pokegra/height.narc')
     assert len(records) == 1 and len(records[0]) == 494 * 89
     data = records[0]; result = {}
-    for species in range(1, 152):
+    for species in range(1, 252):
         record = data[species * 89:(species + 1) * 89]
         shadow_height, shadow_x, shadow_size = struct.unpack_from('<bbB', record, 0x56)
         assert 0 <= shadow_size <= 3

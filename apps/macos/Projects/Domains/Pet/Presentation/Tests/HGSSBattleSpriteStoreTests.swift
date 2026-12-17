@@ -50,8 +50,24 @@ struct HGSSBattleSpriteStoreTests {
         #expect(HGSSBattleSpriteStore.image(name: "Charizard", back: true, bundle: fixture) == nil)
     }
 
-    @Test func all151FrontAndBackAssetsDecodeAndPublicFrameBoundsRemainValid() throws {
-        for dex in 1...151 {
+    private var menuIcons: URL {
+        URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../../App/Resources/PokemonMenuIcons").standardized
+    }
+
+    @Test func everyJohtoSpeciesHasPetMiniAndBattlePictures() {
+        for dex in 152...251 {
+            let battle = String(format: "%03d", dex)
+            let names = ["\(dex)", "\(dex)-shiny", "menu-\(dex)-shiny", "hgss-front-\(battle)", "hgss-back-\(battle)"]
+            for name in names {
+                #expect(resources.url(forResource: name, withExtension: "png") != nil, "\(name)")
+            }
+            // The test bundle ships only a few plain menu icons, so read the plain one from the app resources like ShinyPetSpriteTests.
+            #expect(FileManager.default.fileExists(atPath: menuIcons.appendingPathComponent("menu-\(dex).png").path), "menu-\(dex)")
+        }
+    }
+
+    @Test func all251FrontAndBackAssetsDecodeAndPublicFrameBoundsRemainValid() throws {
+        for dex in 1...251 {
             for role in ["front", "back", "front-animated"] {
                 let name = "hgss-\(role)-" + String(format: "%03d", dex)
                 let url = try #require(resources.url(forResource: name, withExtension: "png"))

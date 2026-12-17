@@ -111,7 +111,7 @@ def species(dex):
 
 def main():
     result = dict(version=1, sourceRepository='https://github.com/PokeAPI/sprites', sourceCommit=PIN,
-                  species=dict(species(dex) for dex in range(1, 152)))
+                  species=dict(species(dex) for dex in range(1, 252)))
     (SPRITES / 'PokemonShinySprites.json').write_text(json.dumps(result, indent=1, sort_keys=True) + '\n')
     methods = [s['method'] for s in result['species'].values()]
     print(f"{methods.count('recolour')} recoloured, {methods.count('original')} original shiny frames")

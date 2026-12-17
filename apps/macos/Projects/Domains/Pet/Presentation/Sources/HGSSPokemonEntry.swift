@@ -48,7 +48,7 @@ struct HGSSPokemonEntry: Decodable {
         guard let url = bundle.url(forResource: "HGSSPokemonEntry", withExtension: "json", subdirectory: "HGSSPokemonEntry")
             ?? bundle.url(forResource: "HGSSPokemonEntry", withExtension: "json"),
               let data = try? Data(contentsOf: url), let catalog = try? JSONDecoder().decode(Self.self, from: data),
-              catalog.version == 1, catalog.records.count == 151,
+              catalog.version == 1, catalog.records.count == 251,
               catalog.records.values.allSatisfy({ record in
                   [record.front, record.back].allSatisfy { animation in
                       (1...4096).contains(animation.duration) && animation.sheets["male"] != nil &&

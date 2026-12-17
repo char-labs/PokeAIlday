@@ -12,14 +12,14 @@ struct HGSSPokemonPictureMetadataTests {
         #expect(HGSSPokemonPictureMetadata.footDistance(pokemon: mew, back: false, bundle: bundle) == 24)
         #expect(HGSSPokemonPictureMetadata.footDistance(pokemon: GamePokemon(species: "missing"), back: false, bundle: bundle) == nil)
     }
-    @Test func allKantoRecordsKeepOriginalSignedShadowValues() throws {
+    @Test func allKantoAndJohtoRecordsKeepOriginalSignedShadowValues() throws {
         let catalog = try #require(HGSSPokemonPictureMetadata.load(bundle: Bundle(for: PokemonPictureMetadataResources.self)))
-        #expect(catalog.records.count == 151)
+        #expect(catalog.records.count == 251)
         let charizard = try #require(catalog.record(speciesID: 6))
         #expect(charizard.shadowHeight == 0 && charizard.shadowXOffset == -3 && charizard.shadowSize == 3)
         let gyarados = try #require(catalog.record(speciesID: 130))
         #expect(gyarados.shadowHeight == -1 && gyarados.shadowXOffset == 14 && gyarados.shadowSize == 3)
-        #expect(catalog.record(speciesID: 152) == nil)
+        #expect(catalog.record(speciesID: 252) == nil)
     }
     @Test func sourceFAA0AlignmentDiffersFromShadowHeightAndOpaqueFootRow() throws {
         let catalog = try #require(HGSSPokemonPictureMetadata.load(bundle: Bundle(for: PokemonPictureMetadataResources.self)))

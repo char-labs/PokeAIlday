@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Import the eight Kanto badge illustrations used by the compact badge case."""
+"""Import the Kanto badge illustrations used by the compact badge case and the eight Johto badges after them."""
 import hashlib
 import json
 import struct
@@ -7,7 +7,9 @@ from pathlib import Path
 from urllib.request import urlopen
 
 PIN = '1b3b7c0a538dd2226ae08d0d2f8955125075bbd4'
-BADGES = ['boulder', 'cascade', 'thunder', 'rainbow', 'soul', 'marsh', 'volcano', 'earth']
+# PokeAPI numbers the badges in this order: Kanto 1-8, then Johto 9-16.
+BADGES = ['boulder', 'cascade', 'thunder', 'rainbow', 'soul', 'marsh', 'volcano', 'earth',
+          'zephyr', 'hive', 'plain', 'fog', 'storm', 'mineral', 'glacier', 'rising']
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'apps/macos/Projects/App/Resources/MenuUIIcons'
 
@@ -26,7 +28,7 @@ def main():
         records.append(dict(badge=badge, file=name, source=source, width=width, height=height,
             sha256=hashlib.sha256(data).hexdigest()))
     (OUT / 'GymBadgeIcons.json').write_text(json.dumps(dict(repository='https://github.com/PokeAPI/sprites',
-        commit=PIN, scope='Kanto badge illustrations, not HGSS-native sprites', badges=records), indent=2) + '\n')
+        commit=PIN, scope='Kanto and Johto badge illustrations, not HGSS-native sprites', badges=records), indent=2) + '\n')
 
 
 if __name__ == '__main__':

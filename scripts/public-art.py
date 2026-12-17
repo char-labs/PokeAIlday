@@ -109,7 +109,7 @@ def write(root, path, data):
 def generate(root):
     mac = "apps/macos/Projects/App/Resources/"
     web = "apps/web/public/sprites/"
-    for number in range(1, 152):
+    for number in range(1, 252):
         front = pet(number)
         write(root, f"{mac}PokemonSprites/{number}.png", front.png(2))
         frame = {"frames": [{"frame": {"x": 0, "y": 0, "w": 64, "h": 64}}]}
@@ -126,7 +126,8 @@ def generate(root):
              "hp-up protein iron calcium zinc carbos focus-sash focus-band choice-band choice-scarf scope-lens "
              "muscle-band bright-powder white-herb power-herb toxic-orb flame-orb leftovers life-orb choice-specs "
              "expert-belt quick-claw shell-bell wise-glasses mental-herb cheri-berry chesto-berry pecha-berry "
-             "rawst-berry aspear-berry leppa-berry oran-berry lum-berry sitrus-berry exp-share").split()
+             "rawst-berry aspear-berry leppa-berry oran-berry lum-berry sitrus-berry exp-share "
+             "metal-coat kings-rock dragon-scale up-grade sun-stone").split()
     for index, name in enumerate(items):
         art = item(name, index)
         write(root, f"{mac}ItemSprites/item-{name}.png", art.png())

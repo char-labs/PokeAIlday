@@ -16,6 +16,11 @@ SOURCE = f"https://raw.githubusercontent.com/PokeAPI/sprites/{REVISION}/sprites/
 ROOT = Path(__file__).resolve().parent.parent
 DESTINATION = ROOT / "apps/macos/Projects/App/Resources/BattleSprites"
 MANIFEST = DESTINATION / "hgss-battle-sprites-manifest.json"
+# The pinned PokeAPI Pichu picture is a different pose from the ROM, so #172 takes the ROM entry sheet's first frame instead.
+ROM_SHEETS = {(172, "front"): "HGSSPokemonEntry/172-front-male.png", (172, "back"): "HGSSPokemonEntry/172-back-male.png"}
+
+# Unown letters other than A (A is the plain 201); upstream file names are 201-<form>.png.
+UNOWN_FORMS = [*"bcdefghijklmnopqrstuvwxyz", "exclamation", "question"]
 
 
 def png_metadata(data):
@@ -64,18 +69,29 @@ def png_metadata(data):
 
 
 def expected_assets():
-    for dex in range(1, 152):
-        yield dex, "front", f"{dex}.png", f"hgss-front-{dex:03d}.png"
-        yield dex, "back", f"back/{dex}.png", f"hgss-back-{dex:03d}.png"
+    for dex in range(1, 252):
+        yield dex, "front", ROM_SHEETS.get((dex, "front"), f"{dex}.png"), f"hgss-front-{dex:03d}.png"
+        yield dex, "back", ROM_SHEETS.get((dex, "back"), f"back/{dex}.png"), f"hgss-back-{dex:03d}.png"
         # This pinned upstream actually stores APNGs, despite generic animation descriptions.
         yield dex, "animated-front", f"animated/{dex}.png", f"hgss-front-animated-{dex:03d}.png"
+    for form in UNOWN_FORMS:
+        yield 201, "front", f"201-{form}.png", f"hgss-front-201-{form}.png"
+        yield 201, "back", f"back/201-{form}.png", f"hgss-back-201-{form}.png"
+        yield 201, "animated-front", f"animated/201-{form}.png", f"hgss-front-animated-201-{form}.png"
 
 
 def download(asset):
     dex, role, path, filename = asset
     try:
-        with urllib.request.urlopen(f"{SOURCE}/{path}", timeout=30) as response:
-            data = response.read()
+        if path in ROM_SHEETS.values():
+            import io
+            from PIL import Image
+            buffer = io.BytesIO()
+            Image.open(DESTINATION.parent / path).convert("RGBA").crop((0, 0, 80, 80)).save(buffer, "PNG")
+            data = buffer.getvalue()
+        else:
+            with urllib.request.urlopen(f"{SOURCE}/{path}", timeout=30) as response:
+                data = response.read()
     except urllib.error.HTTPError as error:
         if error.code == 404 and role == "animated-front":
             return {"missingAnimatedDex": dex}
@@ -142,9 +158,9 @@ def verify():
         coverage[role].add(dex)
         animated += role == "animated-front" and metadata["frameCount"] > 1
     for role in ("front", "back"):
-        if coverage[role] != set(range(1, 152)):
+        if coverage[role] != set(range(1, 252)):
             raise ValueError(f"Incomplete {role} coverage")
-    missing = set(range(1, 152)) - coverage["animated-front"]
+    missing = set(range(1, 252)) - coverage["animated-front"]
     if missing != set(manifest["missingAnimatedDex"]):
         raise ValueError("Unrecorded animation coverage gap")
     if set(path.name for path in DESTINATION.iterdir() if path.is_file()) != actual | {MANIFEST.name}:

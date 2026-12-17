@@ -27,7 +27,7 @@ final class PokemonSpriteLoader {
         cache.totalCostLimit = 8 * 1_024 * 1_024
         return cache
     }()
-    /// Kept for the app's lifetime: all 151 icons of 32×32 decode to under 1 MB, and views read them while drawing,
+    /// Kept for the app's lifetime: all 251 icons of 32×32 decode to under 1 MB, and views read them while drawing,
     /// so an evicted icon would be read from disk on the main thread again.
     private var icons: [Int: NSImage] = [:]
 

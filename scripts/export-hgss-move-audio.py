@@ -165,8 +165,8 @@ def main():
         for member in archive((CACHE/name).read_bytes()):
             for command in decode(member)['commands']:
                 if command['opcode'] in SOUND_OPS: ids.add(command['arguments'][0] & 65535)
-    jobs = [('sound',identifier) for identifier in sorted(ids)] + [('cry',dex) for dex in range(1,152)]
-    jobs += [('cryVariant',dex,mode,volume) for dex in range(1,152) for mode,volume in [(3,127),(4,100),(6,127),(7,100),(8,127),(9,100),(10,127)]]
+    jobs = [('sound',identifier) for identifier in sorted(ids)] + [('cry',dex) for dex in range(1,252)]
+    jobs += [('cryVariant',dex,mode,volume) for dex in range(1,252) for mode,volume in [(3,127),(4,100),(6,127),(7,100),(8,127),(9,100),(10,127)]]
     results = []
     with ProcessPoolExecutor(max_workers=args.workers,initializer=initialize,
         initargs=(str(args.renderer_dir.resolve()),str(sdat_path.resolve()),str(args.output.resolve()))) as pool:

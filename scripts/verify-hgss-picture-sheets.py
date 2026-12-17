@@ -27,7 +27,7 @@ def main():
     catalog = json.loads((args.resources / 'HGSSPokemonEntry.json').read_text())
     records = []
     for species, sides in catalog['records'].items():
-        if not 1 <= int(species) <= 151: continue
+        if not 1 <= int(species) <= 251: continue
         for side, definition in sides.items():
             for name in sorted(set(definition['sheets'].values())):
                 member = int(species) * 6 + (2 if side == 'front' else 0) + int(name.endswith('-male'))

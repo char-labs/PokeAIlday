@@ -159,7 +159,7 @@ def main():
     assert len(motions) == 143
     for index, motion in enumerate(motions): (CACHE / f'motion-{index}.bin').write_bytes(motion)
     with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
-        entries = dict(pool.map(lambda dex: export_species(dex, records), range(1, 152)))
+        entries = dict(pool.map(lambda dex: export_species(dex, records), range(1, 252)))
     result = dict(version=1, sourceCommit=PIN, interpreterCommit=INTERPRETER_PIN,
                   sources={p: hashlib.sha256(d).hexdigest() for p, d in [('files/a/1/8/0', record_data), ('files/a/0/9/0', motion_data)]}, records=entries)
     (OUT / 'HGSSPokemonEntry.json').write_text(json.dumps(result, separators=(',', ':'), sort_keys=True) + '\n')

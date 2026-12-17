@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Compose the main menu's badge icons (docs/specs/2026-12-01-menu-badge-icon-and-wild-title.md).
 
-Each Kanto badge is the PokeAPI badge picture the Trainer Card already uses (MenuUIIcons/gym-badge-*.png), reduced to
+Each Kanto or Johto badge is the PokeAPI badge picture the Trainer Card already uses (MenuUIIcons/gym-badge-*.png), reduced to
 fit 20 pixels, on the empty HGSS menu button; the crown, shown once Green and Red are beaten, is the app's own pixel
 art. Every picture is centred inside the button's border (x 2…37, y 2…23).
 
@@ -14,7 +14,9 @@ from pathlib import Path
 from PIL import Image
 
 OUT = Path(__file__).resolve().parents[1] / 'apps/macos/Projects/App/Resources/MenuUIIcons'
-BADGES = ['boulder', 'cascade', 'thunder', 'rainbow', 'soul', 'marsh', 'volcano', 'earth']
+BADGES = ['boulder', 'cascade', 'thunder', 'rainbow', 'soul', 'marsh', 'volcano', 'earth',
+          # Johto: not shown by the app yet (stage 1 of docs/specs/2026-12-17-johto-generation.md).
+          'zephyr', 'hive', 'plain', 'fog', 'storm', 'mineral', 'glacier', 'rising']
 SIZE = 20
 INSIDE = (2, 2, 38, 24)
 # The crown's left half; the right half mirrors it with Red's jewel in place of Green's. A Poké Ball tops it.

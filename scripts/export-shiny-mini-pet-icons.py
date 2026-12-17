@@ -42,7 +42,7 @@ def species(dex, colours):
 def main():
     table = json.loads(TABLE.read_text())['species']
     result = dict(version=1, colours='scripts/shiny-mini-pet-icon-colours.json',
-                  species=dict(species(dex, table[str(dex)]) for dex in range(1, 152)))
+                  species=dict(species(dex, table[str(dex)]) for dex in range(1, 252)))
     (ICONS / 'PokemonShinyMenuIcons.json').write_text(json.dumps(result, indent=1, sort_keys=True) + '\n')
     print(f"{len(result['species'])} shiny mini pet icons")
 

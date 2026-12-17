@@ -25,8 +25,8 @@ struct ShinyPetSpriteTests {
         let url = try #require(bundle.url(forResource: "PokemonShinySprites", withExtension: "json"))
         let manifest = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
         let species = try #require(manifest["species"] as? [String: [String: Any]])
-        #expect(species.count == 151)
-        #expect(species.values.filter { $0["method"] as? String == "recolour" }.count == 101)
+        #expect(species.count == 251)
+        #expect(species.values.filter { $0["method"] as? String == "recolour" }.count == 175)
         for entry in KantoSpecies.catalog {
             let shiny = try #require(ShinyPetSprite.image(name: entry.name, bundle: bundle), "\(entry.name)")
             let normal = try firstFrame(entry.dexNumber)
@@ -50,7 +50,7 @@ struct ShinyPetSpriteTests {
     @Test func everyMiniPetHasTheHGSSIconInShinyColours() throws {
         let url = try #require(bundle.url(forResource: "PokemonShinyMenuIcons", withExtension: "json"))
         let manifest = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
-        #expect((manifest["species"] as? [String: Any])?.count == 151)
+        #expect((manifest["species"] as? [String: Any])?.count == 251)
         let icons = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .appendingPathComponent("../../../../App/Resources/PokemonMenuIcons").standardized
         for entry in KantoSpecies.catalog {

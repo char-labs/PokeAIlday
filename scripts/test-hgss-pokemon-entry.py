@@ -42,7 +42,7 @@ class EntryExportTests(unittest.TestCase):
     def test_all_normal_base_poses_match_existing_art_with_correct_palette(self):
         resources = EXPORT['OUT'].parent
         data = json.loads((EXPORT['OUT'] / 'HGSSPokemonEntry.json').read_text())
-        for dex in range(1, 152):
+        for dex in range(1, 252):
             for side in ['front', 'back']:
                 name = data['records'][str(dex)][side]['sheets']['male']
                 original = Image.open(resources / f'BattleSprites/hgss-{side}-{dex:03d}.png').convert('RGBA')
@@ -53,7 +53,7 @@ class EntryExportTests(unittest.TestCase):
 
     def test_mewtwo_source_data_and_complete_species_coverage(self):
         data = json.loads((EXPORT['OUT'] / 'HGSSPokemonEntry.json').read_text())
-        self.assertEqual(set(data['records']), {str(n) for n in range(1, 152)})
+        self.assertEqual(set(data['records']), {str(n) for n in range(1, 252)})
         front = data['records']['150']['front']
         self.assertEqual(front['animation'], 15)
         self.assertEqual(front['poses'][:10], [[1, 0]] * 10)

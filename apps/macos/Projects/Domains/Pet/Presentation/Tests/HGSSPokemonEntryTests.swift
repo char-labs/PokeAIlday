@@ -10,10 +10,10 @@ private final class EntryTestResources: NSObject {}
 struct HGSSPokemonEntryTests {
     private var bundle: Bundle { Bundle(for: EntryTestResources.self) }
 
-    @Test func all151SpeciesHaveFiniteFrontBackTracksThatRestoreBasePose() throws {
+    @Test func all251SpeciesHaveFiniteFrontBackTracksThatRestoreBasePose() throws {
         let catalog = try #require(HGSSPokemonEntry.load(bundle: bundle))
-        #expect(catalog.records.count == 151)
-        for dex in 1...151 {
+        #expect(catalog.records.count == 251)
+        for dex in 1...251 {
             let record = try #require(catalog.records[String(dex)])
             for animation in [record.front, record.back] {
                 #expect(animation.duration > 0 && animation.duration < 4096)
