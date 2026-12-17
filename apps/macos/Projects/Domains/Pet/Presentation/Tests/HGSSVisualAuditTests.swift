@@ -382,7 +382,8 @@ struct HGSSVisualAuditTests {
     /// crown) sits inside the button's border (x 2…37, y 2…23), centred to within a pixel.
     @Test func everyMenuEntryHasItsOwnIconAndAddedPicturesAreCentredInsideTheBorder() throws {
         let bundle = try resources()
-        let icons = PopoverDestination.menuOrder.map(\.icon)
+        // The pet entry draws the pet's own party icon over its fallback (spec 2026-12-17-pet-menu-discoverability).
+        let icons = PopoverDestination.menuOrder.filter { $0 != .pet }.map(\.icon)
         #expect(Set(icons).count == icons.count)
         func pixels(_ name: String) throws -> NSBitmapImageRep {
             let url = try #require(bundle.url(forResource: name, withExtension: "png"), "\(name)")

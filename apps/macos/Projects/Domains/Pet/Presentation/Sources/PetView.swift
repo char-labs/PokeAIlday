@@ -3,7 +3,7 @@ import PetDomain
 import SwiftUI
 
 enum PopoverDestination: String, CaseIterable, Identifiable {
-    case party, battle, bag, lounge, badges, account, storage, trainerCard, trade, store, exchange
+    case party, battle, bag, lounge, badges, account, storage, trainerCard, trade, store, exchange, pet
 
     /// The Lounge is on unless turned off in settings (spec 2026-12-03-lounge-setting). Off, the menu keeps the shop,
     /// PC and communication entries, and their screens close back to the menu.
@@ -12,8 +12,8 @@ enum PopoverDestination: String, CaseIterable, Identifiable {
     // Command-number shortcuts follow this menu order. The settings/account button is always the last menu item.
     // With the Lounge, the shop, PC and communication screens open from its counters (spec 2026-11-30-lounge-v1).
     static var menuOrder: [PopoverDestination] { showsLounge
-        ? [.party, .battle, .bag, .lounge, .badges, .trainerCard, .account]
-        : [.party, .battle, .bag, .store, .badges, .storage, .trainerCard, .trade, .account] }
+        ? [.party, .battle, .bag, .lounge, .badges, .trainerCard, .pet, .account]
+        : [.party, .battle, .bag, .store, .badges, .storage, .trainerCard, .trade, .pet, .account] }
 
     /// Screens the Lounge staff and PCs open; closing one returns to the Lounge.
     var isLoungeService: Bool { Self.showsLounge && (self == .store || self == .exchange || self == .storage || self == .trade) }
@@ -32,6 +32,7 @@ enum PopoverDestination: String, CaseIterable, Identifiable {
         case .storage: L10n.t("PC")
         case .trainerCard: L10n.t("트레이너 카드")
         case .trade: L10n.t("통신")
+        case .pet: L10n.t("펫")
         }
     }
     var icon: String {
@@ -46,6 +47,8 @@ enum PopoverDestination: String, CaseIterable, Identifiable {
         case .storage: "hgss-menu-storage"
         case .trade: "hgss-menu-trade"
         case .badges: "hgss-menu-badge-boulder"
+        // The pet entry draws the pet's own party icon (`PetView.petMenuImage`); this shows only without one.
+        case .pet: "hgss-menu-pokemon"
         }
     }
 
@@ -129,6 +132,8 @@ public struct PetView: View {
     @AppStorage(PetDisplayPreferences.showsExperienceKey) var showsPetExperience = true
     @AppStorage(AppVersionNotice.lastSeenVersionKey) var lastSeenAppVersion = ""
     @AppStorage(LoungeIntro.seenKey) var loungeIntroSeen = false
+    /// Until the 펫 page is first opened its menu entry carries a 새로 badge (spec 2026-12-17-pet-menu-discoverability).
+    @AppStorage(PetPage.seenKey) var petPageSeen = false
     /// Read so the menu redraws when settings turn the Lounge on or off.
     @AppStorage(LoungeSetting.storageKey) var loungeEnabled = true
     /// Lounge visits so far, so each brings the next four guests (docs/specs/2026-12-01-lounge-one-room.md D6).
@@ -195,6 +200,8 @@ public struct PetView: View {
     @State var menuCursor = 0
     /// Index into `LocalSettingsRow.all`: notifications, each language, each waiting-screen theme, Lounge on/off, then the update check.
     @State var settingsCursor = 0
+    /// The pet page cursor: a `PetPage.Row` index, then `PetPage.backIndex` for 돌아가기.
+    @State var petPageCursor = 0
     /// The badge case slot under the arrow keys; nil follows the current challenge.
     @State var badgeSelection: Int?
     @State var badgeFocus = BadgeCaseFocus.badges
@@ -516,6 +523,8 @@ public struct PetView: View {
         partyBackSelected = false
         bagRecoveryOnly = false
         battleCursor = 0
+        petPageCursor = 0
+        if target == .pet { petPageSeen = true }
         // Every menu entry opens the screen fresh, even when it is the screen that was already open.
         storeCategory = .balls; bagCategory = .medicine; shopNotice = nil
         showsBattleInvitations = false

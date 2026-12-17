@@ -73,4 +73,23 @@ struct HGSSBattleSpriteStoreTests {
             }
         }
     }
+
+    /// Drawn bounds use the bitmap's pixel size: an 8×4-pixel image drawn at 4×2 points with only two columns drawn
+    /// (counting drawn columns would make each pixel 2 points wide, the 2026-12-17 pet icon slip).
+    @Test func drawnBoundsMeasureVisiblePixelsInImagePoints() throws {
+        func image(drawing pixels: [(Int, Int)]) throws -> NSImage {
+            let bitmap = try #require(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 8, pixelsHigh: 4,
+                bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
+                bytesPerRow: 0, bitsPerPixel: 0))
+            for x in 0..<8 { for y in 0..<4 { bitmap.setColor(NSColor(deviceRed: 0, green: 0, blue: 0, alpha: 0), atX: x, y: y) } }
+            for (x, y) in pixels { bitmap.setColor(NSColor(deviceRed: 1, green: 0, blue: 0, alpha: 1), atX: x, y: y) }
+            let image = NSImage(size: NSSize(width: 4, height: 2))
+            image.addRepresentation(bitmap)
+            return image
+        }
+
+        let measured = HGSSBattleSpriteStore.drawnBounds(try image(drawing: [(2, 1), (3, 1)]))
+        #expect(measured == CGRect(x: 1, y: 0.5, width: 1, height: 0.5))
+        #expect(HGSSBattleSpriteStore.drawnBounds(try image(drawing: [])) == nil)
+    }
 }

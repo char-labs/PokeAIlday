@@ -80,6 +80,11 @@ extension TokenUsageStore {
         analytics.record(AnalyticsEvent(name: "lounge_facility_used", properties: ["facility": .string(facility)]))
     }
 
+    /// `pet_menu_used`: which pet control, and from where (spec 2026-12-17-pet-menu-discoverability).
+    func recordPetMenu(item: String, from: String) {
+        analytics.record(AnalyticsEvent(name: "pet_menu_used", properties: ["item": .string(item), "from": .string(from)]))
+    }
+
     /// `battle_hp_display_mismatch`: numbers and the screen only (spec 2026-12-16-battle-hp-display-mismatch-analytics).
     func recordBattleHPDisplayMismatch(shownHP: Int, startHP: Int, maxHP: Int, shownFrom: String) {
         var properties: [String: AnalyticsEvent.Value] = [

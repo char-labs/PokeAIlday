@@ -14,12 +14,15 @@ extension PetView {
         case .battle: return menuAttention.battleBadge.map { [$0] } ?? []
         case .party: return menuAttention.pokemonBadges
         case .badges: return store.game.hasNewSpecialTrainer ? [L10n.t("새 보스")] : []
+        case .pet: return petPageSeen || store.game.active == nil ? [] : [L10n.t("새로")]
         default: return []
         }
     }
 
     private var popoverPrompt: String {
-        if showsMainMenu { return menuAttention.prompt }
+        // On the 펫 entry the message box teaches the other way in, where it is used (spec 2026-12-17 item 3).
+        if showsMainMenu { return PopoverDestination.menuOrder[menuCursor] == .pet
+            ? L10n.t("바탕화면의 펫을 우클릭해도 열 수 있어요.") : menuAttention.prompt }
         if selectedRecoveryItem != nil { return store.recoveryMessage
             ?? (store.game.battle != nil ? L10n.t("어느 포켓몬에게 쓰겠습니까?") : L10n.t("어느 포켓몬에게 사용할까요?")) }
         switch destination {
@@ -41,6 +44,7 @@ extension PetView {
         case .account: return store.online == nil ? "" : L10n.t("연결 상태를 확인해 주세요.")
         case .storage: return store.online == nil ? L10n.t("포켓몬을 선택해 주세요.") : L10n.t("PC 보관함은 로컬 모험에서 쓸 수 있어요.")
         case .trade: return L10n.t("교환은 로컬 모험에서 쓸 수 있어요.")
+        case .pet: return L10n.t("바탕화면의 펫을 우클릭해도 바꿀 수 있어요.")
         case .trainerCard: return store.online == nil ? L10n.t("카드를 클릭하면 뒤집혀요.") : L10n.t("트레이너 카드는 로컬 모험에서 쓸 수 있어요.")
         }
     }
@@ -68,8 +72,8 @@ extension PetView {
             } else {
             if selectedRecoveryItem == nil && !usesItemCanvas && !usesPartyCanvas && !usesSummaryCanvas && !usesBattleSurface && !usesStarterCanvas && !usesTrainerCanvas && !usesStorageCanvas && !usesLoungeCanvas {
             HStack {
-                HGSSMenuHeading(title: menuTitle(showsMainMenu ? PopoverDestination.menuOrder[menuCursor] : destination),
-                                icon: menuIcon(showsMainMenu ? PopoverDestination.menuOrder[menuCursor] : destination))
+                let heading = showsMainMenu ? PopoverDestination.menuOrder[menuCursor] : destination
+                HGSSMenuHeading(title: menuTitle(heading), icon: menuIcon(heading), image: heading == .pet ? petMenuImage : nil)
                 Spacer()
                 // No 메뉴 button: the prompt bar's 돌아가기 below already returns to the menu.
             }
@@ -84,7 +88,8 @@ extension PetView {
                         bagRecoveryOnly = false
                         navigate(to: item)
                     } label: {
-                        HGSSMenuButtonLabel(title: menuTitle(item), icon: menuIcon(item), notices: menuNotices(item))
+                        HGSSMenuButtonLabel(title: menuTitle(item), icon: menuIcon(item), image: item == .pet ? petMenuImage : nil,
+                                            notices: menuNotices(item))
                         .pixelPanel(fill: PopoverDestination.menuOrder[menuCursor] == item ? HGSS.darkGreen : HGSS.menuGreen, lineWidth: 1)
                         .contentShape(Rectangle())
                     }
@@ -139,6 +144,7 @@ extension PetView {
                         case .badges: badgeCaseContent.onDisappear { badgeSelection = nil; badgeFocus = .badges }
                         case .storage: Text(popoverPrompt).padding(12)
                         case .trainerCard, .trade, .lounge: Text(popoverPrompt).padding(12)
+                        case .pet: petPage
                         case .account:
                             if showsBattleInvitations {
                                 BattleInvitationPanel(owner: store.online?.invitationOwnerID, invitations: (store.online?.battleInvitations ?? []),
@@ -162,7 +168,8 @@ extension PetView {
             }
             if selectedRecoveryItem == nil && !usesItemCanvas && !usesSummaryCanvas && !usesBattleSurface && !usesStarterCanvas && !usesTrainerCanvas && !usesStorageCanvas && !usesLoungeCanvas {
             HGSSPromptBar(text: popoverPrompt, backSelected: (usesPartyCanvas && partyBackSelected) ||
-                (!showsMainMenu && destination == .badges && badgeFocus == .back),
+                (!showsMainMenu && destination == .badges && badgeFocus == .back) ||
+                (!showsMainMenu && destination == .pet && petPageCursor == PetPage.backIndex),
                 buttonHeight: showsMainMenu ? HGSS.Metrics.menuButtonHeight : HGSS.Metrics.buttonHeight,
                 onBack: showsMainMenu ? nil : {
                     if selectedRecoveryItem != nil { selectedRecoveryItem = nil }

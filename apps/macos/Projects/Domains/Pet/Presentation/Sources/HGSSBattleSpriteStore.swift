@@ -19,6 +19,29 @@ public struct HGSSBattleSpriteStore {
         pictures.setObject(image, forKey: key); return image
     }
 
+    private static let drawnBoundsCache = NSCache<NSImage, NSValue>()
+
+    /// The box around the image's visible pixels, in image points from the top-left; nil when nothing is drawn.
+    /// The one measurement for centring or aligning art by its pixels (hgss-ui-layout): don't re-derive it per screen.
+    static func drawnBounds(_ image: NSImage) -> CGRect? {
+        if let cached = drawnBoundsCache.object(forKey: image) { return cached.rectValue }
+        guard let data = image.tiffRepresentation, let bitmap = NSBitmapImageRep(data: data),
+              bitmap.pixelsWide > 0, bitmap.pixelsHigh > 0 else { return nil }
+        var minX = Int.max, minY = Int.max, maxX = -1, maxY = -1
+        for y in 0..<bitmap.pixelsHigh {
+            for x in 0..<bitmap.pixelsWide where (bitmap.colorAt(x: x, y: y)?.alphaComponent ?? 0) > 0.1 {
+                minX = min(minX, x); maxX = max(maxX, x); minY = min(minY, y); maxY = max(maxY, y)
+            }
+        }
+        guard maxX >= 0 else { return nil }
+        // Pixel size comes from the bitmap's own width and height, never from a count of drawn columns or rows.
+        let sx = image.size.width / CGFloat(bitmap.pixelsWide), sy = image.size.height / CGFloat(bitmap.pixelsHigh)
+        let rect = CGRect(x: CGFloat(minX) * sx, y: CGFloat(minY) * sy,
+                          width: CGFloat(maxX - minX + 1) * sx, height: CGFloat(maxY - minY + 1) * sy)
+        drawnBoundsCache.setObject(NSValue(rect: rect), forKey: image)
+        return rect
+    }
+
     /// Anchor visible pixels, not transparent padding in the original canvas.
     static func footRow(_ image: NSImage) -> CGFloat {
         if let cached = footRows.object(forKey: image) { return CGFloat(cached.doubleValue) }

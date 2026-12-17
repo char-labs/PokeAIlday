@@ -1601,6 +1601,12 @@
   "AI 작업을 여러 개 동시에 돌리면 토큰 경험치가 조금 천천히 쌓여요.": "When you run many AI sessions at once, token XP now builds up a little more slowly.",
   "쇼핑 소식입니다! 이제 어느 가게든\n같은 돈 단위로 값을 적는대요!": "Shopping news! Every shop now\nmarks its prices in the same money!",
   "짜잔! 한꺼번에 너무 달리면\n포켓몬도 숨을 고른다고 하네요!": "Ta-da! Run too hard all at once,\nand Pokémon stop to catch their breath!",
+  "게임 열기": "Open Game",
+  "펫": "Pet",
+  "새로": "New",
+  "크기": "Size",
+  "바탕화면의 펫을 우클릭해도 열 수 있어요.": "Right-click the pet on your desktop to open this too.",
+  "바탕화면의 펫을 우클릭해도 바꿀 수 있어요.": "Right-clicking the pet on your desktop changes these too.",
   "켜짐": "On",
   "꺼짐": "Off"
 }

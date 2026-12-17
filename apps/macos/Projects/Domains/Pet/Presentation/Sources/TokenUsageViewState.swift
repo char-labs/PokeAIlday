@@ -110,6 +110,9 @@ public protocol TokenUsageViewState: AnyObject, Observable {
     func recordLoungeVisit()
     /// The player talked to a Lounge facility; `facility` is a `LoungeService.analyticsName`.
     func recordLoungeFacility(_ facility: String)
+    /// A pet menu item was pressed; `item` is a `PetMenuItem` and `from` a `PetMenuSource` raw value
+    /// (spec 2026-12-17-pet-menu-discoverability).
+    func recordPetMenu(item: String, from: String)
     /// The battle HUD showed `shownHP` but the hit page started at `startHP` (spec 2026-12-16-battle-hp-display-mismatch-analytics).
     func recordBattleHPDisplayMismatch(shownHP: Int, startHP: Int, maxHP: Int, shownFrom: String)
 }
@@ -124,6 +127,8 @@ public extension TokenUsageViewState {
     func recordLoungeVisit() {}
 
     func recordLoungeFacility(_ facility: String) {}
+
+    func recordPetMenu(item: String, from: String) {}
 
     func recordBattleHPDisplayMismatch(shownHP: Int, startHP: Int, maxHP: Int, shownFrom: String) {}
 

@@ -629,19 +629,19 @@ struct GymBattlePresentationTests {
         }
         let numberKeys: [UInt16] = [18, 19, 20, 21, 23, 22, 26, 28, 25]
         let settings = try #require(PopoverDestination.menuOrder.firstIndex(of: .account))
-        #expect(settings == 6)
+        #expect(settings == 7)
         try await press(numberKeys[settings], command: "\(settings + 1)")
         // 알림 설정, the languages, the two waiting screens, then the Lounge switch; Enter turns it off.
         for _ in 0..<(LanguagePreference.all.count + EncounterWaitingTheme.allCases.count + 1) { try await press(125) }
         try await press(36)
         #expect(UserDefaults.standard.object(forKey: LoungeSetting.storageKey) as? Bool == false)
         #expect(store.loungeChoices == [false])
-        #expect(PopoverDestination.menuOrder.firstIndex(of: .account) == 8)
+        #expect(PopoverDestination.menuOrder.firstIndex(of: .account) == 9)
         try await press(123) // ← is off: already off, nothing recorded.
         #expect(store.loungeChoices == [false])
-        // Reported crash: off, open settings (9th of 9), turn it on and go back to the 7-entry menu.
-        try await press(53)
-        try await press(numberKeys[8], command: "9")
+        // Reported crash: off, open settings (10th of 10, past the number keys), turn it on and go back to the 8-entry menu.
+        try await press(53) // Esc puts the menu cursor on settings; Enter opens it again.
+        try await press(36)
         try await press(124) // The settings cursor is kept on the switch; → turns it on.
         #expect(store.loungeChoices == [false, true])
         // Mouse 돌아가기 keeps the old menu cursor; Esc recomputes it. The button sits at (578, 52) of a 665×540 render
@@ -654,9 +654,119 @@ struct GymBattlePresentationTests {
                 timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)))
         }
         try await settle()
-        #expect(PopoverDestination.menuOrder.count == 7)
-        try await press(36) // The cursor stays on 계정, the last of the 7 entries.
-        #expect(PopoverDestination.menuOrder.firstIndex(of: .account) == 6)
+        #expect(PopoverDestination.menuOrder.count == 8)
+        try await press(36) // The cursor stays on 계정, the last of the 8 entries.
+        #expect(PopoverDestination.menuOrder.firstIndex(of: .account) == 7)
+    }
+
+    /// Spec 2026-12-17-pet-menu-discoverability item 4: the page's stage draws the pet the way the desktop does, so a
+    /// tall, a tiny and a wide Pokémon, the mini pet and a bigger size each keep their own proportions. Renders the
+    /// real panel (`pet-page-<case>.png`) for review.
+    @Test func thePetPageStageDrawsEachPetAsTheDesktopDoes() async throws {
+        let keys = [PetPage.seenKey, PetDisplayPreferences.miniPetKey, PetDisplayPreferences.petScaleKey, LoungeSetting.storageKey]
+        let saved = keys.map { UserDefaults.standard.object(forKey: $0) }
+        defer { for (key, value) in zip(keys, saved) { UserDefaults.standard.set(value, forKey: key) } }
+        UserDefaults.standard.removeObject(forKey: LoungeSetting.storageKey)
+        let bundle = try resources()
+        var root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        while !FileManager.default.fileExists(atPath: root.appendingPathComponent("AGENTS.md").path) { root.deleteLastPathComponent() }
+        let directory = AuditOutput.directory(root: root)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let cases: [(name: String, species: String, mini: Bool, scale: Double)] = [
+            ("gengar", "Gengar", false, 1), ("diglett", "Diglett", false, 1), ("onix", "Onix", false, 1),
+            ("squirtle-mini", "Squirtle", true, 1), ("charizard-150", "Charizard", false, 1.5),
+        ]
+        for item in cases {
+            UserDefaults.standard.set(item.mini, forKey: PetDisplayPreferences.miniPetKey)
+            UserDefaults.standard.set(item.scale, forKey: PetDisplayPreferences.petScaleKey)
+            let store = try FakeRecoveryStore(party: [GamePokemon(species: item.species, level: 30)], item: .potion)
+            store.game.setTrainer(name: "Gold", appearance: .male)
+            let app = NSApplication.shared, existing = Set(app.windows.map(\.windowNumber))
+            let host = NSHostingView(rootView: PetView(tokenUsageStore: store).environment(\.hgssAssetBundle, bundle))
+            let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 160, height: 160), styleMask: .borderless, backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.contentView = host
+            window.orderFront(nil)
+            host.layoutSubtreeIfNeeded()
+            try await Task.sleep(for: .seconds(0.3))
+            for type: NSEvent.EventType in [.leftMouseDown, .leftMouseUp] {
+                window.sendEvent(try #require(NSEvent.mouseEvent(with: type, location: NSPoint(x: 60, y: 60), modifierFlags: [],
+                    timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)))
+            }
+            try await Task.sleep(for: .seconds(1))
+            let panel = try #require(app.windows.first { $0 is NSPanel && $0.isVisible && !existing.contains($0.windowNumber) })
+            let event = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0,
+                windowNumber: panel.windowNumber, context: nil, characters: "7", charactersIgnoringModifiers: "7", isARepeat: false, keyCode: 26))
+            #expect(GameKeyboardRouter.shared.route(event, in: panel))
+            try await Task.sleep(for: .seconds(0.6))
+            let view = try #require(panel.contentView)
+            view.layoutSubtreeIfNeeded()
+            let bitmap = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+            view.cacheDisplay(in: view.bounds, to: bitmap)
+            try #require(bitmap.representation(using: .png, properties: [:]))
+                .write(to: directory.appendingPathComponent("pet-page-\(item.name).png"))
+            panel.close()
+            window.close()
+        }
+    }
+
+    /// Spec 2026-12-17-pet-menu-discoverability items 3–4: the 펫 entry opens the page and marks it seen; Enter flips
+    /// the row's switch and records the press from the page; ← and → change only what is not already so; ↓ from the
+    /// last row reaches 돌아가기, which returns to the menu with the cursor on 펫.
+    @Test func thePetPageChoicesChangeOnlyWhatTheySay() async throws {
+        let keys = [PetPage.seenKey, PetDisplayPreferences.walkingKey, LoungeSetting.storageKey]
+        let saved = keys.map { UserDefaults.standard.object(forKey: $0) }
+        defer { for (key, value) in zip(keys, saved) { UserDefaults.standard.set(value, forKey: key) } }
+        UserDefaults.standard.set(false, forKey: PetDisplayPreferences.walkingKey)
+        UserDefaults.standard.set(false, forKey: PetPage.seenKey)
+        UserDefaults.standard.removeObject(forKey: LoungeSetting.storageKey)
+        let bundle = try resources()
+        let store = try FakeRecoveryStore(party: [GamePokemon(species: "Squirtle", level: 6)], item: .potion)
+        store.game.setTrainer(name: "Gold", appearance: .male)
+        let app = NSApplication.shared, existing = Set(app.windows.map(\.windowNumber))
+        let host = NSHostingView(rootView: PetView(tokenUsageStore: store).environment(\.hgssAssetBundle, bundle))
+        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 160, height: 160), styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        window.orderFront(nil)
+        defer { window.close() }
+        func settle(_ seconds: TimeInterval = 0.3) async throws {
+            host.layoutSubtreeIfNeeded()
+            try await Task.sleep(for: .seconds(seconds))
+        }
+        try await settle()
+        for type: NSEvent.EventType in [.leftMouseDown, .leftMouseUp] {
+            window.sendEvent(try #require(NSEvent.mouseEvent(with: type, location: NSPoint(x: 60, y: 60), modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)))
+        }
+        try await settle(1)
+        let panel = try #require(app.windows.first { $0 is NSPanel && $0.isVisible && !existing.contains($0.windowNumber) })
+        defer { panel.close() }
+        func press(_ code: UInt16, command: String? = nil) async throws {
+            let event = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: command == nil ? [] : .command,
+                timestamp: 0, windowNumber: panel.windowNumber, context: nil, characters: command ?? "",
+                charactersIgnoringModifiers: command ?? "", isARepeat: false, keyCode: code))
+            #expect(GameKeyboardRouter.shared.route(event, in: panel))
+            try await settle()
+        }
+        let pet = try #require(PopoverDestination.menuOrder.firstIndex(of: .pet))
+        #expect(pet == 6)
+        try await press(26, command: "7") // 펫, 7th of the menu.
+        #expect(UserDefaults.standard.bool(forKey: PetPage.seenKey))
+        try await press(124) // → is on: 펫 고정 already is, nothing to change.
+        #expect(!UserDefaults.standard.bool(forKey: PetDisplayPreferences.walkingKey))
+        #expect(store.petMenuUses.isEmpty)
+        try await press(36) // Enter flips the switch: the pet walks again.
+        #expect(UserDefaults.standard.bool(forKey: PetDisplayPreferences.walkingKey))
+        #expect(store.petMenuUses == ["pin/page"])
+        try await press(123) // ← is off: already off.
+        #expect(store.petMenuUses == ["pin/page"])
+        for _ in 0..<5 { try await press(125) } // The four rows below, then 돌아가기.
+        try await press(36)
+        try await press(36) // The menu cursor is on 펫: the page again, on 펫 고정.
+        try await press(124)
+        #expect(!UserDefaults.standard.bool(forKey: PetDisplayPreferences.walkingKey))
+        #expect(store.petMenuUses == ["pin/page", "pin/page"])
     }
 
     /// Report 2026-12-13: the arrows walked the settings cursor below the panel's edge (끄기, 업데이트 확인) and the list

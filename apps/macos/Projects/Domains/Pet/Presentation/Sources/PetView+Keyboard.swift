@@ -93,6 +93,7 @@ extension PetView {
         if showsWaitingParty { return handleWaitingPartyKey(key) }
         if destination == .badges { return badgeCaseContent.handle(key) }
         if destination == .account, store.online == nil { return handleSettingsKey(key) }
+        if destination == .pet { return handlePetPageKey(key) }
         if destination == .party {
             let members = Array(store.game.pokemon.prefix(store.rosterMaximumPokemonCount))
             if members.isEmpty {

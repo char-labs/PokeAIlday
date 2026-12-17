@@ -198,6 +198,20 @@ struct AnalyticsRuntimeTests {
         #expect(event.properties == ["enabled": .bool(false)])
     }
 
+    /// Spec 2026-12-17-pet-menu-discoverability: a pet control records only which item and from where.
+    @Test func petMenuItemsRecordTheItemAndThePath() throws {
+        let suite = "analytics-pet-menu-\(UUID())"
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
+        defer { UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite); try? FileManager.default.removeItem(at: folder) }
+        let analytics = RecordingAnalytics()
+        let store = try makeStore(suite, url: folder.appendingPathComponent("game.json"), analytics: analytics)
+        store.recordPetMenu(item: "pin", from: "menuBar")
+        let event = try #require(analytics.events.last)
+        #expect(event.name == "pet_menu_used")
+        #expect(event.properties == ["item": .string("pin"), "from": .string("menuBar")])
+        #expect(AnalyticsValueLabel.korean(property: "from", value: "menuBar") == "메뉴 막대")
+    }
+
     /// Spec 2026-12-11-lounge-usage-analytics: an entry carries nothing, a facility only its name.
     @Test func loungeVisitsAndFacilitiesRecordTheirNames() throws {
         let suite = "analytics-lounge-use-\(UUID())"

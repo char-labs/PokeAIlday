@@ -35,19 +35,23 @@ extension PetView {
         .onChange(of: store.isAgentActive, initial: true) { _, active in onRoamingActivityChange(active) }
         .contextMenu {
             if hasPokemon {
-                Toggle(L10n.t("펫 고정"), isOn: Binding(get: { !allowsPetWalking }, set: { allowsPetWalking = !$0 }))
-                Toggle(L10n.t("미니 펫"), isOn: $usesMiniPet)
-                Toggle(L10n.t("이름 표시"), isOn: $showsPetName)
-                Toggle(L10n.t("경험치 표시"), isOn: $showsPetExperience)
+                // The toggles read the @AppStorage values so the menu redraws; pressing one goes through
+                // performPetMenu like settings and the menu bar (spec 2026-12-17-pet-menu-discoverability).
+                ForEach(Array(zip(PetMenuItem.toggles, [!allowsPetWalking, usesMiniPet, showsPetName, showsPetExperience])), id: \.0) { item, on in
+                    Toggle(item.title, isOn: Binding(get: { on }, set: { _ in performPetMenu(item, from: .pet) }))
+                }
                 Divider()
                 // ⌘+/⌘−/⌘0 zoom the game panel instead (spec 2026-12-14-browser-like-panel-resize).
-                Button(L10n.t("크게")) { PetDisplayPreferences.stepPetScale(by: 1, picture: petPicture) }
+                Button(PetMenuItem.larger.title) { performPetMenu(.larger, from: .pet) }
                     .disabled(petScale >= PetDisplayPreferences.petScaleRange.upperBound)
-                Button(L10n.t("작게")) { PetDisplayPreferences.stepPetScale(by: -1, picture: petPicture) }
+                Button(PetMenuItem.smaller.title) { performPetMenu(.smaller, from: .pet) }
                     .disabled(petScale <= PetDisplayPreferences.petScaleRange.lowerBound)
                 Divider()
             }
-            Button(L10n.t("종료")) { NSApp.terminate(nil) }
+            Button(PetMenuItem.quit.title) { performPetMenu(.quit, from: .pet) }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: PetMenuCommand.notification)) { note in
+            if let item = PetMenuCommand.item(in: note) { performPetMenu(item, from: .menuBar) }
         }
         .gesture(
             DragGesture(minimumDistance: 5)
@@ -129,7 +133,7 @@ extension PetView {
 
     /// The pet's first frame; a shiny Pokémon's comes from `PokemonSprites/<dex>-shiny.png`
     /// (`scripts/export-shiny-pet-colors.py`). A shiny mini pet uses `ShinyPetSprite.menuIcon` (`petArtwork`).
-    private func petSprite(_ name: String, shiny: Bool) -> NSImage? {
+    func petSprite(_ name: String, shiny: Bool) -> NSImage? {
         (shiny ? ShinyPetSprite.image(name: name, bundle: environmentAssetBundle) : nil) ?? sprite(name)
     }
 
@@ -164,7 +168,7 @@ extension PetView {
     }
 
     /// Screen pixels per art pixel at a pet scale, for `PetDisplayPreferences.stepPetScale`.
-    private var petPicture: ((Double) -> CGFloat)? {
+    var petPicture: ((Double) -> CGFloat)? {
         guard let pet = desktopPokemon else { return nil }
         let artwork = petArtwork(pet)
         guard let fit = artwork.fit else { return nil }
@@ -172,7 +176,9 @@ extension PetView {
         return { PetPixelGrid.pixels(design, zoom: $0, displayScale: displayScale) }
     }
 
-    private func desktopPet(_ pet: GamePokemon, zoom: CGFloat) -> some View {
+    /// The desktop pet's picture and its placement in the pet window at a zoom (the 크게/작게 scale).
+    private func desktopPetPlacement(_ pet: GamePokemon, zoom: CGFloat, walkingRight: Bool?)
+        -> (image: NSImage?, layout: DesktopPetLayout, mirrored: Bool, pixelsPerPoint: CGFloat) {
         let artwork = petArtwork(pet)
         let icon = artwork.icon, image = artwork.image
         let mirrored = DesktopPetLayout.mirrorsSprite(species: pet.name, miniIcon: icon != nil, walkingRight: walkingRight)
@@ -186,6 +192,35 @@ extension PetView {
             .centringBody(at: image.flatMap { image in
                 HGSSBattleSpriteStore.bodyCentreX(image).map { mirrored ? image.size.width - $0 : $0 }
             }, pixelsPerPoint: pixelsPerPoint)
+        return (image, layout, mirrored, pixelsPerPoint)
+    }
+
+    /// The pet and its nameplate exactly as the pet window draws them at the current size, for the 펫 page preview:
+    /// the same artwork, per-species sizing, pixel grid and window size, without the window's effects and alerts.
+    /// The stage passes its own walking direction and jump while the pet is not pinned.
+    func petFigure(walkingRight: Bool?, jump: PetJump?) -> some View {
+        let mini = usesMiniPet
+        let surface = PetSurfaceMetrics.size(hasPokemon: true, mini: mini)
+        let scaled = PetSurfaceMetrics.size(hasPokemon: true, scale: petScale, mini: mini)
+        let zoom = scaled.width / surface.width
+        return ZStack {
+            if let pet = desktopPokemon {
+                let placed = desktopPetPlacement(pet, zoom: zoom, walkingRight: walkingRight)
+                desktopPetSprite(pet, image: placed.image, layout: placed.layout, mirrored: placed.mirrored, jump: jump)
+                PetNameplate(pokemon: pet, showsName: showsPetName, showsExperience: showsPetExperience,
+                             pixelsPerPoint: placed.pixelsPerPoint)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .offset(y: placed.layout.nameplate.top)
+            }
+        }
+        .frame(width: surface.width, height: surface.height)
+        .scaleEffect(zoom, anchor: .topLeading)
+        .frame(width: scaled.width, height: scaled.height, alignment: .topLeading)
+    }
+
+    private func desktopPet(_ pet: GamePokemon, zoom: CGFloat) -> some View {
+        let placed = desktopPetPlacement(pet, zoom: zoom, walkingRight: walkingRight)
+        let image = placed.image, layout = placed.layout, mirrored = placed.mirrored, pixelsPerPoint = placed.pixelsPerPoint
         let effectScale: CGFloat = usesMiniPet ? 0.5 : 1
         let effectY = PetSurfaceMetrics.alertHeadroom / 2
         let columns: [CGPoint] = image.map {
@@ -217,7 +252,7 @@ extension PetView {
                     .scaleEffect(effectScale * (completionBurst ? 1.5 : 0.4))
                     .opacity(completionBurst ? 0 : 1).offset(y: effectY)
             }
-            desktopPetSprite(pet, image: image, layout: layout, mirrored: mirrored)
+            desktopPetSprite(pet, image: image, layout: layout, mirrored: mirrored, jump: jump)
             PetNameplate(pokemon: pet, showsName: showsPetName, showsExperience: showsPetExperience, pixelsPerPoint: pixelsPerPoint,
                          heldExperience: LocalBattleDialoguePresentation.heldExperience(of: pet.id, in: store.localBattleSteps))
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -253,7 +288,8 @@ extension PetView {
         .onChange(of: walkingBounds, initial: true) { _, value in onWalkingBoundsChange(value) }
     }
 
-    private func desktopPetSprite(_ pet: GamePokemon, image: NSImage?, layout: DesktopPetLayout, mirrored: Bool) -> some View {
+    private func desktopPetSprite(_ pet: GamePokemon, image: NSImage?, layout: DesktopPetLayout, mirrored: Bool,
+                                  jump: PetJump?) -> some View {
         let name = pet.name
         let fainted = showsFainted(pet)
         let dancing = !fainted && store.isAgentActive && !reduceMotion
