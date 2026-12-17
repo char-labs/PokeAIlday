@@ -10,7 +10,7 @@ extension InventoryItem {
 
     var shopUsageDescription: String {
         switch self {
-        case .fireStone, .waterStone, .thunderStone, .leafStone, .moonStone:
+        case .fireStone, .waterStone, .thunderStone, .leafStone, .moonStone, .sunStone:
             L10n.t("{item|으로/로} 특정 포켓몬을 진화시킨다.", ["item": displayName])
         case .pokeBall: L10n.t("야생 포켓몬과의 배틀에서 사용하는 기본 포획 볼.")
         case .greatBall: L10n.t("야생 배틀에서 사용한다. 몬스터볼보다 잡기 쉽다.")
@@ -39,7 +39,7 @@ extension InventoryItem {
         case .revive: return L10n.t("기절한 포켓몬 1마리를 회복시키고 HP를 절반 회복한다.")
         case .revivalHerb: return L10n.t("기절한 포켓몬 1마리의 HP를 모두 회복하는 쓴 약초.")
         case .ppUp: return L10n.t("포켓몬이 배운 기술 1개의 최대 PP를 늘린다.")
-        case .fireStone, .waterStone, .thunderStone, .leafStone, .moonStone:
+        case .fireStone, .waterStone, .thunderStone, .leafStone, .moonStone, .sunStone:
             return L10n.t("특정 포켓몬의 진화에 쓰이는 돌.")
         case .heartScale: return L10n.t("매우 드문 하트 모양의 예쁜 비늘. 무지개색으로 희미하게 빛난다.")
 
@@ -70,6 +70,10 @@ extension InventoryItem {
         case .shellBell: return L10n.t("지니게 하는 도구. 상대에게 데미지를 줄 때마다 HP가 조금 회복된다.")
         case .wiseGlasses: return L10n.t("지니게 하는 도구. 특수 기술의 위력이 조금 오른다.")
         case .mentalHerb: return L10n.t("지니게 하는 도구. 헤롱헤롱 상태를 1번 치료한다.")
+        case .kingsRock: return L10n.t("지니게 하는 도구. 공격해서 데미지를 주면 상대가 풀죽을 때가 있다.")
+        case .metalCoat: return L10n.t("지니게 하는 도구. 강철타입 기술의 위력이 올라가는 특수한 금속막.")
+        case .dragonScale: return L10n.t("매우 단단한 비늘. 드래곤타입 포켓몬이 지니고 있을 때가 있다.")
+        case .upGrade: return L10n.t("갖가지 데이터가 가득 든 투명한 장치. 실프주식회사에서 만들었다.")
         case .cheriBerry: return L10n.t("지니게 하면 마비 상태를 치료한다.")
         case .chestoBerry: return L10n.t("지니게 하면 잠듦 상태를 치료한다.")
         case .pechaBerry: return L10n.t("지니게 하면 독 상태를 치료한다.")

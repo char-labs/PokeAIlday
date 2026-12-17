@@ -2915,6 +2915,26 @@
   "moonStone": {
    "name": "Moon Stone",
    "description": "A stone used to evolve certain Pokémon."
+  },
+  "sunStone": {
+   "name": "Sun Stone",
+   "description": "A peculiar stone that makes certain species of Pokémon evolve. It is as red as the sun."
+  },
+  "kingsRock": {
+   "name": "King’s Rock",
+   "description": "An item to be held by a Pokémon. It may cause the foe to flinch when the holder inflicts damage."
+  },
+  "metalCoat": {
+   "name": "Metal Coat",
+   "description": "An item to be held by a Pokémon. It is a special metallic film that ups the power of Steel-type moves."
+  },
+  "dragonScale": {
+   "name": "Dragon Scale",
+   "description": "A thick and tough scale. Dragon-type Pokémon may be holding this item when caught."
+  },
+  "upGrade": {
+   "name": "Up-Grade",
+   "description": "A transparent device filled with all sorts of data. It was produced by Silph Co."
   }
  }
 }

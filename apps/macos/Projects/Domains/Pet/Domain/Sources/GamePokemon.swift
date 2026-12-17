@@ -83,6 +83,7 @@ public struct GamePokemon: Codable, Equatable, Identifiable, Sendable {
     public init(species: String, level: Int = 5, id: UUID = UUID()) {
         self.id = id
         progression = PetProgression(profile: PetProfile(speciesName: species, level: level, experience: level * 100))
+        progression.friendship = PetProgression.baseFriendship(of: species)
         hp = 20 + level * 2
         moves = [.init(name: "Tackle", power: 40, pp: 35, maxPP: 35)]
         status = nil

@@ -33,6 +33,26 @@ public struct KantoSpecies: Equatable, Sendable {
 
     public var tradeEvolution: KantoSpecies? { Self.tradeEvolutions[dexNumber].flatMap(Self.species(dexNumber:)) }
 
+    /// HGSS `evo.json` EVO_TRADE_ITEM within #1-251: traded while holding the item, which is used up.
+    public static let heldItemTradeEvolutions: [Int: (item: InventoryItem, target: Int)] = [
+        61: (.kingsRock, 186), 79: (.kingsRock, 199), 95: (.metalCoat, 208), 123: (.metalCoat, 212),
+        117: (.dragonScale, 230), 137: (.upGrade, 233),
+    ]
+
+    /// The species and used-up item when a Pokémon holding `heldItem` arrives by trade (King's Rock, Metal Coat, …).
+    public static func heldItemTradeEvolution(of speciesName: String, holding heldItem: String?) -> (target: KantoSpecies, item: InventoryItem)? {
+        guard let dex = species(named: speciesName)?.dexNumber, let route = heldItemTradeEvolutions[dex],
+              route.item.heldID == heldItem, let target = species(dexNumber: route.target) else { return nil }
+        return (target, route.item)
+    }
+
+    /// What arriving by trade evolves this species into, given what it holds.
+    func tradeEvolution(holding heldItem: String?) -> KantoSpecies? {
+        if let target = tradeEvolution { return target }
+        guard let route = Self.heldItemTradeEvolutions[dexNumber], route.item.heldID == heldItem else { return nil }
+        return Self.species(dexNumber: route.target)
+    }
+
     private static let dexByName = Dictionary(uniqueKeysWithValues: catalog.map { ($0.name, $0.dexNumber) })
 
     public static func species(dexNumber: Int) -> KantoSpecies? {
@@ -73,7 +93,24 @@ public struct KantoSpecies: Equatable, Sendable {
         111: .init(targetDexNumber: 112, minimumLevel: 42), 116: .init(targetDexNumber: 117, minimumLevel: 32),
         118: .init(targetDexNumber: 119, minimumLevel: 33), 129: .init(targetDexNumber: 130, minimumLevel: 20),
         138: .init(targetDexNumber: 139, minimumLevel: 40), 140: .init(targetDexNumber: 141, minimumLevel: 40),
-        147: .init(targetDexNumber: 148, minimumLevel: 30), 148: .init(targetDexNumber: 149, minimumLevel: 55)
+        147: .init(targetDexNumber: 148, minimumLevel: 30), 148: .init(targetDexNumber: 149, minimumLevel: 55),
+        // Johto stage 3: every HGSS EVO_LEVEL touching #152-251. Tyrogue (Lv.20, by stats) is `PetProgression`'s.
+        152: .init(targetDexNumber: 153, minimumLevel: 16), 153: .init(targetDexNumber: 154, minimumLevel: 32),
+        155: .init(targetDexNumber: 156, minimumLevel: 14), 156: .init(targetDexNumber: 157, minimumLevel: 36),
+        158: .init(targetDexNumber: 159, minimumLevel: 18), 159: .init(targetDexNumber: 160, minimumLevel: 30),
+        161: .init(targetDexNumber: 162, minimumLevel: 15), 163: .init(targetDexNumber: 164, minimumLevel: 20),
+        165: .init(targetDexNumber: 166, minimumLevel: 18), 167: .init(targetDexNumber: 168, minimumLevel: 22),
+        170: .init(targetDexNumber: 171, minimumLevel: 27), 177: .init(targetDexNumber: 178, minimumLevel: 25),
+        179: .init(targetDexNumber: 180, minimumLevel: 15), 180: .init(targetDexNumber: 181, minimumLevel: 30),
+        183: .init(targetDexNumber: 184, minimumLevel: 18), 187: .init(targetDexNumber: 188, minimumLevel: 18),
+        188: .init(targetDexNumber: 189, minimumLevel: 27), 194: .init(targetDexNumber: 195, minimumLevel: 20),
+        204: .init(targetDexNumber: 205, minimumLevel: 31), 209: .init(targetDexNumber: 210, minimumLevel: 23),
+        216: .init(targetDexNumber: 217, minimumLevel: 30), 218: .init(targetDexNumber: 219, minimumLevel: 38),
+        220: .init(targetDexNumber: 221, minimumLevel: 33), 223: .init(targetDexNumber: 224, minimumLevel: 25),
+        228: .init(targetDexNumber: 229, minimumLevel: 24), 231: .init(targetDexNumber: 232, minimumLevel: 25),
+        238: .init(targetDexNumber: 124, minimumLevel: 30), 239: .init(targetDexNumber: 125, minimumLevel: 30),
+        240: .init(targetDexNumber: 126, minimumLevel: 30), 246: .init(targetDexNumber: 247, minimumLevel: 30),
+        247: .init(targetDexNumber: 248, minimumLevel: 55)
     ]
 
     private static let names = """

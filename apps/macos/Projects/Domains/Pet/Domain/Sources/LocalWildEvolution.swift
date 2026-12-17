@@ -23,7 +23,8 @@ enum LocalWildEvolution {
         }
         let others = KantoSpecies.tradeEvolutions.map { $0 } + KantoSpecies.stoneEvolutions.values.flatMap { $0 }
         for (source, target) in others { edges[source, default: []].append((target, stoneOrTradeLevel)) }
-        return edges.mapValues { steps in
+        // Johto stage 4 opens the #152+ encounters; until then no wild draw evolves into one (Bellossom, Steelix, …).
+        return edges.mapValues { $0.filter { $0.dex <= 151 } }.filter { !$0.value.isEmpty }.mapValues { steps in
             steps.map { Step(dex: $0.dex, level: max($0.level, table[$0.dex] ?? 0)) }.sorted { $0.dex < $1.dex }
         }
     }()

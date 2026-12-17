@@ -45,7 +45,10 @@ struct LocalDefeatTests {
             #expect(trainer.money == 4200)
             #expect(trainer.inventory == inventory && trainer.earnedGymBadges.isEmpty)
             #expect(trainer.pokemon.allSatisfy { $0.hp == $0.maxHP && $0.status == nil && $0.battleSubstitute != true && $0.moves.allSatisfy { $0.pp == $0.maxPP } })
-            #expect(trainer.pokemon.map(\.progression) == [active.progression, bench.progression])
+            // The fainted lead loses 5 friendship to a foe 30+ levels higher (FAINT_LARGE); the rest of its growth is unchanged.
+            var fainted = active.progression
+            fainted.friendship = fainted.friendship.map { $0 - 5 }
+            #expect(trainer.pokemon.map(\.progression) == [fainted, bench.progression])
             #expect(!pages.contains { $0.experienceAward != nil })
             #expect(pages.filter { $0.faintedSideIsPlayer == true }.count == 1)
             #expect(pages.compactMap(\.defeatStage) == [.sceneFade, .blackout, .exitFade, .rescue, .rescueExit, .recovered])

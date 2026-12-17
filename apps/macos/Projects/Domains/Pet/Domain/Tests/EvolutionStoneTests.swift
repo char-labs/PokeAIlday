@@ -91,8 +91,10 @@ struct EvolutionStoneTests {
 
     @Test func stoneRoutesAreRestrictedToKantoAndBattleCannotSpend() throws {
         let routes = KantoSpecies.stoneEvolutions
-        #expect(routes.values.reduce(0) { $0 + $1.count } == 16)
-        #expect(routes.values.flatMap { Array($0.keys) + Array($0.values) }.allSatisfy { (1...151).contains($0) })
+        #expect(routes.values.reduce(0) { $0 + $1.count } == 18)
+        // The Sun Stone (Johto stage 3) leads to Bellossom and Sunflora; every other stone stays within #1-151.
+        #expect(routes[.sunStone] == [44: 182, 191: 192])
+        #expect(routes.filter { $0.key != .sunStone }.values.flatMap { Array($0.keys) + Array($0.values) }.allSatisfy { (1...151).contains($0) })
         #expect(routes[.fireStone]?[133] == 136 && routes[.thunderStone]?[133] == 135 && routes[.leafStone]?[133] == nil)
         #expect(PokemonLegality.lineage(of: 62).isSuperset(of: [60, 61, 62]))
         var game = eevee()

@@ -129,6 +129,7 @@ extension TrainerGame {
                 guard let stage = LocalTrainerClass.stage(of: dex, at: level),
                       let species = KantoSpecies.species(dexNumber: stage) else { return nil }
                 var pet = GamePokemon(species: species.name, level: level)
+                pet.progression.friendship = 255 // HGSS TrMon_FrustrationCheckAndSetFriendship
                 let ivs = localWildIVs(random: &random)
                 pet.refreshLocalStats(random: &random, initialIVs: ivs)
                 pet.moves = GymLeaderParty.levelUpMoves(for: pet)

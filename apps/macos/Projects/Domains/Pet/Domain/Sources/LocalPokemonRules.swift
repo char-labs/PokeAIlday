@@ -48,6 +48,7 @@ extension GamePokemon {
         let values = Self.localStats(base: entry.baseStats, ivs: ivs, evs: effortValues, nature: nature, level: level)
         serverStats = ServerStats(catalogVersion: "local-v1", dexNumber: entry.dexNumber, ivs: ivs,
                                   nature: nature.name, values: values, captureRate: entry.captureRate)
+        progression.evolutionStats = .init(ivs: ivs, nature: nature.name, effortValues: effortValues)
         if let slots = LocalBattleCatalog.abilities.species[String(entry.dexNumber)], !slots.isEmpty {
             let chosen = slots.first { $0.slot == (ability?.slot ?? initialAbilitySlot) } ?? slots[random.next(slots.count)]
             if let definition = LocalBattleCatalog.abilities.abilities.first(where: { $0.id == chosen.abilityId }) {

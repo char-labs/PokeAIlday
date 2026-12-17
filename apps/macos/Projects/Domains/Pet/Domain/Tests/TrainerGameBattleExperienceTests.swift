@@ -106,7 +106,9 @@ struct TrainerGameBattleExperienceTests {
         #expect(secondSteps.compactMap(\.experienceAward).filter { $0.rawExperience > 0 }.count == 1)
         #expect(receipt.pokemonID == active.id)
         #expect(receipt.rawExperience == BattleExperiencePolicy.share(defeatedDex: 19, level: 5, isTrainer: true, participants: 1))
-        #expect(game.pokemon[1].progression == benchAfterFirst.progression)
+        var expectedBench = benchAfterFirst.progression
+        expectedBench.friendship = expectedBench.friendship.map { $0 + 3 } // league victory, tier 0-99
+        #expect(game.pokemon[1].progression == expectedBench)
         #expect(game.battle == nil)
     }
 
@@ -259,7 +261,9 @@ struct TrainerGameBattleExperienceTests {
         #expect(game.battle == nil)
         #expect(game.message == "포켓몬의 체력이\n모두 회복되었다!")
         #expect(awards.isEmpty)
-        #expect(game.pokemon[0].progression == active.progression)
+        var fainted = active.progression
+        fainted.friendship = fainted.friendship.map { $0 - 5 } // FAINT_LARGE: the foe is 30+ levels higher
+        #expect(game.pokemon[0].progression == fainted)
     }
 
     @Test func actualWildSwitchSharesExperienceWithBothEnteredPokemon() throws {
@@ -308,8 +312,12 @@ struct TrainerGameBattleExperienceTests {
         #expect(awards.filter { $0.rawExperience > 0 }.map(\.rawExperience) == [48])
         var expectedBench = bench
         _ = expectedBench.grantBattleExperience(amount: 48)
+        // The battle also gave effort values, which Tyrogue's evolution snapshot follows; the growth itself must match.
+        expectedBench.progression.evolutionStats = game.pokemon[1].progression.evolutionStats
         #expect(game.pokemon[1].progression == expectedBench.progression)
-        #expect(game.pokemon[0].progression == active.progression)
+        var fainted = active.progression
+        fainted.friendship = fainted.friendship.map { $0 - 1 } // FAINT_SMALL
+        #expect(game.pokemon[0].progression == fainted)
     }
 
     // HGSS UpdateMonCondition: faint -> EXP -> battle-over check, and only then end-of-turn damage.

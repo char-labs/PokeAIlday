@@ -1,6 +1,19 @@
 import Foundation
 
 extension TrainerGame {
+    /// `sFriendshipModTable` FAINT_SMALL, or FAINT_LARGE when the opponent is 30+ levels higher (`AdjustFriendshipOnBattleFaint`).
+    mutating func lowerFriendshipOnFaint(_ id: UUID, opponent: GamePokemon) {
+        guard let index = pokemon.firstIndex(where: { $0.id == id }) else { return }
+        if opponent.progression.profile.level - pokemon[index].progression.profile.level >= 30 {
+            pokemon[index].progression.changeFriendship(low: -5, middle: -5, high: -10)
+        } else { pokemon[index].progression.changeFriendship(low: -1, middle: -1, high: -1) }
+    }
+
+    /// `FRIENDSHIP_EVENT_LEAGUE_BATTLE`: every party Pokémon after beating a leader, Red or Green.
+    mutating func raisePartyFriendshipForLeagueVictory() {
+        for index in pokemon.indices { pokemon[index].progression.changeFriendship(low: 3, middle: 2, high: 1) }
+    }
+
     mutating func restoreLocalBattleParty(_ current: BattleState?) {
         for index in pokemon.indices {
             let conditions = pokemon[index].id == activeID ? current?.playerConditions ?? [:] : [:]
@@ -417,6 +430,7 @@ extension TrainerGame {
                          trainerAppearance: stage?.isRecoveryScreen == true ? nil : winner))
         }
         if !forfeited {
+            lowerFriendshipOnFaint(outgoing.id, opponent: current.wild)
             onStep(.init(player: outgoing, opponent: current.wild,
                 message: L10n.t("{pokemon|은/는} 쓰러졌다!", ["pokemon": PokemonDisplayName.name(of: outgoing)]),
                 gymID: gymID, faintedSideIsPlayer: true))
@@ -495,6 +509,7 @@ extension TrainerGame {
             battle = current
         }
         if active.hp <= 0, pokemon.contains(where: { $0.hp > 0 }) {
+            lowerFriendshipOnFaint(active.id, opponent: current.wild)
             onStep(.init(player:active,opponent:current.wild,message:L10n.t("{pokemon|은/는} 쓰러졌다!", ["pokemon": PokemonDisplayName.name(of: active)]),gymID:current.gym?.gymId,faintedSideIsPlayer:true))
             if current.wild.hp > 0 {
                 current.pendingPlayerSwitch = "faint"; current.gym?.awaitingSwitch = true
@@ -512,6 +527,7 @@ extension TrainerGame {
             LocalCombat.finishDeferredEndOfTurn(player: &pokemon[index], battle: &current, onStep: onStep)
             if !pokemon.contains(where: { $0.hp > 0 }) { resolveLocalDefeat(current, now: now, onStep: onStep); return }
             if hpBefore > 0, pokemon[index].hp == 0 {
+                lowerFriendshipOnFaint(pokemon[index].id, opponent: current.wild)
                 onStep(.init(player: pokemon[index], opponent: current.wild, message: L10n.t("{pokemon|은/는} 쓰러졌다!", ["pokemon": PokemonDisplayName.name(of: pokemon[index])]), gymID: current.gym?.gymId, faintedSideIsPlayer: true))
             }
         }
@@ -541,6 +557,7 @@ extension TrainerGame {
                     }
                 }
                 let hadExpShare = hasReceivedExpShare
+                if LocalTrainerClass.with(gymID: gym.gymId) == nil { raisePartyFriendshipForLeagueVictory() }
                 if let badge = gym.badge, applyGymBattleResult(.init(badge: badge, outcome: .victory, resolvedAt: now)) {
                     recoverLocalBattleParty(current)
                     let prize = LocalGymPrizePolicy.amount(for: badge)

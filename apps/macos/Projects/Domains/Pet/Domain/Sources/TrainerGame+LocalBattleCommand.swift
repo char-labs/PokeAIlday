@@ -88,6 +88,7 @@ extension TrainerGame {
             var random = LocalBattleRandom(state: seed)
             let opponents = GymLeaderParty.party(for: badge).members.map { member in
                 var pet = GamePokemon(species: member.species, level: member.level)
+                pet.progression.friendship = 255 // HGSS TrMon_FrustrationCheckAndSetFriendship
                 pet.refreshLocalStats(random: &random, initialIVs: Array(repeating: 15, count: 6), initialNature: "hardy")
                 pet.moves = member.moves.isEmpty ? GymLeaderParty.levelUpMoves(for: pet) : GymLeaderParty.moves(member.moves)
                 return pet

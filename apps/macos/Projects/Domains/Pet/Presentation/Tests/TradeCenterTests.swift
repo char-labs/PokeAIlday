@@ -85,7 +85,11 @@ struct TradeCenterTests {
         #expect(gold.game.pokemon == [squirtle])
         lyra.center.confirm()
 
-        #expect(gold.game.pokemon == [charmander] && lyra.game.pokemon == [squirtle])
+        // A traded Pokémon returns to its species' base friendship; Squirtle had gained 1 from Gold's full gauge.
+        #expect(squirtle.progression.currentFriendship == 71 && lyra.game.pokemon.first?.progression.currentFriendship == 70)
+        var received = squirtle
+        if let arrived = lyra.game.pokemon.first { received.progression = arrived.progression }
+        #expect(gold.game.pokemon == [charmander] && lyra.game.pokemon == [received])
         #expect(gold.game.pendingEncounter == encounter)
         #expect(gold.center.completed?.received == charmander && gold.center.completed?.given == squirtle)
         #expect(lyra.center.completed?.peer.name == "Gold")

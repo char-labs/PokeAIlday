@@ -949,7 +949,9 @@ enum LocalCombat {
                 if handler == "punishment" { power = min(200, 60 + targetStages.filter { ["attack", "defense", "special-attack", "special-defense", "speed", "accuracy", "evasion"].contains($0.key) }.values.reduce(0) { $0 + max(0, $1) } * 20) }
                 if handler == "trump-card", let selectedSlot { power = [200, 80, 60, 50, 40][min(4, user.moves[selectedSlot].pp)] }
                 if move.moveId == 76, let activeWeather, activeWeather != "sun" { power /= 2 }
+                if move.moveId == 216 { power = max(1, user.progression.currentFriendship * 10 / 25) }
                 power = LocalHeldItems.power(power, user, ownConditions, special: special)
+                power = LocalHeldItems.typePower(power, user, ownConditions, type: type)
                 if let charging = targetConditions["charging-move"],
                    charging == 91 && [89, 222].contains(move.moveId ?? -1) || charging == 291 && [57, 250].contains(move.moveId ?? -1) || [19, 340].contains(charging) && [16, 239].contains(move.moveId ?? -1) { power *= 2 }
                 let rivalry = user.ability?.identifier == "rivalry" && user.gender != .genderless && target.gender != .genderless ? (user.gender == target.gender ? 1.25 : 0.75) : 1.0
@@ -1100,6 +1102,8 @@ enum LocalCombat {
                 if handler == "spit-up" { LocalMoveEffects.clearStockpile(conditions: &ownConditions, stages: &ownStages) }
                 if type == "electric" { ownConditions.removeValue(forKey: "charge") }
                 if !hitSubstitute, !blocksSecondary, targetAbility != "inner-focus", damage > 0, target.hp > 0, targetConditions["acted"] == nil, random.next(100) < LocalAbilityEffects.effectChance(rule?.flinchChance ?? 0, user: user) { targetConditions["flinch"] = 1 }
+                if !hitSubstitute, targetAbility != "inner-focus", damage > 0, target.hp > 0, targetConditions["flinch"] == nil,
+                   LocalHeldItems.kingsRockFlinches(user, ownConditions, moveID: move.moveId, random: &random) { targetConditions["flinch"] = 1 }
                 if !hitSubstitute, !blocksSecondary, handler == "tri-attack", damage > 0, target.hp > 0, target.status == nil, random.next(100) < LocalAbilityEffects.effectChance(20, user: user) {
                     let status: BattleStatus = [.paralysis, .burn, .freeze][random.next(3)]
                     let types = LocalBattleCatalog.types(target)

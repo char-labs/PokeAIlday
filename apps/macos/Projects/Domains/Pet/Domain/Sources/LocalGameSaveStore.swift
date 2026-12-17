@@ -263,6 +263,7 @@ public extension TrainerGame {
         let pets = LocalGameSaveStore.heldPokemon(in: self) + [unsettledTrade?.given].compactMap { $0 }
         return pets.contains(where: \.holdsJohtoData)
             || (caughtSpecies + recentWildSpecies + wildCaughtUniqueSpecies).contains { $0 > PokemonLegality.kantoAppsLastDex }
+            || inventory.holdsJohtoItems
     }
 }
 

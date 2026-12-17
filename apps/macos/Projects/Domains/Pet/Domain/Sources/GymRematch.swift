@@ -62,6 +62,7 @@ public enum GymRematch {
     static func party(for badge: GymBadge, random: inout LocalBattleRandom) -> [GamePokemon] {
         entries(for: badge).map { entry in
             var pet = GamePokemon(species: entry.species, level: entry.level)
+            pet.progression.friendship = 255 // HGSS TrMon_FrustrationCheckAndSetFriendship
             pet.refreshLocalStats(random: &random, initialIVs: Array(repeating: 24, count: 6),
                                   initialNature: entry.nature, initialAbilitySlot: entry.abilitySlot)
             pet.heldItem = entry.item

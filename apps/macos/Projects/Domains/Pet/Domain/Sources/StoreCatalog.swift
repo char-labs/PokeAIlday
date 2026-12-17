@@ -51,7 +51,7 @@ public enum StoreCatalog {
         .init(item: .ether, price: 200, requiredBadgeTier: 0, requiredPetLevel: 5),
         .init(item: .maxEther, price: 500, requiredBadgeTier: 0, requiredPetLevel: 5),
         .init(item: .ppUp, price: 9_800, requiredBadgeTier: 3, requiredPetLevel: 15),
-    ] + [InventoryItem.fireStone, .waterStone, .thunderStone, .leafStone, .moonStone].map {
+    ] + [InventoryItem.fireStone, .waterStone, .thunderStone, .leafStone, .moonStone, .sunStone].map {
         StoreOffer(item: $0, price: 4_200, requiredBadgeTier: 4, requiredPetLevel: 25, usesOwnedPokemonLevel: true)
     }
 

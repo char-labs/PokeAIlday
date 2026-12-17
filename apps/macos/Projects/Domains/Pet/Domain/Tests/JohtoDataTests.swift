@@ -65,7 +65,6 @@ struct JohtoDataTests {
         #expect(KantoSpecies.catalog.map(\.dexNumber) == dex)
         #expect(KantoSpecies.catalog.map(\.name) == LocalBattleCatalog.stats.species.map(\.name))
         #expect(LocalBattleCatalog.encounters.species.allSatisfy { $0.dexNumber <= 151 })
-        #expect(KantoSpecies.catalog.dropFirst(151).allSatisfy { $0.evolution == nil && $0.tradeEvolution == nil })
         #expect(LocalWildEvolution.nextForms.values.flatMap { $0 }.allSatisfy { $0.dex <= 151 })
     }
 
@@ -106,7 +105,7 @@ struct JohtoDataTests {
     /// what the level, trade and stone evolution tables reach.
     @Test func kantoLineageMatchesTheEvolutionTables() {
         var earlier: [Int: Int] = [:]
-        for species in KantoSpecies.catalog { if let target = species.evolution?.targetDexNumber { earlier[target] = species.dexNumber } }
+        for species in KantoSpecies.catalog.prefix(151) { if let target = species.evolution?.targetDexNumber { earlier[target] = species.dexNumber } }
         for (from, to) in KantoSpecies.tradeEvolutions { earlier[to] = from }
         for routes in KantoSpecies.stoneEvolutions.values { for (from, to) in routes { earlier[to] = from } }
         for dex in 1...151 {

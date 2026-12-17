@@ -26,6 +26,7 @@ public enum SpecialTrainer: String, Sendable, CaseIterable {
     func party(random: inout LocalBattleRandom) -> [GamePokemon] {
         func member(_ species: String, _ level: Int, _ nature: String, _ slot: Int, _ moves: [Int], item: String? = nil) -> GamePokemon {
             var pet = GamePokemon(species: species, level: level)
+            pet.progression.friendship = 255 // HGSS TrMon_FrustrationCheckAndSetFriendship
             pet.refreshLocalStats(random: &random, initialIVs: Array(repeating: 30, count: 6), initialNature: nature, initialAbilitySlot: slot)
             pet.heldItem = item
             pet.moves = moves.map { id in

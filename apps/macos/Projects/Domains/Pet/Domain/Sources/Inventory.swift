@@ -55,12 +55,14 @@ public enum InventoryItem: String, CaseIterable, Codable, Sendable, Identifiable
     case ether
     case maxEther
     case ppUp
-    case fireStone, waterStone, thunderStone, leafStone, moonStone
+    case fireStone, waterStone, thunderStone, leafStone, moonStone, sunStone
     case heartScale
     case expShare
     case hpUp, protein, iron, calcium, zinc, carbos
     case focusSash, focusBand, choiceBand, choiceScarf, scopeLens, muscleBand, brightPowder, whiteHerb, powerHerb,
          toxicOrb, flameOrb, leftovers, lifeOrb, choiceSpecs, expertBelt, quickClaw, shellBell, wiseGlasses, mentalHerb
+    /// Held to evolve by trade (Johto stage 3); King's Rock and Metal Coat also work in battle.
+    case kingsRock, metalCoat, dragonScale, upGrade
     case cheriBerry, chestoBerry, pechaBerry, rawstBerry, aspearBerry, leppaBerry, oranBerry, lumBerry, sitrusBerry
     case tm02, tm03, tm04, tm06, tm13, tm14, tm15, tm17, tm19, tm22, tm23, tm24, tm25, tm26, tm29, tm30, tm31, tm32, tm34,
          tm35, tm36, tm38, tm40, tm44, tm48, tm50, tm52, tm59, tm61, tm68, tm71, tm73, tm75, tm79, tm80, tm81, tm90, tm91
@@ -68,17 +70,20 @@ public enum InventoryItem: String, CaseIterable, Codable, Sendable, Identifiable
 
     public var id: String { rawValue }
 
+    /// Items an app without the Johto stage cannot decode; a bag holding one saves as version 3.
+    static let johtoItems: Set<InventoryItem> = [.sunStone, .kingsRock, .metalCoat, .dragonScale, .upGrade]
+
     public var category: InventoryCategory {
         switch self {
         case .pokeBall, .greatBall, .ultraBall, .masterBall: .balls
         case .potion, .superPotion, .hyperPotion, .maxPotion, .freshWater, .sodaPop, .lemonade,
              .antidote, .burnHeal, .iceHeal, .awakening, .paralyzeHeal, .fullHeal, .revive, .revivalHerb: .medicine
         case .ether, .maxEther, .ppUp: .pp
-        case .fireStone, .waterStone, .thunderStone, .leafStone, .moonStone, .heartScale, .expShare: .items
+        case .fireStone, .waterStone, .thunderStone, .leafStone, .moonStone, .sunStone, .heartScale, .expShare: .items
         case .hpUp, .protein, .iron, .calcium, .zinc, .carbos: .vitamins
         case .focusSash, .focusBand, .choiceBand, .choiceScarf, .scopeLens, .muscleBand, .brightPowder, .whiteHerb,
              .powerHerb, .toxicOrb, .flameOrb, .leftovers, .lifeOrb, .choiceSpecs, .expertBelt, .quickClaw, .shellBell,
-             .wiseGlasses, .mentalHerb: .heldItems
+             .wiseGlasses, .mentalHerb, .kingsRock, .metalCoat, .dragonScale, .upGrade: .heldItems
         case .cheriBerry, .chestoBerry, .pechaBerry, .rawstBerry, .aspearBerry, .leppaBerry, .oranBerry, .lumBerry,
              .sitrusBerry: .berries
         case .tm02, .tm03, .tm04, .tm06, .tm13, .tm14, .tm15, .tm17, .tm19, .tm22, .tm23, .tm24,
@@ -206,6 +211,7 @@ public enum InventoryItem: String, CaseIterable, Codable, Sendable, Identifiable
         case .thunderStone: "천둥의돌"
         case .leafStone: "리프의돌"
         case .moonStone: "달의돌"
+        case .sunStone: "태양의돌"
         case .heartScale: "하트비늘"
         default: LocalBattleCatalog.abilityMetadata.itemNames[heldID] ?? rawValue.uppercased()
         }
@@ -299,6 +305,8 @@ public struct Inventory: Codable, Equatable, Sendable {
     }
 
     public func quantity(of item: InventoryItem) -> Int { stacks[item, default: 0] }
+
+    var holdsJohtoItems: Bool { (Array(stacks.keys) + recentItems).contains(where: InventoryItem.johtoItems.contains) }
 
     public var fieldBagPockets: [InventoryCategory] {
         InventoryCategory.bagPockets + [.items] // Shown even when empty, like the other pockets.

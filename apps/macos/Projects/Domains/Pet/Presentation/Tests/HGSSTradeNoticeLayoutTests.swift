@@ -98,4 +98,55 @@ struct HGSSTradeNoticeLayoutTests {
             }
         }
     }
+
+    /// Johto stage 3 (spec 2026-12-17 Johto §3): before confirming, the strip says the received Pokémon evolves and its held item is used up.
+    @Test(arguments: [AppLanguage.korean, .english]) func heldItemTradeEvolutionNoticeKeepsTwoFullSizeLines(language: AppLanguage) throws {
+        let bundle = Bundle(for: TradeNoticeResources.self)
+        try registerFonts(bundle)
+        try L10n.with(language) {
+            let gold = TradeCenterTests.Player("Gold", starter: "Squirtle", seed: 1)
+            let lyra = TradeCenterTests.Player("Lyra", starter: "Charmander", seed: 2)
+            // The longest pair: Porygon → Porygon2 holding the Up-Grade, King's Rock in English.
+            var porygon = GamePokemon(species: language == .english ? "Slowpoke" : "Porygon", level: 30)
+            var random = LocalBattleRandom(state: 3)
+            porygon.refreshLocalStats(random: &random)
+            porygon.heldItem = (language == .english ? InventoryItem.kingsRock : .upGrade).heldID
+            var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(lyra.game)) as? [String: Any])
+            json["pokemon"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode([porygon] + lyra.game.pokemon))
+            json["activeID"] = porygon.id.uuidString
+            lyra.game = try JSONDecoder().decode(TrainerGame.self, from: JSONSerialization.data(withJSONObject: json))
+            gold.link.other = lyra.link; lyra.link.other = gold.link
+            gold.center.open(); lyra.center.open()
+            gold.center.request(try #require(lyra.game.tradeTrainer))
+            lyra.center.accept()
+            #expect(lyra.center.offer(porygon.id) == nil)
+            #expect(gold.center.offer(try #require(gold.game.activeID)) == nil)
+            #expect(gold.center.session?.theirOffer?.heldItem == porygon.heldItem)
+
+            let screen = HGSSTradeScreen(center: gold.center, game: gold.game,
+                icon: { _, size in AnyView(Circle().fill(HGSS.ink.opacity(0.25)).frame(width: size, height: size)) },
+                sprite: { _ in nil }, onClose: {})
+                .environment(\.hgssAssetBundle, bundle).environment(\.colorScheme, .light)
+            let host = NSHostingView(rootView: screen)
+            host.frame = NSRect(x: 0, y: 0, width: 512, height: 384)
+            host.layoutSubtreeIfNeeded()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+            let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            host.cacheDisplay(in: host.bounds, to: bitmap)
+            let image = try #require(bitmap.cgImage)
+            var root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            while !FileManager.default.fileExists(atPath: root.appendingPathComponent("AGENTS.md").path) { root.deleteLastPathComponent() }
+            let directory = AuditOutput.directory(root: root)
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            try bitmap.representation(using: .png, properties: [:])?.write(to: directory.appendingPathComponent("trade-held-item-evolution-notice-\(language.rawValue).png"))
+
+            let scale = CGFloat(image.width) / 512
+            let px = { (value: CGFloat) in Int(value * scale) }
+            // The 교환한다 button starts near x 305 pt in Korean; the notice keeps at least 16 pt clear of it.
+            let stripLines = lines(PixelMeasure(image).rows(inColumns: px(8)..<px(300), where: white).filter((px(336)..<px(380)).contains))
+            #expect(stripLines.count == 2, "strip lines \(stripLines)")
+            let rightmost = PixelMeasure(image).columns(inRows: px(338)..<px(378), where: white).filter { $0 < px(300) }.max() ?? 0
+            #expect(rightmost < px(289), "notice reaches x \(CGFloat(rightmost) / scale)")
+        }
+    }
 }

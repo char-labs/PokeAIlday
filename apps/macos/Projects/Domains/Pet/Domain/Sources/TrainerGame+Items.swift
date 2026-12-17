@@ -126,6 +126,7 @@ extension TrainerGame {
         if let stat = item.effortStat {
             guard battle == nil, let evs = GamePokemon.vitaminEffort(pokemon[index].effortValues, stat: stat), inventory.consume(item) else { return false }
             pokemon[index].effortValues = evs
+            pokemon[index].progression.changeFriendship(low: 5, middle: 3, high: 2) // sFriendshipModTable VITAMIN
             var random = LocalBattleRandom(state: 1)
             pokemon[index].refreshLocalStats(random: &random)
             return true

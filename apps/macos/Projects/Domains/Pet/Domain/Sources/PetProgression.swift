@@ -11,9 +11,21 @@ public struct PendingEvolution: Codable, Equatable, Sendable {
         self.level = level
     }
 
-    /// Kadabra, Machoke, Graveler and Haunter reach their last stage only by trade.
+    /// Kadabra, Machoke, Graveler and Haunter reach their last stage only by trade; Onix, Scyther, Seadra, Slowpoke,
+    /// Poliwhirl and Porygon by trade while holding their item.
     public var isByTrade: Bool {
-        KantoSpecies.species(named: sourceSpeciesName)?.tradeEvolution?.name == targetSpeciesName
+        guard let source = KantoSpecies.species(named: sourceSpeciesName) else { return false }
+        if source.tradeEvolution?.name == targetSpeciesName { return true }
+        return KantoSpecies.heldItemTradeEvolutions[source.dexNumber].flatMap { KantoSpecies.species(dexNumber: $0.target) }?.name
+            == targetSpeciesName
+    }
+
+    /// The held item this evolution uses up (King's Rock, Metal Coat, Dragon Scale, Up-Grade).
+    var consumedHeldItem: String? {
+        guard let source = KantoSpecies.species(named: sourceSpeciesName),
+              let route = KantoSpecies.heldItemTradeEvolutions[source.dexNumber],
+              KantoSpecies.species(dexNumber: route.target)?.name == targetSpeciesName else { return nil }
+        return route.item.heldID
     }
 }
 
@@ -25,11 +37,22 @@ public enum PetProgressionEvent: Equatable, Sendable {
 }
 
 public struct PetProgression: Codable, Equatable, Sendable {
+    /// What Tyrogue's evolution compares: the stats of the new level, from the Pokémon's IVs, nature and EVs.
+    /// `GamePokemon.refreshLocalStats` keeps it current; nil (server or older Pokémon) compares base stats.
+    struct EvolutionStats: Codable, Equatable, Sendable {
+        let ivs: [Int]
+        let nature: String
+        let effortValues: [Int]?
+    }
+
     public private(set) var profile: PetProfile
     public private(set) var learnedMoves: [String]
     public private(set) var pendingEvolution: PendingEvolution?
     public private(set) var processedTokenCount: Int
     public private(set) var battleExperienceProgress: BattleExperienceProgress?
+    var evolutionStats: EvolutionStats?
+    /// Friendship (0-255, Johto stage 3). nil: a Pokémon from before it, read as `grownFriendship`.
+    public internal(set) var friendship: Int?
 
     private var queuedLevelUps: [Int]
     private var suppressesEvolutionForCurrentBatch: Bool
@@ -78,7 +101,7 @@ public struct PetProgression: Codable, Equatable, Sendable {
             experience: profile.experience + earnedExperience
         )
         enqueueLevelUps(through: min(100, profile.experience / 100))
-        return advanceUntilDecision()
+        return advanceUntilDecision(now: now)
     }
 
     public mutating func applyTotalTokenCount(_ totalTokenCount: Int) -> [PetProgressionEvent] {
@@ -89,12 +112,12 @@ public struct PetProgression: Codable, Equatable, Sendable {
     }
 
     /// Desktop activity is a separate, bounded reward, never reported as measured tokens.
-    mutating func applyLocalExperience(_ amount: Int) {
+    mutating func applyLocalExperience(_ amount: Int, now: Date = Date()) {
         guard amount > 0, profile.level < 100 else { return }
         profile = PetProfile(speciesName: profile.speciesName, level: profile.level,
                              experience: min(10_000, profile.experience + amount))
         enqueueLevelUps(through: min(100, profile.experience / 100))
-        _ = advanceUntilDecision()
+        _ = advanceUntilDecision(now: now)
     }
 
     /// Battle rewards use original raw XP while retaining the product's100-point levels.
@@ -114,13 +137,14 @@ public struct PetProgression: Codable, Equatable, Sendable {
 
     /// Evolution is decided after battle; its first pending decision must not
     /// freeze later earned level-ups, stats, or move-learning eligibility.
-    mutating func settleBattleLevelUps() {
+    mutating func settleBattleLevelUps(now: Date = Date()) {
         enqueueLevelUps(through:min(100,profile.experience / 100))
         while let level = queuedLevelUps.first {
             queuedLevelUps.removeFirst()
             profile = PetProfile(speciesName:profile.speciesName,level:level,experience:max(profile.experience,level * 100))
+            raiseFriendshipForLevelUp()
             if pendingEvolution == nil, !suppressesEvolutionForCurrentBatch,
-               let evolution = evolution(for:profile.speciesName,at:level) {
+               let evolution = evolution(for:profile.speciesName,at:level,now:now) {
                 pendingEvolution = evolution
             }
             _ = learnMoves(for:profile.speciesName,at:level)
@@ -139,7 +163,7 @@ public struct PetProgression: Codable, Equatable, Sendable {
         queuedLevelUps.append(contentsOf: (lastQueuedLevel + 1)...targetLevel)
     }
 
-    public mutating func advanceUntilDecision() -> [PetProgressionEvent] {
+    public mutating func advanceUntilDecision(now: Date = Date()) -> [PetProgressionEvent] {
         guard pendingEvolution == nil else { return [] }
 
         var events: [PetProgressionEvent] = []
@@ -151,9 +175,10 @@ public struct PetProgression: Codable, Equatable, Sendable {
                 experience: max(profile.experience, level * 100)
             )
             events.append(.leveledUp(to: level))
+            raiseFriendshipForLevelUp()
 
             if !suppressesEvolutionForCurrentBatch,
-               let evolution = evolution(for: profile.speciesName, at: level) {
+               let evolution = evolution(for: profile.speciesName, at: level, now: now) {
                 pendingEvolution = evolution
                 events.append(.evolutionAvailable(evolution))
                 return events
@@ -166,11 +191,12 @@ public struct PetProgression: Codable, Equatable, Sendable {
 
     /// A Pokémon arriving by trade: whatever evolution the other save had queued is dropped (it is not ours to trust),
     /// and a species that evolves by trade waits to evolve here.
-    mutating func arriveByTrade() {
+    mutating func arriveByTrade(holding heldItem: String? = nil) {
+        friendship = Self.baseFriendship(of: profile.speciesName)
         pendingEvolution = nil
         queuedLevelUps = []
         suppressesEvolutionForCurrentBatch = false
-        guard let target = KantoSpecies.species(named: profile.speciesName)?.tradeEvolution else { return }
+        guard let target = KantoSpecies.species(named: profile.speciesName)?.tradeEvolution(holding: heldItem) else { return }
         pendingEvolution = PendingEvolution(sourceSpeciesName: profile.speciesName, targetSpeciesName: target.name, level: profile.level)
     }
 
@@ -210,11 +236,10 @@ public struct PetProgression: Codable, Equatable, Sendable {
         return moves.map { .learnedMove($0, atLevel: level) }
     }
 
-    private func evolution(for speciesName: String, at level: Int) -> PendingEvolution? {
+    private func evolution(for speciesName: String, at level: Int, now: Date) -> PendingEvolution? {
         guard let species = KantoSpecies.species(named: speciesName),
-              let evolution = species.evolution,
-              level >= evolution.minimumLevel,
-              let targetSpecies = KantoSpecies.species(dexNumber: evolution.targetDexNumber) else {
+              let targetDex = levelUpTarget(of: species, at: level, now: now),
+              let targetSpecies = KantoSpecies.species(dexNumber: targetDex) else {
             return nil
         }
         return PendingEvolution(
@@ -222,6 +247,66 @@ public struct PetProgression: Codable, Equatable, Sendable {
             targetSpeciesName: targetSpecies.name,
             level: level
         )
+    }
+
+    // MARK: Friendship
+
+    /// `personal.json` base friendship where it is not 70.
+    private static let baseFriendshipByDex: [Int: Int] = Dictionary(uniqueKeysWithValues:
+        [35, 36, 113, 173, 242].map { ($0, 140) } + [150, 249, 250].map { ($0, 0) } + [151, 251].map { ($0, 100) }
+        + [144, 145, 146, 147, 148, 149, 197, 198, 200, 215, 228, 229, 243, 244, 245, 246, 247, 248].map { ($0, 35) })
+
+    public static func baseFriendship(of speciesName: String) -> Int {
+        KantoSpecies.species(named: speciesName).flatMap { baseFriendshipByDex[$0.dexNumber] } ?? 70
+    }
+
+    /// `sFriendshipModTable` tiers: 0-99, 100-199, 200-255.
+    static func friendshipChange(_ current: Int, low: Int, middle: Int, high: Int) -> Int {
+        min(255, max(0, current + (current < 100 ? low : current < 200 ? middle : high)))
+    }
+
+    /// User decision 2026-12-17: a Pokémon from before friendship counts every level since Lv.5 as a level-up.
+    static func grownFriendship(species: String, level: Int) -> Int {
+        guard level > 5 else { return baseFriendship(of: species) }
+        return (6...level).reduce(baseFriendship(of: species)) { value, _ in friendshipChange(value, low: 5, middle: 3, high: 2) }
+    }
+
+    public var currentFriendship: Int { friendship ?? Self.grownFriendship(species: profile.speciesName, level: profile.level) }
+
+    mutating func changeFriendship(low: Int, middle: Int, high: Int) {
+        friendship = Self.friendshipChange(currentFriendship, low: low, middle: middle, high: high)
+    }
+
+    /// `FRIENDSHIP_EVENT_GROW_LEVEL`. A Pokémon without a stored value already counts this level in `grownFriendship`.
+    private mutating func raiseFriendshipForLevelUp() {
+        guard friendship != nil else { return }
+        changeFriendship(low: 5, middle: 3, high: 2)
+    }
+
+    /// HGSS EVO_FRIENDSHIP (220 or more): Golbat, Chansey, Pichu, Cleffa, Igglybuff, Togepi. Eevee by the hour below.
+    static let friendshipEvolutions: [Int: Int] = [42: 169, 113: 242, 172: 25, 173: 35, 174: 39, 175: 176]
+
+    /// `EVO_FRIENDSHIP_DAY`/`_NIGHT`: night is 20:00-03:59 (`IsNighttime`, `GF_RTC_GetTimeOfDayByHour`), Mac local time.
+    static func isNight(_ date: Date) -> Bool {
+        let hour = Calendar.current.component(.hour, from: date)
+        return hour >= 20 || hour < 4
+    }
+
+    private func levelUpTarget(of species: KantoSpecies, at level: Int, now: Date) -> Int? {
+        if currentFriendship >= 220 {
+            if let target = Self.friendshipEvolutions[species.dexNumber] { return target }
+            if species.dexNumber == 133 { return Self.isNight(now) ? 197 : 196 }
+        }
+        if let evolution = species.evolution { return level >= evolution.minimumLevel ? evolution.targetDexNumber : nil }
+        // Tyrogue: `EVO_LEVEL_ATK_GT_DEF` Hitmonlee, `_LT_` Hitmonchan, `_EQ_` Hitmontop, all at Lv.20.
+        guard species.dexNumber == 236, level >= 20,
+              let entry = LocalBattleCatalog.stats.species.first(where: { $0.dexNumber == 236 }) else { return nil }
+        var stats = entry.baseStats
+        if let evolutionStats, let nature = LocalBattleCatalog.stats.natures.first(where: { $0.name == evolutionStats.nature }) {
+            stats = GamePokemon.localStats(base: entry.baseStats, ivs: evolutionStats.ivs, evs: evolutionStats.effortValues,
+                                           nature: nature, level: level)
+        }
+        return stats[1] > stats[2] ? 106 : stats[1] < stats[2] ? 107 : 237
     }
 
     private func moves(for speciesName: String, at level: Int) -> [String] {

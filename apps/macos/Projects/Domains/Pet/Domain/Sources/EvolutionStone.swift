@@ -7,6 +7,7 @@ extension KantoSpecies {
         .thunderStone: [25: 26, 133: 135],
         .leafStone: [44: 45, 70: 71, 102: 103],
         .moonStone: [30: 31, 33: 34, 35: 36, 39: 40],
+        .sunStone: [44: 182, 191: 192],
     ]
 }
 

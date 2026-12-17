@@ -15,12 +15,14 @@ public enum BattlePointCounter: String, CaseIterable, Sendable {
         switch self {
         case .items:
             [.init(item: .fireStone, price: 32), .init(item: .waterStone, price: 32), .init(item: .thunderStone, price: 32),
-             .init(item: .moonStone, price: 24), .init(item: .leafStone, price: 16)]
+             .init(item: .moonStone, price: 24), .init(item: .leafStone, price: 16), .init(item: .sunStone, price: 24)]
                 + [InventoryItem.hpUp, .protein, .iron, .calcium, .zinc, .carbos].map { .init(item: $0, price: 1) }
                 + [InventoryItem.focusSash, .focusBand, .choiceBand, .choiceScarf, .scopeLens, .muscleBand, .brightPowder,
                    .leftovers, .lifeOrb, .choiceSpecs, .expertBelt].map { .init(item: $0, price: 48) }
                 + [InventoryItem.whiteHerb, .powerHerb, .quickClaw, .shellBell, .wiseGlasses, .mentalHerb]
                     .map { .init(item: $0, price: 32) }
+                + [InventoryItem.metalCoat, .kingsRock].map { .init(item: $0, price: 32) }
+                + [InventoryItem.dragonScale, .upGrade].map { .init(item: $0, price: 24) }
                 + [InventoryItem.toxicOrb, .flameOrb].map { .init(item: $0, price: 16) }
                 + [InventoryItem.sitrusBerry, .lumBerry].map { .init(item: $0, price: 4) }
                 + [InventoryItem.oranBerry, .cheriBerry, .chestoBerry, .pechaBerry, .rawstBerry, .aspearBerry, .leppaBerry]

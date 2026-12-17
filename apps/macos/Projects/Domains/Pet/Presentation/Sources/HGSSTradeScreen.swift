@@ -287,6 +287,12 @@ struct HGSSTradeScreen: View {
         }
         if session.theirOffer == nil { return L10n.t("{name|이/가} 포켓몬을 고르고 있어요…", ["name": session.peer.name]) }
         if session.iConfirmed { return L10n.t("{name}의 확인을 기다리고 있어요…", ["name": session.peer.name]) }
+        // Spec 2026-12-17 Johto §3: say before confirming that the received Pokémon evolves and uses its item up.
+        if let offer = session.theirOffer,
+           let evolution = KantoSpecies.heldItemTradeEvolution(of: offer.name, holding: offer.heldItem) {
+            return L10n.t("받으면 {target|으로/로} 진화하고\n{item|은/는} 없어져요.",
+                          ["target": PokemonDisplayName.name(for: evolution.target.name), "item": evolution.item.displayName])
+        }
         if session.theyConfirmed { return L10n.t("{name|이/가} 확인했어요. 교환할까요?", ["name": session.peer.name]) }
         return L10n.t("이 포켓몬들을 교환할까요?")
     }

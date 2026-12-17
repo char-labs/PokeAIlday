@@ -27,14 +27,14 @@ struct BattlePointsTests {
         #expect(try JSONDecoder().decode(TrainerGame.self, from: JSONEncoder().encode(game)).battlePoints == 42)
     }
 
-    /// Left: the five Kanto stones. Right: every TM in the app, in number order; the six HGSS also sells keep
+    /// Left: the five Kanto stones and the Sun Stone (Johto stage 3). Right: every TM in the app, in number order; the six HGSS also sells keep
     /// their original prices.
     @Test func theClerksSellTheStonesAndEveryTM() {
-        #expect(BattlePointCounter.items.offers.prefix(5).map(\.item) == [.fireStone, .waterStone, .thunderStone, .moonStone, .leafStone])
+        #expect(BattlePointCounter.items.offers.prefix(6).map(\.item) == [.fireStone, .waterStone, .thunderStone, .moonStone, .leafStone, .sunStone])
         // Every vitamin, held item and berry the app carries is on the left counter, once.
         let prizes = InventoryItem.allCases.filter { [.vitamins, .heldItems, .berries].contains($0.category) }
-        #expect(Set(BattlePointCounter.items.offers.dropFirst(5).map(\.item)) == Set(prizes))
-        #expect(BattlePointCounter.items.offers.count == 5 + prizes.count)
+        #expect(Set(BattlePointCounter.items.offers.dropFirst(6).map(\.item)) == Set(prizes))
+        #expect(BattlePointCounter.items.offers.count == 6 + prizes.count)
         let hgss: [InventoryItem: Int] = [.protein: 1, .focusSash: 48, .whiteHerb: 32, .toxicOrb: 16]
         for (item, price) in hgss { #expect(TrainerGame.battlePointOffer(for: item)?.price == price) }
         let machines = InventoryItem.allCases.filter { $0.technicalMachineMoveID != nil && !$0.isHiddenMachine }

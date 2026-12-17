@@ -449,6 +449,10 @@ public struct TrainerGame: Codable, Equatable, Sendable {
         let suspended = pokemon[index].suspendTemporaryBattleForm()
         defer { pokemon[index].resumeTemporaryBattleForm(suspended) }
         let previousMaximum = pokemon[index].maxHP
+        // EVO_TRADE_ITEM uses the held item up when the Pokémon evolves.
+        if let item = pokemon[index].progression.pendingEvolution?.consumedHeldItem, pokemon[index].heldItem == item {
+            pokemon[index].heldItem = nil
+        }
         _ = pokemon[index].progression.acceptPendingEvolution()
         // The original registers the evolved species (Pokedex_Capture in evolution.c).
         if let dex = KantoSpecies.species(named: pokemon[index].name)?.dexNumber, !caughtSpecies.contains(dex) { caughtSpecies.append(dex) }

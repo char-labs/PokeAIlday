@@ -62,6 +62,13 @@ extension TrainerGame {
 
     mutating func advanceLocalEncounterGauge(by gainedUnits: Int, fromDesktop: Bool) {
         let before = localEncounterGaugeUnits
+        let wasFull = encounterXP >= Self.localEncounterCredits
+        defer {
+            // User decision 2026-12-17: a full gauge stands in for FRIENDSHIP_EVENT_WALKING, +1 without the 50% roll.
+            if !wasFull, encounterXP >= Self.localEncounterCredits {
+                for index in pokemon.indices { pokemon[index].progression.changeFriendship(low: 1, middle: 1, high: 1) }
+            }
+        }
         let desktopUnits = before == 0 ? 0 : encounterDesktopUnits
         (encounterXP, encounterProgressRemainder) = EncounterGauge.advance(credits: encounterXP,
             remainder: encounterProgressRemainder, gainedUnits: gainedUnits, thresholdCredits: Self.localEncounterCredits)

@@ -172,6 +172,20 @@ struct BagKeyboardNavigationTests {
         try save(window, "bag-item-menu-long-description.png")
     }
 
+    /// Johto stage 3: King's Rock (longest Korean) and Metal Coat (longest English) held-item descriptions.
+    @Test(arguments: [(InventoryItem.kingsRock, AppLanguage.korean), (.metalCoat, .english)])
+    func theItemMenuFitsTheJohtoHeldItemDescriptions(item: InventoryItem, language: AppLanguage) throws {
+        try L10n.with(language) {
+            let box = Box()
+            box.category = .items
+            let window = host(box, entries: [.init(item: item, detail: "×1", explanation: item.effectDescription,
+                actionTitle: L10n.t("사용한다"), canAct: false, canGive: true, heldQuantity: 1)], canGive: true)
+            defer { window.close() }
+            try press(36, in: window)
+            try save(window, "bag-item-menu-\(item.rawValue)-\(language.rawValue).png")
+        }
+    }
+
     /// HGSS TRASH (`BagApp_ItemContextMenu_Trash`): → from USE reaches TRASH; the quantity box steps like the shop's
     /// (↑ +1), A asks "OK to throw away?", YES shows the result and the items leave when it is closed.
     @Test func trashChoosesACountAsksAndThrowsAway() throws {
