@@ -1,16 +1,21 @@
 import Foundation
 
 public extension TrainerGame {
-    /// HGSS `MoveRelearner_GetEligibleLevelUpMoves` (src/move_relearner.c): the current species' level-up
-    /// moves at or below its level, in learnset order, without moves it knows or repeats.
-    /// App choice (2026-11-27): no 20-move cap; HGSS stops the list at 20.
+    /// HGSS `MoveRelearner_GetEligibleLevelUpMoves` (src/move_relearner.c): level-up moves at or below the
+    /// current level, by level, without moves it knows or repeats.
+    /// App choices: no 20-move cap (2026-11-27; HGSS stops at 20), and earlier stages' level-up moves count too
+    /// (2026-12-17; HGSS reads only the current species), the same set `PokemonLegality` accepts.
     func relearnableMoves(for pokemonID: UUID) -> [GameMove] {
         guard let pet = pokemon.first(where: { $0.id == pokemonID }),
-              let dex = KantoSpecies.species(named: pet.name)?.dexNumber,
-              let species = LocalMoveCatalog.data.species.first(where: { $0.dexNumber == dex }) else { return [] }
+              let dex = KantoSpecies.species(named: pet.name)?.dexNumber else { return [] }
+        let lineage = PokemonLegality.lineage(of: dex)
+        // Current species first so equal levels keep its own learnset order; the sort is stable.
+        let entries = LocalMoveCatalog.data.species.filter { lineage.contains($0.dexNumber) }
+            .sorted { ($0.dexNumber == dex ? 0 : 1) < ($1.dexNumber == dex ? 0 : 1) }
+            .flatMap(\.learnset).enumerated().sorted { ($0.element.level, $0.offset) < ($1.element.level, $1.offset) }.map(\.element)
         let known = Set(pet.moves.compactMap { $0.moveId ?? MoveDisplayName.moveID(for: $0.name) })
         var ids: [Int] = []
-        for entry in species.learnset where entry.level <= pet.progression.profile.level
+        for entry in entries where entry.level <= pet.progression.profile.level
             && !known.contains(entry.moveId) && !ids.contains(entry.moveId) { ids.append(entry.moveId) }
         return ids.compactMap { id in
             guard var move = LocalMoveCatalog.data.moves.first(where: { $0.moveId == id }) else { return nil }

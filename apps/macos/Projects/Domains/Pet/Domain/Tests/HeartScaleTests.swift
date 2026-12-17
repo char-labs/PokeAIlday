@@ -73,20 +73,31 @@ struct HeartScaleTests {
         #expect(game.relearnableMoves(for: pet.id).compactMap(\.moveId) == [33, 45, 73, 22])
     }
 
-    @Test func evolvedSpeciesDoNotRememberPreEvolutionOnlyMoves() throws {
-        let game = local("Raichu", level: 60)
-        let id = try #require(game.pokemon.first?.id)
-        #expect(!game.relearnableMoves(for: id).contains { $0.moveId == 87 })
+    /// App choice (2026-12-17): unlike HGSS, earlier stages' level-up moves up to the current level count too.
+    @Test func evolvedSpeciesRememberPreEvolutionMovesUpToTheirLevel() throws {
+        let raichu = local("Raichu", level: 60)
+        let raichuID = try #require(raichu.pokemon.first?.id)
+        #expect(raichu.relearnableMoves(for: raichuID).contains { $0.moveId == 87 }) // Pikachu's Thunder
+        let arcanine = local("Arcanine", level: 100)
+        let arcanineID = try #require(arcanine.pokemon.first?.id)
+        let moves = arcanine.relearnableMoves(for: arcanineID).compactMap(\.moveId)
+        #expect(moves.contains(53)) // Growlithe's Flamethrower
+        #expect(moves.count == Set(moves).count)
+        let young = local("Arcanine", level: 5)
+        let youngID = try #require(young.pokemon.first?.id)
+        #expect(!young.relearnableMoves(for: youngID).contains { $0.moveId == 53 })
     }
 
-    /// App choice (2026-11-27): every remembered move is listed; HGSS stops at 20.
+    /// App choices: every remembered move is listed (2026-11-27; HGSS stops at 20), earlier stages included
+    /// (2026-12-17), exactly the level-up set the trade check accepts.
     @Test func everyKantoSpeciesListsEveryForgottenLevelUpMoveAndAllArePlayable() {
         for species in KantoSpecies.catalog {
             let game = local(species.name, level: 100)
             let moves = game.relearnableMoves(for: game.pokemon[0].id)
-            let learnset = LocalMoveCatalog.data.species.first { $0.dexNumber == species.dexNumber }?.learnset ?? []
+            let legal = PokemonLegality.levelUpMoves(lineage: PokemonLegality.lineage(of: species.dexNumber), level: 100)
             let known = Set(game.pokemon[0].moves.compactMap(\.moveId))
-            #expect(moves.count == Set(learnset.map(\.moveId)).subtracting(known).count, "\(species.name)")
+            #expect(Set(moves.compactMap(\.moveId)) == legal.subtracting(known), "\(species.name)")
+            #expect(moves.count == legal.subtracting(known).count, "\(species.name)")
             #expect(moves.allSatisfy { $0.supported == true }, "\(species.name)")
         }
     }
