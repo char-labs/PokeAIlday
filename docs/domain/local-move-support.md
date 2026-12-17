@@ -1,7 +1,7 @@
 # 로컬 기술 실행 지원 전수 현황
 
-`scripts/audit-local-move-support.py`로 생성. 총 387개 중 실행 가능 387개, 미구현 0개.
-기존 215개에서 172개를 추가했다. 실행 가능은 로컬 구현 범위를 뜻하며 원작 모든 특성·지닌 도구·더블배틀 조합의 완전 동등성을 뜻하지 않는다.
+`scripts/audit-local-move-support.py`로 생성. 총 419개 중 실행 가능 419개, 미구현 0개.
+기존 215개에서 204개를 추가했다. 실행 가능은 로컬 구현 범위를 뜻하며 원작 모든 특성·지닌 도구·더블배틀 조합의 완전 동등성을 뜻하지 않는다.
 기술 한국어 이름은 하트골드 한국판(4세대) 이름을 쓴다([변경 기록](../specs/2026-11-23-hgss-korean-move-names.md)).
 
 원인: 가져오기 스크립트의 effectId 매핑에서 빠진 기술은 `unsupported`가 되었고, 서버 핸들러 일부도 Swift로 옮겨지지 않았다. 표시 플래그만 수정하지 않고 전투 처리와 상태 저장을 연결했다. 남은 항목은 실제 구현 전까지 사용 가능으로 표시하지 않는다.
@@ -124,6 +124,7 @@
 | 114 | 흑안개 | reset-stages | 가능 | 로컬 실행기 연결 (effect 26) |
 | 115 | 리플렉터 | reflect | 가능 | 로컬 실행기 연결 (effect 66) |
 | 116 | 기충전 | focus-energy | 가능 | 로컬 실행기 연결 (effect 48) |
+| 117 | 참기 | advanced-damage | 가능 | 로컬 실행기 연결 (effect 27) |
 | 118 | 손가락흔들기 | advanced-control | 가능 | 로컬 실행기 연결 (effect 84) |
 | 119 | 따라하기 | advanced-control | 가능 | 로컬 실행기 연결 (effect 10) |
 | 120 | 자폭 | self-faint | 가능 | 로컬 실행기 연결 (effect 8) |
@@ -154,6 +155,7 @@
 | 145 | 거품 | damage | 가능 | 로컬 실행기 연결 (effect 71) |
 | 146 | 잼잼펀치 | damage | 가능 | 로컬 실행기 연결 (effect 77) |
 | 147 | 버섯포자 | ailment | 가능 | 로컬 실행기 연결 (effect 2) |
+| 149 | 사이코웨이브 | advanced-damage | 가능 | 로컬 실행기 연결 (effect 89) |
 | 150 | 튀어오르기 | splash | 가능 | 로컬 실행기 연결 (effect 86) |
 | 151 | 녹기 | stage | 가능 | 로컬 실행기 연결 (effect 52) |
 | 152 | 찝게햄머 | damage | 가능 | 로컬 실행기 연결 (effect 44) |
@@ -170,6 +172,9 @@
 | 163 | 베어가르기 | damage | 가능 | 로컬 실행기 연결 (effect 44) |
 | 164 | 대타출동 | advanced-control | 가능 | 로컬 실행기 연결 (effect 80) |
 | 165 | 발버둥 | struggle | 가능 | 로컬 실행기 연결 (effect 255) |
+| 166 | 스케치 | advanced-support | 가능 | 로컬 실행기 연결 (effect 96) |
+| 167 | 트리플킥 | advanced-damage | 가능 | 로컬 실행기 연결 (effect 105) |
+| 169 | 거미집 | advanced-control | 가능 | 로컬 실행기 연결 (effect 107) |
 | 170 | 마음의눈 | advanced-control | 가능 | 로컬 실행기 연결 (effect 95) |
 | 171 | 악몽 | advanced-control | 가능 | 로컬 실행기 연결 (effect 108) |
 | 172 | 화염자동차 | damage | 가능 | 로컬 실행기 연결 (effect 126) |
@@ -177,6 +182,8 @@
 | 174 | 저주 | advanced-control | 가능 | 로컬 실행기 연결 (effect 110) |
 | 175 | 바둥바둥 | flail | 가능 | 로컬 실행기 연결 (effect 100) |
 | 176 | 텍스처2 | advanced-support | 가능 | 로컬 실행기 연결 (effect 94) |
+| 177 | 에어로블라스트 | damage | 가능 | 로컬 실행기 연결 (effect 44) |
+| 178 | 목화포자 | stage | 가능 | 로컬 실행기 연결 (effect 61) |
 | 179 | 기사회생 | flail | 가능 | 로컬 실행기 연결 (effect 100) |
 | 180 | 원한 | advanced-control | 가능 | 로컬 실행기 연결 (effect 101) |
 | 181 | 눈싸라기 | damage | 가능 | 로컬 실행기 연결 (effect 6) |
@@ -184,9 +191,11 @@
 | 183 | 마하펀치 | damage | 가능 | 로컬 실행기 연결 (effect 104) |
 | 184 | 겁나는얼굴 | stage | 가능 | 로컬 실행기 연결 (effect 61) |
 | 185 | 속여때리기 | damage | 가능 | 로컬 실행기 연결 (effect 18) |
+| 186 | 천사의키스 | ailment | 가능 | 로컬 실행기 연결 (effect 50) |
 | 187 | 배북 | advanced-control | 가능 | 로컬 실행기 연결 (effect 143) |
 | 188 | 오물폭탄 | damage | 가능 | 로컬 실행기 연결 (effect 3) |
 | 189 | 진흙뿌리기 | damage | 가능 | 로컬 실행기 연결 (effect 74) |
+| 190 | 대포무노포 | damage | 가능 | 로컬 실행기 연결 (effect 74) |
 | 191 | 압정뿌리기 | advanced-control | 가능 | 로컬 실행기 연결 (effect 113) |
 | 192 | 전자포 | damage | 가능 | 로컬 실행기 연결 (effect 7) |
 | 193 | 꿰뚫어보기 | advanced-control | 가능 | 로컬 실행기 연결 (effect 114) |
@@ -200,15 +209,22 @@
 | 201 | 모래바람 | sandstorm | 가능 | 로컬 실행기 연결 (effect 116) |
 | 202 | 기가드레인 | damage | 가능 | 로컬 실행기 연결 (effect 4) |
 | 203 | 버티기 | endure | 가능 | 로컬 실행기 연결 (effect 117) |
+| 204 | 애교부리기 | stage | 가능 | 로컬 실행기 연결 (effect 59) |
 | 205 | 구르기 | advanced-damage | 가능 | 로컬 실행기 연결 (effect 118) |
 | 206 | 칼등치기 | false-swipe | 가능 | 로컬 실행기 연결 (effect 102) |
 | 207 | 뽐내기 | swagger | 가능 | 로컬 실행기 연결 (effect 119) |
+| 208 | 우유마시기 | heal | 가능 | 로컬 실행기 연결 (effect 33) |
 | 209 | 스파크 | damage | 가능 | 로컬 실행기 연결 (effect 7) |
 | 210 | 연속자르기 | advanced-damage | 가능 | 로컬 실행기 연결 (effect 120) |
+| 211 | 강철날개 | damage | 가능 | 로컬 실행기 연결 (effect 139) |
 | 212 | 검은눈빛 | advanced-control | 가능 | 로컬 실행기 연결 (effect 107) |
 | 214 | 잠꼬대 | advanced-control | 가능 | 로컬 실행기 연결 (effect 98) |
+| 215 | 치료방울 | advanced-support | 가능 | 로컬 실행기 연결 (effect 103) |
 | 216 | 은혜갚기 | damage | 가능 | 로컬 실행기 연결 (effect 122) |
+| 217 | 프레젠트 | advanced-damage | 가능 | 로컬 실행기 연결 (effect 123) |
 | 219 | 신비의부적 | advanced-control | 가능 | 로컬 실행기 연결 (effect 125) |
+| 220 | 아픔나누기 | advanced-support | 가능 | 로컬 실행기 연결 (effect 92) |
+| 221 | 성스러운불꽃 | damage | 가능 | 로컬 실행기 연결 (effect 126) |
 | 222 | 매그니튜드 | advanced-damage | 가능 | 로컬 실행기 연결 (effect 127) |
 | 223 | 폭발펀치 | damage | 가능 | 로컬 실행기 연결 (effect 77) |
 | 224 | 메가폰 | damage | 가능 | 로컬 실행기 연결 (effect 1) |
@@ -221,8 +237,10 @@
 | 231 | 아이언테일 | damage | 가능 | 로컬 실행기 연결 (effect 70) |
 | 232 | 메탈크로우 | damage | 가능 | 로컬 실행기 연결 (effect 140) |
 | 233 | 받아던지기 | advanced-damage | 가능 | 로컬 실행기 연결 (effect 79) |
+| 234 | 아침햇살 | heal | 가능 | 로컬 실행기 연결 (effect 133) |
 | 235 | 광합성 | heal | 가능 | 로컬 실행기 연결 (effect 133) |
 | 236 | 달의불빛 | heal | 가능 | 로컬 실행기 연결 (effect 133) |
+| 237 | 잠재파워 | advanced-damage | 가능 | 로컬 실행기 연결 (effect 136) |
 | 238 | 크로스촙 | damage | 가능 | 로컬 실행기 연결 (effect 44) |
 | 239 | 회오리 | advanced-damage | 가능 | 로컬 실행기 연결 (effect 147) |
 | 240 | 비바라기 | rain | 가능 | 로컬 실행기 연결 (effect 137) |
@@ -236,6 +254,7 @@
 | 248 | 미래예지 | advanced-damage | 가능 | 로컬 실행기 연결 (effect 149) |
 | 249 | 바위깨기 | damage | 가능 | 로컬 실행기 연결 (effect 70) |
 | 250 | 바다회오리 | advanced-damage | 가능 | 로컬 실행기 연결 (effect 262) |
+| 251 | 집단구타 | advanced-damage | 가능 | 로컬 실행기 연결 (effect 155) |
 | 252 | 속이다 | advanced-damage | 가능 | 로컬 실행기 연결 (effect 159) |
 | 253 | 소란피기 | advanced-damage | 가능 | 로컬 실행기 연결 (effect 160) |
 | 254 | 비축하기 | stockpile | 가능 | 로컬 실행기 연결 (effect 161) |
@@ -252,6 +271,7 @@
 | 270 | 도우미 | advanced-support | 가능 | 로컬 실행기 연결 (effect 177) |
 | 271 | 트릭 | advanced-support | 가능 | 로컬 실행기 연결 (effect 178) |
 | 272 | 역할 | advanced-support | 가능 | 로컬 실행기 연결 (effect 179) |
+| 273 | 희망사항 | advanced-support | 가능 | 로컬 실행기 연결 (effect 180) |
 | 275 | 뿌리박기 | ingrain | 가능 | 로컬 실행기 연결 (effect 182) |
 | 276 | 엄청난힘 | damage | 가능 | 로컬 실행기 연결 (effect 183) |
 | 277 | 매직코트 | advanced-support | 가능 | 로컬 실행기 연결 (effect 184) |
@@ -261,6 +281,7 @@
 | 281 | 하품 | advanced-control | 가능 | 로컬 실행기 연결 (effect 188) |
 | 282 | 탁쳐서떨구기 | damage | 가능 | 로컬 실행기 연결 (effect 189) |
 | 283 | 죽기살기 | endeavor | 가능 | 로컬 실행기 연결 (effect 190) |
+| 284 | 분화 | advanced-damage | 가능 | 로컬 실행기 연결 (effect 191) |
 | 285 | 스킬스웹 | advanced-support | 가능 | 로컬 실행기 연결 (effect 192) |
 | 286 | 봉인 | advanced-control | 가능 | 로컬 실행기 연결 (effect 193) |
 | 287 | 리프레쉬 | refresh | 가능 | 로컬 실행기 연결 (effect 194) |
@@ -278,6 +299,7 @@
 | 308 | 하이드로캐논 | recharge | 가능 | 로컬 실행기 연결 (effect 81) |
 | 309 | 코멧펀치 | damage | 가능 | 로컬 실행기 연결 (effect 140) |
 | 310 | 놀래키기 | damage | 가능 | 로컬 실행기 연결 (effect 32) |
+| 311 | 웨더볼 | advanced-damage | 가능 | 로컬 실행기 연결 (effect 204) |
 | 312 | 아로마테라피 | advanced-support | 가능 | 로컬 실행기 연결 (effect 103) |
 | 313 | 거짓울음 | stage | 가능 | 로컬 실행기 연결 (effect 63) |
 | 314 | 에어컷터 | damage | 가능 | 로컬 실행기 연결 (effect 44) |
@@ -286,6 +308,7 @@
 | 317 | 암석봉인 | damage | 가능 | 로컬 실행기 연결 (effect 71) |
 | 318 | 은빛바람 | damage | 가능 | 로컬 실행기 연결 (effect 141) |
 | 319 | 금속음 | stage | 가능 | 로컬 실행기 연결 (effect 63) |
+| 320 | 풀피리 | ailment | 가능 | 로컬 실행기 연결 (effect 2) |
 | 321 | 간지르기 | stage | 가능 | 로컬 실행기 연결 (effect 206) |
 | 322 | 코스믹파워 | stage | 가능 | 로컬 실행기 연결 (effect 207) |
 | 324 | 시그널빔 | damage | 가능 | 로컬 실행기 연결 (effect 77) |
@@ -300,6 +323,7 @@
 | 333 | 고드름침 | multi | 가능 | 로컬 실행기 연결 (effect 30) |
 | 334 | 철벽 | stage | 가능 | 로컬 실행기 연결 (effect 52) |
 | 335 | 블록 | advanced-control | 가능 | 로컬 실행기 연결 (effect 107) |
+| 336 | 멀리짖음 | stage | 가능 | 로컬 실행기 연결 (effect 11) |
 | 337 | 드래곤크루 | damage | 가능 | 로컬 실행기 연결 (effect 1) |
 | 338 | 하드플랜트 | recharge | 가능 | 로컬 실행기 연결 (effect 81) |
 | 340 | 뛰어오르다 | two-turn | 가능 | 로컬 실행기 연결 (effect 264) |
@@ -327,12 +351,17 @@
 | 365 | 쪼아대기 | advanced-damage | 가능 | 로컬 실행기 연결 (effect 225) |
 | 366 | 순풍 | advanced-support | 가능 | 로컬 실행기 연결 (effect 226) |
 | 367 | 경혈찌르기 | advanced-support | 가능 | 로컬 실행기 연결 (effect 227) |
+| 369 | 유턴 | advanced-damage | 가능 | 로컬 실행기 연결 (effect 229) |
 | 370 | 인파이트 | damage | 가능 | 로컬 실행기 연결 (effect 230) |
 | 371 | 보복 | payback | 가능 | 로컬 실행기 연결 (effect 231) |
 | 372 | 승부굳히기 | advanced-damage | 가능 | 로컬 실행기 연결 (effect 232) |
+| 373 | 금제 | advanced-support | 가능 | 로컬 실행기 연결 (effect 233) |
 | 374 | 내던지기 | advanced-damage | 가능 | 로컬 실행기 연결 (effect 234) |
+| 375 | 사이코시프트 | advanced-support | 가능 | 로컬 실행기 연결 (effect 235) |
 | 376 | 마지막수단 | trump-card | 가능 | 로컬 실행기 연결 (effect 236) |
+| 377 | 회복봉인 | advanced-support | 가능 | 로컬 실행기 연결 (effect 237) |
 | 378 | 쥐어짜기 | wring-out | 가능 | 로컬 실행기 연결 (effect 238) |
+| 379 | 파워트릭 | advanced-support | 가능 | 로컬 실행기 연결 (effect 239) |
 | 380 | 위액 | advanced-support | 가능 | 로컬 실행기 연결 (effect 240) |
 | 381 | 주술 | advanced-support | 가능 | 로컬 실행기 연결 (effect 241) |
 | 382 | 선취 | advanced-support | 가능 | 로컬 실행기 연결 (effect 242) |
@@ -362,6 +391,7 @@
 | 408 | 파워젬 | damage | 가능 | 로컬 실행기 연결 (effect 1) |
 | 410 | 진공파 | damage | 가능 | 로컬 실행기 연결 (effect 104) |
 | 411 | 기합구슬 | damage | 가능 | 로컬 실행기 연결 (effect 73) |
+| 413 | 브레이브버드 | damage | 가능 | 로컬 실행기 연결 (effect 199) |
 | 414 | 대지의힘 | damage | 가능 | 로컬 실행기 연결 (effect 73) |
 | 415 | 바꿔치기 | advanced-support | 가능 | 로컬 실행기 연결 (effect 178) |
 | 416 | 기가임팩트 | recharge | 가능 | 로컬 실행기 연결 (effect 81) |
@@ -373,6 +403,7 @@
 | 422 | 번개엄니 | damage | 가능 | 로컬 실행기 연결 (effect 276) |
 | 423 | 얼음엄니 | damage | 가능 | 로컬 실행기 연결 (effect 275) |
 | 424 | 불꽃엄니 | damage | 가능 | 로컬 실행기 연결 (effect 274) |
+| 425 | 야습 | damage | 가능 | 로컬 실행기 연결 (effect 104) |
 | 426 | 진흙폭탄 | damage | 가능 | 로컬 실행기 연결 (effect 74) |
 | 427 | 사이코커터 | damage | 가능 | 로컬 실행기 연결 (effect 44) |
 | 428 | 사념의박치기 | damage | 가능 | 로컬 실행기 연결 (effect 32) |
@@ -395,3 +426,4 @@
 | 452 | 우드해머 | damage | 가능 | 로컬 실행기 연결 (effect 199) |
 | 453 | 아쿠아제트 | damage | 가능 | 로컬 실행기 연결 (effect 104) |
 | 458 | 더블어택 | double | 가능 | 로컬 실행기 연결 (effect 45) |
+| 466 | 괴상한바람 | damage | 가능 | 로컬 실행기 연결 (effect 141) |
