@@ -631,19 +631,18 @@ struct GymBattlePresentationTests {
         let settings = try #require(PopoverDestination.menuOrder.firstIndex(of: .account))
         #expect(settings == 6)
         try await press(numberKeys[settings], command: "\(settings + 1)")
-        // 알림 설정, the languages, the two waiting screens and 켜기, then 끄기.
-        for _ in 0..<(LanguagePreference.all.count + EncounterWaitingTheme.allCases.count + 2) { try await press(125) }
+        // 알림 설정, the languages, the two waiting screens, then the Lounge switch; Enter turns it off.
+        for _ in 0..<(LanguagePreference.all.count + EncounterWaitingTheme.allCases.count + 1) { try await press(125) }
         try await press(36)
         #expect(UserDefaults.standard.object(forKey: LoungeSetting.storageKey) as? Bool == false)
         #expect(store.loungeChoices == [false])
         #expect(PopoverDestination.menuOrder.firstIndex(of: .account) == 8)
-        try await press(36) // 끄기 again: already off, nothing recorded.
+        try await press(123) // ← is off: already off, nothing recorded.
         #expect(store.loungeChoices == [false])
         // Reported crash: off, open settings (9th of 9), turn it on and go back to the 7-entry menu.
         try await press(53)
         try await press(numberKeys[8], command: "9")
-        try await press(126) // The settings cursor is kept on 끄기; ↑ reaches 켜기.
-        try await press(36)
+        try await press(124) // The settings cursor is kept on the switch; → turns it on.
         #expect(store.loungeChoices == [false, true])
         // Mouse 돌아가기 keeps the old menu cursor; Esc recomputes it. The button sits at (578, 52) of a 665×540 render
         // of the settings panel, lower right in the prompt bar.

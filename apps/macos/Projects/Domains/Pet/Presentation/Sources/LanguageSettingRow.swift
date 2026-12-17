@@ -15,13 +15,9 @@ struct LanguageSettingRow: View {
             Text(L10n.t("언어")).font(HGSS.font(18, bold: true))
             HStack(spacing: 8) {
                 ForEach(LanguagePreference.all) { option in
-                    Button { Self.select(option) } label: {
-                        Text((option == selection ? "▶ " : "") + option.label)
-                            .font(HGSS.font(14, bold: option == selection))
+                    HGSSChoiceButton(title: option.label, isChosen: option == selection, isFocused: option == focused) {
+                        Self.select(option)
                     }
-                    .buttonStyle(HGSSButtonStyle(selected: option == focused))
-                    .accessibilityLabel(option.label)
-                    .accessibilityAddTraits(option == selection ? .isSelected : [])
                 }
             }
             if selection == .system {

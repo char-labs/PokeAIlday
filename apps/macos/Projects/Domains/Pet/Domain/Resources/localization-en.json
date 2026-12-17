@@ -1536,8 +1536,6 @@
  "야생 포켓몬을 기다리는 화면이 들판으로 바뀌었어요. 설정에서 기존 화면으로 되돌릴 수 있어요.": "The wild Pokémon wait is now a meadow. You can switch back to the classic screen in Settings.",
  "위협 같은 등장 특성과 난동 같은 기술이 원작 순서와 연출로 진행돼요.": "Entry abilities like Intimidate and moves like Thrash now play in the original order.",
  "잡은 포켓몬의 이름을 대화창에서 정하고, 비전머신 기술을 배틀에서 쓸 수 있어요.": "Name a caught Pokémon in the dialogue window, and use HM moves in battle.",
-  "켜기": "On",
-  "끄기": "Off",
   "끄면 상점·PC·통신을 메뉴에서 바로 열어요.": "When off, the menu opens the POKé MART, PC and Link directly.",
   "라운지를 사용하고 싶지 않다면\n설정에서 끌 수 있어요.": "If you'd rather not use the Lounge,\nturn it off in Settings.",
   "라운지가 열렸어요. 회복·PC·상점·통신을 한 곳에서 이용하고, 설정에서 끌 수 있어요.": "The Lounge is open: heal, use the PC, shop and Link in one place. You can turn it off in Settings.",
@@ -1602,5 +1600,7 @@
   "상점, 자판기, 상금의 돈 단위를 모두 '원'으로 맞췄어요.": "Prices and prize money in the shop, vending machine and battles now all show in dollars.",
   "AI 작업을 여러 개 동시에 돌리면 토큰 경험치가 조금 천천히 쌓여요.": "When you run many AI sessions at once, token XP now builds up a little more slowly.",
   "쇼핑 소식입니다! 이제 어느 가게든\n같은 돈 단위로 값을 적는대요!": "Shopping news! Every shop now\nmarks its prices in the same money!",
-  "짜잔! 한꺼번에 너무 달리면\n포켓몬도 숨을 고른다고 하네요!": "Ta-da! Run too hard all at once,\nand Pokémon stop to catch their breath!"
+  "짜잔! 한꺼번에 너무 달리면\n포켓몬도 숨을 고른다고 하네요!": "Ta-da! Run too hard all at once,\nand Pokémon stop to catch their breath!",
+  "켜짐": "On",
+  "꺼짐": "Off"
 }

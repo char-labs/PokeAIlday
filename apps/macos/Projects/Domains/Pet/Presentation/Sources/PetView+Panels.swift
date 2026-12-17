@@ -151,6 +151,8 @@ extension PetView {
     /// Arrow keys walk the local settings in screen order; Enter presses the focused control.
     func handleSettingsKey(_ key: GameKey) -> Bool {
         switch key {
+        case .left where focusedSettingsRow == .lounge, .right where focusedSettingsRow == .lounge:
+            selectLounge(key == .right) // The switch: → is on, ← is off.
         case .up, .down, .left, .right:
             settingsCursor = GameListNavigation.move(key, index: settingsCursor, selectable: Array(LocalSettingsRow.all.indices))
         case .confirm:
@@ -158,7 +160,7 @@ extension PetView {
             case .notifications: store.openNotificationSettings()
             case .language(let option): LanguageSettingRow.select(option)
             case .encounterTheme(let theme): selectEncounterTheme(theme)
-            case .lounge(let on): selectLounge(on)
+            case .lounge: selectLounge(!loungeEnabled)
             case .update: onCheckUpdates(true)
             case nil: break
             }
@@ -187,7 +189,7 @@ extension PetView {
                 LanguageSettingRow(focused: focusedSettingsRow?.language).id(LocalSettingsRow.language(.system).line)
                 EncounterThemeSettingRow(focused: focusedSettingsRow?.encounterTheme, onSelect: selectEncounterTheme)
                     .id(LocalSettingsRow.encounterTheme(.classic).line)
-                LoungeSettingRow(focused: focusedSettingsRow?.lounge, onSelect: selectLounge).id(LocalSettingsRow.lounge(true).line)
+                LoungeSettingRow(focused: focusedSettingsRow == .lounge, onSelect: selectLounge).id(LocalSettingsRow.lounge.line)
                 AppUpdateSettingsRow(isFocused: focusedSettingsRow == .update) { onCheckUpdates(true) }
                     .id(LocalSettingsRow.update.line)
             }

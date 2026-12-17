@@ -36,13 +36,9 @@ struct EncounterThemeSettingRow: View {
             Text(L10n.t("배틀 대기 화면")).font(HGSS.font(18, bold: true))
             HStack(spacing: 8) {
                 ForEach(EncounterWaitingTheme.allCases) { option in
-                    Button { onSelect(option) } label: {
-                        Text((option == selection ? "▶ " : "") + option.label)
-                            .font(HGSS.font(14, bold: option == selection))
+                    HGSSChoiceButton(title: option.label, isChosen: option == selection, isFocused: option == focused) {
+                        onSelect(option)
                     }
-                    .buttonStyle(HGSSButtonStyle(selected: option == focused))
-                    .accessibilityLabel(option.label)
-                    .accessibilityAddTraits(option == selection ? .isSelected : [])
                 }
             }
             Text(L10n.t("지금 {theme} 화면을 쓰고 있어요", ["theme": selection.label]))
