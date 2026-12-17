@@ -1,6 +1,6 @@
 # Change spec: 2세대(성도) 포켓몬 확장
 
-Status: Approved (2026-12-17 사용자 승인). 1단계 구현·리뷰 완료, 2단계 작업 7개 완료(Task 1~3 main 반영, Task 4~7 2026-12-17 구현·전체 테스트·실제 앱 확인, 커밋 전). 3단계(진화) 2026-12-18 구현·전체 테스트·실제 앱 확인, 커밋 전
+Status: Approved (2026-12-17 사용자 승인). 1단계 구현·리뷰 완료, 2단계 작업 7개 완료(Task 1~3 main 반영, Task 4~7 2026-12-17 구현·전체 테스트·실제 앱 확인, 커밋 전). 3단계(진화) 2026-12-18 구현·실제 앱 확인·main 반영. 4단계 [계획](../plans/2026-12-18-johto-stage4-encounters.md)·[스타팅 화면 명세](2026-12-18-starter-briefcase-redesign.md), 5단계 [계획](../plans/2026-12-18-johto-stage5-opponents.md) 작성(구현 전)
 Owner: char-yb
 Approval: 2026-12-17 사용자가 문서 전체를 승인했다. 본문에 "제안"으로 적힌 값도 함께 확정됐다. 승인 뒤에 더한 사천왕·목호의 종별 레벨(6절)과 [대사 대본](2026-12-17-johto-dialogue.md)도 같은 날 확정했다.
 Current contract: [로컬 모험](../domain/local-single-player.md), [관동 체육관과 조우](../domain/battle/kanto-gyms-and-encounters.md)
