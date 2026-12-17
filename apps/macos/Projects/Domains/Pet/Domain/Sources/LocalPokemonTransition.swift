@@ -22,6 +22,12 @@ public struct LocalPokemonTransition: Equatable, Sendable {
         return L10n.t("{pokemon|이/가} 나왔다!", ["pokemon": name])
     }
 
+    /// U-turn's return (msg_0197_01067 "{0} went back to {1}!"). The app has no player name to show, so it names
+    /// the trainer generically on both sides.
+    static func pivotMessage(_ pokemon: GamePokemon, isPlayer: Bool) -> String {
+        L10n.t("{pokemon|은/는} 트레이너에게 돌아갔다!", ["pokemon": PokemonDisplayName.name(of: pokemon)])
+    }
+
     /// "잘했어! {pokemon}, 돌아와!"; in a nearby battle the other trainer's recall names them (msg_0197 990).
     static func recallMessage(_ pokemon: GamePokemon, isPlayer: Bool) -> String {
         let name = PokemonDisplayName.name(of: pokemon)

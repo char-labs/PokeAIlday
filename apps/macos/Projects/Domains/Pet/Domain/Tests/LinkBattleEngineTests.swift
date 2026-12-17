@@ -173,6 +173,32 @@ struct LinkBattleEngineTests {
         #expect(mirrored.game.activeID == passer[2].id && mirrored.awaiting == [.requester, .accepter])
     }
 
+    /// U-turn (subscript_0175_PivotMove) pauses for the user's side to pick who comes in; both apps agree.
+    @Test func uTurnWaitsForTheUsersSideAndBothAppsAgree() throws {
+        let uTurn = 369
+        let requester = [try pet("Scyther", moves: [uTurn]), try pet("Pikachu", moves: [tackle]), try pet("Raichu", moves: [tackle])]
+        let accepter = [try pet("Snorlax", moves: [tackle]), try pet("Rattata", moves: [splash])]
+        var mine = engine(requester, accepter, viewer: .requester)
+        var theirs = engine(requester, accepter, viewer: .accepter)
+        _ = mine.apply(.move(slot: 0), from: .requester)
+        #expect(mine.apply(.move(slot: 0), from: .accepter) != nil)
+        #expect(mine.awaiting == [.requester])
+        #expect(mine.apply(.replacement(requester[2].id), from: .requester) != nil)
+        #expect(mine.game.activeID == requester[2].id && mine.awaiting == [.requester, .accepter])
+
+        _ = theirs.apply(.move(slot: 0), from: .accepter)
+        _ = theirs.apply(.move(slot: 0), from: .requester)
+        _ = theirs.apply(.replacement(requester[2].id), from: .requester)
+        #expect(theirs.digest == mine.digest)
+
+        // The accepter's U-turn waits for the accepter.
+        var mirrored = engine([try pet("Snorlax", moves: [tackle]), try pet("Rattata", moves: [splash])],
+                              [try pet("Scyther", moves: [uTurn]), try pet("Pikachu", moves: [tackle])])
+        _ = mirrored.apply(.move(slot: 0), from: .requester)
+        #expect(mirrored.apply(.move(slot: 0), from: .accepter) != nil)
+        #expect(mirrored.awaiting == [.accepter])
+    }
+
     @Test func noExperienceMoneyOrPickupInALinkBattle() throws {
         var meowth = try pet("Meowth", moves: [payDay], level: 60)
         meowth.ability = GameAbility(catalogVersion: "test", dexNumber: 52, slot: 1, abilityId: 53, identifier: "pickup", displayName: "픽업", supported: true)

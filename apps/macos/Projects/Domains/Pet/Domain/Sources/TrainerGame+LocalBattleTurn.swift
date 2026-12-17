@@ -98,6 +98,18 @@ extension TrainerGame {
         current.playerConditions?["party-status"] = pokemon.filter { $0.status != nil }.count
         current.opponentConditions?["replacement-count"] = current.gym?.remainingOpponents.filter { $0.hp > 0 }.count ?? 0
         current.opponentConditions?["party-status"] = current.gym?.remainingOpponents.filter { $0.status != nil }.count ?? 0
+        // Beat Up strikers (BtlCmd_BeatUp). The trainer's order is its active Pokémon, then the rest as kept.
+        func beatUp(_ party: [GamePokemon], user: UUID?, into conditions: inout [String: Int]?) {
+            for key in conditions?.keys.filter({ $0.hasPrefix("beat-up-") }) ?? [] { conditions?.removeValue(forKey: key) }
+            let strikers = party.filter { $0.id == user || $0.hp > 0 && $0.status == nil }
+            for (index, pet) in strikers.enumerated() {
+                let dex = KantoSpecies.species(named: pet.name)?.dexNumber ?? 0
+                conditions?["beat-up-\(index)"] = dex * 1000 + pet.progression.profile.level
+                if pet.id == user { conditions?["beat-up-user"] = index }
+            }
+        }
+        beatUp(pokemon, user: activeID, into: &current.playerConditions)
+        if let gym = current.gym { beatUp([current.wild] + gym.remainingOpponents, user: current.wild.id, into: &current.opponentConditions) }
     }
 
     private mutating func applyPartyCures(_ current: inout BattleState) {
@@ -237,13 +249,15 @@ extension TrainerGame {
     }
 
     private mutating func resolveBattleReplacement(_ current: inout BattleState, now: Date, onStep: (LocalBattleStep) -> Void) -> Bool {
-        if current.playerConditions?["baton-pass"] != nil {
-            current.pendingPlayerSwitch = "baton-pass"
+        for pass in ["baton-pass", "u-turn"] where current.playerConditions?[pass] != nil {
+            current.pendingPlayerSwitch = pass
             battle = current; return true
         }
         let playerForced = current.playerConditions?["forced-out"] != nil
         let opponentForced = current.opponentConditions?["forced-out"] != nil
-        let opponentBaton = current.opponentConditions?["baton-pass"] != nil
+        // U-turn takes Baton Pass's way out, but as an ordinary switch: no stages or conditions pass on.
+        let opponentPivot = current.opponentConditions?["u-turn"] != nil
+        let opponentBaton = current.opponentConditions?["baton-pass"] != nil || opponentPivot
         if opponentBaton, current.opponentConditions?["baton-opponent-acted"] != 1 {
             if current.playerConditions == nil { current.playerConditions = [:] }
             let plannedMove = current.playerConditions?["planned-move"] ?? 165
@@ -251,7 +265,7 @@ extension TrainerGame {
         }
         if opponentBaton, current.link != nil, current.linkOpponentChoice?.replacementID == nil {
             // Nearby battle: wait for the accepter to pick who receives the Baton Pass.
-            current.pendingOpponentSwitch = "baton-pass"
+            current.pendingOpponentSwitch = opponentPivot ? "u-turn" : "baton-pass"
             battle = current; return true
         }
         guard playerForced || opponentForced || opponentBaton else { return false }
@@ -290,12 +304,19 @@ extension TrainerGame {
                 onStep(.init(player: active, opponent: current.wild, message: "", gymID: gym.gymId,
                     pokemonTransition: .init(kind: .forcedExit, isPlayer: false)))
             }
+            if opponentPivot, let active, current.wild.hp > 0 {
+                onStep(.init(player: active, opponent: current.wild, message: LocalPokemonTransition.pivotMessage(current.wild, isPlayer: false),
+                    gymID: gym.gymId, pokemonTransition: .init(kind: .recall, isPlayer: false, ball: current.wild.captureBall ?? .pokeBall)))
+            }
             current.wild.restoreTemporaryBattleForm()
             let outgoing = current.wild
             current.wild = gym.remainingOpponents.remove(at:index)
             gym.remainingOpponents.append(outgoing); current.gym = gym
-            current.opponentConditions = opponentBaton ? LocalAdvancedControlEffects.afterBatonPass(current.opponentConditions) : LocalMoveEffects.afterSwitch(current.opponentConditions)
-            if !opponentBaton { current.opponentStages = [:] }
+            let passes = opponentBaton && !opponentPivot
+            current.opponentConditions = passes ? LocalAdvancedControlEffects.afterBatonPass(current.opponentConditions) : LocalMoveEffects.afterSwitch(current.opponentConditions)
+            if !passes { current.opponentStages = [:] }
+            if passes, current.opponentConditions?["power-trick"] != nil { LocalAdvancedSupportEffects.swapAttackAndDefense(&current.wild) }
+            if !opponentBaton { current.opponentConditions?[LocalAbilityLifecycle.settledKey] = 1 }
             current.experienceParticipantIDs = current.experienceParticipantsByOpponent?[current.wild.id] ?? []
             registerActiveExperienceParticipant(in: &current)
             current.wild.battleSubstitute = current.opponentConditions?["substitute-hp"] != nil
@@ -338,7 +359,7 @@ extension TrainerGame {
         guard var current = battle, current.link != nil, let pending = current.pendingOpponentSwitch,
               let index = current.gym?.remainingOpponents.firstIndex(where: { $0.id == id && $0.hp > 0 }) else { return }
         current.pendingOpponentSwitch = nil
-        if pending == "baton-pass" {
+        if pending == "baton-pass" || pending == "u-turn" {
             current.linkOpponentChoice = .replacement(id)
             battle = current
             finishLocalTurn(now: now, onStep: onStep)

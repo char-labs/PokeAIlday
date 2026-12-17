@@ -2,7 +2,7 @@ import Foundation
 
 /// HGSS single-battle damage effects. Conditions are saved with the battle.
 enum LocalAdvancedDamageEffects {
-    static let moveIDs: Set<Int> = [6, 26, 37, 67, 68, 80, 99, 136, 173, 200, 205, 210, 222, 228, 233, 239, 243, 248, 250, 252, 253, 280, 284, 360, 363, 364, 365, 372, 374, 387, 389, 450]
+    static let moveIDs: Set<Int> = [6, 26, 37, 67, 68, 80, 99, 117, 136, 149, 167, 173, 200, 205, 210, 217, 222, 228, 233, 237, 239, 243, 248, 250, 251, 252, 253, 280, 284, 311, 360, 363, 364, 365, 369, 372, 374, 387, 389, 450]
     private static let rampage: Set<Int> = [37, 80, 200]
 
     struct Item: Decodable {
@@ -43,7 +43,7 @@ enum LocalAdvancedDamageEffects {
     /// A frozen Pokémon keeps its rampage: ov12_02252218 has no freeze case, so the counter still runs out.
     static func interrupt(_ conditions: inout [String: Int], keepsRampage: Bool = false) {
         let rampage = keepsRampage && conditions["rampage-turns"] != nil
-        for key in ["locked-slot", "locked-move", "rampage-turns", "rollout-count", "uproar-turns", "fury-cutter-chain"]
+        for key in ["locked-slot", "locked-move", "rampage-turns", "rollout-count", "uproar-turns", "fury-cutter-chain", "bide-turns", "bide-damage"]
             where !rampage || !["locked-slot", "locked-move", "rampage-turns"].contains(key) { conditions.removeValue(forKey: key) }
     }
 
@@ -110,8 +110,31 @@ enum LocalAdvancedDamageEffects {
         return true
     }
 
-    static func type(move: GameMove, user: GamePokemon) -> String {
-        move.moveId == 363 ? item(user.heldItem)?.naturalGiftType ?? "normal" : move.type ?? "normal"
+    /// `weather` is the active weather after Cloud Nine (`LocalAbilityEffects.weather`).
+    static func type(move: GameMove, user: GamePokemon, weather: String? = nil) -> String {
+        switch move.moveId {
+        case 363: return item(user.heldItem)?.naturalGiftType ?? "normal"
+        case 237: return hiddenPower(ivs: user.serverStats?.ivs ?? []).type
+        // BtlCmd_CalcWeatherBallParams
+        case 311: return ["rain": "water", "sandstorm": "rock", "sun": "fire", "hail": "ice"][weather ?? ""] ?? "normal"
+        default: return move.type ?? "normal"
+        }
+    }
+
+    /// BtlCmd_CalcHiddenPowerParams. HGSS reads the IV bits as HP, Attack, Defense, Speed, Sp. Atk, Sp. Def;
+    /// the app stores IVs as HP, Attack, Defense, Sp. Atk, Sp. Def, Speed. Type 9 (the mystery type) is skipped.
+    static func hiddenPower(ivs: [Int]) -> (power: Int, type: String) {
+        guard ivs.count == 6 else { return (30, "fighting") }
+        let order = [ivs[0], ivs[1], ivs[2], ivs[5], ivs[3], ivs[4]]
+        let bits = { (bit: Int) in order.enumerated().reduce(0) { $0 | (($1.element >> bit) & 1) << $1.offset } }
+        let types = ["fighting", "flying", "poison", "ground", "rock", "bug", "ghost", "steel",
+                     "fire", "water", "grass", "electric", "psychic", "ice", "dragon", "dark"]
+        return (bits(1) * 40 / 63 + 30, types[bits(0) * 15 / 63])
+    }
+
+    /// BtlCmd_Present: nil means the move heals the target by a quarter of its maximum HP instead.
+    static func presentPower(_ roll: Int) -> Int? {
+        roll < 102 ? 40 : roll < 178 ? 80 : roll < 204 ? 120 : nil
     }
 
     static func magnitude(_ roll: Int) -> (level: Int, power: Int) {
@@ -119,7 +142,7 @@ enum LocalAdvancedDamageEffects {
         return (index + 4, [10, 30, 50, 70, 90, 110, 150][index])
     }
 
-    static func power(move: GameMove, user: GamePokemon, target: GamePokemon, own: [String: Int], other: [String: Int], ownSpeed: Int, targetSpeed: Int, random: inout LocalBattleRandom, logs: inout [String]) -> Int {
+    static func power(move: GameMove, user: GamePokemon, target: GamePokemon, own: [String: Int], other: [String: Int], ownSpeed: Int, targetSpeed: Int, weather: String? = nil, random: inout LocalBattleRandom, logs: inout [String]) -> Int {
         switch move.moveId {
         case 67:
             let dex = KantoSpecies.species(named: target.battleAppearanceName)?.dexNumber ?? 0
@@ -133,6 +156,8 @@ enum LocalAdvancedDamageEffects {
             logs.append(L10n.t("매그니튜드 {level}!", ["level": "\(result.level)"]))
             return result.power
         case 228: return other["switching-out"] == nil ? move.power : move.power * 2
+        case 237: return hiddenPower(ivs: user.serverStats?.ivs ?? []).power
+        case 311: return weather == nil ? move.power : move.power * 2
         case 284: return max(1, move.power * user.hp / max(1, user.maxHP)) // BtlCmd_CalcHPFalloffPower
         case 360: return min(150, 1 + 25 * targetSpeed / max(1, ownSpeed))
         case 363: return item(user.heldItem)?.naturalGiftPower ?? 0
@@ -142,9 +167,11 @@ enum LocalAdvancedDamageEffects {
         }
     }
 
-    static func fixedDamage(_ move: GameMove, own: [String: Int]) -> Int? {
+    static func fixedDamage(_ move: GameMove, own: [String: Int], level: Int, random: inout LocalBattleRandom) -> Int? {
         if move.moveId == 68 { return own["last-direct-physical", default: 0] * 2 }
         if move.moveId == 243 { return own["last-direct-special", default: 0] * 2 }
+        // effect_script_0088: level × (Random 10, 5 → 5…15) / 10, at least 1.
+        if move.moveId == 149 { return max(1, level * (random.next(11) + 5) / 10) }
         return nil
     }
 

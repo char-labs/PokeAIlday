@@ -3,7 +3,7 @@ import Foundation
 /// HGSS single-battle support effects. Battle-local flags are persisted with the
 /// encounter; field timers and called moves are consumed by LocalCombat.
 enum LocalAdvancedSupportEffects {
-    static let moveIDs: Set<Int> = [144,160,176,215,266,270,271,272,277,278,285,293,300,312,346,355,356,357,361,366,367,380,381,382,383,388,393,415,445]
+    static let moveIDs: Set<Int> = [144,160,166,176,215,220,273,373,377,379,266,270,271,272,277,278,285,293,300,312,346,355,356,357,361,366,367,380,381,382,383,388,393,415,445]
     static let types = ["normal","fighting","flying","poison","ground","rock","bug","ghost","steel","fire","water","grass","electric","psychic","ice","dragon","dark"]
 
     static func calledMove(id: Int, user: GamePokemon, own: [String:Int], other: [String:Int]) -> GameMove? {
@@ -63,6 +63,44 @@ enum LocalAdvancedSupportEffects {
             guard !candidates.isEmpty else { failed(); return true }
             user.beginTemporaryBattleForm(); user.battleTypes = [candidates[random.next(candidates.count)]]
             logs.append(L10n.t("{userName}의 타입이 바뀌었다!", ["userName": userName]))
+        case 166:
+            // BtlCmd_TrySketch: the sketched move replaces Sketch for good, with its full base PP.
+            guard own["transformed"] == nil, let last = other["last-used-move"], ![0,165,166,448].contains(last),
+                  !user.moves.contains(where: { $0.moveId == last }),
+                  let index = user.moves.firstIndex(where: { $0.moveId == 166 }),
+                  var sketched = LocalMoveCatalog.data.moves.first(where: { $0.moveId == last }) else { failed(); return true }
+            sketched.applyLocalSupport()
+            user.moves[index] = sketched
+            if user.temporaryBattleForm?.moves.indices.contains(index) == true, user.temporaryBattleForm?.moves[index].moveId == 166 {
+                user.temporaryBattleForm?.moves[index] = sketched
+            }
+            logs.append(L10n.t("{userName|은/는} {move|을/를} 스케치했다!", ["userName": userName, "move": MoveDisplayName.name(for: sketched)]))
+        case 220:
+            // subscript_0077_PainSplit: both HPs become their average.
+            let average = (user.hp + target.hp) / 2
+            user.hp = min(user.maxHP, average); target.hp = min(target.maxHP, average)
+            logs.append(L10n.t("서로의 아픔을 나누어 가졌다!"))
+        case 273:
+            // BtlCmd_TryWish: heals whoever is in the user's place at the end of the next turn.
+            guard own["wish"] == nil else { failed(); return true }
+            own["wish"] = 2
+        case 373:
+            // subscript_0218_EmbargoStart.
+            guard other["embargo"] == nil, target.ability?.identifier != "multitype", target.heldItem != "griseous-orb" else { failed(); return true }
+            other["embargo"] = 5
+            logs.append(L10n.t("{targetName|은/는} 도구를 사용할 수 없게 되었다!", ["targetName": targetName]))
+        case 377:
+            // subscript_0173_HealBlockStart.
+            guard other["heal-block"] == nil else {
+                onFailure(); logs.append(L10n.t("{targetName}에게는 통하지 않았다!", ["targetName": targetName])); return true
+            }
+            other["heal-block"] = 5
+            logs.append(L10n.t("{targetName|은/는} 회복할 수 없게 되었다!", ["targetName": targetName]))
+        case 379:
+            // subscript_0162_PowerTrick: using it again swaps the stats back.
+            swapAttackAndDefense(&user)
+            if own.removeValue(forKey: "power-trick") == nil { own["power-trick"] = 1 }
+            logs.append(L10n.t("{userName|은/는} 공격과 방어를 바꿨다!", ["userName": userName]))
         case 266: own["follow-me"] = 1; logs.append(L10n.t("{userName|은/는} 중심이 되었다!", ["userName": userName]))
         case 270: failed() // Source TryHelpingHand requires a live doubles partner.
         case 271,415:
@@ -163,6 +201,36 @@ enum LocalAdvancedSupportEffects {
         default: break
         }
         return true
+    }
+
+    /// Power Trick, also on the Pokémon that receives it by Baton Pass (overlay_12_0224E4FC.c:1853).
+    static func swapAttackAndDefense(_ pet: inout GamePokemon) {
+        guard let stats = pet.serverStats, stats.values.count > 2 else { return }
+        var values = stats.values
+        values.swapAt(1, 2)
+        pet.beginTemporaryBattleForm()
+        pet.serverStats = .init(catalogVersion: stats.catalogVersion, dexNumber: stats.dexNumber, ivs: stats.ivs,
+                                nature: stats.nature, values: values, captureRate: stats.captureRate)
+    }
+
+    /// UFC_STATE_WISH (battle_controller_player.c:984) and subscript_0136_WishHeal. Returns the HP before the heal
+    /// when the wish came true this turn.
+    static func wish(_ pet: inout GamePokemon, conditions: inout [String:Int], logs: inout [String]) -> Int? {
+        guard let turns = conditions["wish"] else { return nil }
+        if turns > 1 { conditions["wish"] = turns - 1; return nil }
+        conditions.removeValue(forKey: "wish")
+        guard pet.hp > 0 else { return nil }
+        let name = PokemonDisplayName.name(of: pet), before = pet.hp
+        logs.append(L10n.t("희망사항이 이루어졌다!"))
+        if conditions["heal-block"] != nil {
+            logs.append(L10n.t("{name|은/는} 회복봉인 때문에\n회복할 수 없다!", ["name": name]))
+        } else if pet.hp >= pet.maxHP {
+            logs.append(L10n.t("{name}의 HP가 가득하다!", ["name": name]))
+        } else {
+            pet.hp = min(pet.maxHP, pet.hp + max(1, pet.maxHP / 2))
+            logs.append(L10n.t("{name}의 HP가 회복되었다!", ["name": name]))
+        }
+        return before
     }
 
     static func grounded(_ pokemon: GamePokemon, conditions: [String:Int]) -> Bool {

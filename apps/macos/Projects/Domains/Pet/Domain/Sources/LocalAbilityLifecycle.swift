@@ -6,13 +6,14 @@ enum LocalAbilityLifecycle {
     }
 
     /// TryAbilityOnEntry (overlay_12_0224E4FC.c): each kind of entry ability resolves for every battler that just
-    /// entered, faster first, before the next kind: Trace, Intimidate, Download, Forewarn, Mold Breaker, Pressure.
-    /// (Weather abilities, Anticipation, Frisk and Slow Start belong to no Kanto species; Cloud Nine has no message.)
+    /// entered, faster first, before the next kind: Trace, weather (Sand Stream), Intimidate, Download, Forewarn, Frisk,
+    /// Mold Breaker, Pressure. (Drizzle, Drought, Snow Warning, Anticipation and Slow Start belong to no species here;
+    /// Cloud Nine has no message.)
     /// Intimidate and Download go through UpdateStatStage (subscript_0012): the stat animation, then the message, or
     /// the blocked message when an ability prevents the drop or the stage is already at its limit.
     static func entries(player: GamePokemon, opponent: GamePokemon, playerFirst: Bool,
                         playerConditions: inout [String: Int], opponentConditions: inout [String: Int],
-                        playerStages: inout [String: Int], opponentStages: inout [String: Int],
+                        playerStages: inout [String: Int], opponentStages: inout [String: Int], weather: inout BattleWeatherState?,
                         logs: inout [String], statChanges: inout [Int: LocalBattleStatChange]) {
         var entering: [Bool] = []
         for isPlayer in playerFirst ? [true, false] : [false, true] {
@@ -37,6 +38,13 @@ enum LocalAbilityLifecycle {
             guard let other = pokemon(!side).ability, other.identifier != "trace" else { continue }
             if side { playerConditions["traced-ability"] = other.abilityId } else { opponentConditions["traced-ability"] = other.abilityId }
             logs.append(L10n.t("{pokemon|은/는} {target}의 {other|을/를} 트레이스했다!", ["pokemon": name(side), "target": name(!side), "other": other.localizedName]))
+        }
+        // Case 2: Sand Stream sets a sandstorm that does not end, unless such a sandstorm is already up
+        // (FIELD_CONDITION_SANDSTORM_PERMANENT); a sandstorm from the move becomes the lasting one.
+        for side in entering where ability(side) == "sand-stream" && pokemon(side).hp > 0 {
+            guard !(weather?.kind == "sandstorm" && weather?.permanent == true) else { continue }
+            weather = BattleWeatherState(kind: "sandstorm", remainingTurns: 5, permanent: true)
+            logs.append(L10n.t("{pokemon}의 모래날림으로\n모래바람이 불기 시작했다!", ["pokemon": name(side)])) // subscript_0184, msg_0197_00695
         }
         for side in entering where ability(side) == "intimidate" && pokemon(!side).hp > 0 {
             let target = !side, targetAbility = ability(target)
@@ -63,6 +71,10 @@ enum LocalAbilityLifecycle {
         for side in entering where ability(side) == "forewarn" {
             guard let move = pokemon(!side).moves.max(by: { forewarnPower($0) < forewarnPower($1) }) else { continue }
             logs.append(L10n.t("{pokemon}의 예지몽으로\n{move|을/를} 알아냈다!", ["pokemon": name(side), "move": MoveDisplayName.name(for: move)]))
+        }
+        for side in entering where ability(side) == "frisk" { // subscript_0253, msg_0197_01118
+            guard pokemon(!side).hp > 0, let item = pokemon(!side).heldItem else { continue }
+            logs.append(L10n.t("{pokemon|은/는} 상대를 통찰해서\n{item|을/를} 찾아냈다!", ["pokemon": name(side), "item": LocalHeldItems.name(item)]))
         }
         for side in entering where ability(side) == "mold-breaker" { // subscript_0177, msg_0197_01087
             logs.append(L10n.t("{pokemon|은/는} 틀깨기다!", ["pokemon": name(side)]))
@@ -115,9 +127,27 @@ enum LocalAbilityLifecycle {
         }
     }
 
-    static func endTurn(_ pet: inout GamePokemon, conditions: inout [String: Int], weather: String?, random: inout LocalBattleRandom, logs: inout [String]) {
-        guard pet.hp > 0, pet.status != nil else { return }
+    /// Set at the end of each turn and dropped on a switch: the Pokémon has been out for a whole turn.
+    static let settledKey = "settled"
+
+    /// "{pokemon}'s {ability} raised its {stat}!" for Speed Boost and Steadfast.
+    static func abilityRaised(_ pet: GamePokemon, ability: String, stat: String) -> String {
+        L10n.t("{pokemon}의 {ability|으로/로}\n{stat|이/가} 올라갔다!", ["pokemon": PokemonDisplayName.name(of: pet),
+            "ability": LocalStatusEffect.abilityName(ability), "stat": LocalBattleStatChange.name(stat)])
+    }
+
+    /// ov12_02253068: Speed Boost skips the turn its Pokémon came in (fakeOutCount), Shed Skin may cure a status.
+    static func endTurn(_ pet: inout GamePokemon, conditions: inout [String: Int], stages: inout [String: Int], weather: String?,
+                        random: inout LocalBattleRandom, logs: inout [String], onSpeedBoost: (Int) -> Void = { _ in }) {
+        guard pet.hp > 0 else { return }
         let ability = effective(pet, conditions: conditions)
+        let settled = conditions.updateValue(1, forKey: settledKey) != nil
+        if ability == "speed-boost", settled, stages["speed", default: 0] < 6 {
+            stages["speed"] = stages["speed", default: 0] + 1
+            onSpeedBoost(logs.count)
+            logs.append(abilityRaised(pet, ability: "speed-boost", stat: "speed"))
+        }
+        guard pet.status != nil else { return }
         if ability == "hydration" && weather == "rain" || ability == "shed-skin" && random.next(10) < 3 {
             pet.status = nil
             conditions.removeValue(forKey: "sleep"); conditions.removeValue(forKey: "toxic")

@@ -11,6 +11,9 @@ enum PokemonLegality {
     static let nicknameLimit = 10
     /// The last species apps before the Johto species know.
     static let kantoAppsLastDex = 151
+    static let smeargleDexNumber = 235
+    /// What Smeargle can learn by Sketch: every move but Struggle, Sketch and Chatter (`BtlCmd_TrySketch`).
+    static let sketchable = Set(LocalMoveCatalog.data.moves.compactMap(\.moveId)).subtracting([165, 166, 448])
 
     /// HGSS limits: 255 per stat, 510 in total (`BattleScript_CalcEffortValues`).
     static func isLegalEffort(_ evs: [Int]) -> Bool {
@@ -61,7 +64,8 @@ enum PokemonLegality {
         // A Lv.20+ wild Pikachu can arrive knowing Volt Tackle (`LocalWildEncounterPolicy.teachVoltTackle`).
         let voltTackle: Set<Int> = lineage.contains(LocalWildEncounterPolicy.pikachuDexNumber)
             && profile.level >= LocalWildEncounterPolicy.voltTackleMinimumLevel ? [LocalWildEncounterPolicy.voltTackleMoveID] : []
-        let teachable = levelUp.union(machineMoves(lineage: lineage)).union(voltTackle)
+        let sketched = lineage.contains(smeargleDexNumber) ? sketchable : []
+        let teachable = levelUp.union(machineMoves(lineage: lineage)).union(voltTackle).union(sketched)
         guard (1...4).contains(pet.moves.count) else { return nil }
         var moves: [GameMove] = []
         for claimedMove in pet.moves {

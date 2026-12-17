@@ -38,6 +38,18 @@ struct PokemonLegalityTests {
 
     /// Lineage follows the catalogue's earlier stages (PokeAPI `evolves_from_species_id`), baby Pokémon included;
     /// `through` leaves out stages an app with fewer species would not know.
+    /// Smeargle keeps a sketched move (`BtlCmd_TrySketch`), but never Struggle, and other species gain nothing.
+    @Test func onlySmeargleKeepsSketchedMoves() throws {
+        var smeargle = pokemon("Smeargle", level: 30)
+        smeargle.moves = [try definition(33)]
+        #expect(smeargle.followsGameRules)
+        smeargle.moves = [try definition(165)]
+        #expect(!smeargle.followsGameRules)
+        var abra = pokemon("Abra", level: 30)
+        abra.moves = [try definition(33)]
+        #expect(!abra.followsGameRules)
+    }
+
     @Test func lineageFollowsEveryEarlierStage() {
         let expected: [Int: Set<Int>] = [154: [152, 153, 154], 212: [123, 212], 197: [133, 197], 242: [113, 242],
             26: [172, 25, 26], 36: [173, 35, 36], 40: [174, 39, 40], 106: [236, 106], 237: [236, 237], 124: [238, 124],

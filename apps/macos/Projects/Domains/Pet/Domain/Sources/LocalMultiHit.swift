@@ -22,3 +22,39 @@ enum LocalMultiHit: Equatable {
         }
     }
 }
+
+extension LocalMultiHit {
+    /// One Beat Up striker: `TrainerGame.prepareLocalBattleContext` stores each as `beat-up-<n>` = dex × 1000 + level
+    /// in party order, and `beat-up-user` = the user's place among them.
+    struct BeatUpMember {
+        let dexNumber: Int
+        let level: Int
+        let name: String
+
+        /// BtlCmd_BeatUp: base Attack × power × (level × 2 / 5 + 2) / the target's base Defense / 50 + 2, then the
+        /// critical multiplier and ApplyDamageRange (85–100%); no type chart, STAB, ability or item.
+        func damage(power: Int, target: GamePokemon, critical: Double, random: inout LocalBattleRandom) -> Int {
+            func base(_ dex: Int?, _ stat: Int) -> Int {
+                LocalBattleCatalog.stats.species.first { $0.dexNumber == dex }?.baseStats[stat] ?? 1
+            }
+            let defense = max(1, base(KantoSpecies.species(named: target.battleAppearanceName)?.dexNumber, 2))
+            let raw = base(dexNumber, 1) * power * (level * 2 / 5 + 2) / defense / 50 + 2
+            return max(1, Int(Double(raw) * critical) * (100 - random.next(16)) / 100)
+        }
+    }
+
+    /// HGSS counts every party member with HP, no status and no egg, and always the user. Without a stored party
+    /// (a wild Pokémon) the user strikes alone.
+    static func beatUpParty(user: GamePokemon, conditions: [String: Int]) -> [BeatUpMember] {
+        let stored = (0..<6).compactMap { conditions["beat-up-\($0)"] }
+        let userDex = KantoSpecies.species(named: user.name)?.dexNumber ?? 0
+        let userEntry = BeatUpMember(dexNumber: userDex, level: user.progression.profile.level, name: PokemonDisplayName.name(of: user))
+        guard !stored.isEmpty else { return [userEntry] }
+        return stored.enumerated().map { index, value in
+            if index == conditions["beat-up-user"] { return userEntry }
+            let dex = value / 1000
+            let species = KantoSpecies.species(dexNumber: dex)?.name ?? ""
+            return BeatUpMember(dexNumber: dex, level: value % 1000, name: PokemonDisplayName.name(for: species))
+        }
+    }
+}

@@ -168,6 +168,14 @@ enum LocalAdvancedControlEffects {
                 if key == "encore-turns" { conditions.removeValue(forKey: "encore") }
             }
         }
+        // UMC_STATE_HEAL_BLOCK / UMC_STATE_EMBARGO: subscript_0243_HealBlockEnd, subscript_0244_EmbargoEnd.
+        for key in ["heal-block","embargo"] {
+            guard let count = conditions[key] else { continue }
+            if count > 1 { conditions[key] = count - 1; continue }
+            conditions.removeValue(forKey: key)
+            logs.append(key == "heal-block" ? L10n.t("{name}의 회복봉인 효과가 풀렸다!", ["name": name])
+                                            : L10n.t("{name|은/는} 다시 도구를 사용할 수 있게 되었다!", ["name": name]))
+        }
     }
 
     static func enter(_ pet: inout GamePokemon, side: inout [String:Int], logs: inout [String]) {
@@ -191,7 +199,7 @@ enum LocalAdvancedControlEffects {
         }
     }
 
-    static let sideKeys: Set<String> = ["light-screen","reflect","mist","safeguard","spikes","toxic-spikes","future-turns","future-damage","future-move","pay-day-money","tailwind","lucky-chant","gravity","trick-room"]
+    static let sideKeys: Set<String> = ["light-screen","reflect","mist","safeguard","spikes","toxic-spikes","future-turns","future-damage","future-move","pay-day-money","tailwind","lucky-chant","gravity","trick-room","wish"]
     static func afterSwitch(_ conditions: [String:Int]?) -> [String:Int] {
         (conditions ?? [:]).filter { sideKeys.contains($0.key) }
     }

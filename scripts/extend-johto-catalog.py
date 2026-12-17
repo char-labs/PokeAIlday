@@ -36,6 +36,10 @@ JOHTO_HANDLERS = {
     **dict.fromkeys([186, 320], 'ailment'),
     **dict.fromkeys([208, 234], 'heal'),
     169: 'advanced-control', 215: 'advanced-support', 284: 'advanced-damage',
+    # Task 4: attacking moves with their own rules in LocalAdvancedDamageEffects and LocalCombat.
+    **dict.fromkeys([117, 149, 167, 217, 237, 251, 311, 369], 'advanced-damage'),
+    # Task 5: status moves in LocalAdvancedSupportEffects; Psycho Shift (375) is in LocalCombat.
+    **dict.fromkeys([166, 220, 273, 373, 375, 377, 379], 'advanced-support'),
 }
 # Fixed trainer moves also fix their power: Return (216) is 102, its maximum-friendship power.
 TRAINER_MOVE_POLICY_FIELDS = MOVE_POLICY_FIELDS + ('power',)

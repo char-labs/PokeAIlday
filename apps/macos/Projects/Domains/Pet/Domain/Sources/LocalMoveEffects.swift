@@ -198,6 +198,11 @@ enum LocalMoveEffects {
         guard pet.hp > 0 else { return nil }
         let name = PokemonDisplayName.name(of: pet)
         if ["rain", "sun"].contains(kind) {
+            // battle_command.c:3409: Solar Power costs 1/8 of max HP in sun, like Dry Skin.
+            if kind == "sun", pet.ability?.identifier == "solar-power" {
+                pet.hp = max(0, pet.hp - max(1, pet.maxHP / 8))
+                return L10n.t("{name|은/는} 선파워로 상처를 입었다!", ["name": name])
+            }
             guard pet.ability?.identifier == "dry-skin" else { return nil }
             if kind == "rain" {
                 guard pet.hp < pet.maxHP else { return nil }
@@ -209,7 +214,8 @@ enum LocalMoveEffects {
         }
         let immune = kind == "hail" ? ["ice"] : ["rock", "ground", "steel"]
         guard !LocalBattleCatalog.types(pet).contains(where: immune.contains), pet.ability?.identifier != "magic-guard",
-              !(kind == "sandstorm" && pet.ability?.identifier == "sand-veil") else { return nil }
+              !(kind == "sandstorm" && pet.ability?.identifier == "sand-veil"),
+              !(kind == "hail" && pet.ability?.identifier == "snow-cloak") else { return nil }
         pet.hp = max(0, pet.hp - max(1, pet.maxHP / 16))
         return WeatherDialogue.buffets(kind, pokemon: name)
     }

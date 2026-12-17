@@ -117,6 +117,8 @@ extension TrainerGame {
                   let index = pokemon.firstIndex(where: { $0.id == pokemonID && $0.hp > 0 }), activeID != pokemonID else { return }
             let forced = current.awaitsPlayerSwitch
             let batonPass = current.pendingPlayerSwitch == "baton-pass"
+            // U-turn (subscript_0175_PivotMove) continues the turn like Baton Pass but passes nothing on.
+            let pivot = current.pendingPlayerSwitch == "u-turn"
             let batonOpponentActed = current.playerConditions?["baton-opponent-acted"] == 1
             if !forced, current.playerConditions?["ingrain"] != nil || current.playerConditions?["trap"] != nil || current.playerConditions?["mean-look"] != nil {
                 message = L10n.t("지금은 교대할 수 없습니다."); return
@@ -134,7 +136,7 @@ extension TrainerGame {
             if let oldIndex = pokemon.firstIndex(where: { $0.id == activeID }), LocalAbilityLifecycle.effective(pokemon[oldIndex], conditions: current.playerConditions ?? [:]) == "natural-cure" { pokemon[oldIndex].status = nil }
             if !batonPass, let outgoing = active, outgoing.hp > 0 {
                 onStep(.init(player: outgoing, opponent: current.wild,
-                    message: LocalPokemonTransition.recallMessage(outgoing, isPlayer: true), gymID: current.gym?.gymId,
+                    message: pivot ? LocalPokemonTransition.pivotMessage(outgoing, isPlayer: true) : LocalPokemonTransition.recallMessage(outgoing, isPlayer: true), gymID: current.gym?.gymId,
                     pokemonTransition: .init(kind: .recall, isPlayer: true, ball: outgoing.captureBall ?? .pokeBall)))
             }
             if let oldIndex = pokemon.firstIndex(where: { $0.id == activeID }) { pokemon[oldIndex].restoreTemporaryBattleForm() }
@@ -148,18 +150,21 @@ extension TrainerGame {
             registerActiveExperienceParticipant(in: &current)
             current.playerConditions = batonPass ? LocalAdvancedControlEffects.afterBatonPass(current.playerConditions) : LocalMoveEffects.afterSwitch(current.playerConditions)
             if healingWish { current.playerConditions?["healing-wish"] = 1 }
+            if batonPass, current.playerConditions?["power-trick"] != nil { LocalAdvancedSupportEffects.swapAttackAndDefense(&pokemon[index]) }
+            // A replacement after a faint comes in between turns (BattleControllerPlayer_TurnEnd), so Speed Boost works on its first turn.
+            if forced, !batonPass, !pivot { current.playerConditions?[LocalAbilityLifecycle.settledKey] = 1 }
             pokemon[index].battleSubstitute = current.playerConditions?["substitute-hp"] != nil
             current.log = LocalPokemonTransition.sendOutMessage(pokemon[index], isPlayer: true)
             onStep(.init(player:pokemon[index],opponent:current.wild,message:current.log,gymID:current.gym?.gymId, pokemonTransition: .init(kind: .sendOut, isPlayer: true, ball: pokemon[index].captureBall ?? .pokeBall)))
             applyLocalEntry(to:index,in:&current,onStep:onStep)
-            if pokemon[index].hp > 0, !forced || batonPass {
-                if pursuitIntercepted || (batonPass && batonOpponentActed) {
+            if pokemon[index].hp > 0, !forced || batonPass || pivot {
+                if pursuitIntercepted || ((batonPass || pivot) && batonOpponentActed) {
                     LocalCombat.finishSwitchTurn(player: &pokemon[index], battle: &current, onStep: onStep)
-                } else if !batonPass, current.link != nil, let replacement = LocalCombat.opponentSwitchIndex(in: &current, facing: pokemon[index]) {
+                } else if !batonPass, !pivot, current.link != nil, let replacement = LocalCombat.opponentSwitchIndex(in: &current, facing: pokemon[index]) {
                     // Both nearby trainers switched: the accepter's Pokémon comes in, then the turn ends.
                     switchLocalOpponent(in: &current, to: replacement, playerIndex: index, playerSlot: nil, playerActs: false, onStep: onStep)
                 } else {
-                    LocalCombat.opponentTurn(player: &pokemon[index], battle: &current, continuingTurn: batonPass, playerJustSwitched: true, onStep: onStep)
+                    LocalCombat.opponentTurn(player: &pokemon[index], battle: &current, continuingTurn: batonPass || pivot, playerJustSwitched: true, onStep: onStep)
                 }
             }
             battle = current; finishLocalTurn(now: now, onStep: onStep)

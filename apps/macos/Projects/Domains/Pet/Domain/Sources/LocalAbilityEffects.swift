@@ -12,7 +12,10 @@ enum LocalAbilityEffects {
         "synchronize", "natural-cure", "lightning-rod", "illuminate", "trace", "poison-point", "magnet-pull",
         "early-bird", "flame-body", "run-away", "pickup", "cute-charm", "sticky-hold", "shed-skin", "liquid-ooze",
         "arena-trap", "tangled-feet", "rivalry", "anger-point", "download", "iron-fist", "hydration", "magic-guard",
-        "no-guard", "leaf-guard", "forewarn", "scrappy", "reckless"
+        "no-guard", "leaf-guard", "forewarn", "scrappy", "reckless",
+        // Johto species (plan 2026-12-17-johto-stage2-foundation Task 6).
+        "speed-boost", "suction-cups", "shadow-tag", "huge-power", "magma-armor", "sand-stream", "hustle", "steadfast",
+        "snow-cloak", "gluttony", "solar-power", "quick-feet", "super-luck", "frisk"
     ]
 
     static func weather(_ weather: BattleWeatherState?, _ first: GamePokemon, _ second: GamePokemon) -> String? {
@@ -76,13 +79,19 @@ enum LocalAbilityEffects {
         return 1
     }
 
+    /// Paralysis quarters Speed, but Quick Feet raises a Pokémon with any status by half instead (ov12_0224E4FC.c:1056).
+    static func statusSpeedMultiplier(_ pet: GamePokemon) -> Double {
+        if pet.ability?.identifier == "quick-feet", pet.status != nil { return 1.5 }
+        return pet.status == .paralysis ? 0.25 : 1
+    }
+
     static func prevents(_ status: BattleStatus, ability: String?) -> Bool {
         switch status {
         case .paralysis: ability == "limber"
         case .sleep: ability == "insomnia" || ability == "vital-spirit"
         case .poison: ability == "immunity"
         case .burn: ability == "water-veil"
-        default: false
+        case .freeze: ability == "magma-armor"
         }
     }
 
