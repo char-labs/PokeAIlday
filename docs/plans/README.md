@@ -49,3 +49,4 @@
 - [2026-12-01-local-battle-playback-separation.md](2026-12-01-local-battle-playback-separation.md) — [#12](https://github.com/char-labs/PokeAIlday/issues/12) Task 0-6 완료, 실제 앱 비교 남음
 - [2026-12-17-johto-stage1-assets-data.md](2026-12-17-johto-stage1-assets-data.md) — 29/29 checked — 성도 1단계(그림·데이터). 구현·리뷰 완료, 2026-12-17 main 반영
 - [2026-12-17-johto-stage2-foundation.md](2026-12-17-johto-stage2-foundation.md) — 31/32 checked — 성도 2단계(251종 기반: 종 목록, 기술·특성, 하트비늘, 교환·저장 호환). 작업 7개 모두 완료(Task 1~3 main 반영, Task 4~7 커밋 전)
+- [2026-12-17-johto-stage3-evolution.md](2026-12-17-johto-stage3-evolution.md) — 14/14 checked — 성도 3단계(레벨·돌·지닌 도구 교환·친밀도 진화). 작업 5개 완료, 2026-12-18 실제 앱 확인, 커밋 전
