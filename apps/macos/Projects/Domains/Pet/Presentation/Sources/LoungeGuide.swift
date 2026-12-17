@@ -10,9 +10,12 @@ enum LoungeGuide: CaseIterable {
     /// The two who come every visit: the boy at the TV (docs/specs/2026-12-01-lounge-one-room.md D9) and the gentleman
     /// by the PC (D14).
     case tvWatcher, pcHelper
+    /// The girl on a front-row seat who shows the pet's right-click menu, every visit
+    /// (docs/specs/2026-12-17-pet-menu-discoverability.md).
+    case petMenuHelper
 
     /// The eleven who take turns visiting, five at a time (spec D6, D13).
-    static let guests: [LoungeGuide] = allCases.filter { ![.tvWatcher, .pcHelper].contains($0) }
+    static let guests: [LoungeGuide] = allCases.filter { ![.tvWatcher, .pcHelper, .petMenuHelper].contains($0) }
 
     var pages: [String] {
         switch self {
@@ -86,6 +89,12 @@ enum LoungeGuide: CaseIterable {
                 L10n.t("포켓몬을 맡기거나 찾을 때는\n간호사 옆 PC를 쓰면 된다네."),
                 L10n.t("회복을 마치고 그 자리에서\n파티를 바꿀 수 있어 편하지!"),
             ]
+        case .petMenuHelper:
+            [
+                L10n.t("바탕화면에 있는 펫을\n우클릭해 본 적 있어?"),
+                L10n.t("「펫 고정」으로 한자리에 앉히고\n「미니 펫」으로 작게 만들 수도 있어!"),
+                L10n.t("크기나 이름 표시도 거기서 바꿔.\n메뉴의 「펫」에서도 똑같이 되더라!"),
+            ]
         }
     }
 
@@ -105,6 +114,7 @@ enum LoungeGuide: CaseIterable {
         case .battleRecord: "lounge-actor-gsbigman"
         case .tvWatcher: "lounge-actor-gsbabyboy1"
         case .pcHelper: "lounge-actor-gsgentleman"
+        case .petMenuHelper: "lounge-actor-gsbabygirl1"
         }
     }
 }
@@ -146,6 +156,18 @@ struct LoungeWanderer: Equatable {
         boy.wanders = false
         return [boy, LoungeWanderer(guide: .pcHelper, floor: .first, home: .init(x: 17, z: 7), sheet: LoungeGuide.pcHelper.sheet)]
     }()
+
+    /// Front-row seats no guest's range reaches (spec 2026-12-17-pet-menu-discoverability): (6, 10)'s range ends at
+    /// x 7 and (9, 9)'s at z 10; the seated guest keeps (9, 11).
+    static let helperSeats: [LoungeTile] = [.init(x: 8, z: 11), .init(x: 10, z: 11), .init(x: 11, z: 11)]
+
+    /// The pet menu girl on `seat`, facing up and staying there like the seated guest (spec D13).
+    static func petMenuHelper(seat: LoungeTile) -> LoungeWanderer {
+        var girl = LoungeWanderer(guide: .petMenuHelper, floor: .first, home: seat, sheet: LoungeGuide.petMenuHelper.sheet)
+        girl.facing = .up
+        girl.wanders = false
+        return girl
+    }
 
     let guide: LoungeGuide
     let floor: LoungeFloor

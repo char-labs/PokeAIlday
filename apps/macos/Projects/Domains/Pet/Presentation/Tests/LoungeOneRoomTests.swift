@@ -79,8 +79,39 @@ struct LoungeOneRoomTests {
         #expect(LoungeWanderer.visitors(round: 0).map(\.guide) == Array(all[0...4]))
         #expect(LoungeWanderer.visitors(round: 2).map(\.guide) == [all[10], all[0], all[1], all[2], all[3]])
         #expect(LoungeWanderer.visitors(round: 1).map(\.home) == LoungeWanderer.slots + [LoungeWanderer.seat])
-        // The corner's two residents come every visit, after the guests (spec D9).
-        #expect(LoungeWalker.entry(round: 1).guides.map(\.guide) == Array(all[5...9]) + [.tvWatcher, .pcHelper])
+        // The corner's two residents come every visit, after the guests (spec D9), then the pet menu girl.
+        #expect(LoungeWalker.entry(round: 1).guides.map(\.guide) == Array(all[5...9]) + [.tvWatcher, .pcHelper, .petMenuHelper])
+    }
+
+    /// Spec 2026-12-17-pet-menu-discoverability: the pet menu girl sits on a front-row seat no walker reaches, a random
+    /// one each visit, facing up and staying there, and turns to whoever talks to her.
+    @Test func thePetMenuGirlSitsOnAFreeSeatEachVisit() throws {
+        let layout = try layout()
+        var ranges = Set<LoungeTile>()
+        for slot in LoungeWanderer.slots {
+            for dx in -1...1 { for dz in -1...1 { ranges.insert(LoungeTile(x: slot.x + dx, z: slot.z + dz)) } }
+        }
+        for seat in LoungeWanderer.helperSeats {
+            #expect(layout.isFloor(.first, seat) && seat.z == 11 && !ranges.contains(seat) && seat != LoungeWanderer.seat, "\(seat)")
+        }
+        var seats = Set<LoungeTile>()
+        for _ in 0..<60 {
+            let girl = try #require(LoungeWalker.entry(round: 0).guides.first { $0.guide == .petMenuHelper })
+            #expect(LoungeWanderer.helperSeats.contains(girl.home) && girl.facing == .up && girl.sheet == "lounge-actor-gsbabygirl1")
+            seats.insert(girl.home)
+        }
+        #expect(seats.count > 1) // 60 visits all on one of three seats: about 1 in 10^28.
+        var walker = LoungeWalker(place: .init(floor: .first, tile: .init(x: 10, z: 10), facing: .down),
+                                  guides: [LoungeWanderer.petMenuHelper(seat: .init(x: 10, z: 11))])
+        for _ in 0..<2_000 { _ = walker.advance(layout: layout) }
+        #expect(walker.guides[0].tile == .init(x: 10, z: 11) && walker.guides[0].facing == .up)
+        // Talked to from beside, she turns to the player.
+        walker.place = .init(floor: .first, tile: .init(x: 11, z: 11), facing: .left)
+        let spot = try #require(walker.facingSpot)
+        #expect(spot.service == .guide(.petMenuHelper))
+        walker.turnGuide(toward: spot)
+        #expect(walker.guides[0].facing == .right)
+        #expect(LoungeGuide.petMenuHelper.pages.first == L10n.t("바탕화면에 있는 펫을\n우클릭해 본 적 있어?"))
     }
 
     /// Spec D13: the fifth guest sits on the front row facing up, never walks or turns about, and faces whoever talks.
@@ -274,6 +305,17 @@ struct LoungeOneRoomTests {
     }
 
     /// The walker lives in @State, as in PetView, so its changes re-render the view and drive the frame task.
+    /// Spec 2026-12-17-pet-menu-discoverability: the pet menu girl on her seat beside the seated guest, the player above.
+    @Test func thePetMenuGirlRendersOnHerSeat() async throws {
+        var walker = LoungeWalker(place: .init(floor: .first, tile: .init(x: 10, z: 10), facing: .down),
+            guides: LoungeWanderer.visitors(round: 0) + [LoungeWanderer.petMenuHelper(seat: .init(x: 10, z: 11))])
+        walker = still(walker)
+        let window = host(Host(walker: walker))
+        defer { window.close() }
+        try await Task.sleep(for: .milliseconds(300))
+        _ = try snapshot(window, "lounge-pet-menu-girl.png")
+    }
+
     private struct Host: View {
         @State var walker: LoungeWalker
         /// Recorded here as PetView's `@AppStorage` does, so the note owes nothing once shown.

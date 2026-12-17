@@ -1607,6 +1607,9 @@
   "크기": "Size",
   "바탕화면의 펫을 우클릭해도 열 수 있어요.": "Right-click the pet on your desktop to open this too.",
   "바탕화면의 펫을 우클릭해도 바꿀 수 있어요.": "Right-clicking the pet on your desktop changes these too.",
+  "바탕화면에 있는 펫을\n우클릭해 본 적 있어?": "Have you ever right-clicked\nthe pet on your desktop?",
+  "「펫 고정」으로 한자리에 앉히고\n「미니 펫」으로 작게 만들 수도 있어!": "“Keep Pet in Place” makes it stay put,\nand “Mini Pet” makes it tiny!",
+  "크기나 이름 표시도 거기서 바꿔.\n메뉴의 「펫」에서도 똑같이 되더라!": "Size and name tags are there too.\n“Pet” in the menu does the same!",
   "켜짐": "On",
   "꺼짐": "Off"
 }
