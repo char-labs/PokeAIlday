@@ -16,15 +16,15 @@ Supersedes: 부모 명세 2절의 "기존 가방 화면에서 그 지방의 세 
 
 **픽셀 감성 3D(HD-2D).** 가방과 소품은 입체·원근·부드러운 빛과 얕은 피사계 심도를 가진다. 표면은 저해상도 픽셀 질감, 실루엣에 1px 어두운 외곽선, 제한 팔레트와 약한 디더링이다. 풀·꽃·반짝임은 장면 안에 선 도트 스프라이트다. UI는 HGSS식 도트 창(2px 남색 테두리, 크림·흰 바탕, 작은 도트 모서리), 도트 글꼴, 도트 키캡, 도트 손가락 커서다.
 
-| 장면 | 컨셉(볼트 `PokeAIlday/성도/스타팅 컨셉/픽셀 3D(채택)/`) |
+| 장면 | 컨셉(`docs/design/assets/starter-briefcase/`) |
 | --- | --- |
-| 가방 고르기 | `1-choose-case.png` |
-| 열리는 중 | `2-opening.png` |
-| 성도 가방 안 | `3-johto-open.png` |
-| 관동 가방 안 | `4-kanto-open.png` |
-| 레드 보상 | `5-reward.png` |
+| 가방 고르기 | [`1-choose-case.png`](../design/assets/starter-briefcase/1-choose-case.png) |
+| 열리는 중 | [`2-opening.png`](../design/assets/starter-briefcase/2-opening.png) |
+| 성도 가방 안 | [`3-johto-open.png`](../design/assets/starter-briefcase/3-johto-open.png) |
+| 관동 가방 안 | [`4-kanto-open.png`](../design/assets/starter-briefcase/4-kanto-open.png) |
+| 레드 보상 | [`5-reward.png`](../design/assets/starter-briefcase/5-reward.png) |
 
-컨셉은 Codex `gpt-6.3-astra`(reasoning high) 이미지 생성으로 만들었다. 생성 프롬프트는 같은 폴더의 `생성 프롬프트.md`다. 컨셉은 방향 확인용이고 그대로 앱에 넣지 않는다(아래 "그림 만들기").
+컨셉은 Codex `gpt-6.3-astra`(reasoning high) 이미지 생성으로 만들었다. 생성 프롬프트는 같은 폴더의 [`prompts.md`](../design/assets/starter-briefcase/prompts.md)다. 반려한 매끈한 3D 시안은 볼트 `PokeAIlday/성도/스타팅 컨셉/매끈한 3D(반려)/`에만 둔다. 컨셉은 방향 확인용이고 그대로 앱에 넣지 않는다(아래 "그림 만들기").
 
 | 가방 | 겉 | 장식 | 안감·소품 |
 | --- | --- | --- | --- |
