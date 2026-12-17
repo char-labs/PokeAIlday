@@ -47,3 +47,5 @@
 - [2026-11-28-local-network-battle.md](2026-11-28-local-network-battle.md) — 0/65 checked — 근처 Mac 통신대전
 - [하트골드 시설 실내 맵](2026-11-30-hgss-facility-field.md) — 1차 구현 중([명세](../specs/2026-11-30-lounge-v1.md)). 한 칸씩 따라가는 카메라, 시설 NPC, 후속 BP 상점
 - [2026-12-01-local-battle-playback-separation.md](2026-12-01-local-battle-playback-separation.md) — [#12](https://github.com/char-labs/PokeAIlday/issues/12) Task 0-6 완료, 실제 앱 비교 남음
+- [2026-12-17-johto-stage1-assets-data.md](2026-12-17-johto-stage1-assets-data.md) — 29/29 checked — 성도 1단계(그림·데이터). 구현·리뷰 완료, 2026-12-17 main 반영
+- [2026-12-17-johto-stage2-foundation.md](2026-12-17-johto-stage2-foundation.md) — 15/32 checked — 성도 2단계(251종 기반: 종 목록, 기술·특성, 하트비늘, 교환·저장 호환). 작업 7개 중 3개 완료, 2026-12-17 main 반영. 다음은 Task 4
