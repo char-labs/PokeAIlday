@@ -89,7 +89,8 @@ extension TrainerGame {
     /// `peerAcceptsVoltTackle` and `peerAcceptsJohto` are false for an app that never said it reads a Volt Tackle Pikachu
     /// or the Johto species and moves.
     public func tradeRejection(giving id: UUID, receiving received: GamePokemon? = nil, peerAcceptsVoltTackle: Bool = true,
-                               peerAcceptsJohto: Bool = true) -> TradeRejection? {
+                               peerAcceptsJohto: Bool = true,
+                               johto: Bool = JohtoRelease.isEnabled) -> TradeRejection? {
         if let block = tradeBlock { return block }
         guard unsettledTrade == nil else { return .pendingTrade }
         guard let mine = pokemon.first(where: { $0.id == id }) else { return .notInParty }
@@ -99,7 +100,7 @@ extension TrainerGame {
         guard peerAcceptsVoltTackle || !mine.knowsVoltTackle, peerAcceptsJohto || mine.isReadableByKantoApps else { return .peerNeedsUpdate }
         let healthyAfter = pokemon.contains { $0.id != id && $0.hp > 0 } || (received.map { $0.hp > 0 } ?? true)
         guard healthyAfter else { return .lastHealthy }
-        return received.flatMap { tradeRejection(receiving: $0, giving: id) }
+        return received.flatMap { tradeRejection(receiving: $0, giving: id, johto: johto) }
     }
 
     /// The other Mac is a trust boundary: its Pokémon passes the same checks as one read from a save file.

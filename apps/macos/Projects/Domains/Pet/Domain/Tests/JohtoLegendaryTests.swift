@@ -50,8 +50,10 @@ struct JohtoLegendaryTests {
         // Below the Lv.70 floor they wait, as Mewtwo and Mew do.
         #expect(shares(try game(level: 68)).isEmpty)
         let early = try game(defeated: ["green"])
-        let lugiaSeed = try seed(meeting: 249, in: try game())
-        #expect(encounter(early, seed: lugiaSeed)?.name != "Lugia")
+        for (dex, name) in [(249, "Lugia"), (250, "Ho-Oh"), (251, "Celebi")] {
+            let meetingSeed = try seed(meeting: dex, in: try game())
+            #expect(try #require(encounter(early, seed: meetingSeed)).name != name)
+        }
     }
 
     @Test func eachIsDrawnAtItsChanceThroughTheWildEncounter() throws {

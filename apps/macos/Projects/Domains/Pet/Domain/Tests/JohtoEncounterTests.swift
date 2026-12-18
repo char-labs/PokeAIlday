@@ -96,6 +96,7 @@ struct JohtoEncounterTests {
             #expect(game.localWildLevelRange.upperBound == top)
             for badges in 1...8 {
                 game.applyGymBattleResult(.init(badge: GymBadge.allCases[badges - 1], outcome: .victory))
+                #expect(game.localWildLevelRange.upperBound == top)
                 guard badges >= 5 else { continue } // no extra-rare tier before the fifth badge
                 let draws = game.localDrawShares(johto: johto)
                 let final = game.localWildShares(acceptance: game.localExtraRareAcceptance(johto: johto), johto: johto, draws: draws).all

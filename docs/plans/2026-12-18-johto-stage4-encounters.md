@@ -91,7 +91,7 @@
 
 [스타팅 가방 개편 명세](../specs/2026-12-18-starter-briefcase-redesign.md)를 승인받은 뒤 그 명세의 작업 목록을 따른다.
 
-- [ ] Step 1: 명세 승인
+- [x] Step 1: 명세 승인
 - [ ] Step 2: 명세의 수용 기준을 측정 테스트로 쓰고 구현
 - [ ] Step 3: `make ui-check`, `ui-qa` 검수(새 화면), `make macos-audit-en`
 

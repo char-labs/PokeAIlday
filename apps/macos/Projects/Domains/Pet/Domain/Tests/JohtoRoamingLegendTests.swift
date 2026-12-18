@@ -314,10 +314,27 @@ struct JohtoRoamingFirstTurnTests {
         var game = try roamerBattle(leadMove: 38)
         game.pokemon[0].hp = 1
         let leadID = game.pokemon[0].id
+        let friendshipBefore = game.pokemon[0].progression.currentFriendship
         game.performLocalCommand(.strike(slot: 0), seed: 1)
         #expect(game.battle == nil)
+        #expect(game.message.contains("도망쳤다") || game.message.contains("fled"), "\(game.message)")
         #expect(game.pokemon.first { $0.id == leadID }?.hp == 0)
+        #expect(try #require(game.pokemon.first { $0.id == leadID }).progression.currentFriendship < friendshipBefore)
         #expect(game.activeID != leadID)
+        let saved = try #require(game.roamingLegends.first)
+        #expect(saved.hp < saved.maxHP)
+    }
+
+    /// Behaviour today: when the recoil faint leaves no healthy Pokémon the run does not apply; it is a normal defeat
+    /// (`resolveLocalDefeat`), and the roamer's HP from the turn is still saved.
+    @Test func aLastHealthyLeadFaintingFromRecoilIsANormalDefeat() throws {
+        var game = try roamerBattle(leadMove: 38)
+        for index in game.pokemon.indices.dropFirst() { game.pokemon[index].hp = 0 }
+        game.pokemon[0].hp = 1
+        let friendshipBefore = game.pokemon[0].progression.currentFriendship
+        game.performLocalCommand(.strike(slot: 0), seed: 1)
+        #expect(game.battle == nil)
+        #expect(try #require(game.pokemon.first).progression.currentFriendship < friendshipBefore)
         let saved = try #require(game.roamingLegends.first)
         #expect(saved.hp < saved.maxHP)
     }
