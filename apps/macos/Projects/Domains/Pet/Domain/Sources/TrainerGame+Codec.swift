@@ -17,7 +17,7 @@ extension TrainerGame {
         case starterRegion, hasReceivedRedReward
         case metSpecialTrainers, defeatedSpecialTrainers
         case trainer, adventureStartedAt
-        case unsettledTrade, recentTradeIDs, blockedTraders
+        case unsettledTrade, recentTradeIDs, blockedTraders, blockedTrainerNames
         case linkBattleRecords, unconfirmedLinkBattles, recentLinkBattleIDs
     }
 
@@ -45,6 +45,10 @@ extension TrainerGame {
         unconfirmedLinkBattles = try values.decodeIfPresent([UnconfirmedLinkBattle].self, forKey: .unconfirmedLinkBattles) ?? []
         recentLinkBattleIDs = try values.decodeIfPresent([UUID].self, forKey: .recentLinkBattleIDs) ?? []
         blockedTraders = try values.decodeIfPresent([UUID].self, forKey: .blockedTraders) ?? []
+        let names = try values.decodeIfPresent([UUID: String].self, forKey: .blockedTrainerNames) ?? [:]
+        for id in blockedTraders {
+            if let name = names[id] { blockedTrainerNames[id] = TrainerProfile.normalizedName(name) }
+        }
         activeID = try values.decodeIfPresent(UUID.self, forKey: .activeID)
         let savedMoney = try values.decode(Int.self, forKey: .money)
         money = serverAuthority || activitySyncVersion != 0 ? savedMoney : min(savedMoney, Self.maximumMoney)
@@ -138,6 +142,7 @@ extension TrainerGame {
         if !linkBattleRecords.isEmpty { try values.encode(linkBattleRecords, forKey: .linkBattleRecords) }
         if !unconfirmedLinkBattles.isEmpty { try values.encode(unconfirmedLinkBattles, forKey: .unconfirmedLinkBattles) }
         if !recentLinkBattleIDs.isEmpty { try values.encode(recentLinkBattleIDs, forKey: .recentLinkBattleIDs) }
+        if !blockedTrainerNames.isEmpty { try values.encode(blockedTrainerNames, forKey: .blockedTrainerNames) }
         if !blockedTraders.isEmpty { try values.encode(blockedTraders, forKey: .blockedTraders) }
         try values.encodeIfPresent(activeID, forKey: .activeID)
         try values.encode(money, forKey: .money)

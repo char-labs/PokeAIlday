@@ -33,8 +33,9 @@ public struct TrainerGame: Codable, Equatable, Sendable {
     public internal(set) var unconfirmedLinkBattles: [UnconfirmedLinkBattle] = []
     /// The last nearby battles counted here, newest last, so one battle is never counted twice.
     public internal(set) var recentLinkBattleIDs: [UUID] = []
-    /// Trainers this player no longer trades with: they offered a Pokémon that breaks the game's rules
-    /// (spec 2026-11-23-offline-save-and-trade-protection). Newest last.
+    /// Display names captured when blocking. Older saves only have the IDs.
+    public internal(set) var blockedTrainerNames: [UUID: String] = [:]
+    /// Manual and legality blocks shared by trade and battle, newest last.
     public internal(set) var blockedTraders: [UUID] = []
     public internal(set) var activeID: UUID?
     public internal(set) var money = 5_000 {

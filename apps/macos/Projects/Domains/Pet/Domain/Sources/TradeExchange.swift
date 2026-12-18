@@ -143,12 +143,18 @@ extension TrainerGame {
     public func isBlocked(_ trainer: UUID) -> Bool { blockedTraders.contains(trainer) }
 
     /// Stops trading with a trainer. The list keeps the most recent `blockedTraderLimit`.
-    public mutating func blockTrader(_ trainer: UUID) {
+    public mutating func blockTrader(_ trainer: UUID, name: String? = nil) {
         guard !isBlocked(trainer), trainer != self.trainer?.id else { return }
         blockedTraders = Array((blockedTraders + [trainer]).suffix(Self.blockedTraderLimit))
+        let retained = Set(blockedTraders)
+        blockedTrainerNames = blockedTrainerNames.filter { retained.contains($0.key) }
+        blockedTrainerNames[trainer] = name.flatMap(TrainerProfile.normalizedName)
     }
 
-    public mutating func unblockTrader(_ trainer: UUID) { blockedTraders.removeAll { $0 == trainer } }
+    public mutating func unblockTrader(_ trainer: UUID) {
+        blockedTraders.removeAll { $0 == trainer }
+        blockedTrainerNames[trainer] = nil
+    }
 
     /// The other side saved the trade too: nothing is left to check.
     public mutating func settleTrade(_ id: UUID) {
