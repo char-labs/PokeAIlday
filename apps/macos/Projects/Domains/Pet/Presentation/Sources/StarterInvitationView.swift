@@ -26,6 +26,8 @@ public enum PetSurfaceMetrics {
 
 struct StarterInvitationView: View {
     @Environment(\.accessibilityReduceMotion) private var reducedMotion
+    @Environment(\.hgssAssetBundle) private var bundle
+    var johto = JohtoRelease.isEnabled
     @State private var motionStart = Date()
 
     var body: some View {
@@ -41,8 +43,7 @@ struct StarterInvitationView: View {
     private func invitation(elapsed: TimeInterval) -> some View {
         let lift = reducedMotion ? 0 : (1 - cos(elapsed * .pi / 2)) * 1.5
         return VStack(spacing: 6) {
-            StarterBriefcaseArtwork(selected: 0, elapsed: elapsed, reducedMotion: reducedMotion, showsBackdrop: false)
-                .scaleEffect(0.3125)
+            picture(elapsed: elapsed)
                 .frame(width: 160, height: 89)
                 .shadow(color: .black.opacity(0.28 - lift * 0.02), radius: 3 + lift / 2, x: 1, y: 3 + lift)
                 .offset(y: -lift)
@@ -54,5 +55,16 @@ struct StarterInvitationView: View {
                 .shadow(color: .black.opacity(0.8), radius: 2, x: 0, y: 2)
         }
         .frame(width: 180, height: 136)
+    }
+
+    /// With Johto on, the two cases of the starter screen (generated art, 640×360 at 1/4); otherwise, or without the
+    /// art (public source), the HGSS briefcase.
+    @ViewBuilder private func picture(elapsed: TimeInterval) -> some View {
+        if johto, let image = StarterCasePlates.artwork("starter-case-invitation", folder: "StarterBriefcaseArtwork", bundle: bundle) {
+            Image(nsImage: image).resizable().interpolation(.none).aspectRatio(contentMode: .fit)
+        } else {
+            StarterBriefcaseArtwork(selected: 0, elapsed: elapsed, reducedMotion: reducedMotion, showsBackdrop: false)
+                .scaleEffect(0.3125)
+        }
     }
 }
