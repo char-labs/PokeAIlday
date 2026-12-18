@@ -441,7 +441,9 @@ struct PetDisplayPreferencesTests {
             var sum = 0.0, count = 0.0
             for y in 0..<plateTop { for x in 0..<bitmap.pixelsWide where visible(x, y) { sum += Double(x) + 0.5; count += 1 } }
             let bodyCentre = CGFloat(sum / count), pixels = CGFloat(bitmap.pixelsWide) / surface.width
-            #expect(abs(plateCentre - CGFloat(bitmap.pixelsWide) / 2) <= 1, "\(name): nameplate off the surface centre")
+            // The name is centred by its advance width; its ink sits up to half a font pixel (about 1.3 px here) to
+            // the left, by the last glyph's trailing space (이상해씨: 1.5 px).
+            #expect(abs(plateCentre - CGFloat(bitmap.pixelsWide) / 2) <= 2, "\(name): nameplate off the surface centre")
             // Within the shift's rounding (half a screen pixel) and the art pixel's own sampling.
             #expect(abs(bodyCentre - plateCentre) / pixels <= 1, "\(name): body \(bodyCentre / pixels) pt, nameplate \(plateCentre / pixels) pt")
         }

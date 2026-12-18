@@ -192,7 +192,12 @@ struct RecoveryItemConfirmationTests {
         let directory = AuditOutput.directory(root: root)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         try #require(bitmap.representation(using: .png, properties: [:])).write(to: directory.appendingPathComponent("recovery-item-battle-hp.png"))
-        try enter() // Dismiss the result line.
+        // The rise sleeps a frame per HP, which a loaded machine stretches past any fixed wait: inputs during it are
+        // ignored, so press until the one after it uses the item.
+        for _ in 0..<100 where uses == 0 {
+            try enter() // Dismiss the result line.
+            try await Task.sleep(for: .milliseconds(50))
+        }
         #expect(uses == 1)
     }
 
