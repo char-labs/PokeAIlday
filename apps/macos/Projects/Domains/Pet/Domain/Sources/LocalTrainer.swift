@@ -10,15 +10,35 @@ public struct LocalTrainerClass: Decodable, Equatable, Sendable {
     public let prizeFactor: Int
     /// The first original trainer's English `TRMSG_LOSE` pages; the Korean line is the app's translation.
     let losePages: [String]
-    /// Every original single-battle party of the class, Kanto species only, in party order.
-    let parties: [[Int]]
+    /// Every original single-battle party of the class, #1-251 without legendaries, in party order.
+    let allParties: [[Int]]
+    /// Johto stage 5: a class met only with the Johto release on (Swimmers, Juggler, Scientist, Boarder).
+    let johto: Bool
+
+    private enum CodingKeys: String, CodingKey { case id, trainerClass, prizeFactor, losePages, parties, johto }
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        id = try values.decode(String.self, forKey: .id)
+        trainerClass = try values.decode(Int.self, forKey: .trainerClass)
+        prizeFactor = try values.decode(Int.self, forKey: .prizeFactor)
+        losePages = try values.decode([String].self, forKey: .losePages)
+        allParties = try values.decode([[Int]].self, forKey: .parties)
+        johto = try values.decodeIfPresent(Bool.self, forKey: .johto) ?? false
+    }
+
+    /// With Johto off, #152-251 leave each party and emptied parties drop out: the Kanto-only lists of before stage 5.
+    func parties(johto: Bool = JohtoRelease.isEnabled) -> [[Int]] {
+        johto ? allParties : allParties.map { $0.filter { $0 <= 151 } }.filter { !$0.isEmpty }
+    }
 
     private struct Catalog: Decodable {
         let classes: [LocalTrainerClass]
         let speciesLowestTrainerLevel: [String: Int]
     }
     private static let catalog = try! BattleCatalogFile<Catalog>("local-trainers-v1").read()
+    /// Every class, for looking up a saved encounter; `available` is what the gauge draws from.
     public static let all = catalog.classes
+    static func available(johto: Bool = JohtoRelease.isEnabled) -> [LocalTrainerClass] { all.filter { johto || !$0.johto } }
     public static let rulesVersion = "local-trainer-v1"
     /// App choice: after three wild encounters the fourth is a trainer.
     static let wildEncountersBeforeTrainer = 3
@@ -46,6 +66,11 @@ public struct LocalTrainerClass: Decodable, Equatable, Sendable {
         case "firebreather": L10n.t("불놀이꾼")
         case "biker": L10n.t("폭주족")
         case "ace-trainer-m", "ace-trainer-f": L10n.t("엘리트트레이너")
+        case "swimmer-m": L10n.t("수영팬티 소년")
+        case "swimmer-f": L10n.t("비키니 아가씨")
+        case "juggler": L10n.t("저글러")
+        case "scientist": L10n.t("연구원")
+        case "boarder": L10n.t("보더")
         default: L10n.t("새 조련사")
         }
     }
@@ -66,6 +91,11 @@ public struct LocalTrainerClass: Decodable, Equatable, Sendable {
         case "biker": [L10n.t("미, 미안!")]
         case "ace-trainer-m": [L10n.t("이럴 수가!")]
         case "ace-trainer-f": [L10n.t("말도 안 돼! 믿을 수 없어!")]
+        case "swimmer-m": [L10n.t("알았어! 내가 졌어!")]
+        case "swimmer-f": [L10n.t("져 버렸네!")]
+        case "juggler": [L10n.t("휴우! 짜릿했어!")]
+        case "scientist": [L10n.t("사소한 전술 실수 하나로…")]
+        case "boarder": [L10n.t("너무 강해서 무서울 정도야!")]
         default: [L10n.t("끄아악!")]
         }
     }
@@ -88,36 +118,47 @@ public struct LocalTrainerClass: Decodable, Equatable, Sendable {
         for table in KantoSpecies.stoneEvolutions.values { for (from, to) in table { result[to] = from } }
         return result
     }()
+    /// Johto stage 5: held-item trades and friendship evolutions also lead back (Pikachu → Pichu, Steelix → Onix).
+    /// Off, they are left out so a low Kanto Pikachu stays a Pikachu as before.
+    private static let johtoPrevolutions: [Int: Int] = {
+        var result = prevolutions
+        for (from, route) in KantoSpecies.heldItemTradeEvolutions { result[route.target] = from }
+        for (from, to) in PetProgression.friendshipEvolutions { result[to] = from }
+        return result
+    }()
 
     /// The wild floor, raised to the lowest level the species has in any original trainer party (stone and trade
     /// evolutions have no level of their own: a Lv.5 Arcanine never appears).
-    static func minimumLevel(_ dex: Int) -> Int {
-        max(LocalBattleCatalog.encounters.species.first { $0.dexNumber == dex }?.minimumLevel ?? 1,
+    static func minimumLevel(_ dex: Int, johto: Bool = JohtoRelease.isEnabled) -> Int {
+        max(LocalBattleCatalog.encounterSpecies(johto: johto).first { $0.dexNumber == dex }?.minimumLevel ?? 1,
             catalog.speciesLowestTrainerLevel[String(dex)] ?? 1)
     }
 
     /// The species at its evolution stage for `level` (spec item 8): back to a pre-evolution while the level is under the
     /// species' minimum level, then forward along level evolutions. Nil when even the first stage is too high.
-    static func stage(of dex: Int, at level: Int) -> Int? {
+    static func stage(of dex: Int, at level: Int, johto: Bool = JohtoRelease.isEnabled) -> Int? {
+        let previous = johto ? johtoPrevolutions : prevolutions
         var dex = dex
-        while level < minimumLevel(dex) {
-            guard let previous = prevolutions[dex] else { return nil }
-            dex = previous
+        while level < minimumLevel(dex, johto: johto) {
+            guard let before = previous[dex] else { return nil }
+            dex = before
         }
         while let next = KantoSpecies.species(dexNumber: dex)?.evolution, level >= next.minimumLevel,
-              level >= minimumLevel(next.targetDexNumber) { dex = next.targetDexNumber }
+              level >= minimumLevel(next.targetDexNumber, johto: johto) { dex = next.targetDexNumber }
         return dex
     }
 }
 
 extension TrainerGame {
     /// The trainer met on this encounter (spec items 5–9). Parties that leave nobody at the drawn levels are skipped.
-    func localTrainerParty(_ trainer: LocalTrainerClass, random: inout LocalBattleRandom) -> [GamePokemon] {
+    func localTrainerParty(_ trainer: LocalTrainerClass, johto: Bool = JohtoRelease.isEnabled,
+                           random: inout LocalBattleRandom) -> [GamePokemon] {
+        let candidates = trainer.parties(johto: johto)
         // Four or five only by the rare roll, from an original party that long; three or fewer otherwise.
-        let longest = trainer.parties.map(\.count).max() ?? 1
+        let longest = candidates.map(\.count).max() ?? 1
         let limit = min(LocalTrainerClass.wantedPartySize(roll: random.next(LocalTrainerClass.partySizeRolls)),
                         max(1, pokemon.count), longest)
-        let parties = limit > 3 ? trainer.parties.filter { $0.count >= limit } : trainer.parties
+        let parties = limit > 3 ? candidates.filter { $0.count >= limit } : candidates
         let first = random.next(parties.count)
         for offset in parties.indices {
             let source = parties[(first + offset) % parties.count]
@@ -126,7 +167,7 @@ extension TrainerGame {
             let base = LocalTrainerClass.baseLevel(center: localLevelCenter, prizeFactor: trainer.prizeFactor, partySize: size)
             let party = members.enumerated().compactMap { index, dex -> GamePokemon? in
                 let level = min(100, max(2, index == members.count - 1 ? base + 1 : base - random.next(2)))
-                guard let stage = LocalTrainerClass.stage(of: dex, at: level),
+                guard let stage = LocalTrainerClass.stage(of: dex, at: level, johto: johto),
                       let species = KantoSpecies.species(dexNumber: stage) else { return nil }
                 var pet = GamePokemon(species: species.name, level: level)
                 pet.progression.friendship = 255 // HGSS TrMon_FrustrationCheckAndSetFriendship

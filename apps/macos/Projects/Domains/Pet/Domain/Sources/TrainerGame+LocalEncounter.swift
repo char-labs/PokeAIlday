@@ -286,7 +286,7 @@ extension TrainerGame {
                                        johto: Bool = JohtoRelease.isEnabled) -> Bool {
         guard encounterXP >= Self.localEncounterCredits, pendingEncounter == nil, battle == nil, pendingCapturedPokemon == nil,
               lastResolvedAt.map({ now.timeIntervalSince($0) >= Self.localEncounterCooldown }) ?? true, active != nil else { return false }
-        if localWildEncountersSinceTrainer >= LocalTrainerClass.wildEncountersBeforeTrainer, createLocalTrainerEncounter(now: now, seed: seed) {
+        if localWildEncountersSinceTrainer >= LocalTrainerClass.wildEncountersBeforeTrainer, createLocalTrainerEncounter(now: now, seed: seed, johto: johto) {
             return true
         }
         func announce(_ wild: GamePokemon) {
@@ -326,15 +326,16 @@ extension TrainerGame {
     }
 
     /// Spec 2026-12-04-local-trainer-battles item 1: the whole party is drawn now so the saved encounter stays the same.
-    private mutating func createLocalTrainerEncounter(now: Date, seed: UInt64) -> Bool {
+    private mutating func createLocalTrainerEncounter(now: Date, seed: UInt64, johto: Bool) -> Bool {
         // Kept off the wild stream so wild encounters for a seed do not change.
         var random = LocalBattleRandom(state: seed ^ 0x5452_4149_4E45_5231)
         // Classes whose original Pokémon are all above the party's level (Bikers at Lv.5) wait until it catches up.
-        let start = random.next(LocalTrainerClass.all.count)
+        let classes = LocalTrainerClass.available(johto: johto)
+        let start = random.next(classes.count)
         var drawn: (trainer: LocalTrainerClass, party: [GamePokemon])?
-        for offset in LocalTrainerClass.all.indices where drawn == nil {
-            let trainer = LocalTrainerClass.all[(start + offset) % LocalTrainerClass.all.count]
-            let party = localTrainerParty(trainer, random: &random)
+        for offset in classes.indices where drawn == nil {
+            let trainer = classes[(start + offset) % classes.count]
+            let party = localTrainerParty(trainer, johto: johto, random: &random)
             if !party.isEmpty { drawn = (trainer, party) }
         }
         guard let (trainer, party) = drawn, let first = party.first else { return false }

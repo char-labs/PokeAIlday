@@ -2,8 +2,12 @@
 """Export the ordinary HGSS trainer classes used for gauge trainer battles (spec 2026-12-04-local-trainer-battles).
 
 For each class: the HGSS class number, its prize factor from `sPrizeMoneyTbl` (asm/overlay_12_battle_command.s), every
-original trainer party of that class reduced to Kanto species in party order (`files/poketool/trainer/trainers.json`),
+original trainer party of that class reduced to #1-251 species in party order (`files/poketool/trainer/trainers.json`),
 and the English `TRMSG_LOSE` line of the first such trainer that has one, split into dialogue pages.
+
+Johto stage 5 (docs/plans/2026-12-18-johto-stage5-opponents.md Task 1): parties keep #152-251 species; the app drops
+them (and parties left empty) while the Johto release is off, which gives back the Kanto-only lists. Classes marked
+`johto` are met only with the release on.
 """
 import argparse
 import hashlib
@@ -26,8 +30,15 @@ CLASSES = {
     # HGSS's own Ace Trainers are classes 24/25 (the _GS pair has no trainers). User decision 2026-12-04: original prize.
     'ace-trainer-m': 'ACE_TRAINER_M', 'ace-trainer-f': 'ACE_TRAINER_F',
 }
-# Legendary and mythical Kanto species never join an ordinary trainer's party in the app.
-EXCLUDED = {144, 145, 146, 150, 151}
+# Johto stage 5: classes with a prize factor of 8 or less (spec 2026-12-17-johto-generation item 4). Scientist is the
+# HGSS class 113 (SCIENTIST_GS, factor 8), not the Platinum class 41 (factor 12).
+JOHTO_CLASSES = {
+    'swimmer-m': 'SWIMMER_M', 'swimmer-f': 'SWIMMER_F', 'juggler': 'JUGGLER', 'scientist': 'SCIENTIST_GS',
+    'boarder': 'BOARDER',
+}
+# Legendary and mythical species never join an ordinary trainer's party in the app.
+EXCLUDED = {144, 145, 146, 150, 151, 243, 244, 245, 249, 250, 251}
+LAST_DEX = 251
 
 
 def pages(message):
@@ -53,29 +64,34 @@ def main():
     table = data[SOURCES[3]].decode().split('sPrizeMoneyTbl:')[1]
     prize = {name: int(value) for name, value in re.findall(r'\.short TRAINERCLASS_(\w+), (\d+)', table)}
     classes = []
-    for app_id, constant in CLASSES.items():
+    for app_id, constant in (CLASSES | JOHTO_CLASSES).items():
+        johto = app_id in JOHTO_CLASSES
         parties, lose = [], None
         for trainer in trainers:
             if trainer['class'] != f'TRAINERCLASS_{constant}' or trainer['double']:
                 continue
             dex = [species[member['species'].removeprefix('SPECIES_')] for member in trainer['party']]
-            kanto = [number for number in dex if number <= 151 and number not in EXCLUDED]
-            if not kanto:
+            members = [number for number in dex if number <= LAST_DEX and number not in EXCLUDED]
+            if not members:
                 continue
-            parties.append(kanto)
-            if lose is None:
+            parties.append(members)
+            # The lose line stays the first Kanto-party trainer's, so the Kanto class reads the same with Johto off.
+            if lose is None and (johto or any(number <= 151 for number in members)):
                 lose = next((pages(m['message']) for m in trainer['messages'] if m['type'] == 'TRMSG_LOSE'), None)
         assert parties and lose, app_id
         assert 1 <= prize[constant] <= (15 if app_id.startswith('ace-trainer') else 8), (app_id, prize[constant])
-        classes.append(dict(id=app_id, trainerClass=class_numbers[constant], prizeFactor=prize[constant],
-                            losePages=lose, parties=parties))
-    # The lowest level each Kanto species has in any original trainer party: stone and trade evolutions have no level
+        entry = dict(id=app_id, trainerClass=class_numbers[constant], prizeFactor=prize[constant], losePages=lose,
+                     parties=parties)
+        if johto:
+            entry['johto'] = True
+        classes.append(entry)
+    # The lowest level each species has in any original trainer party: stone and trade evolutions have no level
     # in the evolution data, so this keeps a Lv.5 Arcanine or Golem out of a scaled party.
     floors = {}
     for trainer in trainers:
         for member in trainer['party']:
             number = species[member['species'].removeprefix('SPECIES_')]
-            if number <= 151:
+            if number <= LAST_DEX:
                 floors[number] = min(floors.get(number, 100), member['level'])
     result = dict(sourceRepository=REPOSITORY, sourceCommit=PIN,
                   sourceFiles=[dict(path=path, sha256=hashlib.sha256(data[path]).hexdigest()) for path in SOURCES],

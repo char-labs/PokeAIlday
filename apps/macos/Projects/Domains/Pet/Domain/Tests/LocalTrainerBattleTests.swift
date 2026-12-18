@@ -34,21 +34,56 @@ struct LocalTrainerBattleTests {
     }
 
     @Test func classesUseTheOriginalPrizeFactorsLoseLinesAndKantoParties() {
-        let factors = Dictionary(uniqueKeysWithValues: LocalTrainerClass.all.map { ($0.id, $0.prizeFactor) })
+        let kanto = LocalTrainerClass.available(johto: false)
+        let factors = Dictionary(uniqueKeysWithValues: kanto.map { ($0.id, $0.prizeFactor) })
         #expect(factors == ["youngster": 4, "lass": 4, "camper": 4, "picnicker": 4, "bug-catcher": 4, "hiker": 8,
                             "fisherman": 8, "black-belt": 6, "psychic": 8, "firebreather": 8, "biker": 4, "bird-keeper": 8,
                             "ace-trainer-m": 15, "ace-trainer-f": 15])
         let legendary: Set = [144, 145, 146, 150, 151]
-        #expect(LocalTrainerClass.all.allSatisfy { trainer in
-            !trainer.parties.isEmpty && trainer.parties.allSatisfy { $0.allSatisfy { (1...151).contains($0) && !legendary.contains($0) } }
+        #expect(kanto.allSatisfy { trainer in
+            let parties = trainer.parties(johto: false)
+            return !parties.isEmpty && parties.allSatisfy { $0.allSatisfy { (1...151).contains($0) && !legendary.contains($0) } }
         })
-        for trainer in LocalTrainerClass.all {
+        // Lasses before stage 5: 16 species (spec 2026-12-17-johto-generation, "원작에서 확인한 사실").
+        #expect(Set(kanto.first { $0.id == "lass" }!.parties(johto: false).joined()).count == 16)
+        for trainer in kanto {
             #expect(L10n.with(.english) { trainer.losePagesText } == trainer.losePages)
             #expect(L10n.with(.english) { trainer.name } != trainer.name)
         }
         // CalcPrizeMoney doubled (app choice): Lv.20 Youngster ¥640 and Bird Keeper ¥1,280, against ¥400 for a Lv.20 wild Pokémon.
         #expect(LocalTrainerClass.with(gymID: "trainer-youngster")?.prize(lastLevel: 20) == 640)
         #expect(LocalTrainerClass.with(gymID: "trainer-bird-keeper")?.prize(lastLevel: 20) == 1_280)
+    }
+
+    /// Johto stage 5 Task 1 (docs/plans/2026-12-18-johto-stage5-opponents.md): parties re-exported over #1-251 without
+    /// legendaries, and five classes with a prize factor of 8 or less from `sPrizeMoneyTbl`.
+    @Test func johtoAddsSecondGenerationPartiesAndFiveClasses() {
+        let johto = LocalTrainerClass.available(johto: true)
+        let added = Dictionary(uniqueKeysWithValues: johto.filter(\.johto).map { ($0.id, [$0.trainerClass, $0.prizeFactor]) })
+        #expect(added == ["swimmer-m": [42, 4], "swimmer-f": [43, 4], "juggler": [31, 8], "scientist": [113, 8], "boarder": [115, 8]])
+        #expect(johto.count == 19 && LocalTrainerClass.all.count == 19)
+        let legendary: Set = [144, 145, 146, 150, 151, 243, 244, 245, 249, 250, 251]
+        #expect(johto.allSatisfy { trainer in
+            let parties = trainer.parties(johto: true)
+            return !parties.isEmpty && parties.allSatisfy { $0.allSatisfy { (1...251).contains($0) && !legendary.contains($0) } }
+        })
+        // Lasses: 16 → 25 species. Thirteen of the fourteen Kanto classes gain a second-generation Pokémon.
+        #expect(Set(johto.first { $0.id == "lass" }!.parties(johto: true).joined()).count == 25)
+        #expect(johto.filter { !$0.johto && $0.parties(johto: true).joined().contains { $0 > 151 } }.count == 13)
+        for trainer in johto where trainer.johto {
+            #expect(L10n.with(.english) { trainer.losePagesText } == trainer.losePages)
+            #expect(L10n.with(.english) { trainer.name } != trainer.name)
+        }
+    }
+
+    @Test func johtoLeadsBackThroughFriendshipAndHeldItemEvolutions() {
+        // Below their lowest trainer level (Steelix 40, Crobat 42, Pikachu 16) they go back to Onix (11), Golbat (22)
+        // and Pichu (13) through the Metal Coat trade and friendship, only with Johto on.
+        #expect(LocalTrainerClass.stage(of: 208, at: 20, johto: true) == 95)
+        #expect(LocalTrainerClass.stage(of: 169, at: 30, johto: true) == 42)
+        #expect(LocalTrainerClass.stage(of: 25, at: 14, johto: true) == 172)
+        // Off, a low Pikachu has no earlier stage, as before stage 5.
+        #expect(LocalTrainerClass.stage(of: 25, at: 14, johto: false) == nil)
     }
 
     @Test func speciesFollowTheLevelBackwardAndThroughLevelEvolutions() {
@@ -67,7 +102,7 @@ struct LocalTrainerBattleTests {
             let center = game.localLevelCenter
             for seed in UInt64(0)..<30 {
                 var random = LocalBattleRandom(state: seed)
-                let party = game.localTrainerParty(trainer, random: &random)
+                let party = game.localTrainerParty(trainer, johto: true, random: &random)
                 // At Lv.5 a class whose original Pokémon all start higher has nobody to send (it is skipped).
                 #expect(levels == [5] || !party.isEmpty)
                 #expect(party.count <= min(LocalTrainerClass.maximumPartySize, levels.count))
@@ -75,7 +110,7 @@ struct LocalTrainerBattleTests {
                     let level = pet.progression.profile.level
                     let dex = try #require(KantoSpecies.species(named: pet.name)?.dexNumber)
                     #expect((max(2, center - 4)...max(2, center)).contains(level))
-                    #expect(level >= LocalTrainerClass.minimumLevel(dex))
+                    #expect(level >= LocalTrainerClass.minimumLevel(dex, johto: true))
                     // Like the original, a low-level Magikarp or Abra may know only Splash or Teleport.
                     #expect(!pet.moves.isEmpty)
                     #expect(LocalGameSaveStore.isLegal(pet))
