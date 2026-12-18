@@ -18,6 +18,10 @@
 
 `--verify` checks offline that every manifest PNG matches its recorded SHA-256 and that the link and gauge trainers exist.
 
+- Johto stage 5 (docs/plans/2026-12-18-johto-stage5-opponents.md Task 3): the eight Johto leaders keyed by their app
+  badge ids, with their own cut-in mugshot (0x3F + 4 * leader) and banner slot. The cut-in order is Falkner, Bugsy,
+  Whitney, Morty, Jasmine, Chuck, Pryce, Clair (checked by eye 2026-12-18), not the gym order.
+
 This game's fifth and eighth leaders are Koga and Giovanni; HGSS has no cut-in mugshot for them, so the app crops
 their front picture instead (product decision 2026-11-23). Their banners are those of Janine's and Blue's slots.
 """
@@ -42,6 +46,11 @@ LEADERS = {
     'boulder': (98, 0, True), 'cascade': (103, 1, True), 'thunder': (104, 2, True), 'rainbow': (105, 3, True),
     'soul': (89, 4, False), 'marsh': (107, 5, True), 'volcano': (108, 6, True), 'earth': (124, 7, False),
     'green': (110, 7, True), 'red': (109, None, False),
+}
+# Johto gymId: (trainer class, HGSS leader index for the mugshot and banner)
+JOHTO_LEADERS = {
+    'zephyr': (66, 0), 'hive': (67, 1), 'plain': (70, 2), 'fog': (72, 3),
+    'storm': (75, 5), 'mineral': (74, 4), 'glacier': (73, 6), 'rising': (76, 7),
 }
 LINK_TRAINERS = {'link-trainer-male': 0, 'link-trainer-female': 1}
 GAUGE_TRAINERS = {f'trainer-{c["id"]}': c['trainerClass'] for c in json.loads(
@@ -134,6 +143,13 @@ def main():
         elif slot is not None:
             entry['mugshot'] = synthesized_mugshot(gym, entry['front']['cells'][0], files)
         leaders[gym] = entry
+    for gym, (trainer_class, slot) in JOHTO_LEADERS.items():
+        base = trainer_class * 5
+        m = 0x3F + 4 * slot
+        leaders[gym] = dict(trainerClass=trainer_class, resourceIDs=list(range(base, base + 5)), bannerSlot=slot,
+                            front=sprite(front, base + 1, base, base + 2, base + 3, f'gym-front-{gym}', files),
+                            mugshot=sprite(cut, m, m + 1, m + 2, m + 3, f'gym-mugshot-{gym}', files),
+                            mugshotResourceIDs=list(range(m, m + 4)))
     for name, trainer_class in (LINK_TRAINERS | GAUGE_TRAINERS).items():
         base = trainer_class * 5
         leaders[name] = dict(trainerClass=trainer_class, resourceIDs=list(range(base, base + 5)), bannerSlot=None,
@@ -158,7 +174,7 @@ def main():
 
 def verify():
     manifest = json.loads((OUT / 'gym-leader-artwork-manifest.json').read_text())
-    missing = [name for name in LINK_TRAINERS | GAUGE_TRAINERS if name not in manifest['leaders']]
+    missing = [name for name in LINK_TRAINERS | GAUGE_TRAINERS | JOHTO_LEADERS if name not in manifest['leaders']]
     changed = [name for name, digest in manifest['files'].items()
                if not (OUT / f'{name}.png').exists() or hashlib.sha256((OUT / f'{name}.png').read_bytes()).hexdigest() != digest]
     assert manifest['sourceCommit'] == PIN, manifest['sourceCommit']

@@ -406,7 +406,7 @@ extension TrainerGame {
 
     private func localDefeatMoneyLoss(_ current: BattleState) -> Int {
         // A rematch is optional and pays only a prize, so losing it costs nothing (2026-11-24 user decision).
-        if current.gym?.rulesVersion == GymRematch.rulesVersion { return 0 }
+        if current.gym?.isRematch == true { return 0 }
         return LocalDefeatPolicy.moneyLoss(highestLevel: pokemon.map { $0.progression.profile.level }.max() ?? 1,
             badges: gymBadgeTier, money: money)
     }
@@ -596,6 +596,27 @@ extension TrainerGame {
                     let prize = GymRematch.prize(for: badge)
                     money = min(Self.maximumMoney, money + prize)
                     message = L10n.t("{leaderName}에게 승리했다!\n상금으로 {prize}원을 손에 넣었다!", ["leaderName": badge.leaderName, "prize": "\(prize)"])
+                    presentVictory(message, entersOn: 1)
+                }
+                if let badge = gym.johtoBadge {
+                    recoverLocalBattleParty(current)
+                    if gym.rulesVersion == JohtoGym.rematchRulesVersion {
+                        let prize = JohtoGym.rematchPrize(for: badge)
+                        money = min(Self.maximumMoney, money + prize)
+                        message = L10n.t("{leaderName}에게 승리했다!\n상금으로 {prize}원을 손에 넣었다!", ["leaderName": badge.leaderName, "prize": "\(prize)"])
+                    } else if badge == JohtoGymBadge.next(after: johtoBadgeTier) {
+                        earnedJohtoBadges.append(EarnedJohtoBadge(badge: badge, earnedAt: now))
+                        let prize = JohtoGym.prize(for: badge)
+                        money = min(Self.maximumMoney, money + prize)
+                        message = L10n.t("{leaderName}에게 승리했다!\n상금으로 {prize}원을 손에 넣었다!\n{badge|을/를} 받았다!", ["leaderName": badge.leaderName, "prize": "\(prize)", "badge": badge.displayName])
+                        if let machine = JohtoGym.technicalMachine(for: badge) {
+                            inventory.add(machine)
+                            message += "\n" + L10n.t("{item|을/를} 받았다!", ["item": machine.displayName])
+                        }
+                        if badge == .rising {
+                            message += "\n" + L10n.t("성도의 관장들도 재대결을 기다린다는 소문이 들린다…")
+                        }
+                    }
                     presentVictory(message, entersOn: 1)
                 }
                 if let trainer = SpecialTrainer(rawValue: gym.gymId) {

@@ -57,6 +57,8 @@ public struct TrainerGame: Codable, Equatable, Sendable {
     public internal(set) var metSpecialTrainers: [String] = []
     public internal(set) var defeatedSpecialTrainers: [String] = []
     public internal(set) var earnedGymBadges: [EarnedGymBadge] = []
+    /// Johto stage 5: badges from the eight Johto Gyms, kept apart so the Kanto eight-badge rules stay unchanged.
+    public internal(set) var earnedJohtoBadges: [EarnedJohtoBadge] = []
     public internal(set) var gymProgress: GymProgress?
     public internal(set) var caughtSpecies: [Int] = []
     var wildCaughtUniqueSpecies: Set<Int> = []

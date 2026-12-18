@@ -84,7 +84,7 @@ extension PetView {
             try? await playEntranceFrames(sendOut)
             return
         }
-        if store.gymEntranceOpponentID == opponent.id, let challenge = store.game.battle?.gym, let name = challenge.badge?.leaderName ?? SpecialTrainer(rawValue: challenge.gymId)?.name {
+        if store.gymEntranceOpponentID == opponent.id, let challenge = store.game.battle?.gym, let name = challenge.badge?.leaderName ?? challenge.johtoBadge?.leaderName ?? SpecialTrainer(rawValue: challenge.gymId)?.name {
             // HGSS: the leader's cut-in, then the trainer battle start (docs/specs/2026-11-23-hgss-gym-leader-battle-start.md).
             let cutIn = HGSSGymCutInTimeline(reducedMotion: reduceMotion, red: challenge.gymId == SpecialTrainer.red.rawValue)
             let intro = HGSSGymLeaderArtwork.load(bundle: environmentAssetBundle)?.leaders[challenge.gymId]?.front.sequences

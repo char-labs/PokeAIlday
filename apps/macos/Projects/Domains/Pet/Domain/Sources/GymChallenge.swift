@@ -21,5 +21,8 @@ public struct GymChallenge: Codable, Equatable, Sendable {
     }
 
     public var badge: GymBadge? { GymBadge(rawValue: gymId) }
+    public var johtoBadge: JohtoGymBadge? { JohtoGymBadge(rawValue: gymId) }
+    /// A Kanto or Johto leader rematch: optional, pays the prize only, and costs nothing when lost.
+    public var isRematch: Bool { rulesVersion == GymRematch.rulesVersion || rulesVersion == JohtoGym.rematchRulesVersion }
     public var remainingCount: Int { min(opponentCount, remainingOpponents.count + 1) }
 }

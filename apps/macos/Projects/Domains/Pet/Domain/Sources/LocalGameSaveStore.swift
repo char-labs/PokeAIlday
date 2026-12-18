@@ -265,7 +265,7 @@ public extension TrainerGame {
             || (caughtSpecies + recentWildSpecies + wildCaughtUniqueSpecies).contains { $0 > PokemonLegality.kantoAppsLastDex }
             || inventory.holdsJohtoItems || !roamingLegends.isEmpty
             // An older app would drop these on re-save: a Johto start would read as Kanto, a taken reward would come back.
-            || starterRegion == .johto || hasReceivedRedReward
+            || starterRegion == .johto || hasReceivedRedReward || !earnedJohtoBadges.isEmpty
     }
 }
 

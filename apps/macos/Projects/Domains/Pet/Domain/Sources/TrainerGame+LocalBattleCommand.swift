@@ -106,6 +106,20 @@ extension TrainerGame {
             let opponents = GymRematch.party(for: badge, random: &random)
             beginTrainerBattle(id: badge.rawValue, name: badge.leaderName, opponents: opponents, seed: seed, random: random,
                                rulesVersion: GymRematch.rulesVersion, onStep: onStep)
+        case let .startJohtoGym(badge):
+            guard badge == nextJohtoGym(), battle == nil, pendingEncounter == nil,
+                  pendingCapturedPokemon == nil, active?.hp ?? 0 > 0 else { return }
+            var random = LocalBattleRandom(state: seed)
+            let opponents = JohtoGym.firstParty(for: badge, random: &random)
+            beginTrainerBattle(id: badge.rawValue, name: badge.leaderName, opponents: opponents, seed: seed, random: random,
+                               rulesVersion: JohtoGym.rulesVersion, onStep: onStep)
+        case let .rematchJohtoGym(badge):
+            guard canRematch(badge, at: now), battle == nil, pendingEncounter == nil,
+                  pendingCapturedPokemon == nil, active?.hp ?? 0 > 0 else { return }
+            var random = LocalBattleRandom(state: seed)
+            let opponents = JohtoGym.rematchParty(for: badge, random: &random)
+            beginTrainerBattle(id: badge.rawValue, name: badge.leaderName, opponents: opponents, seed: seed, random: random,
+                               rulesVersion: JohtoGym.rematchRulesVersion, onStep: onStep)
         case let .startTrainerBattle(trainer):
             guard trainer == nextSpecialTrainer, battle == nil, pendingEncounter == nil,
                   pendingCapturedPokemon == nil, active?.hp ?? 0 > 0 else { return }

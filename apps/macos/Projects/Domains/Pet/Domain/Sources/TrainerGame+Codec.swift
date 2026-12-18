@@ -15,7 +15,7 @@ extension TrainerGame {
         case nicknameOfferID
         case hasAnnouncedEvolutionStones, hasReceivedExpShare
         case starterRegion, hasReceivedRedReward
-        case metSpecialTrainers, defeatedSpecialTrainers
+        case metSpecialTrainers, defeatedSpecialTrainers, earnedJohtoBadges
         case trainer, adventureStartedAt
         case unsettledTrade, recentTradeIDs, blockedTraders, blockedTrainerNames
         case linkBattleRecords, unconfirmedLinkBattles, recentLinkBattleIDs
@@ -64,6 +64,7 @@ extension TrainerGame {
         metSpecialTrainers = try values.decodeIfPresent([String].self, forKey: .metSpecialTrainers) ?? []
         defeatedSpecialTrainers = try values.decodeIfPresent([String].self, forKey: .defeatedSpecialTrainers) ?? []
         earnedGymBadges = try values.decodeIfPresent([EarnedGymBadge].self, forKey: .earnedGymBadges) ?? []
+        earnedJohtoBadges = try values.decodeIfPresent([EarnedJohtoBadge].self, forKey: .earnedJohtoBadges) ?? []
         hasReceivedExpShare = try values.decodeIfPresent(Bool.self, forKey: .hasReceivedExpShare) ?? false
         // An unknown region (a later app's) reads as none rather than refusing the save.
         starterRegion = try values.decodeIfPresent(String.self, forKey: .starterRegion).flatMap(StarterRegion.init(rawValue:))
@@ -154,6 +155,7 @@ extension TrainerGame {
         if !metSpecialTrainers.isEmpty { try values.encode(metSpecialTrainers, forKey: .metSpecialTrainers) }
         if !defeatedSpecialTrainers.isEmpty { try values.encode(defeatedSpecialTrainers, forKey: .defeatedSpecialTrainers) }
         try values.encode(earnedGymBadges, forKey: .earnedGymBadges)
+        if !earnedJohtoBadges.isEmpty { try values.encode(earnedJohtoBadges, forKey: .earnedJohtoBadges) }
         try values.encodeIfPresent(gymProgress, forKey: .gymProgress)
         try values.encode(caughtSpecies, forKey: .caughtSpecies)
         if !wildCaughtUniqueSpecies.isEmpty {
