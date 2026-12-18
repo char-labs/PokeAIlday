@@ -66,8 +66,10 @@ enum LocalCombat {
         let reversed = playerConditions["trick-room"] != nil
         let playerClaw = LocalHeldItems.quickClaw(player, playerConditions, random: &random)
         let opponentClaw = LocalHeldItems.quickClaw(opponent, opponentConditions, random: &random)
-        let playerFirst = p != o ? p > o : playerClaw != opponentClaw ? playerClaw
-            : ps != os ? (reversed ? ps < os : ps > os) : random.next(2) == 0
+        // BattleControllerPlayer_CalcExecutionOrder: a chosen move goes before the wild side's run.
+        let roamerRuns = opponentConditions[roamingFleeKey] != nil && !heldInBattle(opponent, by: player, conditions: opponentConditions)
+        let playerFirst = roamerRuns || (p != o ? p > o : playerClaw != opponentClaw ? playerClaw
+            : ps != os ? (reversed ? ps < os : ps > os) : random.next(2) == 0)
         LocalMoveEffects.prepare(&playerConditions); LocalMoveEffects.prepare(&opponentConditions)
         LocalAdvancedSupportEffects.prepareRound(&playerConditions); LocalAdvancedSupportEffects.prepareRound(&opponentConditions)
         LocalAdvancedDamageEffects.prepareRound(&playerConditions, plannedMove: playerSlot.flatMap { player.moves.indices.contains($0) ? player.moves[$0] : nil })
@@ -78,7 +80,8 @@ enum LocalCombat {
         for (index, message) in entryLogs.enumerated() { onStep(.init(player: player, opponent: opponent, message: message, gymID: battle.gym?.gymId, statChange: entryStatChanges[index])) }
         let sides = playerFirst ? [true, false] : [false, true]
         for playerActs in sides {
-            guard player.hp > 0 && opponent.hp > 0 else { break }
+            // A roamer still runs after the player's Pokémon fainted from its own move (HGSS runs every chosen action).
+            guard opponent.hp > 0, player.hp > 0 || (!playerActs && roamerRuns) else { break }
             let start = logs.count
             let initialPlayerHP = player.hp, initialOpponentHP = opponent.hp
             let initialPlayerStatus = player.status, initialOpponentStatus = opponent.status
@@ -94,7 +97,8 @@ enum LocalCombat {
             let recordAnnouncement: (GameMove, Int, Int, Bool) -> Void = { announcements[$1] = ($0, $2, $3) }
             if playerActs {
                 attack(&player, target: &opponent, slot: playerSlot, ownStages: &playerStages, targetStages: &opponentStages, ownConditions: &playerConditions, targetConditions: &opponentConditions, weather: &weather, random: &random, logs: &logs, onMoveAnnouncement: recordAnnouncement, onMoveAnimation: { animationAllowed[$0] = $1 }, onMoveHits: { hitPlayback[$0] = $1 }, playerActs: playerActs, canEscape: battle.gym == nil, isLink: battle.link != nil, onStatChange: { statChanges[$0] = $1 }, onStatusChange: { statusChanges[$0] = ($1, $2) }, onHPChange: { hpChanges[$0] = $1 }, onConfusion: { confusionChanges[$0] = $1 })
-            } else {
+            } else if !roamerFlees(opponent, from: player, conditions: &opponentConditions, logs: &logs) {
+                guard player.hp > 0 else { break }
                 attack(&opponent, target: &player, slot: opponentSlot, ownStages: &opponentStages, targetStages: &playerStages, ownConditions: &opponentConditions, targetConditions: &playerConditions, weather: &weather, random: &random, logs: &logs, onMoveAnnouncement: recordAnnouncement, onMoveAnimation: { animationAllowed[$0] = $1 }, onMoveHits: { hitPlayback[$0] = $1 }, playerActs: playerActs, canEscape: battle.gym == nil, isLink: battle.link != nil, onStatChange: { statChanges[$0] = $1 }, onStatusChange: { statusChanges[$0] = ($1, $2) }, onHPChange: { hpChanges[$0] = $1 }, onConfusion: { confusionChanges[$0] = $1 })
             }
             let lastGlobal = playerActs ? playerConditions["last-used-move"] : opponentConditions["last-used-move"]
@@ -231,7 +235,7 @@ enum LocalCombat {
             if actingPlayer {
                 attack(&player, target: &opponent, slot: selectedSlot, ownStages: &targetStages, targetStages: &ownStages, ownConditions: &playerConditions, targetConditions: &opponentConditions, weather: &weather, random: &random, logs: &logs,
                     onMoveAnnouncement: announce, onMoveAnimation: { animationAllowed[$0] = $1 }, onMoveHits: { hitPlayback[$0] = $1 }, playerActs: true, canEscape: battle.gym == nil, isLink: battle.link != nil, onStatChange: { statChanges[$0] = $1 }, onStatusChange: { statusChanges[$0] = ($1, $2) }, onHPChange: { hpChanges[$0] = $1 }, onConfusion: { confusionChanges[$0] = $1 })
-            } else {
+            } else if !roamerFlees(opponent, from: player, conditions: &opponentConditions, logs: &logs) {
                 attack(&opponent, target: &player, slot: selectedSlot, ownStages: &ownStages, targetStages: &targetStages, ownConditions: &opponentConditions, targetConditions: &playerConditions, weather: &weather, random: &random, logs: &logs,
                     onMoveAnnouncement: announce, onMoveAnimation: { animationAllowed[$0] = $1 }, onMoveHits: { hitPlayback[$0] = $1 }, playerActs: false, canEscape: battle.gym == nil, isLink: battle.link != nil, onStatChange: { statChanges[$0] = $1 }, onStatusChange: { statusChanges[$0] = ($1, $2) }, onHPChange: { hpChanges[$0] = $1 }, onConfusion: { confusionChanges[$0] = $1 })
             }
@@ -256,6 +260,24 @@ enum LocalCombat {
         battle.wild = opponent; battle.localRandomState = random.state
         battle.opponentStages = ownStages; battle.playerStages = targetStages
         battle.log = logs.joined(separator: "\n")
+    }
+
+    /// Marks a roaming legend's first turn (spec 2026-12-17-johto-generation section 8).
+    static let roamingFleeKey = "roaming-flee"
+
+    /// The escape check of Teleport (and of a roamer's run): binding, Ingrain, Mean Look or a trapping Ability, unless Run Away.
+    static func heldInBattle(_ user: GamePokemon, by target: GamePokemon, conditions: [String: Int]) -> Bool {
+        let trapped = conditions["ingrain"] != nil || conditions["trap"] != nil || conditions["mean-look"] != nil || LocalAbilityLifecycle.trapped(user, by: target)
+        return trapped && user.ability?.identifier != "run-away"
+    }
+
+    /// A roamer runs instead of its first action (HGSS gives a roamer battle the AI flag AI_29 in trainer_ai.c; its
+    /// script is not decompiled at the pinned revision). Held in, it fights, and never tries again (spec: first turn only).
+    private static func roamerFlees(_ roamer: GamePokemon, from player: GamePokemon, conditions: inout [String: Int], logs: inout [String]) -> Bool {
+        guard conditions.removeValue(forKey: roamingFleeKey) != nil, !heldInBattle(roamer, by: player, conditions: conditions) else { return false }
+        conditions["escaped"] = 1
+        logs.append(L10n.t("{name|은/는} 배틀에서 도망쳤다!", ["name": LocalStatusEffect.name(roamer, isPlayer: false, wild: true)]))
+        return true
     }
 
     /// Teleport and Baton Pass mark their user's conditions, Roar and Whirlwind their target's.
@@ -652,9 +674,7 @@ enum LocalCombat {
             logs.append(L10n.t("{targetName}의 방음 때문에\n{move|은/는} 통하지 않는다!", ["targetName": targetName, "move": MoveDisplayName.name(for: move)])); return
         }
         if handler == "escape" {
-            let ignoresTrapping = user.ability?.identifier == "run-away"
-            let trapped = ownConditions["ingrain"] != nil || ownConditions["trap"] != nil || ownConditions["mean-look"] != nil || LocalAbilityLifecycle.trapped(user, by: target)
-            if !canEscape || trapped && !ignoresTrapping { logs.append(L10n.t("그러나 실패했다!")) }
+            if !canEscape || heldInBattle(user, by: target, conditions: ownConditions) { logs.append(L10n.t("그러나 실패했다!")) }
             else { moveAnimationAllowed = true; ownConditions["escaped"] = 1; logs.append(L10n.t("{name|은/는} 배틀에서 도망쳤다!", ["name": name])) }
             return
         }

@@ -62,9 +62,15 @@
 
 **Files:** `TrainerGame+LocalEncounter.swift`, `WildEncounter.swift`, `TrainerGame+Codec.swift`(선택 필드), 배틀 첫 턴 도망 처리(`TrainerGame+LocalBattleTurn.swift`) · Test: `JohtoRoamingLegendTests.swift`(새 파일)
 
-- [ ] Step 1: 원작 배회 규칙 함수를 찾아 이 계획에 적는다
-- [ ] Step 2: 실패하는 테스트. 배지 8개 전에는 나오지 않음, 1%→만난 뒤 2%, 첫 턴 도망, HP·상태 유지와 저장, 잡으면 사라짐, 기절시키면 회복·1%로
-- [ ] Step 3: 구현과 통과
+- [x] Step 1: 원작 배회 규칙 함수를 찾아 이 계획에 적는다
+  - 원작(e1d5a46)은 라이코·앤테이만 배회한다(스이쿤은 고정 조우, `include/constants/roamer.h`). 앱은 명세대로 세 마리.
+  - `Save_CreateRoamerByID`(`src/field_roamer.c`): Lv.40으로 만들고 HP·상태를 저장 → 앱도 처음 만날 때 Lv.40(레벨 범위가 더 높으면 그 레벨)으로 만들고 같은 개체를 계속 쓴다.
+  - `initRoamingWildmon`(`src/field/encounter_check.c`): 저장된 HP·상태로 야생을 만든다. 출현은 지도(`getRandomActiveRoamerInCurrMap`, 같은 맵이면 50%) → 앱은 조우당 1%/2% 확률(원작에 없는 앱의 선택).
+  - `ov02_BattleExit_HandleRoamerAction`(`asm/overlay_02_02248728.s`): 잡으면 삭제(상태 1), 기절시키면 삭제(상태 2, 전당 등록 뒤 다시 생성), 그 밖에는 HP·상태만 저장 → 앱은 기절 시 바로 1%로 돌아간다(명세 제안).
+  - `trainer_ai.c`: 배회 배틀(`BATTLE_TYPE_ROAMER`)은 AI 플래그 `AI_29`. 도망 스크립트 자체는 이 리비전에서 디컴파일되지 않아 "첫 턴 도망"은 명세 규칙으로 둔다. 도망 문구는 `subscript_0230_RunAwayWildMon`.
+  - `BattleControllerPlayer_CalcExecutionOrder`: 가방·교체가 먼저, 나머지는 배틀러 순서(플레이어 먼저)이고 같은 행동끼리만 스피드로 정렬 → 플레이어가 기술을 고르면 배회 전설의 도망보다 먼저 쓴다(AI의 도망이 RUN 입력이라는 가정).
+- [x] Step 2: 실패하는 테스트. 배지 8개 전에는 나오지 않음, 1%→만난 뒤 2%, 첫 턴 도망, HP·상태 유지와 저장, 잡으면 사라짐, 기절시키면 회복·1%로
+- [x] Step 3: 구현과 통과
 
 ### Task 3: 루기아·칠색조·세레비
 

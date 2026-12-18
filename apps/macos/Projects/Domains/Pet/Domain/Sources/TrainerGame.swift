@@ -56,6 +56,8 @@ public struct TrainerGame: Codable, Equatable, Sendable {
     public internal(set) var caughtSpecies: [Int] = []
     var wildCaughtUniqueSpecies: Set<Int> = []
     public internal(set) var legendaryEncounterCount = 0
+    /// Roamers met and still roaming, with the HP and status they left the last battle with (Johto stage 4).
+    var roamingLegends: [GamePokemon] = []
     /// Wild encounters since the last gauge trainer; the next one after three is a trainer.
     var localWildEncountersSinceTrainer = 0
     /// Species of the last wild encounters, oldest first (spec 2026-12-15-wild-first-stage-variety).
@@ -91,7 +93,8 @@ public struct TrainerGame: Codable, Equatable, Sendable {
     public internal(set) var battle: BattleState? {
         didSet {
             // Every battle exit funnels through here: in-battle switches never outlive the battle.
-            if battle == nil, oldValue != nil {
+            if battle == nil, let oldValue {
+                settleRoamingLegend(after: oldValue)
                 for index in pokemon.indices { pokemon[index].restoreKnockedOffItem() }
                 settleLead()
             }

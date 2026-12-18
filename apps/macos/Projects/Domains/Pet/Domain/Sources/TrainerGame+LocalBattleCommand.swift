@@ -80,6 +80,11 @@ extension TrainerGame {
             if var current = battle, let lead = active {
                 LocalCombat.planOpponent(in: &current, lead: lead, party: pokemon, seed: seed)
                 applyLocalEntryAbilities(&current, startsBattle: true, onStep: onStep)
+                if roamingLegends.contains(where: { $0.id == current.wild.id }) {
+                    var conditions = current.opponentConditions ?? [:]
+                    conditions[LocalCombat.roamingFleeKey] = 1
+                    current.opponentConditions = conditions
+                }
                 battle = current
             }
         case let .startGym(badge):

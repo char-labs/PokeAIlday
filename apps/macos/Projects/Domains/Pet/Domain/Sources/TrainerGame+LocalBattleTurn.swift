@@ -500,6 +500,11 @@ extension TrainerGame {
         if resolveBattleReplacement(&current, now:now, onStep:onStep) { return }
         guard let active else { return }
         if current.playerConditions?["escaped"] != nil || current.opponentConditions?["escaped"] != nil {
+            // Only a roamer's run can follow the lead fainting from its own move; it still counts as a faint.
+            if active.hp <= 0 {
+                lowerFriendshipOnFaint(active.id, opponent: current.wild)
+                onStep(.init(player: active, opponent: current.wild, message: L10n.t("{pokemon|은/는} 쓰러졌다!", ["pokemon": PokemonDisplayName.name(of: active)]), gymID: current.gym?.gymId, faintedSideIsPlayer: true))
+            }
             battle = nil; lastResolvedAt = now
             message = current.log.components(separatedBy: "\n").last ?? L10n.t("무사히 도망쳤다!")
             return

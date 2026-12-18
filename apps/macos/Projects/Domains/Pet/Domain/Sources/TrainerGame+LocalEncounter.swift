@@ -109,15 +109,15 @@ extension TrainerGame {
         return nil
     }
 
-    mutating func recordUniqueWildCapture(_ caught: GamePokemon) {
-        guard !serverAuthority, LocalBattleCatalog.uniqueSpeciesNames.contains(caught.name),
+    mutating func recordUniqueWildCapture(_ caught: GamePokemon, johto: Bool = JohtoRelease.isEnabled) {
+        guard !serverAuthority, LocalBattleCatalog.uniqueSpeciesNames(johto: johto).contains(caught.name),
               let species = KantoSpecies.species(named: caught.name) else { return }
         wildCaughtUniqueSpecies.insert(species.dexNumber)
     }
 
-    func uniqueWildCaptureBlock(for name: String) -> String? {
-        guard LocalBattleCatalog.uniqueSpeciesNames.contains(name) else { return nil }
-        if holdsUniqueSpecies(named: name) { return TradeRejection.alreadyOwned.message }
+    func uniqueWildCaptureBlock(for name: String, johto: Bool = JohtoRelease.isEnabled) -> String? {
+        guard LocalBattleCatalog.uniqueSpeciesNames(johto: johto).contains(name) else { return nil }
+        if holdsUniqueSpecies(named: name, johto: johto) { return TradeRejection.alreadyOwned.message }
         if let species = KantoSpecies.species(named: name), wildCaughtUniqueSpecies.contains(species.dexNumber) {
             return L10n.t("이미 직접 잡은 포켓몬이에요.")
         }
@@ -125,8 +125,8 @@ extension TrainerGame {
     }
 
     /// Keep a slot for an outbound Pokémon until the nearby trade can no longer roll back.
-    func holdsUniqueSpecies(named name: String, excluding outgoingID: UUID? = nil) -> Bool {
-        guard LocalBattleCatalog.uniqueSpeciesNames.contains(name) else { return false }
+    func holdsUniqueSpecies(named name: String, excluding outgoingID: UUID? = nil, johto: Bool = JohtoRelease.isEnabled) -> Bool {
+        guard LocalBattleCatalog.uniqueSpeciesNames(johto: johto).contains(name) else { return false }
         return pokemon.contains { $0.name == name && $0.id != outgoingID }
             || storage.boxes.contains { box in box.slots.contains { $0?.name == name } }
             || unsettledTrade?.given.name == name
@@ -235,6 +235,15 @@ extension TrainerGame {
         if localWildEncountersSinceTrainer >= LocalTrainerClass.wildEncountersBeforeTrainer, createLocalTrainerEncounter(now: now, seed: seed) {
             return true
         }
+        func announce(_ wild: GamePokemon) {
+            pendingEncounter = WildEncounter(pokemon: wild, createdAt: now, analyticsID: UUID(),
+                                             analyticsDesktopContribution: desktopContributionBucket())
+            resetLocalEncounterGauge()
+            localWildEncountersSinceTrainer += 1
+            message = PokemonDisplayName.wildAnnouncement(for: wild)
+        }
+        // Spec 2026-12-17-johto-generation section 8: roamers are drawn before the tier roll, on their own stream.
+        if johto, let roamer = drawRoamingLegend(seed: seed) { announce(roamer); return true }
         // Spec 2026-12-15-wild-first-stage-variety item 2: a first stage seen in the last five wilds is drawn again.
         // The first attempt uses the seed as before, so encounters that do not rest stay the same.
         var random = LocalBattleRandom(state: seed)
@@ -258,11 +267,7 @@ extension TrainerGame {
         wild.refreshLocalStats(random: &random, initialIVs: ivs, initialNature: synchronizedNature)
         if !serverAuthority, activitySyncVersion == 0, LocalWildEncounterPolicy.rollShiny(seed: seed) { wild.shiny = true }
         if !serverAuthority, activitySyncVersion == 0 { LocalWildEncounterPolicy.teachVoltTackle(to: &wild, seed: seed) }
-        pendingEncounter = WildEncounter(pokemon: wild, createdAt: now, analyticsID: UUID(),
-                                         analyticsDesktopContribution: desktopContributionBucket())
-        resetLocalEncounterGauge()
-        localWildEncountersSinceTrainer += 1
-        message = PokemonDisplayName.wildAnnouncement(for: wild)
+        announce(wild)
         return true
     }
 

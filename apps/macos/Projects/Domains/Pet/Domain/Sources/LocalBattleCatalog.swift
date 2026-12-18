@@ -84,6 +84,11 @@ enum LocalBattleCatalog {
     static func encounterSpecies(johto: Bool = JohtoRelease.isEnabled) -> [Encounter] { johto ? johtoEncounterSpecies : encounters.species }
     static let uniqueEncounters = encounters.species.filter { $0.category == "L" }
     static let uniqueSpeciesNames = Set(uniqueEncounters.compactMap { KantoSpecies.species(dexNumber: $0.dexNumber)?.name })
+    /// User decision 2026-12-18: Raikou, Entei and Suicune follow the same one-per-species rules as the Kanto five.
+    static func uniqueSpeciesNames(johto: Bool) -> Set<String> {
+        johto ? uniqueSpeciesNames.union(TrainerGame.roamingLegendDex.compactMap { KantoSpecies.species(dexNumber: $0)?.name })
+            : uniqueSpeciesNames
+    }
     static let abilitiesFile = BattleCatalogFile<Abilities>("local-abilities-v1")
     static let abilities = try! abilitiesFile.read()
     static let supportedHandlers: Set<String> = ["trick-room", "advanced-support", "advanced-control", "advanced-damage", "escape", "ohko", "damage", "multi", "double", "stage", "ailment", "heal", "rest", "splash", "struggle", "fixed-20", "fixed-40", "fixed-level", "half-hp", "reset-stages", "self-faint",
