@@ -11,6 +11,8 @@ public enum GameCommand: Equatable, Sendable {
     /// Johto stage 5: the next Johto leader, and a beaten one on its rematch schedule (`JohtoGym`).
     case startJohtoGym(JohtoGymBadge)
     case rematchJohtoGym(JohtoGymBadge)
+    /// The next of the Elite Four or Lance, or Silver once a week (`JohtoBoss`).
+    case startJohtoBoss(JohtoBoss)
     case switchGym(to: UUID)
     case forfeitGym
     case runAway
@@ -42,6 +44,7 @@ public enum GameCommand: Equatable, Sendable {
         case .rematchGym: "rematchGym"
         case .startJohtoGym: "startJohtoGym"
         case .rematchJohtoGym: "rematchJohtoGym"
+        case .startJohtoBoss: "startJohtoBoss"
         case .switchGym: "switchGym"
         case .forfeitGym: "forfeitGym"
         case .runAway: "runAway"
@@ -68,6 +71,7 @@ public enum GameCommand: Equatable, Sendable {
         switch self {
         case let .startGym(badge), let .rematchGym(badge): badge.rawValue
         case let .startJohtoGym(badge), let .rematchJohtoGym(badge): badge.rawValue
+        case let .startJohtoBoss(boss): boss.rawValue
         case let .strike(slot): slot.map(String.init)
         case let .capture(ball): ball.rawValue
         case let .purchase(item, _): item.rawValue

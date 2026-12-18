@@ -619,6 +619,14 @@ extension TrainerGame {
                     }
                     presentVictory(message, entersOn: 1)
                 }
+                if let boss = JohtoBoss(rawValue: gym.gymId) {
+                    // Like Red: no party heal; the original prize factor on the last member's level.
+                    let prize = JohtoBoss.prize(lastLevel: current.wild.progression.profile.level, boss: boss)
+                    money = min(Self.maximumMoney, money + prize)
+                    message = L10n.t("{trainer}에게 승리했다!\n상금으로 {prize}원을 손에 넣었다!", ["trainer": "\(boss.className) \(boss.name)", "prize": "\(prize)"])
+                    presentVictory(message, entersOn: 1)
+                    if !defeatedSpecialTrainers.contains(boss.rawValue) { defeatedSpecialTrainers.append(boss.rawValue) }
+                }
                 if let trainer = SpecialTrainer(rawValue: gym.gymId) {
                     message = L10n.t("{trainer}에게 승리했다!", ["trainer": trainer.name])
                     func page(_ text: String, _ appearance: LocalBattleStep.TrainerAppearance? = nil) {
@@ -665,5 +673,32 @@ extension TrainerGame {
                 message += "\n" + L10n.t("{item|을/를} 손에 넣었다!", ["item": InventoryItem.heartScale.displayName])
             }
         }
+    }
+}
+
+extension TrainerGame {
+    /// HGSS trainer AI item use (`ov10_022206B0`): a Full Restore when the active Pokémon is above 0 and below a quarter
+    /// of its HP. Slot `i` past the first is tried only while the usable Pokémon number at most `items - i`, so two
+    /// Full Restores keep the second for the last Pokémon. The used slot is emptied.
+    static func opponentFullRestoreSlot(in battle: BattleState, items: [Bool]?) -> Int? {
+        guard battle.link == nil, let gym = battle.gym, JohtoBoss(rawValue: gym.gymId) != nil, let items,
+              battle.wild.hp > 0, battle.wild.hp < battle.wild.maxHP / 4 else { return nil }
+        let usable = 1 + gym.remainingOpponents.filter { $0.hp > 0 }.count
+        return items.indices.first { items[$0] && ($0 == 0 || usable <= items.count - $0) }
+    }
+
+    /// Uses the item in place of the opponent's move, then runs the player's action alone.
+    mutating func useOpponentFullRestore(in current: inout BattleState, playerIndex: Int, playerSlot: Int?, onStep: (LocalBattleStep) -> Void) -> Bool {
+        guard let slot = Self.opponentFullRestoreSlot(in: current, items: bossTrainerItems), let boss = JohtoBoss(rawValue: current.gym?.gymId ?? "") else { return false }
+        bossTrainerItems?[slot] = false
+        let before = current.wild.hp
+        current.wild.hp = current.wild.maxHP
+        current.wild.status = nil
+        for key in ["confusion", "sleep", "toxic"] { current.opponentConditions?.removeValue(forKey: key) }
+        onStep(.init(player: pokemon[playerIndex], opponent: current.wild,
+            message: L10n.t("{trainer|은/는} {item|을/를} 사용했다!", ["trainer": "\(boss.className) \(boss.name)", "item": L10n.t("풀회복약")]),
+            gymID: current.gym?.gymId, initialPlayerHP: pokemon[playerIndex].hp, initialOpponentHP: before))
+        LocalCombat.playerTurnWhileOpponentSwitches(player: &pokemon[playerIndex], battle: &current, slot: playerSlot, onStep: onStep)
+        return true
     }
 }

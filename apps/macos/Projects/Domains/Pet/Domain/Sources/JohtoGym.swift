@@ -111,7 +111,12 @@ public enum JohtoGym {
     }
 
     static func rematchParty(for badge: JohtoGymBadge, random: inout LocalBattleRandom) -> [GamePokemon] {
-        rematchEntries(for: badge).map { entry in
+        party(rematchEntries(for: badge), random: &random)
+    }
+
+    /// Fixed trainer_data.c personality, difficulty IVs, held item and maximum friendship.
+    static func party(_ entries: [Entry], random: inout LocalBattleRandom) -> [GamePokemon] {
+        entries.map { entry in
             var pet = GamePokemon(species: entry.species, level: entry.level)
             pet.progression.friendship = 255
             pet.refreshLocalStats(random: &random, initialIVs: Array(repeating: entry.ivs, count: 6),

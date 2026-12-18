@@ -53,6 +53,8 @@ JOHTO_LEADERS = {
     'storm': (75, 5), 'mineral': (74, 4), 'glacier': (73, 6), 'rising': (76, 7),
 }
 LINK_TRAINERS = {'link-trainer-male': 0, 'link-trainer-female': 1}
+# Johto stage 5 bosses (`JohtoBoss` ids): Elite Four 87/89/112/88, Champion 86, Rival 23. Front pictures only.
+JOHTO_BOSSES = {'will': 87, 'koga': 89, 'bruno': 112, 'karen': 88, 'lance': 86, 'silver': 23}
 GAUGE_TRAINERS = {f'trainer-{c["id"]}': c['trainerClass'] for c in json.loads(
     (ROOT / 'apps/macos/Projects/Domains/Pet/Domain/Resources/local-trainers-v1.json').read_text())['classes']}
 
@@ -150,7 +152,7 @@ def main():
                             front=sprite(front, base + 1, base, base + 2, base + 3, f'gym-front-{gym}', files),
                             mugshot=sprite(cut, m, m + 1, m + 2, m + 3, f'gym-mugshot-{gym}', files),
                             mugshotResourceIDs=list(range(m, m + 4)))
-    for name, trainer_class in (LINK_TRAINERS | GAUGE_TRAINERS).items():
+    for name, trainer_class in (LINK_TRAINERS | GAUGE_TRAINERS | JOHTO_BOSSES).items():
         base = trainer_class * 5
         leaders[name] = dict(trainerClass=trainer_class, resourceIDs=list(range(base, base + 5)), bannerSlot=None,
                              front=sprite(front, base + 1, base, base + 2, base + 3, name, files))
@@ -174,7 +176,7 @@ def main():
 
 def verify():
     manifest = json.loads((OUT / 'gym-leader-artwork-manifest.json').read_text())
-    missing = [name for name in LINK_TRAINERS | GAUGE_TRAINERS | JOHTO_LEADERS if name not in manifest['leaders']]
+    missing = [name for name in LINK_TRAINERS | GAUGE_TRAINERS | JOHTO_LEADERS | JOHTO_BOSSES if name not in manifest['leaders']]
     changed = [name for name, digest in manifest['files'].items()
                if not (OUT / f'{name}.png').exists() or hashlib.sha256((OUT / f'{name}.png').read_bytes()).hexdigest() != digest]
     assert manifest['sourceCommit'] == PIN, manifest['sourceCommit']

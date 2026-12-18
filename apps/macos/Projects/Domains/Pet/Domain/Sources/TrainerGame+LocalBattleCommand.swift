@@ -12,6 +12,18 @@ extension TrainerGame {
         return ["ingrain", "trap", "mean-look"].contains { own[$0] != nil } || LocalAbilityLifecycle.trapped(outgoing, by: current.wild)
     }
 
+    private mutating func startJohtoBoss(_ boss: JohtoBoss, now: Date, seed: UInt64, onStep: (LocalBattleStep) -> Void) {
+        guard boss == .silver ? canBattleSilver(at: now) : boss == nextLeagueBoss(), battle == nil, pendingEncounter == nil,
+              pendingCapturedPokemon == nil, active?.hp ?? 0 > 0 else { return }
+        var random = LocalBattleRandom(state: seed)
+        let (opponents, items) = johtoBossParty(boss, random: &random)
+        beginTrainerBattle(id: boss.rawValue, name: boss.name, opponents: opponents, seed: seed, random: random, onStep: onStep)
+        guard battle != nil else { return }
+        bossTrainerItems = items > 0 ? Array(repeating: true, count: items) : nil
+        if !metSpecialTrainers.contains(boss.rawValue) { metSpecialTrainers.append(boss.rawValue) }
+        if boss == .silver { lastSilverBattleAt = now }
+    }
+
     private mutating func beginTrainerBattle(id: String, name: String, opponents: [GamePokemon], seed: UInt64,
                                              random: LocalBattleRandom, weather: BattleWeatherState? = nil,
                                              rulesVersion: String = "kanto-gym-v1", link: LinkBattleContext? = nil, log: String? = nil,
@@ -120,6 +132,8 @@ extension TrainerGame {
             let opponents = JohtoGym.rematchParty(for: badge, random: &random)
             beginTrainerBattle(id: badge.rawValue, name: badge.leaderName, opponents: opponents, seed: seed, random: random,
                                rulesVersion: JohtoGym.rematchRulesVersion, onStep: onStep)
+        case let .startJohtoBoss(boss):
+            startJohtoBoss(boss, now: now, seed: seed, onStep: onStep)
         case let .startTrainerBattle(trainer):
             guard trainer == nextSpecialTrainer, battle == nil, pendingEncounter == nil,
                   pendingCapturedPokemon == nil, active?.hp ?? 0 > 0 else { return }
@@ -239,6 +253,7 @@ extension TrainerGame {
             prepareLocalBattleContext(&current)
             if let replacement = LocalCombat.opponentSwitchIndex(in: &current, facing: pokemon[index]) {
                 switchLocalOpponent(in: &current, to: replacement, playerIndex: index, playerSlot: slot, onStep: onStep)
+            } else if useOpponentFullRestore(in: &current, playerIndex: index, playerSlot: slot, onStep: onStep) {
             } else {
                 LocalCombat.turn(player: &pokemon[index], battle: &current, slot: slot, onStep: onStep)
             }
