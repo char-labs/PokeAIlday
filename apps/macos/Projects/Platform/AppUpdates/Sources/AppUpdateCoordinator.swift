@@ -30,15 +30,28 @@ public final class AppUpdateCoordinator: ObservableObject {
         set { defaults.set(newValue, forKey: Self.dismissedKey) }
     }
     private var observer: AnyCancellable?
+    /// Sends the macOS "new version" notice; false when it could not (no permission), so a later check tries again.
+    public var announce: ((AppUpdatePolicy) async -> Bool)?
+    /// The game panel is open, so the in-panel notice is already in view and no macOS notice is sent.
+    public var panelVisible = false
+    /// How long after the last successful check a running app checks again (spec 2026-12-18-update-available-notification).
+    public static let staleInterval: TimeInterval = 6 * 3600
+    private let now: () -> Date
+    private var lastSuccess: Date?
+    private var notifiedBuild: Int64? {
+        get { defaults.object(forKey: Self.notifiedKey) as? Int64 }
+        set { defaults.set(newValue, forKey: Self.notifiedKey) }
+    }
+    private static let notifiedKey = "app-update-notified-build"
     private static let cacheKey = "app-update-policy-v1"
     private static let resumeKey = "app-update-resume-build"
     private static let dismissedKey = "app-update-dismissed-build"
 
     public init(identity: AppUpdateIdentity = .current, configuration: AppUpdateConfiguration = .load(), defaults: UserDefaults = .standard,
                 engine: AppUpdateEngine? = nil, relocation: AppRelocation = .live, stallDelay: Duration = .seconds(60),
-                fetch: @escaping (AppUpdateIdentity) async throws -> AppUpdatePolicy) {
+                now: @escaping () -> Date = Date.init, fetch: @escaping (AppUpdateIdentity) async throws -> AppUpdatePolicy) {
         self.identity = identity; self.configuration = configuration; self.defaults = defaults; self.fetch = fetch
-        self.stallDelay = stallDelay
+        self.stallDelay = stallDelay; self.now = now
         self.engine = engine ?? SparkleUpdateEngine(); self.relocation = relocation
         state.installationConfigured = configuration.ready; state.needsRelocation = relocation.needed
         if let data = defaults.data(forKey: Self.cacheKey), let policy = try? JSONDecoder().decode(AppUpdatePolicy.self, from: data),
@@ -74,7 +87,7 @@ public final class AppUpdateCoordinator: ObservableObject {
             if force, checkID == id { state.visible = true }
             return
         }
-        guard force || Date() >= nextCheck else { return }
+        guard force || now() >= nextCheck else { return }
         let id = UUID(); checkID = id
         let task = Task { [weak self] in
             guard let self else { return }
@@ -88,10 +101,11 @@ public final class AppUpdateCoordinator: ObservableObject {
                 self.accept(policy, installed: installed)
                 self.resumeAfterRelocation()
                 if force { self.state.visible = true }
-                self.failures = 0; self.nextCheck = Date().addingTimeInterval(900)
+                self.failures = 0; self.nextCheck = self.now().addingTimeInterval(900); self.lastSuccess = self.now()
+                if !force { await self.announceIfNew(policy) }
             } catch {
                 guard !Task.isCancelled, !self.isApplyingUpdate else { return }
-                self.failures += 1; self.nextCheck = Date().addingTimeInterval(min(300, pow(2, Double(min(self.failures, 8)))))
+                self.failures += 1; self.nextCheck = self.now().addingTimeInterval(min(300, pow(2, Double(min(self.failures, 8)))))
                 self.state.stage = .failed; self.state.error = L10n.t("업데이트를 확인하지 못했어요. 연결을 확인하고 다시 시도해 주세요.")
                 self.state.visible = force || self.state.policy?.isRequired == true
             }
@@ -99,6 +113,17 @@ public final class AppUpdateCoordinator: ObservableObject {
         checkTask = task
         await task.value
         if checkID == id { checkTask = nil }
+    }
+    /// The running app's periodic check: only once `staleInterval` has passed since the last successful check.
+    public func checkIfStale() async {
+        guard now() >= (lastSuccess ?? .distantPast).addingTimeInterval(Self.staleInterval) else { return }
+        await check()
+    }
+    /// The update notice an automatic feed read just raised also goes out as a macOS notice, once per build.
+    private func announceIfNew(_ policy: AppUpdatePolicy) async {
+        guard state.visible, let build = policy.targetRelease?.buildNumber, notifiedBuild != build, let announce else { return }
+        if panelVisible { notifiedBuild = build; return }
+        if await announce(policy) { notifiedBuild = build }
     }
     private var isApplyingUpdate: Bool {
         [.downloading, .validating, .extracting, .preparing, .installing, .relaunched].contains(state.stage)

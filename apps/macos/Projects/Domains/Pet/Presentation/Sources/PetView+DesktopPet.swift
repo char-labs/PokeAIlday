@@ -53,6 +53,9 @@ extension PetView {
         .onReceive(NotificationCenter.default.publisher(for: PetMenuCommand.notification)) { note in
             if let item = PetMenuCommand.item(in: note) { performPetMenu(item, from: .menuBar) }
         }
+        .onReceive(NotificationCenter.default.publisher(for: PetMenuCommand.openPanelNotification)) { _ in
+            if !showsStatus { toggleStatusByUser() }
+        }
         .gesture(
             DragGesture(minimumDistance: 5)
                 .exclusively(before: TapGesture().onEnded { toggleStatusByUser() })

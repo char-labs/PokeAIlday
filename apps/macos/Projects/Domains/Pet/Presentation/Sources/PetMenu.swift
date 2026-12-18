@@ -56,6 +56,9 @@ public enum PetMenuSource: String, Sendable {
 public enum PetMenuCommand {
     public static let notification = Notification.Name("PokeAIlday.petMenuCommand")
 
+    /// Opens the game panel like a click on the pet, without counting as a pet menu item (the update notice uses it).
+    public static let openPanelNotification = Notification.Name("PokeAIlday.openGamePanel")
+
     public static func post(_ item: PetMenuItem) {
         NotificationCenter.default.post(name: notification, object: nil, userInfo: ["item": item.rawValue])
     }

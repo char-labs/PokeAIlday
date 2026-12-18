@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 import GameNotifications
+import os
 import PetDomain
 import PetPresentation
 
@@ -47,6 +48,24 @@ extension TokenUsageStore {
     }
 
     func consumeNotificationRoute() { notificationRoute = nil }
+
+    /// The one "new version" notice; a newer build replaces it (spec 2026-12-18-update-available-notification).
+    static let appUpdateNoticeID = "app-update"
+
+    /// Sends only when notifications are already allowed: this notice never asks for permission.
+    func announceAppUpdate(_ policy: AppUpdatePolicy) async -> Bool {
+        guard let release = policy.targetRelease, await notificationTransport.permission() == .allowed else { return false }
+        let body = policy.isRequired
+            ? L10n.t("계속 모험하려면 PokeAIlday {version} 업데이트가 필요해요.", ["version": release.version])
+            : L10n.t("PokeAIlday {version} 업데이트를 받을 수 있어요. 눌러서 설치해 주세요.", ["version": release.version])
+        do {
+            try await notificationTransport.deliver(GameNotice(id: Self.appUpdateNoticeID, title: L10n.t("새 버전이 나왔어요"), body: body))
+            return true
+        } catch {
+            Logger(subsystem: "com.pokeailday.macos", category: "AppUpdate").error("app update notice failed: \(String(describing: error), privacy: .public)")
+            return false
+        }
+    }
 
     func refreshNotificationPermission(request: Bool = false) async {
         await gameNotifications.refreshPermission(requestIfNeeded: request)

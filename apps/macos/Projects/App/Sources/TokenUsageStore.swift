@@ -105,7 +105,7 @@ final class TokenUsageStore: TokenUsageViewState {
 
     var preparingAppUpdate = false
     var appUpdateBlocked = false
-    private let notificationTransport: any GameNotificationTransport
+    let notificationTransport: any GameNotificationTransport
     @ObservationIgnored lazy var gameNotifications: GameNotificationCoordinator = {
         let coordinator = GameNotificationCoordinator(transport: notificationTransport, defaults: defaults)
         // 2026-11-28: growth notices follow the battle dialogue, not the moment its result is saved.
@@ -121,6 +121,8 @@ final class TokenUsageStore: TokenUsageViewState {
     var linkBattleCenter: LinkBattleCenter? { isLocalOnly ? localLinkBattleCenter : nil }
     var notificationStatus = L10n.t("알림 권한 확인 중")
     var notificationRoute: GameNotificationRoute?
+    /// A click on the app update notice: the app opens the panel and shows the update.
+    @ObservationIgnored var onOpenAppUpdate: (() -> Void)?
     var notificationMessage: String?
     @ObservationIgnored var notificationTask: Task<Void, Never>?
     @ObservationIgnored var rematchRetryTask: Task<Void, Never>?
@@ -248,7 +250,9 @@ final class TokenUsageStore: TokenUsageViewState {
                 try? await Task.sleep(for: .milliseconds(350))
             }
         }
-        (notificationTransport as? SystemGameNotificationTransport)?.onOpen = { [weak self] id in self?.gameNotifications.open(id) }
+        (notificationTransport as? SystemGameNotificationTransport)?.onOpen = { [weak self] id in
+            if id == Self.appUpdateNoticeID { self?.onOpenAppUpdate?() } else { self?.gameNotifications.open(id) }
+        }
         gameNotifications.onOpen = { [weak self] route in Task { await self?.openGameNotification(route) } }
         if let onlineSession { onlineSession.start(); return }
         gameNotifications.switchAccount(Self.localOwner)

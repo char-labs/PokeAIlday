@@ -53,6 +53,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var updates = AppUpdateCoordinator(fetch: Self.updateFetch())
     private var updateAnalytics = AppUpdateAnalytics(canReplace: !AppRelocator.isOnReadOnlyVolume(Bundle.main.bundleURL))
     private var updateAnalyticsSubscription: AnyCancellable?
+    private var staleUpdateTimer: Timer?
     private var loginItemSubscription: AnyCancellable?
     private var crashDiagnostics: CrashDiagnosticSubscriber?
 
@@ -160,7 +161,16 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let self else { return }
             self.updateAnalytics.events(for: state).forEach(self.tokenUsageStore.recordAppEvent)
         }
+        updates.announce = { [weak tokenUsageStore] policy in await tokenUsageStore?.announceAppUpdate(policy) ?? false }
+        tokenUsageStore.onOpenAppUpdate = { [weak self] in
+            NotificationCenter.default.post(name: PetMenuCommand.openPanelNotification, object: nil)
+            Task { await self?.updates.check(force: true) }
+        }
         Task { await updates.check() }
+        // A timer does not fire during sleep; after waking, the next tick checks if the last check is stale.
+        staleUpdateTimer = Timer.scheduledTimer(withTimeInterval: 900, repeats: true) { [weak self] _ in
+            Task { @MainActor in await self?.updates.checkIfStale() }
+        }
         loginItemSubscription = tokenUsageStore.gameChanges.map { !$0.pokemon.isEmpty }.removeDuplicates().sink { [weak self] hasStarter in
             guard let self, let event = LoginItem.registerOnce(hasStarter: hasStarter, eligible: Self.canRegisterLoginItem,
                 defaults: .standard, register: LoginItem.registerMainApp) else { return }
@@ -289,6 +299,7 @@ private struct UpdateAwarePetView: View {
                 updateState: updates.state, onCheckUpdates: { force in Task { await updates.check(force: force) } },
                 onInstallUpdate: onInstall, onOpenInstalledApp: updates.openInstalledApp,
                 onDismissUpdate: updates.dismiss, onCancelUpdate: updates.cancel,
+                onPanelVisibilityChange: { updates.panelVisible = $0 },
                 onTopContentInsetChange: onTopContentInsetChange, onBottomContentInsetChange: onBottomContentInsetChange,
                 onWalkingEnabledChange: onWalkingEnabledChange,
                 onRoamingActivityChange: onRoamingActivityChange, onWalkingBoundsChange: onWalkingBoundsChange)

@@ -88,6 +88,7 @@ public struct PetView: View {
     let onOpenInstalledApp: () -> Void
     let onDismissUpdate: () -> Void
     let onCancelUpdate: () -> Void
+    let onPanelVisibilityChange: (Bool) -> Void
     let sprite: (String) -> NSImage?
     let menuIcon: (String) -> NSImage?
     let spriteMetrics: (String) -> SpriteDisplayMetrics?
@@ -256,6 +257,7 @@ public struct PetView: View {
         onCheckUpdates: @escaping (Bool) -> Void = { _ in },
         onInstallUpdate: @escaping () -> Void = {}, onOpenInstalledApp: @escaping () -> Void = {},
         onDismissUpdate: @escaping () -> Void = {}, onCancelUpdate: @escaping () -> Void = {},
+        onPanelVisibilityChange: @escaping (Bool) -> Void = { _ in },
         onTopContentInsetChange: @escaping (CGFloat) -> Void = { _ in },
         onBottomContentInsetChange: @escaping (CGFloat) -> Void = { _ in },
         onWalkingEnabledChange: @escaping (Bool) -> Void = { _ in },
@@ -266,6 +268,7 @@ public struct PetView: View {
         self.updateState = updateState; self.onCheckUpdates = onCheckUpdates
         self.onOpenInstalledApp = onOpenInstalledApp
         self.onInstallUpdate = onInstallUpdate; self.onDismissUpdate = onDismissUpdate; self.onCancelUpdate = onCancelUpdate
+        self.onPanelVisibilityChange = onPanelVisibilityChange
         self.sprite = sprite
         self.menuIcon = menuIcon
         self.spriteMetrics = spriteMetrics
@@ -342,6 +345,7 @@ public struct PetView: View {
             Task { await store.refreshNotificationPermission(request: false) }
         }
         .onChange(of: showsStatus) { _, visible in
+            onPanelVisibilityChange(visible)
             if visible { onCheckUpdates(false) }
             if visible, selectedPartyID == nil { selectedPartyID = store.game.activeID }
             // A hidden panel keeps the nearby trade going; showing it again returns to the trade screen.

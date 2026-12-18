@@ -79,6 +79,75 @@ struct AppUpdateCoordinatorTests {
         #expect(nextRelease.state.visible)
     }
 
+    @Test func aNewBuildIsAnnouncedOnceAcrossRelaunchesAndAgainForANewerBuild() async {
+        let storage = defaults()
+        var target = release()
+        var notices: [Int64] = []
+        func coordinator() -> AppUpdateCoordinator {
+            let made = AppUpdateCoordinator(identity: identity, configuration: config(), defaults: storage, engine: UpdateEngineMock()) { [self] _ in
+                policy(release: target)
+            }
+            made.announce = { notices.append($0.targetRelease!.buildNumber); return true }
+            return made
+        }
+        let first = coordinator()
+        await first.check()
+        await first.check(force: true)
+        await coordinator().check()
+        #expect(notices == [2])
+        target = AppUpdateRelease(id: UUID(), version: "0.3.0", buildNumber: 3, minimumOSVersion: "14.0.0", architecture: "universal",
+                                  artifactURL: URL(string: "https://updates.example.test/app.zip")!, artifactBytes: 100,
+                                  sha256: String(repeating: "a", count: 64),
+                                  edSignature: Data(repeating: 1, count: 64).base64EncodedString(), releaseNotes: "새 내용")
+        await coordinator().check()
+        #expect(notices == [2, 3])
+    }
+
+    @Test func noAnnouncementForManualLaterOrOpenPanelChecks() async {
+        var notices = 0
+        func coordinator(_ storage: UserDefaults) -> AppUpdateCoordinator {
+            let made = AppUpdateCoordinator(identity: identity, configuration: config(), defaults: storage, engine: UpdateEngineMock()) { [self] _ in
+                policy(release: release())
+            }
+            made.announce = { _ in notices += 1; return true }
+            return made
+        }
+        await coordinator(defaults()).check(force: true)
+        let dismissed = defaults()
+        let later = coordinator(dismissed)
+        await later.check(force: true)
+        later.dismiss()
+        await coordinator(dismissed).check()
+        let open = defaults()
+        let withPanel = coordinator(open)
+        withPanel.panelVisible = true
+        await withPanel.check()
+        await coordinator(open).check()
+        #expect(notices == 0)
+    }
+
+    @Test func aNoticeWithoutPermissionIsTriedAgainOnTheNextCheck() async {
+        let storage = defaults()
+        var allowed = false
+        var clock = Date(timeIntervalSince1970: 0)
+        var notices = 0
+        let coordinator = AppUpdateCoordinator(identity: identity, configuration: config(), defaults: storage,
+                                               engine: UpdateEngineMock(), now: { clock }) { [self] _ in policy(release: release()) }
+        coordinator.announce = { _ in if allowed { notices += 1 }; return allowed }
+        await coordinator.check()
+        #expect(notices == 0)
+        allowed = true
+        clock += AppUpdateCoordinator.staleInterval - 1
+        await coordinator.checkIfStale()
+        #expect(notices == 0)
+        clock += 1
+        await coordinator.checkIfStale()
+        #expect(notices == 1)
+        clock += AppUpdateCoordinator.staleInterval
+        await coordinator.checkIfStale()
+        #expect(notices == 1)
+    }
+
     @Test func requiredPolicySurvivesRestartAndCheckFailure() async {
         let expected = policy(required: true, release: release())
         let storage = defaults()
