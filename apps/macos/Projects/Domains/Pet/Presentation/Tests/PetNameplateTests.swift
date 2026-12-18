@@ -74,6 +74,19 @@ struct PetNameplateTests {
         }
     }
 
+    @MainActor @Test(arguments: ["이상해씨", "리자드", "아보크", "Bulbasaur"])
+    func nameBitmapHasNoEmptySideColumns(name: String) throws {
+        let font = try #require(Bundle(for: NameplateResources.self).url(forResource: "Galmuri9", withExtension: "ttf"))
+        CTFontManagerRegisterFontsForURL(font as CFURL, .process, nil)
+        let image = try #require(PetNameplate.nameImage(name))
+        let bitmap = try #require(image.representations.first as? NSBitmapImageRep)
+        let columns = (0..<bitmap.pixelsWide).filter { x in
+            (0..<bitmap.pixelsHigh).contains { (bitmap.colorAt(x: x, y: $0)?.alphaComponent ?? 0) > 0.1 }
+        }
+        #expect(columns.first == 0)
+        #expect(columns.last == bitmap.pixelsWide - 1)
+    }
+
     @MainActor @Test func nameIsAHardEdgedPixelBitmapWithAnInkOutline() throws {
         let font = try #require(Bundle(for: NameplateResources.self).url(forResource: "Galmuri9", withExtension: "ttf"))
         CTFontManagerRegisterFontsForURL(font as CFURL, .process, nil)

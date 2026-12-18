@@ -102,7 +102,7 @@ struct PetNameplate: View {
         }
         context.textPosition = CGPoint(x: 1, y: baseline)
         CTLineDraw(line(.white), context)
-        guard let full = context.makeImage(), let cropped = full.cropping(to: inkRows(full)) else { return nil }
+        guard let full = context.makeImage(), let cropped = full.cropping(to: inkBounds(full)) else { return nil }
         let rep = NSBitmapImageRep(cgImage: cropped)
         let image = NSImage(size: NSSize(width: cropped.width, height: cropped.height))
         image.addRepresentation(rep)
@@ -110,12 +110,18 @@ struct PetNameplate: View {
         return image
     }
 
-    /// The full-width band of rows that hold any ink, so empty ascender and descender rows do not pad the name.
-    private static func inkRows(_ image: CGImage) -> CGRect {
+    /// Centre the visible outline, excluding the font's side bearings and spare vertical space.
+    private static func inkBounds(_ image: CGImage) -> CGRect {
         let rep = NSBitmapImageRep(cgImage: image)
-        let rows = (0..<image.height).filter { y in (0..<image.width).contains { (rep.colorAt(x: $0, y: y)?.alphaComponent ?? 0) > 0 } }
-        guard let top = rows.first, let bottom = rows.last else { return CGRect(x: 0, y: 0, width: image.width, height: image.height) }
-        return CGRect(x: 0, y: top, width: image.width, height: bottom - top + 1)
+        var left = image.width, right = -1, top = image.height, bottom = -1
+        for y in 0..<image.height {
+            for x in 0..<image.width where (rep.colorAt(x: x, y: y)?.alphaComponent ?? 0) > 0 {
+                left = min(left, x); right = max(right, x)
+                top = min(top, y); bottom = max(bottom, y)
+            }
+        }
+        guard right >= left else { return CGRect(x: 0, y: 0, width: image.width, height: image.height) }
+        return CGRect(x: left, y: top, width: right - left + 1, height: bottom - top + 1)
     }
 }
 
