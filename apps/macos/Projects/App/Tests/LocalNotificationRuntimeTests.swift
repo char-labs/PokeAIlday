@@ -1,11 +1,115 @@
+import AppKit
 import Foundation
+import SwiftUI
 import GameNotifications
 import PetDomain
+import PetPresentation
 import Testing
 @testable import TokenUsageTracking
 
 @MainActor
 struct LocalNotificationRuntimeTests {
+    /// Two independent local profiles use the real Bonjour services. Only delivery and the OS click are simulated.
+    @Test(.serialized, arguments: [false, true], [false, true])
+    func nearbyNotificationTargetsThePendingRequest(battle: Bool, alreadyMounted: Bool) async throws {
+        let suite = "nearby-runtime-\(UUID())"
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
+        defer {
+            for name in ["Guest", "Host"] { UserDefaults.standard.removePersistentDomain(forName: suite + name) }
+            try? FileManager.default.removeItem(at: folder)
+        }
+        func player(_ name: String, transport: RuntimeNoticeTransport) throws -> TokenUsageStore {
+            let defaults = try #require(UserDefaults(suiteName: suite + name))
+            let url = folder.appendingPathComponent(name).appendingPathComponent("game.json")
+            var game = TrainerGame()
+            game.setTrainer(name: name, appearance: .male)
+            game.chooseLocalStarter("Squirtle", seed: 8)
+            try LocalGameSaveStore(url: url).save(game)
+            let store = TokenUsageStore(defaults: defaults, localSaveURL: url, notificationTransport: transport,
+                reader: LocalTokenUsageReader(claudeRoot: folder.appendingPathComponent("claude"), codexRoot: folder.appendingPathComponent("codex")),
+                readDesktopSample: { .init(bundleID: nil, idleSeconds: 600, sessionActive: true, claudeComputerUseActive: false) })
+            store.start()
+            store.setNearbyVisible(true)
+            return store
+        }
+        func wait(_ condition: () -> Bool) async throws -> Bool {
+            for _ in 0..<200 {
+                if condition() { return true }
+                try await Task.sleep(for: .milliseconds(50))
+            }
+            return condition()
+        }
+        let transport = RuntimeNoticeTransport()
+        let host = try player("Host", transport: transport)
+        let guest = try player("Guest", transport: RuntimeNoticeTransport())
+        defer {
+            for store in [host, guest] {
+                store.agentActivityTask?.cancel()
+                store.tradeCenter?.close()
+                store.linkBattleCenter?.close()
+                store.setNearbyVisible(false)
+            }
+        }
+        let card = try #require(host.game.tradeTrainer)
+        if battle {
+            let center = try #require(guest.linkBattleCenter)
+            center.open()
+            try #require(await wait { center.peers.contains(card) })
+            center.request(card, rule: .single, size: .free)
+        } else {
+            let center = try #require(guest.tradeCenter)
+            center.open()
+            try #require(await wait { center.peers.contains(card) })
+            center.request(card)
+        }
+        try #require(await wait { transport.notices.contains { $0.id.hasPrefix(GameNotificationRoute.nearbyRequestPrefix) } })
+        let requests = transport.notices.filter { $0.id.hasPrefix(GameNotificationRoute.nearbyRequestPrefix) }
+        #expect(requests.count == 1)
+        let notice = try #require(requests.first)
+        #expect(host.tradeCenter?.isOpen == false && host.linkBattleCenter?.isOpen == false)
+        // Exercise both the live view's onChange and a click queued before the view appears.
+        var opened: GameNotificationRoute?
+        let forward = host.gameNotifications.onOpen
+        host.gameNotifications.onOpen = { route in
+            opened = route
+            forward?(route)
+        }
+        if !alreadyMounted {
+            host.gameNotifications.open(notice.id)
+            try #require(await wait { host.notificationRoute != nil })
+        }
+        let view = NSHostingView(rootView: PetView(tokenUsageStore: host))
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 144, height: 156),
+                              styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = view
+        defer { window.contentView = nil; window.close() }
+        view.layoutSubtreeIfNeeded()
+        if alreadyMounted {
+            await Task.yield()
+            host.gameNotifications.open(notice.id)
+        }
+        let route = try #require(opened)
+        #expect(route.isNearbyRequest && route.kind == (battle ? .linkBattle : .trade))
+        try #require(await wait {
+            battle ? host.linkBattleCenter?.isOpen == true : host.tradeCenter?.isOpen == true
+        })
+        #expect(host.notificationRoute == nil)
+        if battle {
+            let center = try #require(host.linkBattleCenter)
+            #expect(center.session?.id == route.targetId && center.session?.phase == .incoming)
+            center.answer(false)
+            #expect(try await wait { guest.linkBattleCenter?.session?.phase == .ended(.declined) })
+        } else {
+            let center = try #require(host.tradeCenter)
+            #expect(center.session?.id == route.targetId && center.session?.phase == .incoming)
+            center.decline()
+            #expect(try await wait { guest.tradeCenter?.session?.phase == .ended(.declined) })
+        }
+        await host.notificationTask?.value
+        #expect(transport.removed.contains(notice.id))
+    }
+
     @Test func tokenLevelUpYieldsToMoveLearningAndRepeatedScansStayQuiet() async throws {
         let suite = "token-level-up-\(UUID())"
         let defaults = try #require(UserDefaults(suiteName: suite))

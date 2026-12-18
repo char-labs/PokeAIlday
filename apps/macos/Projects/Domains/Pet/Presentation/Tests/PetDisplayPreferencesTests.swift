@@ -372,7 +372,7 @@ struct PetDisplayPreferencesTests {
     /// The body, not the trimmed frame (body + tail), sits over the nameplate (2026-12-15: Charmeleon's body was
     /// 14 pt off its name and EXP bar). Body centre: mean x of pixels with alpha > 0.1. Rendered to
     /// `docs/generated/hgss-audit/desktop-pet-<species>[-right].png`.
-    @MainActor @Test(arguments: [("Charmeleon", 5), ("Arbok", 24), ("Bulbasaur", 1)])
+    @MainActor @Test(arguments: [("Charmeleon", 5), ("Arbok", 24), ("Bulbasaur", 1), ("Squirtle", 7)])
     func theBodySitsOverTheNameplateHoweverThePetFaces(species: String, dex: Int) throws {
         let bundle = Bundle(for: FakeRecoveryStore.self)
         for name in ["Galmuri11", "Galmuri11-Bold", "Galmuri9"] {
@@ -415,6 +415,25 @@ struct PetDisplayPreferencesTests {
 
             func visible(_ x: Int, _ y: Int) -> Bool { (bitmap.colorAt(x: x, y: y)?.alphaComponent ?? 0) > 0.1 }
             let rows = (0..<bitmap.pixelsHigh).filter { y in (0..<bitmap.pixelsWide).contains { visible($0, y) } }
+            if species == "Squirtle" {
+                // An invitation belongs in the panel. It must not cover or move the desktop pet.
+                let player = TradeCenterTests.Player("Host", starter: "Squirtle", seed: 4)
+                defer { withExtendedLifetime(player) {} }
+                let other = TradeCenterTests.Player("Guest", starter: "Charmander", seed: 7)
+                player.center.listenForInvitations { _ in true }
+                player.link.onMessage?(.request(try #require(other.game.tradeTrainer), session: UUID()))
+                store.tradeCenter = player.center
+                try #require(store.tradeCenter?.session?.phase == .incoming)
+                host.layoutSubtreeIfNeeded()
+                RunLoop.main.run(until: Date().addingTimeInterval(0.08))
+                let pending = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                pending.size = surface
+                host.cacheDisplay(in: host.bounds, to: pending)
+                let data = try #require(pending.representation(using: .png, properties: [:]))
+                try data.write(to: directory.appendingPathComponent("\(name)-request.png"))
+                let original = try #require(bitmap.representation(using: .png, properties: [:]))
+                #expect(data == original)
+            }
             // From the bottom: the nameplate's rows, then the empty foot gap, then the sprite.
             let plateTop = try #require(rows.reversed().first { !rows.contains($0 - 1) })
             let plateColumns = (0..<bitmap.pixelsWide).filter { x in (plateTop..<bitmap.pixelsHigh).contains { visible(x, $0) } }

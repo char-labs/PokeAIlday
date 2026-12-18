@@ -337,7 +337,7 @@ final class FakeRecoveryStore: TokenUsageViewState {
     }
     var localBattleSteps: [LocalBattleStep] = []
     var online: (any OnlineViewState)? { nil }
-    var tradeCenter: TradeCenter? { nil }
+    var tradeCenter: TradeCenter?
     func advanceLocalBattleDialogue() {}
     func chooseBattleLearnedMove(pokemonID: UUID, moveID: Int, replacing slot: Int) {}
     func exportLocalSave() {}
