@@ -41,6 +41,10 @@ extension TrainerGame {
             for page in trainer.openingPages {
                 onStep(.init(player: lead, opponent: first, message: page, gymID: id, trainerAppearance: .fieldDialogue))
             }
+        } else if let script = trainerScript(gymID: id, rulesVersion: rulesVersion) {
+            for page in script.opening {
+                onStep(.init(player: lead, opponent: first, message: page, gymID: id, trainerAppearance: .fieldDialogue))
+            }
         }
         if let weather {
             onStep(.init(player: lead, opponent: first, message: WeatherDialogue.starts(weather.kind), gymID: id,

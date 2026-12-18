@@ -161,8 +161,18 @@
 
 **Files:** 관장·보스 대사 정의(`GymLeaderParty`·`SpecialTrainer`의 대사 자리), `localization-en.json` · Test: 대사 순서 테스트
 
-- [ ] Step 1: 실패하는 테스트. 대본 표의 네 시점과 문구, 영어는 원작 영어
-- [ ] Step 2: 구현과 통과. 대사 상자 넘침은 `HGSSTradeNoticeLayoutTests`처럼 한·영 측정 테스트로
+- [x] Step 1: 실패하는 테스트. 대본 표의 네 시점과 문구, 영어는 원작 영어
+- [x] Step 2: 구현과 통과. 대사 상자 넘침은 `HGSSTradeNoticeLayoutTests`처럼 한·영 측정 테스트로
+
+결과(2026-12-19, pret `e1d5a46`): 대본 전체(관장 8명, 사천왕 4명, 목호, 실버 6단계와 목호 이후 변형)를 새 `JohtoDialogue.swift`의 `TrainerScript`에 넣었다. 계획의 `GymLeaderParty`·`SpecialTrainer` 대신 따로 둔 이유는 Task 4와 같다. 영어 254쪽은 원작 영어(필드 대사 뱅크와 `trainers.json`의 `TRMSG_*`)를 한국어 쪽 나눔에 맞춰 다시 묶었고, 앱에 맞게 바꾼 쪽만 새로 썼다.
+
+- 등장: 도전을 확정하면 배틀 전에 필드 대사로 나온다(그린과 같은 자리). 재대결도 같은 대사로 시작한다.
+- 마지막·절반: 그린의 중간 대사 경로를 성도 관장·보스에도 쓴다. 이미 본 대사는 배틀 상태(`lastOpponentDialogue`)에 저장되어 다시 열어도 반복하지 않는다.
+- 승리 순서(원작 BattleWin): "{이름}에게 승리했다!" → 패배 대사(상대가 다시 나옴) → 상금 → 반응 대사(필드) → 배지·기술머신·소문. 재대결은 반응 대사에서 배지를 건네는 쪽(`badgePages`)을 뺀다.
+- 실버가 이기면 레드처럼 승리 대사를 하고 돈을 잃는 화면까지 남는다. 목호에게 이긴 뒤에는 명세대로 등장 2~3쪽과 반응 마지막 쪽이 바뀐다.
+- 넘침: `JohtoDialogueLayoutTests`가 한·영 모든 줄을 Galmuri11 20pt로 재서 대화창 글자 폭(455pt)과 비교한다. 이름은 최대 7자로 넣는다. 영어 한 줄("Hmm, seems my Pokémon are pretty good.")이 넘쳐서 두 줄로 나눴다.
+
+확인: `JohtoDialogueTests` 6개(한·영 쪽 수 포함), `JohtoDialogueLayoutTests` 한·영, PetDomain 전체 886개 통과, 앱 빌드 성공. PetPresentation 전체 960개 중 `SpriteAnimationTests.sharedDecoderPreservesNativeCanvasTimingAndReload` 1개가 전체 실행에서만 실패했고 단독 실행은 통과했다(대사와 무관한 공유 캐시 확인).
 
 ### Task 6: 체육관·사천왕·보스 화면
 

@@ -381,21 +381,62 @@ extension TrainerGame {
         }
     }
 
+    /// Green and the Johto leaders and bosses speak when their last Pokémon comes out and again at half HP.
+    static func hasLastOpponentDialogue(gymID: String?) -> Bool {
+        guard let gymID else { return false }
+        return gymID == SpecialTrainer.green.rawValue || JohtoGymBadge(rawValue: gymID) != nil || JohtoBoss(rawValue: gymID) != nil
+    }
+
     private func presentLastOpponentDialogue(_ current: inout BattleState, onStep: (LocalBattleStep) -> Void) {
-        guard let active, var gym = current.gym, gym.gymId == SpecialTrainer.green.rawValue,
+        guard let active, var gym = current.gym, Self.hasLastOpponentDialogue(gymID: gym.gymId),
               gym.remainingOpponents.isEmpty, current.wild.hp > 0 else { return }
-        let line: String
+        let script = gym.gymId == SpecialTrainer.green.rawValue
+            ? TrainerScript(last: [L10n.t("후후후... 이렇게\n방심하게 한 후... 쓰러뜨린다!")], half: [L10n.t("방심한 것은 나인가?")])
+            : trainerScript(gymID: gym.gymId, rulesVersion: gym.rulesVersion)
+        let pages: [String]
         switch gym.lastOpponentDialogue {
         case nil:
             gym.lastOpponentDialogue = .appeared
-            line = L10n.t("후후후... 이렇게\n방심하게 한 후... 쓰러뜨린다!")
+            pages = script?.last ?? []
         case .appeared where current.wild.hp <= current.wild.maxHP / 2:
             gym.lastOpponentDialogue = .reachedHalfHP
-            line = L10n.t("방심한 것은 나인가?")
+            pages = script?.half ?? []
         default: return
         }
         current.gym = gym
-        onStep(.init(player: active, opponent: current.wild, message: line, gymID: gym.gymId, trainerAppearance: .entering))
+        for line in pages {
+            onStep(.init(player: active, opponent: current.wild, message: line, gymID: gym.gymId, trainerAppearance: .entering))
+        }
+    }
+
+    /// The Johto script for this battle: the rematch leaves out the Badge pages; Silver follows the badge stage.
+    func trainerScript(gymID: String, rulesVersion: String) -> TrainerScript? {
+        let name = trainer?.name ?? ""
+        if let badge = JohtoGymBadge(rawValue: gymID) {
+            var script = badge.script(player: name)
+            if rulesVersion == JohtoGym.rematchRulesVersion {
+                script.reaction = script.reaction.indices.filter { !script.badgePages.contains($0) }.map { script.reaction[$0] }
+            }
+            return script
+        }
+        return JohtoBoss(rawValue: gymID).map {
+            $0.script(player: name, silverStage: JohtoBoss.silverStage(kantoBadges: gymBadgeTier, johtoBadges: johtoBadgeTier),
+                      champion: hasDefeated(JohtoBoss.lance))
+        }
+    }
+
+    /// HGSS BattleWin for a scripted trainer: win line, `TRMSG_LOSE` as they slide in, the prize, then the field reaction
+    /// and what the player receives.
+    func presentScriptedVictory(_ script: TrainerScript?, win: String, prize: String, rewards: [String],
+                                player: GamePokemon, opponent: GamePokemon, gymID: String, onStep: (LocalBattleStep) -> Void) {
+        func page(_ text: String, _ appearance: LocalBattleStep.TrainerAppearance?) {
+            onStep(.init(player: player, opponent: opponent, message: text, gymID: gymID, trainerAppearance: appearance))
+        }
+        page(win, nil)
+        for (index, line) in (script?.lose ?? []).enumerated() { page(line, index == 0 ? .entering : .standing) }
+        page(prize, script?.lose.isEmpty == false ? .standing : .entering)
+        for line in script?.reaction ?? [] { page(line, .fieldDialogue) }
+        for line in rewards { page(line, script?.reaction.isEmpty == false ? .fieldDialogue : .standing) }
     }
 
     /// What forfeiting the current local gym or trainer battle costs; the confirmation shows this same amount.
@@ -439,6 +480,14 @@ extension TrainerGame {
         if gymID == SpecialTrainer.red.rawValue {
             onStep(.init(player: outgoing, opponent: current.wild, message: L10n.t("...... ...... ......"),
                          gymID: gymID, trainerAppearance: .wonBattle))
+            winner = .wonStanding
+        }
+        if let gymID, let lines = trainerScript(gymID: gymID, rulesVersion: current.gym?.rulesVersion ?? "")?.win, !lines.isEmpty {
+            // TRMSG_WIN: Silver slides in to speak, then stays through the payout like Red.
+            for (index, line) in lines.enumerated() {
+                onStep(.init(player: outgoing, opponent: current.wild, message: line, gymID: gymID,
+                             trainerAppearance: index == 0 ? .wonBattle : .wonStanding))
+            }
             winner = .wonStanding
         }
         let loss = localDefeatMoneyLoss(current)
@@ -509,7 +558,7 @@ extension TrainerGame {
             message = current.log.components(separatedBy: "\n").last ?? L10n.t("무사히 도망쳤다!")
             return
         }
-        if current.gym?.gymId == SpecialTrainer.green.rawValue, current.wild.hp > 0 {
+        if Self.hasLastOpponentDialogue(gymID: current.gym?.gymId), current.wild.hp > 0 {
             presentLastOpponentDialogue(&current, onStep: onStep)
             battle = current
         }
@@ -600,31 +649,35 @@ extension TrainerGame {
                 }
                 if let badge = gym.johtoBadge {
                     recoverLocalBattleParty(current)
-                    if gym.rulesVersion == JohtoGym.rematchRulesVersion {
-                        let prize = JohtoGym.rematchPrize(for: badge)
-                        money = min(Self.maximumMoney, money + prize)
-                        message = L10n.t("{leaderName}에게 승리했다!\n상금으로 {prize}원을 손에 넣었다!", ["leaderName": badge.leaderName, "prize": "\(prize)"])
-                    } else if badge == JohtoGymBadge.next(after: johtoBadgeTier) {
+                    let script = trainerScript(gymID: gym.gymId, rulesVersion: gym.rulesVersion)
+                    let first = gym.rulesVersion != JohtoGym.rematchRulesVersion && badge == JohtoGymBadge.next(after: johtoBadgeTier)
+                    let prize = first ? JohtoGym.prize(for: badge) : JohtoGym.rematchPrize(for: badge)
+                    money = min(Self.maximumMoney, money + prize)
+                    let win = L10n.t("{leaderName}에게 승리했다!", ["leaderName": badge.leaderName])
+                    let prizeLine = L10n.t("상금으로 {prize}원을 손에 넣었다!", ["prize": "\(prize)"])
+                    var rewards: [String] = []
+                    if first {
                         earnedJohtoBadges.append(EarnedJohtoBadge(badge: badge, earnedAt: now))
-                        let prize = JohtoGym.prize(for: badge)
-                        money = min(Self.maximumMoney, money + prize)
-                        message = L10n.t("{leaderName}에게 승리했다!\n상금으로 {prize}원을 손에 넣었다!\n{badge|을/를} 받았다!", ["leaderName": badge.leaderName, "prize": "\(prize)", "badge": badge.displayName])
+                        rewards.append(L10n.t("{badge|을/를} 받았다!", ["badge": badge.displayName]))
                         if let machine = JohtoGym.technicalMachine(for: badge) {
                             inventory.add(machine)
-                            message += "\n" + L10n.t("{item|을/를} 받았다!", ["item": machine.displayName])
+                            rewards.append(L10n.t("{item|을/를} 받았다!", ["item": machine.displayName]))
                         }
-                        if badge == .rising {
-                            message += "\n" + L10n.t("성도의 관장들도 재대결을 기다린다는 소문이 들린다…")
-                        }
+                        if badge == .rising { rewards.append(L10n.t("성도의 관장들도 재대결을 기다린다는 소문이 들린다…")) }
                     }
-                    presentVictory(message, entersOn: 1)
+                    message = ([win, prizeLine] + rewards).joined(separator: "\n")
+                    presentScriptedVictory(script, win: win, prize: prizeLine, rewards: rewards,
+                                           player: active, opponent: current.wild, gymID: gym.gymId, onStep: onStep)
                 }
                 if let boss = JohtoBoss(rawValue: gym.gymId) {
                     // Like Red: no party heal; the original prize factor on the last member's level.
                     let prize = JohtoBoss.prize(lastLevel: current.wild.progression.profile.level, boss: boss)
                     money = min(Self.maximumMoney, money + prize)
-                    message = L10n.t("{trainer}에게 승리했다!\n상금으로 {prize}원을 손에 넣었다!", ["trainer": "\(boss.className) \(boss.name)", "prize": "\(prize)"])
-                    presentVictory(message, entersOn: 1)
+                    let win = L10n.t("{trainer}에게 승리했다!", ["trainer": "\(boss.className) \(boss.name)"])
+                    let prizeLine = L10n.t("상금으로 {prize}원을 손에 넣었다!", ["prize": "\(prize)"])
+                    message = win + "\n" + prizeLine
+                    presentScriptedVictory(trainerScript(gymID: gym.gymId, rulesVersion: gym.rulesVersion), win: win, prize: prizeLine,
+                                           rewards: [], player: active, opponent: current.wild, gymID: gym.gymId, onStep: onStep)
                     if !defeatedSpecialTrainers.contains(boss.rawValue) { defeatedSpecialTrainers.append(boss.rawValue) }
                 }
                 if let trainer = SpecialTrainer(rawValue: gym.gymId) {
