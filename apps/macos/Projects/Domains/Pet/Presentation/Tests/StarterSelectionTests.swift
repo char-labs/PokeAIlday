@@ -4,7 +4,7 @@ import Testing
 
 struct StarterSelectionTests {
     @Test func readinessAndReentryPreserveOnlyCandidate() {
-        var state = StarterSelectionState()
+        var state = StarterSelectionState(johto: false)
         state.move(to: 2)
         state.preview(at: 10)
         #expect(!state.canConfirm(at: 10.499))
@@ -31,7 +31,7 @@ struct StarterSelectionTests {
     }
 
     @Test func selectionRequiresPreviewAndOneDeliberateConfirmation() {
-        var state = StarterSelectionState()
+        var state = StarterSelectionState(johto: false)
         #expect(state.confirm(at: 10) == nil)
         state.move(to: 2)
         state.preview(at: 10)
@@ -48,7 +48,7 @@ struct StarterSelectionTests {
     }
 
     @Test func cancelNeverCommitsAndCursorStopsAtEdges() {
-        var state = StarterSelectionState()
+        var state = StarterSelectionState(johto: false)
         state.move(to: -1)
         #expect(state.index == 0)
         state.move(to: 99)
@@ -56,7 +56,7 @@ struct StarterSelectionTests {
         state.preview(at: 1)
         state.back()
         #expect(state.confirm(at: 2) == nil)
-        state = StarterSelectionState()
+        state = StarterSelectionState(johto: false)
         #expect(state.phase == .choosing)
     }
 

@@ -377,6 +377,7 @@ final class FakeRecoveryStore: TokenUsageViewState {
     func relearnMove(_ moveID: Int, pokemonID: UUID, replacing slot: Int) -> Bool { false }
     func resolveRosterRelease(releasing id: UUID) {}
     func prepareStarter(_ species: String) async {}
+    func claimRedReward(_ species: String) -> RedRewardClaim? { nil }
     func chooseStarter(_ species: String) {}
     func chooseActive(_ id: UUID) { game.chooseActive(id) }
     func swapPokemon(_ first: UUID, _ second: UUID) {}

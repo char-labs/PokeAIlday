@@ -5,12 +5,46 @@ import SwiftUI
 extension PetView {
     var starterSelection: some View {
         StarterBriefcaseView(initialState: starterCandidate,
-            onCandidateChange: { starterCandidate.move(to: $0) }) { species in
+            onCandidateChange: { starterCandidate.remember($0) }) { species in
             guard store.canChooseStarter, store.game.pokemon.isEmpty, !store.gameCommandInFlight,
                   !(store.online?.accountOperationInFlight == true), !updateState.blocksGameplay else { return false }
             Task { await store.prepareStarter(species) }
             return true
         }
+    }
+
+    /// After beating Red, until claimed or put off for this panel opening (spec 2026-12-18-starter-briefcase-redesign).
+    /// The reward takes over only the home state (the main menu, which a panel opens on, or the party) with nothing else
+    /// waiting on the player. It replaces `statusContent`, so the menu is neither drawn nor given keys meanwhile, and
+    /// 나중에 받기 or a closed result returns to it unchanged.
+    var redRewardRegion: StarterRegion? {
+        let away = !Self.isRewardHome(destination: destination, showsMainMenu: showsMainMenu) || localEncounterOffer != nil || battleGame.pendingEncounter != nil
+            || store.tradeCenter?.isOpen == true || store.linkBattleCenter?.isOpen == true
+        let blocked = away || store.online != nil || panelIsDualScreen || isBattleInProgress || evolutionPlayback != nil
+            || promptsTrainerSetup || namingPokemonID != nil || store.game.nicknameOfferID != nil || awardedBadge != nil
+            || selectedRecoveryItem != nil || presentsStatusModal // the modal hangs on statusContent, which the reward replaces
+        return redRewardSession.region(pending: store.game.pendingRedReward(), blocked: blocked)
+    }
+
+    /// The menu screen shows no destination behind it, so with the menu open any last destination counts as home.
+    static func isRewardHome(destination: PopoverDestination, showsMainMenu: Bool) -> Bool {
+        showsMainMenu || destination == .party
+    }
+
+    func redRewardScreen(_ region: StarterRegion) -> some View {
+        RedRewardView(initialState: RedRewardState(region: region),
+            onClaim: { species in
+                guard !store.gameCommandInFlight else { return nil }
+                redRewardSession.claiming(region)
+                // Saved before the message shows; nil means the save did not write and nothing was received.
+                guard let claim = store.claimRedReward(species) else { return .failed }
+                var box: String?
+                if case .box(let index) = claim, store.game.storage.boxes.indices.contains(index) { box = store.game.storage.name(of: index) }
+                return .received(species: species, claim: claim, boxName: box)
+            },
+            onLater: { redRewardSession.later() },
+            onClose: { _ in redRewardSession.later() })
+        .id(region)
     }
 
     /// The save file is there but cannot be read. Nothing is offered that would write over it.

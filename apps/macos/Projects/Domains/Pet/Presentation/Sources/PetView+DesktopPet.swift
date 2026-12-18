@@ -80,6 +80,8 @@ extension PetView {
                     adventureEntry
                 } else if destination == .party, !showsMainMenu, let pokemon = store.firstPokemonGuide {
                     firstPokemonGuide(pokemon)
+                } else if let region = redRewardRegion {
+                    redRewardScreen(region)
                 } else {
                     statusContent
                         .disabled(store.gameCommandInFlight || (store.online?.accountOperationInFlight == true))

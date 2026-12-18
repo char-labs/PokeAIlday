@@ -106,6 +106,17 @@ PokeAIlday macOS 화면을 새로 만들거나 고칠 때 쓰는 토큰·컴포�
 
 화면 하나에만 쓰는 원작 팔레트 값은 그 파일에 두고 출처(NCLR·팔레트 번호 또는 캡처)를 주석으로 단다. 두 화면 이상에서 같은 색을 쓰면 `HGSS`로 올리고 이 표에 적는다.
 
+### 스타팅 가방 예외
+
+[스타팅 가방 개편](../specs/2026-12-18-starter-briefcase-redesign.md)의 두 가방 화면과 레드 보상 화면에만 쓴다. 배경은 미리 그린 판(`StarterCasePlates`)이고, 그 위의 볼·고리·손가락 커서·창·글자는 앱이 그린다.
+
+| 토큰 | 쓰는 곳 |
+| --- | --- |
+| `HGSS.StarterCase.caseRing` | 고른 가방 아래 빛 고리, 레드 보상 볼의 빛살 |
+| `HGSS.StarterCase.ballRing` | 고른 볼의 고리(가방 안과 레드 보상 같은 색·거리). 모든 고리는 `HGSS.ink` 테두리를 두른다 |
+| `HGSS.StarterCase.ribbon` / `HGSS.StarterCase.ribbonShade` | 레드 보상 리본 띠와 꼬리 |
+| `HGSS.StarterCase.dexChip` | 도감 카드의 번호 칩 |
+
 ## 컴포넌트
 
 새 화면은 아래 부품을 먼저 쓴다. 맞는 부품이 없을 때만 새로 만들고, 두 화면 이상에서 쓰면 이 표에 더한다.
@@ -116,6 +127,7 @@ PokeAIlday macOS 화면을 새로 만들거나 고칠 때 쓰는 토큰·컴포�
 | `HGSSButtonStyle`                                          | `HGSSInterface.swift`        | 틀 있는 버튼(파랑·선택 코랄·비활성 슬레이트)        |
 | `HGSSChoiceTabs`                                           | `HGSSInterface.swift`        | 같은 줄의 선택 탭                                   |
 | `HGSSPromptBar`                                            | `HGSSInterface.swift`        | 아래 안내 문구 + 돌아가기                           |
+| `HGSSKeyHint` / `HGSSKeycap` (`HGSSPromptBar(keycaps: true)`) | `HGSSKeyHint.swift`    | ← → Enter Esc를 키캡으로 그리는 안내 (스타팅 가방, 레드 보상). 키캡은 테두리 버튼(`HGSSButtonStyle`)의 작은 형태: 같은 깎은 모서리·`HGSS.buttonBlue`·윗광·잉크 테두리, 흰 글자, 높이 24pt |
 | `HGSSHPBar`                                                | `HGSSInterface.swift`        | HP 막대(50% 초과 녹색, 20% 초과 황색, 그 이하 적색) |
 | `HGSSBallMark`                                             | `HGSSInterface.swift`        | 작은 몬스터볼 표시                                  |
 | `HGSSMenuButtonLabel`, `HGSSMenuHeading`, `HGSSMenuIcon`   | `HGSSMenuButtonLabel.swift`  | 메뉴 행과 패널 머리(40×26 아이콘 칸)                |

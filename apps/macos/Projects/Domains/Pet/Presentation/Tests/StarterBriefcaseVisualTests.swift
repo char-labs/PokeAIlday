@@ -43,7 +43,7 @@ struct StarterBriefcaseVisualTests {
                 actions: [.init(id: "account", title: "저장본 선택하기") {}, .init(id: "retry", title: "다시 확인", enabled: phase != .conflict) {}, .init(id: "dismiss", title: "닫기") {}]),
                 name: "onboarding-\(phase.rawValue)")
         }
-        var preview = StarterSelectionState()
+        var preview = StarterSelectionState(johto: false)
         preview.preview(at: 0)
         preview.moveConfirmation(to: 1)
         try capture(StarterBriefcaseView(initialState: preview, snapshotElapsed: 0.5,
@@ -57,7 +57,7 @@ struct StarterBriefcaseVisualTests {
             CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
         }
         for index in 0..<3 {
-            var state = StarterSelectionState()
+            var state = StarterSelectionState(johto: false)
             state.move(to: index)
             let candidate = state.candidate
             let image = try #require(HGSSBattleSpriteStore.image(name: candidate.species, back: false, bundle: bundle))
@@ -66,12 +66,12 @@ struct StarterBriefcaseVisualTests {
             state.preview(at: 0)
             try capture(StarterBriefcaseView(initialState: state, snapshotElapsed: 0.5, sprite: { _ in image }, onChoose: { _ in false }), name: "starter-preview-\(index)")
         }
-        var preview = StarterSelectionState()
+        var preview = StarterSelectionState(johto: false)
         preview.preview(at: 0)
         try capture(StarterBriefcaseView(initialState: preview, snapshotElapsed: 0.35, sprite: { _ in nil }, onChoose: { _ in false }), name: "starter-confirm-waiting")
-        try capture(StarterBriefcaseView(snapshotElapsed: 0.15, onChoose: { _ in false }), name: "starter-reveal-half")
+        try capture(StarterBriefcaseView(initialState: StarterSelectionState(johto: false), snapshotElapsed: 0.15, onChoose: { _ in false }), name: "starter-reveal-half")
         try capture(StarterBriefcaseView(initialState: preview, snapshotElapsed: 0.5, sprite: { _ in nil }, onChoose: { _ in false }), name: "starter-missing-sprite")
-        try capture(StarterBriefcaseView(snapshotElapsed: 0.2, reducedMotion: true, onChoose: { _ in false }), name: "starter-reduced-motion")
+        try capture(StarterBriefcaseView(initialState: StarterSelectionState(johto: false), snapshotElapsed: 0.2, reducedMotion: true, onChoose: { _ in false }), name: "starter-reduced-motion")
         try capture(StarterInvitationView(), name: "starter-invitation", size: PetSurfaceMetrics.size(hasPokemon: false))
     }
 

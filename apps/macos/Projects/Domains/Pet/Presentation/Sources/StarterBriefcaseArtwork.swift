@@ -90,7 +90,7 @@ struct StarterBriefcaseArtwork: View {
                 box(center - 6 + inset, baseline + 9, 16 - inset * 2, 6, 0x31433D)
                 var ballContext = context
                 ballContext.translateBy(x: CGFloat(center), y: CGFloat(baseline) - motion.lift)
-                drawBall(context: &ballContext, x: 0, y: 0, tilt: motion.tilt)
+                Self.drawBall(context: &ballContext, x: 0, y: 0, tilt: motion.tilt)
                 if selected == index {
                     let tip = baseline - 19
                     polygon([(center - 5, tip - 5), (center + 5, tip - 5), (center + 5, tip - 2),
@@ -104,7 +104,8 @@ struct StarterBriefcaseArtwork: View {
         .accessibilityHidden(true)
     }
 
-    private func drawBall(context: inout GraphicsContext, x: Int, y: Int, tilt: Double) {
+    /// A 25-pixel shaded ball centred on (x, y), in the context's logical pixels (also drawn by the case scene).
+    static func drawBall(context: inout GraphicsContext, x: Int, y: Int, tilt: Double) {
         let angle = tilt * .pi / 180
         for row in -12...12 {
             for column in -12...12 {

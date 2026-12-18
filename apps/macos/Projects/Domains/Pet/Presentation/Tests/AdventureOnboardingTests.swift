@@ -19,7 +19,7 @@ struct AdventureOnboardingTests {
     }
 
     @Test func confirmationFocusNavigatesWithoutChangingPokemonAndCancelNeverCreatesOne() {
-        var selection = StarterSelectionState()
+        var selection = StarterSelectionState(johto: false)
         selection.move(to: 2)
         selection.preview(at: 1)
         selection.moveConfirmation(to: 1)

@@ -24,6 +24,16 @@ struct AnalyticsTransitionTests {
         #expect(!names(AnalyticsTransition.prepare(previous: saved, next: &next, command: nil, steps: [])).contains("starter_selected"))
     }
 
+    /// Briefcase spec acceptance 1: a Johto starter is recorded with its own species ID.
+    @Test(arguments: [("Chikorita", 152), ("Cyndaquil", 155), ("Totodile", 158)])
+    func johtoStartersAreRecordedWithTheirSpecies(species: String, dex: Int) {
+        let empty = TrainerGame()
+        var next = empty
+        next.chooseLocalStarter(species, seed: 1, tokenBaseline: 0, johto: true)
+        let events = AnalyticsTransition.prepare(previous: empty, next: &next, command: nil, steps: [])
+        #expect(events.first { $0.name == "starter_selected" }?.properties["speciesId"] == .int(dex))
+    }
+
     @Test func activityGrowthRecordsGrowthAndOneMilestonePerLevel() throws {
         let previous = starter()
         var next = previous

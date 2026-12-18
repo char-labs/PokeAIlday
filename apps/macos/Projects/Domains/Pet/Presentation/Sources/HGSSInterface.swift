@@ -80,6 +80,8 @@ enum HGSS {
     static let shopSlot = Color(red: 168 / 255, green: 200 / 255, blue: 216 / 255)
     static let medicineOrange = Color(red: 1, green: 136 / 255, blue: 56 / 255)
     static let ballGold = Color(red: 232 / 255, green: 184 / 255, blue: 32 / 255)
+    /// The framed button's fill (`HGSSButtonStyle`), shared with its small form, the keycap.
+    static let buttonBlue = Color(red: 0.05, green: 0.31, blue: 0.73)
     static let selection = Color(red: 1, green: 16 / 255, blue: 16 / 255)
     static let ink = Color(red: 0.20, green: 0.24, blue: 0.25)
     static let aqua = Color(red: 0.55, green: 0.86, blue: 0.87)
@@ -174,7 +176,7 @@ struct HGSSButtonStyle: ButtonStyle {
             .frame(minHeight: minimumHeight)
             .contentShape(Rectangle())
             .background {
-                HGSSFrame().fill(!isEnabled ? HGSS.slate : selected ? HGSS.coral : Color(red: 0.05, green: 0.31, blue: 0.73))
+                HGSSFrame().fill(!isEnabled ? HGSS.slate : selected ? HGSS.coral : HGSS.buttonBlue)
                     .overlay(alignment: .top) { Color.white.opacity(0.2).frame(height: HGSS.ds(10)).padding(3) }
                     .clipShape(HGSSFrame())
             }
@@ -235,7 +237,11 @@ struct HGSSBallMark: View {
 struct HGSSPromptBar: View {
     let text: String
     var backSelected = false
+    /// Draws ←, →, Enter and Esc in the text as pixel keycaps (the starter cases and the Red reward).
+    var keycaps = false
     var buttonHeight = HGSS.Metrics.buttonHeight
+    /// The Back button's label where leaving means something more specific (the Red reward's 나중에 받기).
+    var backTitle = L10n.t("돌아가기")
     /// Nil draws no Back button (the main menu has nothing to go back to).
     let onBack: (() -> Void)?
     var body: some View {
@@ -244,7 +250,10 @@ struct HGSSPromptBar: View {
             if text.isEmpty {
                 Spacer(minLength: 0)
             } else {
-                Text(text).hgssDialogue(compact: true).minimumScaleFactor(HGSS.Fit.standard)
+                Group {
+                    if keycaps { HGSSKeyHint(text: text).hgssDialogue(compact: true) }
+                    else { Text(text).hgssDialogue(compact: true).minimumScaleFactor(HGSS.Fit.standard) }
+                }
                     .padding(.vertical, HGSS.Metrics.inset)
                     .frame(maxWidth: .infinity, minHeight: buttonHeight, alignment: .leading)
                     .padding(.horizontal, HGSS.Metrics.gap)
@@ -252,7 +261,7 @@ struct HGSSPromptBar: View {
                     .overlay { HGSSFrame().stroke(Color(red: 0.91, green: 0.64, blue: 0.03), lineWidth: 4) }
             }
             if let onBack {
-                Button(L10n.t("돌아가기"), action: onBack).buttonStyle(HGSSButtonStyle(selected: backSelected, minimumHeight: buttonHeight))
+                Button(backTitle, action: onBack).buttonStyle(HGSSButtonStyle(selected: backSelected, minimumHeight: buttonHeight))
                     .accessibilityValue(backSelected ? L10n.t("선택됨") : "")
             }
         }

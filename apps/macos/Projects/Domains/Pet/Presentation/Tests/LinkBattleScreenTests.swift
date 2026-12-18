@@ -591,7 +591,7 @@ final class FakeLinkStore: TokenUsageViewState {
     var linkBattleCenter: LinkBattleCenter? { center }
     var localBattleSteps: [LocalBattleStep] { [] }
     var online: (any OnlineViewState)? { nil }
-    var tradeCenter: TradeCenter? { nil }
+    var tradeCenter: TradeCenter?
     func advanceLocalBattleDialogue() {}
     func chooseBattleLearnedMove(pokemonID: UUID, moveID: Int, replacing slot: Int) {}
     func exportLocalSave() {}
@@ -629,6 +629,7 @@ final class FakeLinkStore: TokenUsageViewState {
     func relearnMove(_ moveID: Int, pokemonID: UUID, replacing slot: Int) -> Bool { false }
     func resolveRosterRelease(releasing id: UUID) {}
     func prepareStarter(_ species: String) async {}
+    func claimRedReward(_ species: String) -> RedRewardClaim? { nil }
     func chooseStarter(_ species: String) {}
     func chooseActive(_ id: UUID) {}
     func swapPokemon(_ first: UUID, _ second: UUID) {}

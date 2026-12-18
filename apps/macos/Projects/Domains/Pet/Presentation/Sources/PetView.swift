@@ -147,6 +147,7 @@ public struct PetView: View {
     /// The player closed the make-your-card question; it returns on the next launch or from the Trainer Card menu.
     @State var trainerSetupDismissed = false
     @State var starterCandidate = StarterSelectionState()
+    @State var redRewardSession = RedRewardSession()
     @State var showsConnectionPanel = false
     @State var restoreAttempted = false
     @State var rosterReleaseChoice: UUID?
@@ -346,6 +347,7 @@ public struct PetView: View {
         .onChange(of: showsStatus) { _, visible in
             onPanelVisibilityChange(visible)
             if visible { onCheckUpdates(false) }
+            if visible { redRewardSession.panelOpened() } else { redRewardSession.panelClosed() }
             if visible, selectedPartyID == nil { selectedPartyID = store.game.activeID }
             // A hidden panel keeps the nearby trade going; showing it again returns to the trade screen.
             if let center = store.tradeCenter, center.isOpen {

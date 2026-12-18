@@ -93,6 +93,15 @@ extension TokenUsageStore {
         defaults.set(game.activeID?.uuidString, forKey: "local-first-pokemon-guide-id")
     }
 
+    func claimRedReward(_ species: String) -> RedRewardClaim? {
+        guard isLocalOnly, !gameCommandInFlight else { return nil }
+        var claim = RedRewardClaim.refused
+        switch changeLocal({ claim = $0.claimRedReward(species) }) {
+        case .saved, .unchanged: return claim
+        case .notAttempted, .failed: return nil
+        }
+    }
+
     func chooseStarter(_ species: String) {
         guard canChooseStarter else { return }
         if let onlineSession { onlineSession.chooseStarter(species); return }

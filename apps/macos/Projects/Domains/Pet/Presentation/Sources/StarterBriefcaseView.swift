@@ -5,19 +5,21 @@ import SwiftUI
 @MainActor
 struct StarterBriefcaseView: View {
     @Environment(\.accessibilityReduceMotion) private var systemReducedMotion
-    @State private var selection: StarterSelectionState
-    @State private var motionStart = Date()
-    @State private var failure: String?
-    @State private var confirmationReady = false
-    let onCandidateChange: (Int) -> Void
+    @State var selection: StarterSelectionState
+    @State var motionStart = Date()
+    @State var failure: String?
+    @State var confirmationReady = false
+    /// Inside the case, ↓ moves the cursor to 돌아가기 (the mouse's way back).
+    @State var backFocused = false
+    let onCandidateChange: (StarterSelectionState) -> Void
     let sprite: @MainActor (String) -> NSImage?
     let onChoose: (String) -> Bool
     let snapshotElapsed: TimeInterval?
     let motionOverride: Bool?
-    private var reducedMotion: Bool { motionOverride ?? systemReducedMotion }
+    var reducedMotion: Bool { motionOverride ?? systemReducedMotion }
 
     init(initialState: StarterSelectionState = .init(), snapshotElapsed: TimeInterval? = nil, reducedMotion: Bool? = nil,
-         onCandidateChange: @escaping (Int) -> Void = { _ in },
+         onCandidateChange: @escaping (StarterSelectionState) -> Void = { _ in },
          sprite: @escaping @MainActor (String) -> NSImage? = { HGSSBattleSpriteStore.image(name: $0, back: false) },
          onChoose: @escaping (String) -> Bool) {
         _selection = State(initialValue: initialState)
@@ -29,6 +31,15 @@ struct StarterBriefcaseView: View {
     }
 
     var body: some View {
+        if selection.hasCases {
+            caseFlow
+        } else {
+            kantoCase
+        }
+    }
+
+    /// The three-Kanto case (Johto off), unchanged.
+    private var kantoCase: some View {
         VStack(spacing: 0) {
             StarterSceneReveal(reducedMotion: reducedMotion, snapshotElapsed: snapshotElapsed) {
                 if selection.phase == .choosing {
@@ -77,9 +88,9 @@ struct StarterBriefcaseView: View {
         .frame(width: 512, height: 384)
         .background(HGSS.paper)
         .gameKeyboard(priority: 250, handle: handleKey)
-        .onChange(of: selection.index) { _, index in
+        .onChange(of: selection.index) { _, _ in
             motionStart = Date()
-            onCandidateChange(index)
+            onCandidateChange(selection)
         }
         .task(id: selection.previewedAt) {
             confirmationReady = false
@@ -92,14 +103,19 @@ struct StarterBriefcaseView: View {
         .onDisappear { selection.reopen(); failure = nil; confirmationReady = false }
     }
 
-    private func artwork(elapsed: TimeInterval) -> some View {
+    func artwork(elapsed: TimeInterval) -> some View {
         StarterBriefcaseArtwork(selected: selection.index, elapsed: elapsed, reducedMotion: reducedMotion)
     }
 
-    private var preview: some View {
+    var preview: some View {
         ZStack {
-            StarterBriefcaseArtwork(selected: -1, elapsed: 0, reducedMotion: true)
-                .scaleEffect(1.18, anchor: .bottom)
+            if selection.hasCases {
+                StarterCasePlate(kind: .open, region: selection.region)
+                    .frame(width: 512, height: 264, alignment: .bottom)
+            } else {
+                StarterBriefcaseArtwork(selected: -1, elapsed: 0, reducedMotion: true)
+                    .scaleEffect(1.18, anchor: .bottom)
+            }
             Circle()
                 .fill(Color.white)
                 .frame(width: 216, height: 216)
@@ -123,7 +139,7 @@ struct StarterBriefcaseView: View {
         .clipped()
     }
 
-    private func dialogue(at time: TimeInterval) -> some View {
+    func dialogue(at time: TimeInterval) -> some View {
         VStack(alignment: .leading, spacing: selection.phase == .choosing ? 8 : 3) {
             if selection.phase != .choosing {
                 Text("\(selection.candidate.classification)  \(selection.candidate.name)")
@@ -162,7 +178,7 @@ struct StarterBriefcaseView: View {
         .background(HGSS.slate)
     }
 
-    private func confirm() {
+    func confirm() {
         guard let species = selection.confirm(at: ProcessInfo.processInfo.systemUptime) else { return }
         if !onChoose(species) {
             selection.rejected()
@@ -170,8 +186,9 @@ struct StarterBriefcaseView: View {
         }
     }
 
-    private func handleKey(_ key: GameKey) -> Bool {
+    func handleKey(_ key: GameKey) -> Bool {
         if selection.phase == .submitting { return key == .confirm }
+        if selection.hasCases, let handled = handleCaseKey(key) { return handled }
         if key == .confirm {
             if selection.phase == .choosing { selection.preview(at: ProcessInfo.processInfo.systemUptime) }
             else if selection.confirmationIndex == 1 { selection.back(); failure = nil }

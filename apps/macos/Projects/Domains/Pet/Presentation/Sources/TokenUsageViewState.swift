@@ -64,6 +64,8 @@ public protocol TokenUsageViewState: AnyObject, Observable {
     func relearnMove(_ moveID: Int, pokemonID: UUID, replacing slot: Int) -> Bool
     func resolveRosterRelease(releasing id: UUID)
     func prepareStarter(_ species: String) async
+    /// Takes the Red reward and saves it (local adventures). Nil when nothing could be saved; the reward still waits.
+    func claimRedReward(_ species: String) -> RedRewardClaim?
     func chooseStarter(_ species: String)
     func chooseActive(_ id: UUID)
     /// Swaps two party slots (HGSS SWITCH). Local adventures only.
