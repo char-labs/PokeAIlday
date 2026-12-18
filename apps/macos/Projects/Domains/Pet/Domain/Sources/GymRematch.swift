@@ -49,8 +49,8 @@ public enum GymRematch {
         }
     }
 
-    public static func members(for badge: GymBadge) -> [GymLeaderParty.Member] {
-        entries(for: badge).map { .init($0.species, $0.level) }
+    public static func members(for badge: GymBadge, johto: Bool = JohtoRelease.isEnabled) -> [GymLeaderParty.Member] {
+        entries(for: badge, johto: johto).map { .init($0.species, $0.level) }
     }
 
     /// HGSS CalcPrizeMoney: the last member's level, as `LocalGymPrizePolicy` does for the first battle.
@@ -59,8 +59,8 @@ public enum GymRematch {
         return last.level * 4 * (badge == .earth ? 45 : 30)
     }
 
-    static func party(for badge: GymBadge, random: inout LocalBattleRandom) -> [GamePokemon] {
-        entries(for: badge).map { entry in
+    static func party(for badge: GymBadge, johto: Bool = JohtoRelease.isEnabled, random: inout LocalBattleRandom) -> [GamePokemon] {
+        entries(for: badge, johto: johto).map { entry in
             var pet = GamePokemon(species: entry.species, level: entry.level)
             pet.progression.friendship = 255 // HGSS TrMon_FrustrationCheckAndSetFriendship
             pet.refreshLocalStats(random: &random, initialIVs: Array(repeating: 24, count: 6),
@@ -79,7 +79,40 @@ public enum GymRematch {
         }
     }
 
-    static func entries(for badge: GymBadge) -> [Entry] {
+    /// Johto stage 5 Task 2: with the Johto release on, the second-generation species the Kanto list replaced come back
+    /// at their original slot, level, moves, nature and ability (trainer_data.c personality with the original species).
+    /// Koga, who has no HGSS rematch, takes Elite Four Koga's Ariados, Forretress and Crobat (trainer 247's moves) with
+    /// his existing personality basis (trainer 724, ELITE_FOUR_KOGA, difficulty 200).
+    static func entries(for badge: GymBadge, johto: Bool = JohtoRelease.isEnabled) -> [Entry] {
+        var party = kantoEntries(for: badge)
+        guard johto else { return party }
+        for (index, entry) in johtoSlots(for: badge) { party[index] = entry }
+        return party
+    }
+
+    static func johtoSlots(for badge: GymBadge) -> [(Int, Entry)] {
+        switch badge {
+        case .cascade:
+            [(1, .init("Quagsire", 56, "naughty", 2, [352, 133, 89, 240])),
+             (3, .init("Lanturn", 54, "jolly", 2, [109, 85, 57, 86]))]
+        case .rainbow:
+            [(1, .init("Jumpluff", 53, "sassy", 1, [369, 262, 79, 202])),
+             (3, .init("Bellossom", 56, "lonely", 1, [241, 76, 202, 188]))] // Attract
+        case .marsh:
+            [(1, .init("Espeon", 58, "careful", 2, [347, 226, 247, 94])),
+             (4, .init("Wobbuffet", 53, "relaxed", 2, [68, 243, 194, 227]))]
+        case .volcano:
+            [(3, .init("Magcargo", 58, "quirky", 2, [174, 360, 315, 444])),
+             (4, .init("Houndoom", 54, "relaxed", 2, [247, 399, 53, 389]))]
+        case .soul:
+            [(0, .init("Ariados", 54, "quirky", 1, [398, 169, 226, 202])),
+             (2, .init("Forretress", 55, "gentle", 1, [182, 129, 153, 390])),
+             (4, .init("Crobat", 55, "bold", 1, [104, 98, 17, 305]))]
+        case .boulder, .thunder, .earth: []
+        }
+    }
+
+    static func kantoEntries(for badge: GymBadge) -> [Entry] {
         switch badge {
         case .boulder:
             [.init("Golem", 55, "adamant", 2, [201, 157, 397, 89]),

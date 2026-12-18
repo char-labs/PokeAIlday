@@ -32,10 +32,37 @@ struct GymRematchTests {
         #expect(GymRematch.isOpen(.marsh, at: date(day: 29, hour: 18)) && !GymRematch.isOpen(.rainbow, at: date(day: 29, hour: 18)))
     }
 
+    /// Johto stage 5 Task 2 (docs/plans/2026-12-18-johto-stage5-opponents.md): trainers 721/723/725/726 at pret e1d5a46
+    /// and Elite Four Koga 247 for Koga. Off, the Kanto replacements stay.
+    @Test func johtoRestoresTheOriginalSecondGenerationSlots() {
+        func names(_ badge: GymBadge, _ johto: Bool) -> [String] { GymRematch.members(for: badge, johto: johto).map(\.species) }
+        #expect(names(.cascade, true) == ["Starmie", "Quagsire", "Lapras", "Lanturn", "Seaking", "Gyarados"])
+        #expect(names(.rainbow, true) == ["Exeggutor", "Jumpluff", "Victreebel", "Bellossom", "Tangela", "Venusaur"])
+        #expect(names(.marsh, true) == ["Alakazam", "Espeon", "Mr. Mime", "Jynx", "Wobbuffet", "Exeggutor"])
+        #expect(names(.volcano, true) == ["Ninetales", "Arcanine", "Rapidash", "Magcargo", "Houndoom", "Magmar"])
+        #expect(names(.soul, true) == ["Ariados", "Venomoth", "Forretress", "Muk", "Crobat", "Weezing"])
+        #expect(names(.cascade, false) == ["Starmie", "Golduck", "Lapras", "Cloyster", "Seaking", "Gyarados"])
+        #expect(names(.soul, false) == ["Arbok", "Venomoth", "Tentacruel", "Muk", "Golbat", "Weezing"])
+        for badge in [GymBadge.boulder, .thunder, .earth] { #expect(names(badge, true) == names(badge, false)) }
+        // Levels and the prize keep their slots.
+        for badge in GymBadge.allCases {
+            #expect(GymRematch.members(for: badge, johto: true).map(\.level) == GymRematch.members(for: badge, johto: false).map(\.level))
+        }
+        var random = LocalBattleRandom(state: 1)
+        let sabrina = GymRematch.party(for: .marsh, johto: true, random: &random)
+        // trainer_data.c personality recomputed with Espeon and Wobbuffet; Wobbuffet keeps Counter, Mirror Coat, Destiny Bond, Encore.
+        #expect(sabrina.map { $0.serverStats?.nature } == ["bold", "careful", "rash", "rash", "relaxed", "docile"])
+        #expect(sabrina[4].moves.map(\.moveId) == [68, 243, 194, 227])
+        random = LocalBattleRandom(state: 1)
+        let koga = GymRematch.party(for: .soul, johto: true, random: &random)
+        #expect(koga[4].moves.map(\.moveId) == [104, 98, 17, 305])
+        #expect(koga.allSatisfy { $0.moves.count == 4 && $0.moves.allSatisfy { $0.supported != false } })
+    }
+
     @Test func everyRematchPartyIsSixKantoPokemonWithSupportedMoves() {
         for badge in GymBadge.allCases {
             var random = LocalBattleRandom(state: 1)
-            let party = GymRematch.party(for: badge, random: &random)
+            let party = GymRematch.party(for: badge, johto: false, random: &random)
             #expect(party.count == 6)
             for pet in party {
                 #expect(KantoSpecies.species(named: pet.name) != nil)
