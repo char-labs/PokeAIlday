@@ -7,7 +7,7 @@ struct LocalWildVarietyTests {
     @Test func firstStagesSeenInTheLastFiveWildsDoNotAppear() throws {
         let game = try readyGame(level: 5)
         let seen = Set((0..<UInt64(500)).compactMap { encounter(game, seed: $0) })
-        let resting = Array(seen.filter(LocalWildEvolution.restsAfterAppearing).sorted().prefix(5))
+        let resting = Array(seen.filter { LocalWildEvolution.restsAfterAppearing($0) }.sorted().prefix(5))
         #expect(resting.count == 5)
         var recent = game
         recent.recentWildSpecies = resting

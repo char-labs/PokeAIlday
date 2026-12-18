@@ -65,7 +65,7 @@ struct JohtoDataTests {
         #expect(KantoSpecies.catalog.map(\.dexNumber) == dex)
         #expect(KantoSpecies.catalog.map(\.name) == LocalBattleCatalog.stats.species.map(\.name))
         #expect(LocalBattleCatalog.encounters.species.allSatisfy { $0.dexNumber <= 151 })
-        #expect(LocalWildEvolution.nextForms.values.flatMap { $0 }.allSatisfy { $0.dex <= 151 })
+        #expect(LocalWildEvolution.nextForms(johto: false).values.flatMap { $0 }.allSatisfy { $0.dex <= 151 })
     }
 
     @Test func everyLearnsetReachesTheMoveCatalog() {

@@ -61,7 +61,11 @@ enum LocalBattleCatalog {
         let requiresSpecialVictories: Bool?
     }
     struct Tier: Decodable { let badgeCount: Int; let basisPoints: [String: Int] }
-    struct Encounters: Decodable { let species: [Encounter]; let tiers: [Tier] }
+    struct Encounters: Decodable {
+        let species: [Encounter]; let tiers: [Tier]
+        /// Johto stage 4: #152+ entries, drawn only with `JohtoRelease.isEnabled`.
+        let johtoSpecies: [Encounter]
+    }
     struct Ability: Decodable { let id: Int; let identifier: String; let displayName: String; let effect: String }
     struct AbilitySlot: Decodable { let slot: Int; let abilityId: Int }
     struct Abilities: Decodable { let abilities: [Ability]; let species: [String: [AbilitySlot]]; let soundMoves: [Int] }
@@ -76,6 +80,8 @@ enum LocalBattleCatalog {
     static let machineCompatibility = try! machineCompatibilityFile.read()
     static let encountersFile = BattleCatalogFile<Encounters>("local-encounters-v1")
     static let encounters = try! encountersFile.read()
+    static let johtoEncounterSpecies = encounters.species + encounters.johtoSpecies
+    static func encounterSpecies(johto: Bool = JohtoRelease.isEnabled) -> [Encounter] { johto ? johtoEncounterSpecies : encounters.species }
     static let uniqueEncounters = encounters.species.filter { $0.category == "L" }
     static let uniqueSpeciesNames = Set(uniqueEncounters.compactMap { KantoSpecies.species(dexNumber: $0.dexNumber)?.name })
     static let abilitiesFile = BattleCatalogFile<Abilities>("local-abilities-v1")
@@ -118,7 +124,7 @@ public func verifyBundledBattleCatalogs() throws {
               return tier.basisPoints.values.reduce(0, +) == 10_000 && tier.basisPoints["L"] == unique.reduce(0) { $0 + $1.weight }
           }),
           !encounters.species.isEmpty,
-          encounters.species.allSatisfy({ species.contains($0.dexNumber) && ($0.category == "G" ? $0.weight >= 0 : $0.weight > 0) })
+          (encounters.species + encounters.johtoSpecies).allSatisfy({ species.contains($0.dexNumber) && ($0.category == "G" ? $0.weight >= 0 : $0.weight > 0) })
     else { throw CocoaError(.fileReadCorruptFile, userInfo: [NSFilePathErrorKey: LocalBattleCatalog.encountersFile.name]) }
     guard !experience.species.isEmpty,
           experience.species.allSatisfy({ experience.growthTables[$0.growthRate]?.count == 101 })

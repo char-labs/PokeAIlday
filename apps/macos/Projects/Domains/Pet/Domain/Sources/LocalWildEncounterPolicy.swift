@@ -12,6 +12,9 @@ public enum LocalWildEncounterPolicy {
         return random.next(8_192) == 0
     }
 
+    /// Pichu, Cleffa, Igglybuff, Togepi, Tyrogue, Smoochum, Elekid, Magby: Johto rares from the third badge.
+    static let babies: Set<Int> = [172, 173, 174, 175, 236, 238, 239, 240]
+
     static let pikachuDexNumber = 25
     static let voltTackleMoveID = 344
     static let voltTackleMinimumLevel = 20

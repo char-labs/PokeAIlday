@@ -59,7 +59,7 @@ struct LocalWildLevelTests {
             if badgeCount == 5 { game.applyGymBattleResult(.init(badge: .soul, outcome: .victory)) }
             for (seed, expected) in encounters {
                 var copy = game
-                let created = copy.createLocalEncounter(now: Date(), seed: seed)
+                let created = copy.createLocalEncounter(now: Date(), seed: seed, johto: false)
                 #expect(created)
                 let name = try #require(copy.pendingEncounter?.pokemon.name)
                 if badgeCount == 5 { #expect(name == expected) }
@@ -68,11 +68,11 @@ struct LocalWildLevelTests {
         }
     }
 
-    @Test func extraRareOddsStayBelowEveryUnlockedLowerRarityWithEachFieldAbility() throws {
+    @Test(arguments: [false, true]) func extraRareOddsStayBelowEveryUnlockedLowerRarityWithEachFieldAbility(johto: Bool) throws {
         let catalog = LocalBattleCatalog.encounters
         let types = Dictionary(uniqueKeysWithValues: LocalBattleCatalog.battle.species.map { ($0.dexNumber, $0.types) })
         for tier in catalog.tiers {
-            let unlocked = catalog.species.filter { $0.minimumBadges <= tier.badgeCount }
+            let unlocked = LocalBattleCatalog.encounterSpecies(johto: johto).filter { $0.minimumBadges <= tier.badgeCount }
             for favoredType in ["", "electric", "steel"] {
                 var highestExtraRare = 0.0
                 var lowestOther = Double.infinity
@@ -88,7 +88,7 @@ struct LocalWildLevelTests {
                         let ordinary = Double(points * species.weight) / weight
                         let boosted = favored.contains { $0.dexNumber == species.dexNumber }
                             ? Double(points * species.weight) / favoredWeight : 0
-                        let policy = LocalBattleCatalog.fieldEncounterBias[tier.badgeCount]?[favoredType]
+                        let policy = LocalBattleCatalog.fieldEncounterBias(johto: johto, maximumLevel: 100)[tier.badgeCount]?[favoredType]
                         let strength = Double(policy?.preference[category] ?? 500_000) / Double(LocalBattleCatalog.acceptanceScale)
                         let odds = favored.isEmpty ? ordinary : ordinary + strength * (boosted - ordinary)
                         if category == "E" {
@@ -120,7 +120,7 @@ struct LocalWildLevelTests {
         // The first two draws keep the full pool. The latter two select the electric subset.
         for (seed, expectedDex) in [(UInt64(33), 134), (38, 121), (903, 135), (3283, 26)] {
             var copy = game
-            let created = copy.createLocalEncounter(now: Date(), seed: seed)
+            let created = copy.createLocalEncounter(now: Date(), seed: seed, johto: false)
             #expect(created)
             let dex = try #require(copy.pendingEncounter?.pokemon.serverStats?.dexNumber)
             #expect(dex == expectedDex)
@@ -180,7 +180,7 @@ struct LocalWildLevelTests {
                 #expect(created)
                 let wild = try #require(game.pendingEncounter?.pokemon)
                 let dex = try #require(KantoSpecies.species(named: wild.name)?.dexNumber)
-                let floor = try #require(LocalBattleCatalog.encounters.species.first { $0.dexNumber == dex }?.minimumLevel)
+                let floor = try #require(LocalBattleCatalog.encounterSpecies().first { $0.dexNumber == dex }?.minimumLevel)
                 let level = wild.progression.profile.level
                 #expect(level >= max(floor, max(2, median - 2)))
                 #expect(level <= max(floor, min(100, max(2, median + 1))))

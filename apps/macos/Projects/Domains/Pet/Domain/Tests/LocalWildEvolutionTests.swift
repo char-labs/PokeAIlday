@@ -104,7 +104,7 @@ struct LocalWildEvolutionTests {
             let created = copy.createLocalEncounter(now: Date(), seed: seed)
             #expect(created)
             let dex = try #require(copy.pendingEncounter?.pokemon.serverStats?.dexNumber)
-            if previous[dex] == nil && LocalWildEvolution.nextForms[dex] != nil { firstStage += 1 }
+            if previous[dex] == nil && LocalWildEvolution.nextForms()[dex] != nil { firstStage += 1 }
             if LocalWildEvolution.keptRare.contains(dex) { kept += 1 }
             if evolvable.contains(dex) { evolvedExtraRares[dex, default: 0] += 1 }
         }

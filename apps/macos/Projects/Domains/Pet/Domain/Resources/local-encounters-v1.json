@@ -1152,5 +1152,658 @@
         "L": 30
       }
     }
+  ],
+  "johtoSpecies": [
+    {
+      "dexNumber": 152,
+      "minimumBadges": 3,
+      "category": "R",
+      "weight": 5,
+      "minimumLevel": 2
+    },
+    {
+      "dexNumber": 153,
+      "minimumBadges": 4,
+      "category": "R",
+      "weight": 5,
+      "minimumLevel": 16
+    },
+    {
+      "dexNumber": 154,
+      "minimumBadges": 8,
+      "category": "E",
+      "weight": 2,
+      "minimumLevel": 32
+    },
+    {
+      "dexNumber": 155,
+      "minimumBadges": 3,
+      "category": "R",
+      "weight": 5,
+      "minimumLevel": 2
+    },
+    {
+      "dexNumber": 156,
+      "minimumBadges": 4,
+      "category": "R",
+      "weight": 5,
+      "minimumLevel": 14
+    },
+    {
+      "dexNumber": 157,
+      "minimumBadges": 8,
+      "category": "E",
+      "weight": 2,
+      "minimumLevel": 36
+    },
+    {
+      "dexNumber": 158,
+      "minimumBadges": 3,
+      "category": "R",
+      "weight": 5,
+      "minimumLevel": 2
+    },
+    {
+      "dexNumber": 159,
+      "minimumBadges": 4,
+      "category": "R",
+      "weight": 5,
+      "minimumLevel": 18
+    },
+    {
+      "dexNumber": 160,
+      "minimumBadges": 8,
+      "category": "E",
+      "weight": 2,
+      "minimumLevel": 30
+    },
+    {
+      "dexNumber": 161,
+      "minimumBadges": 0,
+      "category": "C",
+      "weight": 100,
+      "minimumLevel": 2
+    },
+    {
+      "dexNumber": 162,
+      "minimumBadges": 2,
+      "category": "U",
+      "weight": 40,
+      "minimumLevel": 15
+    },
+    {
+      "dexNumber": 163,
+      "minimumBadges": 0,
+      "category": "C",
+      "weight": 100,
+      "minimumLevel": 2
+    },
+    {
+      "dexNumber": 164,
+      "minimumBadges": 2,
+      "category": "U",
+      "weight": 40,
+      "minimumLevel": 20
+    },
+    {
+      "dexNumber": 165,
+      "minimumBadges": 0,
+      "category": "C",
+      "weight": 100,
+      "minimumLevel": 2
+    },
+    {
+      "dexNumber": 166,
+      "minimumBadges": 2,
+      "category": "U",
+      "weight": 40,
+      "minimumLevel": 18
+    },
+    {
+      "dexNumber": 167,
+      "minimumBadges": 0,
+      "category": "C",
+      "weight": 100,
+      "minimumLevel": 2
+    },
+    {
+      "dexNumber": 168,
+      "minimumBadges": 2,
+      "category": "U",
+      "weight": 40,
+      "minimumLevel": 22
+    },
+    {
+      "dexNumber": 169,
+      "minimumBadges": 5,
+      "category": "E",
+      "weight": 2,
+      "minimumLevel": 2
+    },
+    {
+      "dexNumber": 170,
+      "minimumBadges": 3,
+      "category": "U",
+      "weight": 40,
+      "minimumLevel": 2
+    },
+    {
+      "dexNumber": 171,
+      "minimumBadges": 5,
+      "category": "U",
+      "weight": 40,
+      "minimumLevel": 27
+    },
+    {
+      "dexNumber": 172,
+      "minimumBadges": 3,
+      "category": "R",
+      "weight": 5,
+      "minimumLevel": 2
+    },
+    {
+      "dexNumber": 173,
+      "minimumBadges": 3,
+      "category": "R",
+      "weight": 5,
+      "minimumLevel": 2
+    },
+    {
+      "dexNumber": 174,
+      "minimumBadges": 3,
+      "category": "R",
+      "weight": 5,
+      "minimumLevel": 2
+    },
+    {
+      "dexNumber": 175,
+      "minimumBadges": 3,
+      "category": "R",
+      "weight": 5,
+      "minimumLevel": 2
+    },
+    {
+      "dexNumber": 176,
+      "minimumBadges": 6,
+      "category": "E",
+      "weight": 2,
+      "minimumLevel": 2
+    },
+    {
+      "dexNumber": 177,
+      "minimumBadges": 3,
+      "category": "C",
+      "weight": 100,
+      "minimumLevel": 2
+    },
+    {
+      "dexNumber": 178,
+      "minimumBadges": 5,
+      "category": "U",
+      "weight": 40,
+      "minimumLevel": 25
+    },
+    {
+      "dexNumber": 179,
+      "minimumBadges": 0,
+      "category": "C",
+      "weight": 100,
+      "minimumLevel": 2
+    },
+    {
+      "dexNumber": 180,
+      "minimumBadges": 2,
+      "category": "U",
+      "weight": 40,
+      "minimumLevel": 15
+    },
+    {
+      "dexNumber": 181,
+      "minimumBadges": 4,
+      "category": "U",
+      "weight": 40,
+      "minimumLevel": 30
+    },
+    {
+      "dexNumber": 182,
+      "minimumBadges": 6,
+      "category": "E",
+      "weight": 2,
+      "minimumLevel": 2
+    },
+    {
+      "dexNumber": 183,
+      "minimumBadges": 0,
+      "category": "C",
+      "weight": 100,
+      "minimumLevel": 2
+    },
+    {
+      "dexNumber": 184,
+      "minimumBadges": 2,
+      "category": "U",
+      "weight": 40,
+      "minimumLevel": 18
+    },
+    {
+      "dexNumber": 185,
+      "minimumBadges": 3,
+      "category": "U",
+      "weight": 40,
+      "minimumLevel": 2
+    },
+    {
+      "dexNumber": 186,
+      "minimumBadges": 7,
+      "category": "E",
+      "weight": 2,
+      "minimumLevel": 40
+    },
+    {
+      "dexNumber": 187,
+      "minimumBadges": 0,
+      "category": "C",
+      "weight": 100,
+      "minimumLevel": 2
+    },
+    {
+      "dexNumber": 188,
+      "minimumBadges": 2,
+      "category": "U",
+      "weight": 40,
+      "minimumLevel": 18
+    },
+    {
+      "dexNumber": 189,
+      "minimumBadges": 4,
+      "category": "U",
+      "weight": 40,
+      "minimumLevel": 27
+    },
+    {
+      "dexNumber": 190,
+      "minimumBadges": 0,
+      "category": "U",
+      "weight": 40,
+      "minimumLevel": 2
+    },
+    {
+      "dexNumber": 191,
+      "minimumBadges": 0,
+      "category": "C",
+      "weight": 100,
+      "minimumLevel": 2
+    },
+    {
+      "dexNumber": 192,
+      "minimumBadges": 6,
+      "category": "E",
+      "weight": 2,
+      "minimumLevel": 2
+    },
+    {
+      "dexNumber": 193,
+      "minimumBadges": 0,
+      "category": "U",
+      "weight": 40,
+      "minimumLevel": 2
+    },
+    {
+      "dexNumber": 194,
+      "minimumBadges": 0,
+      "category": "C",
+      "weight": 100,
+      "minimumLevel": 2
+    },
+    {
+      "dexNumber": 195,
+      "minimumBadges": 2,
+      "category": "U",
+      "weight": 40,
+      "minimumLevel": 20
+    },
+    {
+      "dexNumber": 196,
+      "minimumBadges": 6,
+      "category": "E",
+      "weight": 2,
+      "minimumLevel": 2
+    },
+    {
+      "dexNumber": 197,
+      "minimumBadges": 6,
+      "category": "E",
+      "weight": 2,
+      "minimumLevel": 2
+    },
+    {
+      "dexNumber": 198,
+      "minimumBadges": 3,
+      "category": "U",
+      "weight": 40,
+      "minimumLevel": 2
+    },
+    {
+      "dexNumber": 199,
+      "minimumBadges": 7,
+      "category": "E",
+      "weight": 2,
+      "minimumLevel": 40
+    },
+    {
+      "dexNumber": 200,
+      "minimumBadges": 3,
+      "category": "U",
+      "weight": 40,
+      "minimumLevel": 2
+    },
+    {
+      "dexNumber": 202,
+      "minimumBadges": 3,
+      "category": "U",
+      "weight": 40,
+      "minimumLevel": 2
+    },
+    {
+      "dexNumber": 203,
+      "minimumBadges": 3,
+      "category": "U",
+      "weight": 40,
+      "minimumLevel": 2
+    },
+    {
+      "dexNumber": 204,
+      "minimumBadges": 3,
+      "category": "C",
+      "weight": 100,
+      "minimumLevel": 2
+    },
+    {
+      "dexNumber": 205,
+      "minimumBadges": 5,
+      "category": "U",
+      "weight": 40,
+      "minimumLevel": 31
+    },
+    {
+      "dexNumber": 206,
+      "minimumBadges": 0,
+      "category": "U",
+      "weight": 40,
+      "minimumLevel": 2
+    },
+    {
+      "dexNumber": 207,
+      "minimumBadges": 3,
+      "category": "U",
+      "weight": 40,
+      "minimumLevel": 2
+    },
+    {
+      "dexNumber": 208,
+      "minimumBadges": 7,
+      "category": "E",
+      "weight": 2,
+      "minimumLevel": 40
+    },
+    {
+      "dexNumber": 209,
+      "minimumBadges": 0,
+      "category": "U",
+      "weight": 40,
+      "minimumLevel": 2
+    },
+    {
+      "dexNumber": 210,
+      "minimumBadges": 2,
+      "category": "U",
+      "weight": 40,
+      "minimumLevel": 23
+    },
+    {
+      "dexNumber": 211,
+      "minimumBadges": 3,
+      "category": "U",
+      "weight": 40,
+      "minimumLevel": 2
+    },
+    {
+      "dexNumber": 212,
+      "minimumBadges": 7,
+      "category": "E",
+      "weight": 2,
+      "minimumLevel": 40
+    },
+    {
+      "dexNumber": 213,
+      "minimumBadges": 3,
+      "category": "U",
+      "weight": 40,
+      "minimumLevel": 2
+    },
+    {
+      "dexNumber": 214,
+      "minimumBadges": 5,
+      "category": "R",
+      "weight": 10,
+      "minimumLevel": 2
+    },
+    {
+      "dexNumber": 215,
+      "minimumBadges": 5,
+      "category": "U",
+      "weight": 40,
+      "minimumLevel": 2
+    },
+    {
+      "dexNumber": 216,
+      "minimumBadges": 3,
+      "category": "U",
+      "weight": 40,
+      "minimumLevel": 2
+    },
+    {
+      "dexNumber": 217,
+      "minimumBadges": 5,
+      "category": "U",
+      "weight": 40,
+      "minimumLevel": 30
+    },
+    {
+      "dexNumber": 218,
+      "minimumBadges": 3,
+      "category": "C",
+      "weight": 100,
+      "minimumLevel": 2
+    },
+    {
+      "dexNumber": 219,
+      "minimumBadges": 5,
+      "category": "U",
+      "weight": 40,
+      "minimumLevel": 38
+    },
+    {
+      "dexNumber": 220,
+      "minimumBadges": 3,
+      "category": "C",
+      "weight": 100,
+      "minimumLevel": 2
+    },
+    {
+      "dexNumber": 221,
+      "minimumBadges": 5,
+      "category": "U",
+      "weight": 40,
+      "minimumLevel": 33
+    },
+    {
+      "dexNumber": 222,
+      "minimumBadges": 3,
+      "category": "U",
+      "weight": 40,
+      "minimumLevel": 2
+    },
+    {
+      "dexNumber": 223,
+      "minimumBadges": 3,
+      "category": "U",
+      "weight": 40,
+      "minimumLevel": 2
+    },
+    {
+      "dexNumber": 224,
+      "minimumBadges": 5,
+      "category": "U",
+      "weight": 40,
+      "minimumLevel": 25
+    },
+    {
+      "dexNumber": 225,
+      "minimumBadges": 5,
+      "category": "R",
+      "weight": 10,
+      "minimumLevel": 2
+    },
+    {
+      "dexNumber": 226,
+      "minimumBadges": 5,
+      "category": "R",
+      "weight": 10,
+      "minimumLevel": 2
+    },
+    {
+      "dexNumber": 227,
+      "minimumBadges": 5,
+      "category": "R",
+      "weight": 10,
+      "minimumLevel": 2
+    },
+    {
+      "dexNumber": 228,
+      "minimumBadges": 3,
+      "category": "U",
+      "weight": 40,
+      "minimumLevel": 2
+    },
+    {
+      "dexNumber": 229,
+      "minimumBadges": 5,
+      "category": "U",
+      "weight": 40,
+      "minimumLevel": 24
+    },
+    {
+      "dexNumber": 230,
+      "minimumBadges": 7,
+      "category": "E",
+      "weight": 2,
+      "minimumLevel": 40
+    },
+    {
+      "dexNumber": 231,
+      "minimumBadges": 3,
+      "category": "U",
+      "weight": 40,
+      "minimumLevel": 2
+    },
+    {
+      "dexNumber": 232,
+      "minimumBadges": 5,
+      "category": "U",
+      "weight": 40,
+      "minimumLevel": 25
+    },
+    {
+      "dexNumber": 233,
+      "minimumBadges": 7,
+      "category": "E",
+      "weight": 2,
+      "minimumLevel": 40
+    },
+    {
+      "dexNumber": 234,
+      "minimumBadges": 3,
+      "category": "U",
+      "weight": 40,
+      "minimumLevel": 2
+    },
+    {
+      "dexNumber": 235,
+      "minimumBadges": 5,
+      "category": "R",
+      "weight": 10,
+      "minimumLevel": 2
+    },
+    {
+      "dexNumber": 236,
+      "minimumBadges": 3,
+      "category": "R",
+      "weight": 5,
+      "minimumLevel": 2
+    },
+    {
+      "dexNumber": 237,
+      "minimumBadges": 5,
+      "category": "R",
+      "weight": 10,
+      "minimumLevel": 2
+    },
+    {
+      "dexNumber": 238,
+      "minimumBadges": 3,
+      "category": "R",
+      "weight": 5,
+      "minimumLevel": 2
+    },
+    {
+      "dexNumber": 239,
+      "minimumBadges": 3,
+      "category": "R",
+      "weight": 5,
+      "minimumLevel": 2
+    },
+    {
+      "dexNumber": 240,
+      "minimumBadges": 3,
+      "category": "R",
+      "weight": 5,
+      "minimumLevel": 2
+    },
+    {
+      "dexNumber": 241,
+      "minimumBadges": 5,
+      "category": "R",
+      "weight": 10,
+      "minimumLevel": 2
+    },
+    {
+      "dexNumber": 242,
+      "minimumBadges": 5,
+      "category": "E",
+      "weight": 2,
+      "minimumLevel": 2
+    },
+    {
+      "dexNumber": 246,
+      "minimumBadges": 5,
+      "category": "R",
+      "weight": 5,
+      "minimumLevel": 2
+    },
+    {
+      "dexNumber": 247,
+      "minimumBadges": 7,
+      "category": "E",
+      "weight": 2,
+      "minimumLevel": 30
+    },
+    {
+      "dexNumber": 248,
+      "minimumBadges": 8,
+      "category": "E",
+      "weight": 2,
+      "minimumLevel": 55
+    }
   ]
 }

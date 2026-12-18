@@ -54,9 +54,9 @@
 
 **Files:** `local-encounters-v1.json`(또는 생성 스크립트), `LocalWildEncounterPolicy.swift`, `LocalWildEvolution.swift`, `TrainerGame+LocalEncounter.swift` · Test: `JohtoEncounterTests.swift`(새 파일), `JohtoEvolutionTests.swift`
 
-- [ ] Step 1: 실패하는 테스트. 배지 단계별로 명세 1절 종이 그 등급 후보에 있다. 아기 포켓몬은 배지 3개부터. 모든 배지 단계에서 종별 출현율 상한을 지킨다. 야생 냄새꼬 Lv.40 이상은 아르코·라플레시아로 진화할 수 있다
-- [ ] Step 2: 구현. 기능을 끄면 지금 표를 그대로 쓴다
-- [ ] Step 3: PetDomain 전체 통과. 배지별 종 출현율 표를 `docs/qa/`에 남긴다
+- [x] Step 1: 실패하는 테스트. 배지 단계별로 명세 1절 종이 그 등급 후보에 있다. 아기 포켓몬은 배지 3개부터. 모든 배지 단계에서 종별 출현율 상한을 지킨다. 야생 냄새꼬 Lv.40 이상은 아르코·라플레시아로 진화할 수 있다
+- [x] Step 2: 구현. 기능을 끄면 지금 표를 그대로 쓴다
+- [x] Step 3: PetDomain 전체 통과. 배지별 종 출현율 표를 `docs/qa/`에 남긴다
 
 ### Task 2: 배회 전설
 

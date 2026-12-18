@@ -148,9 +148,14 @@ struct JohtoEvolutionTests {
         #expect(!(0..<200).contains { _ in LocalHeldItems.kingsRockFlinches(bare, [:], moveID: 33, random: &random) })
     }
 
-    /// Stage 4 opens the Johto encounters; until then no wild draw turns into a #152+ species.
-    @Test func wildEvolutionsStayWithinTheFirst151() {
-        #expect(LocalWildEvolution.nextForms.values.flatMap { $0 }.allSatisfy { $0.dex <= 151 })
+    /// Stage 4 opens the Johto encounters behind `JohtoRelease`; with it off no wild draw turns into a #152+ species.
+    @Test func wildEvolutionsReachJohtoOnlyWithTheSwitchOn() {
+        #expect(LocalWildEvolution.nextForms(johto: false).values.flatMap { $0 }.allSatisfy { $0.dex <= 151 })
+        let on = LocalWildEvolution.nextForms(johto: true)
+        #expect(on[42] == [.init(dex: 169, level: 40)])                                      // Golbat → Crobat (friendship)
+        #expect(on[117] == [.init(dex: 230, level: 40)])                                     // Seadra → Kingdra (Dragon Scale)
+        #expect(on[79]?.map(\.dex) == [80, 199])                                             // Slowpoke → Slowbro, Slowking
+        #expect(on[161] == [.init(dex: 162, level: 15)])                                     // Sentret → Furret
     }
 
     // MARK: Friendship (HGSS sFriendshipModTable, EVO_FRIENDSHIP)
