@@ -2,7 +2,7 @@ import Foundation
 
 /// The link to nearby Macs for a battle. Same shape as `TradeLink`, with battle messages and the app version each peer advertises.
 @MainActor
-public protocol BattleLink: AnyObject {
+public protocol BattleLink: NearbyDiscovery {
     var onPeers: (([TradeTrainer]) -> Void)? { get set }
     var onMessage: ((BattleLinkMessage) -> Void)? { get set }
     var onDisconnect: (() -> Void)? { get set }
@@ -15,6 +15,7 @@ public protocol BattleLink: AnyObject {
     func start(as trainer: TradeTrainer)
     func stop()
     func connect(to peer: TradeTrainer)
+    func sendFinal(_ message: BattleLinkMessage)
     func send(_ message: BattleLinkMessage)
     func disconnect()
 }

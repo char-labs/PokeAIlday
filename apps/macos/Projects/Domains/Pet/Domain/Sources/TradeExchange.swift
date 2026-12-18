@@ -207,7 +207,21 @@ public enum TradeLinkStatus: Equatable, Sendable {
 
 /// The link to nearby Macs. Platform/LocalTrade implements it over Bonjour; tests pair two in memory.
 @MainActor
-public protocol TradeLink: AnyObject {
+public protocol NearbyDiscovery: AnyObject {
+    func setAdvertising(_ enabled: Bool)
+    func setBrowsing(_ enabled: Bool)
+    func setDiscoverable(_ enabled: Bool)
+}
+
+public extension NearbyDiscovery {
+    func setAdvertising(_ enabled: Bool) {}
+    func setBrowsing(_ enabled: Bool) {}
+    func setDiscoverable(_ enabled: Bool) {}
+}
+
+@MainActor
+public protocol TradeLink: NearbyDiscovery {
+    var onBusyMessage: ((TradeMessage) -> TradeMessage?)? { get set }
     /// Trainers currently advertising on the same network, without this Mac.
     var onPeers: (([TradeTrainer]) -> Void)? { get set }
     var onMessage: ((TradeMessage) -> Void)? { get set }
@@ -219,11 +233,16 @@ public protocol TradeLink: AnyObject {
     func stop()
     /// Opens the one connection messages travel on; an incoming request opens it from the other side.
     func connect(to peer: TradeTrainer)
+    func sendFinal(_ message: TradeMessage)
     func send(_ message: TradeMessage)
     func disconnect()
 }
 
-/// One line of the nearby-trade conversation between two Macs.
+public extension TradeLink {
+    var onBusyMessage: ((TradeMessage) -> TradeMessage?)? { get { nil } set {} }
+    func sendFinal(_ message: TradeMessage) { send(message); disconnect() }
+}
+
 public enum TradeMessage: Codable, Equatable, Sendable {
     /// Sent by the trainer who picked the other from the list, with the ID both sides file the trade under.
     /// `acceptsVoltTackle`: this app reads a Volt Tackle Pikachu as legal; `acceptsJohto`: it reads #152-251 and their

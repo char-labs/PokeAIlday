@@ -44,6 +44,12 @@ final class PairedBattleLink: BattleLink {
         connection = link
         if link.connection == nil { link.connection = self } else if link.connection !== self { link.busyCallers.append(self) }
     }
+    func sendFinal(_ message: BattleLinkMessage) {
+        guard let target = connection else { return }
+        send(message)
+        connection = nil
+        Self.queue.append((self, target, nil))
+    }
     func send(_ message: BattleLinkMessage) {
         sent.append(message)
         guard let connection, !drops(message) else { return }

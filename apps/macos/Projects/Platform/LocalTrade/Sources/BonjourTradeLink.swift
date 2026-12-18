@@ -7,11 +7,11 @@ import PetDomain
 /// Messages are JSON with a 4-byte big-endian length prefix. No pairing code or encryption yet (spec 2026-11-22).
 /// A peer that vanishes without closing (Wi‑Fi off, lid closed) is noticed by TCP keepalive within about ten seconds.
 @MainActor
-public final class BonjourLink<Message: Codable & Sendable> {
+public final class BonjourLink<Message: Codable & Sendable>: NearbyDiscovery {
     public static var tradeServiceType: String { "_pokeailday-trade._tcp" }
     public static var battleServiceType: String { "_pokeailday-battle._tcp" }
     /// A message carries one Pokémon or a party of six; anything larger is not ours.
-    static var maximumMessageLength: Int { 256 * 1024 }
+    nonisolated static var maximumMessageLength: Int { 256 * 1024 }
 
     public var onPeers: (([TradeTrainer]) -> Void)?
     public var onMessage: ((Message) -> Void)?
@@ -25,8 +25,12 @@ public final class BonjourLink<Message: Codable & Sendable> {
 
     private var trainer: TradeTrainer?
     private var listener: NWListener?
+    private var advertising = true
+    private var discoverable = true
+    private var browsing = true
     private var browser: NWBrowser?
     private var connection: NWConnection?
+    private var awaitingFirstMessage = false
     private var endpoints: [UUID: NWEndpoint] = [:]
     private let serviceType: String
     private let appVersion: String?
@@ -47,11 +51,36 @@ public final class BonjourLink<Message: Codable & Sendable> {
     public func start(as trainer: TradeTrainer) {
         stop()
         self.trainer = trainer
+        startListener()
+    }
+
+    /// Withdraw both Bonjour and the listening port. Established sessions have their own NWConnection.
+    public func setDiscoverable(_ enabled: Bool) {
+        guard enabled != discoverable else { return }
+        discoverable = enabled
+        if enabled { startListener() }
+        else {
+            stopDiscovery()
+            onPeers?([])
+        }
+    }
+
+    /// Hiding this card still permits browsing and outgoing requests.
+    public func setAdvertising(_ enabled: Bool) {
+        guard advertising != enabled else { return }
+        advertising = enabled
+        if enabled { startListener() }
+        else { listener?.cancel(); listener = nil }
+    }
+
+    private func startListener() {
+        guard discoverable, let trainer else { return }
+        guard advertising else { setBrowsing(browsing); return }
         let parameters = Self.parameters()
         guard let listener = try? NWListener(using: parameters) else { onStatus?(.unavailable); return }
-        listener.stateUpdateHandler = { [weak self] state in
+        listener.stateUpdateHandler = { [weak self, weak listener] state in
             Task { @MainActor in
-                guard let self, self.listener === listener else { return }
+                guard let self, let listener, self.listener === listener else { return }
                 if let status = Self.listenerStatus(for: state) { self.onStatus?(status) }
             }
         }
@@ -65,12 +94,23 @@ public final class BonjourLink<Message: Codable & Sendable> {
         listener.newConnectionHandler = { [weak self, weak listener] incoming in
             Task { @MainActor in
                 guard let self, let listener, self.listener === listener else { incoming.cancel(); return }
-                self.adopt(incoming)
+                self.adopt(incoming, inbound: true)
             }
         }
         listener.start(queue: .main)
         self.listener = listener
-        guard advertises else { return }
+        setBrowsing(browsing)
+    }
+
+    public func setBrowsing(_ enabled: Bool) {
+        browsing = enabled
+        guard enabled else {
+            browser?.cancel(); browser = nil
+            endpoints = [:]; peerVersions = [:]
+            return
+        }
+        guard advertises, discoverable, trainer != nil, browser == nil else { return }
+        let parameters = Self.parameters()
         let browser = NWBrowser(for: .bonjourWithTXTRecord(type: serviceType, domain: nil), using: parameters)
         browser.browseResultsChangedHandler = { [weak self, weak browser] results, _ in
             Task { @MainActor in
@@ -78,9 +118,9 @@ public final class BonjourLink<Message: Codable & Sendable> {
                 self.update(results)
             }
         }
-        browser.stateUpdateHandler = { [weak self] state in
+        browser.stateUpdateHandler = { [weak self, weak browser] state in
             Task { @MainActor in
-                guard let self, self.browser === browser else { return }
+                guard let self, let browser, self.browser === browser else { return }
                 switch state {
                 case .ready: self.onStatus?(.searching)
                 case .waiting(let error), .failed(let error): self.onStatus?(Self.status(for: error))
@@ -94,10 +134,14 @@ public final class BonjourLink<Message: Codable & Sendable> {
 
     public func stop() {
         disconnect()
+        stopDiscovery()
+        trainer = nil
+    }
+
+    private func stopDiscovery() {
         listener?.cancel(); listener = nil
         browser?.cancel(); browser = nil
-        endpoints = [:]
-        trainer = nil
+        endpoints = [:]; peerVersions = [:]
     }
 
     public func connect(to peer: TradeTrainer) {
@@ -151,6 +195,18 @@ public final class BonjourLink<Message: Codable & Sendable> {
         connection.send(content: Data(bytes: &length, count: 4) + body, completion: .contentProcessed { _ in done() })
     }
 
+    /// Detach before sending. Completion must never close a newer connection.
+    public func sendFinal(_ message: Message) {
+        guard let last = connection else { return }
+        connection = nil
+        last.stateUpdateHandler = nil
+        Self.write(message, on: last) { last.cancel() }
+        Task { [weak last] in
+            try? await Task.sleep(for: Self.connectTimeout)
+            last?.cancel()
+        }
+    }
+
     public func disconnect() {
         connection?.stateUpdateHandler = nil
         connection?.cancel()
@@ -179,9 +235,10 @@ public final class BonjourLink<Message: Codable & Sendable> {
     }
 
     /// One trade or battle at a time: a second connection is answered by `onBusyMessage` and closed while one is open.
-    private func adopt(_ candidate: NWConnection) {
+    private func adopt(_ candidate: NWConnection, inbound: Bool = false) {
         guard connection == nil else { answerBusy(candidate); return }
         connection = candidate
+        awaitingFirstMessage = inbound
         candidate.stateUpdateHandler = { [weak self] state in
             Task { @MainActor in
                 guard let self, self.connection === candidate else { return }
@@ -195,7 +252,7 @@ public final class BonjourLink<Message: Codable & Sendable> {
         receive(on: candidate)
         Task { [weak self] in
             try? await Task.sleep(for: Self.connectTimeout)
-            guard let self, self.connection === candidate, candidate.state != .ready else { return }
+            guard let self, self.connection === candidate, self.awaitingFirstMessage || candidate.state != .ready else { return }
             self.drop(candidate)
         }
     }
@@ -219,8 +276,9 @@ public final class BonjourLink<Message: Codable & Sendable> {
         Self.read(on: connection) { [weak self] message in
             guard let self, self.connection === connection else { return }
             guard let message else { self.drop(connection); return }
+            self.awaitingFirstMessage = false
             self.onMessage?(message)
-            self.receive(on: connection)
+            if self.connection === connection { self.receive(on: connection) }
         }
     }
 
