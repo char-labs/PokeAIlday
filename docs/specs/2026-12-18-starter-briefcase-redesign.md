@@ -1,6 +1,6 @@
 # Change spec: 스타팅 가방 개편(관동·성도 두 가방, 픽셀 감성 3D)
 
-Status: Draft (승인 대기). 시각 방향만 2026-12-18 사용자 확정("픽셀 컨셉으로 가자")
+Status: Approved (2026-12-18 사용자가 추천안대로 승인, 구현 전). 시각 방향은 같은 날 확정("픽셀 컨셉으로 가자")
 Owner: char-yb
 Parent: [2세대(성도) 확장](2026-12-17-johto-generation.md) 2절 스타팅. 4단계 [계획](../plans/2026-12-18-johto-stage4-encounters.md) Task 5에서 구현한다.
 Current contract: [로컬 모험](../domain/local-single-player.md), [디자인 시스템](../design/design-system.md)
@@ -115,9 +115,9 @@ SwiftUI 512×384 패널 안에서 실시간 3D를 쓰지 않는다. **미리 그
 6. `JohtoRelease.isEnabled`가 꺼져 있으면 지금 관동 3마리 화면이 그대로 나온다.
 7. 새 화면이라 `ui-qa` 검수에서 P0가 없다.
 
-## 사용자 확인 대기
+## 사용자 확인(2026-12-18 추천안대로 승인)
 
-| # | 질문 | 추천 |
+| # | 질문 | 확정 |
 | --- | --- | --- |
 | 1 | 그림 만드는 방식 | 미리 그린 도트 레이어·프레임(위 "그림 만들기") |
 | 2 | 연출 시간 | 위 표(여는 연출 약 1.6초) |
