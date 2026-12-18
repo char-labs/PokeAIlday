@@ -51,4 +51,4 @@
 - [2026-12-17-johto-stage2-foundation.md](2026-12-17-johto-stage2-foundation.md) — 31/32 checked — 성도 2단계(251종 기반: 종 목록, 기술·특성, 하트비늘, 교환·저장 호환). 작업 7개 모두 완료(Task 1~3 main 반영, Task 4~7 커밋 전)
 - [2026-12-17-johto-stage3-evolution.md](2026-12-17-johto-stage3-evolution.md) — 14/14 checked — 성도 3단계(레벨·돌·지닌 도구 교환·친밀도 진화). 작업 5개 완료, 2026-12-18 실제 앱 확인, main 반영
 - [2026-12-18-johto-stage4-encounters.md](2026-12-18-johto-stage4-encounters.md) — 12/15 checked — 성도 4단계(출현표, 배회 전설, 루기아·칠색조·세레비, 6마리 스타팅과 레드 보상). Task 1~5 2026-12-18 구현·리뷰·main 반영, 스타팅·레드 보상은 실제 앱 확인. 남은 것은 계획의 "4단계에 남은 것"(배지 3·8 세이브 실제 앱, Release 기존 세이브, `make ui-check`·`macos-audit-en`, 최종 검토)
-- [2026-12-18-johto-stage5-opponents.md](2026-12-18-johto-stage5-opponents.md) — 0/16 checked — 성도 5단계(일반 트레이너, 관동 재대결, 성도 체육관, 실버·사천왕·목호, 대사, 화면). 시작 전 답 6개를 2026-12-18에 받음(성도 관장 재대결을 원작 요일로 넣고 배정표 확정, 나머지는 추천대로). 구현 전
+- [2026-12-18-johto-stage5-opponents.md](2026-12-18-johto-stage5-opponents.md) — 0/16 checked — 성도 5단계(일반 트레이너, 관동 재대결, 성도 체육관, 실버·사천왕·목호, 대사, 화면). 시작 전 답 6개를 2026-12-18에 받음(성도 관장 재대결을 원작 요일 바탕으로 주말까지 고르게 섞어 배정표 확정, 나머지는 추천대로). 구현 전
