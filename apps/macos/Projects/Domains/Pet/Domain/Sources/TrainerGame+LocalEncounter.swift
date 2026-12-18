@@ -95,18 +95,28 @@ extension TrainerGame {
 
     /// Each unique species owns fixed slots at the top of the 10,000-point roll.
     /// A locked, owned or previously caught species leaves its slots to the common pool.
-    func localUniqueEncounter(for roll: Int) -> LocalBattleCatalog.Encounter? {
+    func localUniqueEncounter(for roll: Int,
+                              in entries: [LocalBattleCatalog.Encounter] = LocalBattleCatalog.uniqueEncounters) -> LocalBattleCatalog.Encounter? {
         var lowerBound = 10_000
-        for entry in LocalBattleCatalog.uniqueEncounters {
+        for entry in entries {
             lowerBound -= entry.weight
             guard roll >= lowerBound else { continue }
             guard gymBadgeTier >= entry.minimumBadges, entry.minimumLevel <= localWildLevelRange.upperBound,
                   entry.requiresSpecialVictories != true || (hasDefeated(.green) && hasDefeated(.red)),
                   let species = KantoSpecies.species(dexNumber: entry.dexNumber),
-                  !wildCaughtUniqueSpecies.contains(entry.dexNumber), !holdsUniqueSpecies(named: species.name) else { return nil }
+                  !wildCaughtUniqueSpecies.contains(entry.dexNumber),
+                  // `johto: true`: a Kanto name gives the same answer either way, and Johto entries are only drawn with it on.
+                  !holdsUniqueSpecies(named: species.name, johto: true) else { return nil }
             return entry
         }
         return nil
+    }
+
+    /// Lugia, Ho-Oh and Celebi (spec 2026-12-17-johto-generation section 8): the same slots and rules as the Kanto five,
+    /// in a roll on its own stream so the tier points and the wild stream stay as they are (app choice).
+    func localJohtoUniqueEncounter(seed: UInt64) -> LocalBattleCatalog.Encounter? {
+        var random = LocalBattleRandom(state: seed ^ 0x4A4F_4854_4F4C_4547)
+        return localUniqueEncounter(for: random.next(10_000), in: LocalBattleCatalog.johtoUniqueEncounters)
     }
 
     mutating func recordUniqueWildCapture(_ caught: GamePokemon, johto: Bool = JohtoRelease.isEnabled) {
@@ -132,13 +142,15 @@ extension TrainerGame {
             || unsettledTrade?.given.name == name
     }
 
-    private func localEncounterSpecies(random: inout LocalBattleRandom, johto: Bool) -> LocalBattleCatalog.Encounter? {
+    private func localEncounterSpecies(random: inout LocalBattleRandom, seed: UInt64, johto: Bool) -> LocalBattleCatalog.Encounter? {
         let policy = LocalBattleCatalog.encounters
         let species = LocalBattleCatalog.encounterSpecies(johto: johto)
         let tier = gymBadgeTier
         guard let groups = policy.tiers.first(where: { $0.badgeCount == tier })?.basisPoints else { return nil }
         var roll = random.next(10_000)
         if roll >= 10_000 - groups["L", default: 0], let unique = localUniqueEncounter(for: roll) { return unique }
+        // Checked only when no Kanto legend came, so their chances stay exact and one encounter meets one legend.
+        if johto, let unique = localJohtoUniqueEncounter(seed: seed) { return unique }
         var category = "C"
         for key in ["C", "U", "R", "E"] {
             roll -= groups[key, default: 0]
@@ -293,7 +305,7 @@ extension TrainerGame {
         for attempt in 0...Self.localWildRedraws {
             let attemptSeed = seed &+ UInt64(attempt) &* 0x9E37_79B9_7F4A_7C15
             random = LocalBattleRandom(state: attemptSeed)
-            guard let selected = localEncounterSpecies(random: &random, johto: johto) else { return false }
+            guard let selected = localEncounterSpecies(random: &random, seed: attemptSeed, johto: johto) else { return false }
             let window = localWildLevelRange
             level = max(selected.minimumLevel, window.lowerBound + random.next(window.count))
             // App choice (spec 2026-12-17-johto-generation section 1): a baby comes at the bottom of the window.

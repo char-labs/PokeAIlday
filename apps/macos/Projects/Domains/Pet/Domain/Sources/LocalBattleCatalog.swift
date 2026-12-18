@@ -84,10 +84,14 @@ enum LocalBattleCatalog {
     static func encounterSpecies(johto: Bool = JohtoRelease.isEnabled) -> [Encounter] { johto ? johtoEncounterSpecies : encounters.species }
     static let uniqueEncounters = encounters.species.filter { $0.category == "L" }
     static let uniqueSpeciesNames = Set(uniqueEncounters.compactMap { KantoSpecies.species(dexNumber: $0.dexNumber)?.name })
-    /// User decision 2026-12-18: Raikou, Entei and Suicune follow the same one-per-species rules as the Kanto five.
+    /// Lugia, Ho-Oh and Celebi own slots in a separate 10,000-point roll, so the tiers' L points stay the Kanto five's.
+    static let johtoUniqueEncounters = encounters.johtoSpecies.filter { $0.category == "L" }
+    /// User decision 2026-12-18: Raikou, Entei, Suicune, Lugia, Ho-Oh and Celebi follow the same one-per-species rules
+    /// as the Kanto five.
     static func uniqueSpeciesNames(johto: Bool) -> Set<String> {
-        johto ? uniqueSpeciesNames.union(TrainerGame.roamingLegendDex.compactMap { KantoSpecies.species(dexNumber: $0)?.name })
-            : uniqueSpeciesNames
+        guard johto else { return uniqueSpeciesNames }
+        return uniqueSpeciesNames.union((TrainerGame.roamingLegendDex + johtoUniqueEncounters.map(\.dexNumber))
+            .compactMap { KantoSpecies.species(dexNumber: $0)?.name })
     }
     static let abilitiesFile = BattleCatalogFile<Abilities>("local-abilities-v1")
     static let abilities = try! abilitiesFile.read()
@@ -124,6 +128,7 @@ public func verifyBundledBattleCatalogs() throws {
           })
     else { throw CocoaError(.fileReadCorruptFile, userInfo: [NSFilePathErrorKey: LocalBattleCatalog.statsFile.name]) }
     guard encounters.tiers.map(\.badgeCount).sorted() == Array(0...GymBadge.allCases.count),
+          // Johto L rows (Lugia, Ho-Oh, Celebi) have their own roll and take none of a tier's L points.
           encounters.tiers.allSatisfy({ tier in
               let unique = encounters.species.filter { $0.category == "L" && $0.minimumBadges <= tier.badgeCount }
               return tier.basisPoints.values.reduce(0, +) == 10_000 && tier.basisPoints["L"] == unique.reduce(0) { $0 + $1.weight }

@@ -74,10 +74,11 @@
 
 ### Task 3: 루기아·칠색조·세레비
 
-**Files:** `LocalWildEncounterPolicy.swift`, 전설 조건 판정 · Test: `JohtoEncounterTests.swift`
+**Files:** `local-encounters-v1.json`(`johtoSpecies`의 L 세 줄), `LocalBattleCatalog.swift`, `TrainerGame+LocalEncounter.swift` · Test: `JohtoLegendaryTests.swift`(새 파일)
 
-- [ ] Step 1: 실패하는 테스트. 그린·레드 승리 전에는 나오지 않음, 승리 뒤 확률, 종당 한 마리
-- [ ] Step 2: 구현과 통과
+- [x] Step 1: 실패하는 테스트. 그린·레드 승리 전에는 나오지 않음, 승리 뒤 확률, 종당 한 마리
+  - 2026-12-18: 관동 다섯 종과 같은 경로(`localUniqueEncounter`, `uniqueSpeciesNames(johto:)`)를 쓰고, 관동 L 몫을 나누지 않도록 따로 굴린 10,000칸에서 정한다. 루기아·칠색조 각 5칸(뮤츠와 같은 0.05%), 세레비 1칸(뮤와 같은 0.01%), 하한 Lv.70.
+- [x] Step 2: 구현과 통과
 
 ### Task 4: 스타팅·레드 보상 규칙(도메인)
 

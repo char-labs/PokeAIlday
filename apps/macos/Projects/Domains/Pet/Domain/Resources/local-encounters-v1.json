@@ -1804,6 +1804,30 @@
       "category": "E",
       "weight": 2,
       "minimumLevel": 55
+    },
+    {
+      "dexNumber": 249,
+      "minimumBadges": 8,
+      "category": "L",
+      "weight": 5,
+      "minimumLevel": 70,
+      "requiresSpecialVictories": true
+    },
+    {
+      "dexNumber": 250,
+      "minimumBadges": 8,
+      "category": "L",
+      "weight": 5,
+      "minimumLevel": 70,
+      "requiresSpecialVictories": true
+    },
+    {
+      "dexNumber": 251,
+      "minimumBadges": 8,
+      "category": "L",
+      "weight": 1,
+      "minimumLevel": 70,
+      "requiresSpecialVictories": true
     }
   ]
 }
