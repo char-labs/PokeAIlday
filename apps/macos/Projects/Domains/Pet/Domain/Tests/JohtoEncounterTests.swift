@@ -65,15 +65,14 @@ struct JohtoEncounterTests {
         #expect(babies.count == LocalWildEncounterPolicy.babies.count)
     }
 
-    /// The cap holds for every window the party can produce (upper bound Lv.2-100): rows above the window drop out of
-    /// their tier, and the remaining extra-rares must not overtake a more common species. With Johto on this includes
-    /// Static and Magnet Pull. Johto off is the unchanged Kanto policy, checked without a field ability: with Static at
-    /// windows below the extra-rare floors it already breaks the cap at badges 6-8 (reported, not changed here).
+    /// The cap holds for every window the party can produce (upper bound Lv.2-100) and every lead (none, Static,
+    /// Magnet Pull): rows above the window drop out of their tier, and the remaining extra-rares must not overtake a
+    /// more common species. Johto off included (task 1c, user decision 2026-12-18: Static used to break it at badges 6-8).
     @Test(arguments: [false, true]) func extraRareCapHoldsInEveryLevelWindow(johto: Bool) {
         var worst: (margin: Double, badges: Int, level: Int, extra: Double, other: Double)?
         for maximumLevel in 2...100 {
             for badges in 0...8 {
-                for favoredType in johto ? ["", "electric", "steel"] : [""] {
+                for favoredType in ["", "electric", "steel"] {
                     guard let (extra, other) = JohtoEncounterRates.extremes(badges: badges, johto: johto, maximumLevel: maximumLevel,
                                                                            favoredType: favoredType) else { continue }
                     #expect(extra <= other + 1e-12, "badges \(badges) Lv.\(maximumLevel) \(favoredType): \(extra) > \(other)")
@@ -84,6 +83,59 @@ struct JohtoEncounterTests {
             }
         }
         if let worst { print("WORST-MARGIN johto=\(johto)", worst) }
+    }
+
+    /// Evolved forms too (`docs/domain/local-single-player.md`): after the evolution roll, an extra-rare species is no more
+    /// likely than every common, uncommon and rare species, unless its own extra-rare draw (after the field cut) is
+    /// already above that. Every badge, window top Lv.2-100 and lead, through the draw model of `localDrawShares`.
+    @Test(arguments: [false, true], JohtoEncounterRates.leads)
+    func evolvedExtraRaresKeepTheCapInEveryWindow(johto: Bool, lead: String?) throws {
+        var failures: [String] = []
+        for top in 2...100 {
+            var game = try JohtoEncounterRates.game(windowTop: top, lead: lead)
+            #expect(game.localWildLevelRange.upperBound == top)
+            for badges in 1...8 {
+                game.applyGymBattleResult(.init(badge: GymBadge.allCases[badges - 1], outcome: .victory))
+                guard badges >= 5 else { continue } // no extra-rare tier before the fifth badge
+                let draws = game.localDrawShares(johto: johto)
+                let final = game.localWildShares(acceptance: game.localExtraRareAcceptance(johto: johto), johto: johto, draws: draws).all
+                let others = final.filter { ["C", "U", "R"].contains(LocalWildEvolution.category(of: $0.key) ?? "") }.values
+                guard let floor = others.min() else { continue }
+                for (dex, share) in final where LocalWildEvolution.category(of: dex) == "E" && share > max(floor, draws[dex] ?? 0) + 1e-12 {
+                    failures.append("badges \(badges) top \(top) \(lead ?? "none") #\(dex): \(share) > \(max(floor, draws[dex] ?? 0))")
+                }
+            }
+        }
+        #expect(failures.isEmpty, "\(failures.count): \(failures.prefix(20))")
+    }
+
+    /// The sweeps recompute odds from the policy; this draws through `createLocalEncounter` for a combination that used to
+    /// break the cap (Johto off, Static lead, badge 7, window top Lv.2) and checks the draws follow `localDrawShares`.
+    @Test func staticLeadDrawsFollowTheCappedOddsWithJohtoOff() throws {
+        var game = try JohtoEncounterRates.game(windowTop: 2, lead: "static")
+        for badge in GymBadge.allCases.prefix(7) { game.applyGymBattleResult(.init(badge: badge, outcome: .victory)) }
+        let draws = game.localDrawShares(johto: false)
+        let extra = draws.filter { LocalWildEvolution.category(of: $0.key) == "E" }
+        let floor = try #require(draws.filter { ["C", "U", "R"].contains(LocalWildEvolution.category(of: $0.key) ?? "") }.values.min())
+        #expect(try #require(extra.values.max()) <= floor + 1e-12)
+        let samples = 10_000
+        var counts: [Int: Int] = [:]
+        for seed in UInt64(0)..<UInt64(samples) {
+            var copy = game
+            copy.localWildEncountersSinceTrainer = 0
+            let created = copy.createLocalEncounter(now: Date(), seed: seed, johto: false)
+            #expect(created)
+            counts[try #require(copy.pendingEncounter?.pokemon.serverStats?.dexNumber), default: 0] += 1
+        }
+        // Each species within four standard deviations of its modelled count, and the extra-rares together too.
+        for (dex, share) in draws {
+            let expected = share * Double(samples)
+            #expect(abs(Double(counts[dex] ?? 0) - expected) <= 4 * expected.squareRoot() + 1, "#\(dex) \(counts[dex] ?? 0) vs \(expected)")
+        }
+        #expect(Set(counts.keys).isSubset(of: Set(draws.keys)))
+        let expectedExtra = extra.values.reduce(0, +) * Double(samples)
+        let observedExtra = Double(extra.keys.reduce(0) { $0 + (counts[$1] ?? 0) })
+        #expect(abs(observedExtra - expectedExtra) <= 4 * expectedExtra.squareRoot(), "\(observedExtra) vs \(expectedExtra)")
     }
 
     /// `docs/domain/local-single-player.md`: no extra-rare species is more likely than a species of a more common tier.
@@ -120,6 +172,19 @@ struct JohtoEncounterTests {
 }
 
 enum JohtoEncounterRates {
+    static let leads: [String?] = [nil, "static", "magnet-pull"]
+
+    /// A party whose wild window tops out at `top` (see `localWildLevelRange`), led by a Pokémon with `lead`'s ability.
+    static func game(windowTop top: Int, lead: String?) throws -> TrainerGame {
+        let levels = top < 25 ? [top] : top == 25 ? [24, 25] : [top - 1]
+        var game = try JohtoEncounterFingerprint.readyGame(levels: levels)
+        if let lead {
+            game.pokemon[0].ability = .init(catalogVersion: "local-abilities-v1", dexNumber: 1, slot: 1, abilityId: lead == "static" ? 9 : 42,
+                                            identifier: lead, displayName: lead, supported: true)
+        }
+        return game
+    }
+
     struct Row { let dex: Int; let category: String; let weight: Int; let share: Double }
 
     static func unlocked(badges: Int, johto: Bool) -> [LocalBattleCatalog.Encounter] {
@@ -212,16 +277,22 @@ enum JohtoEncounterRates {
                 lines.append("| \(names[category]!) | \(range(rows, category)) | \(range(kanto, category)) |")
             }
         }
-        lines += ["", "## 레벨 범위별 최소 여유", "",
-                  "성도를 켜고 선두 특성이 없을 때, 레벨 범위 윗값 Lv.2~100 가운데 초희귀 한 종과 더 흔한 등급의 가장 드문 종의 차이가 가장 작은 곳이다. 초희귀 값은 받아들이는 몫을 줄인 뒤의 값이다.", "",
-                  "| 배지 | 범위 윗값 | 초희귀 최대 | 더 흔한 등급 최소 | 여유 |", "| --- | --- | --- | --- | --- |"]
-        for badges in 0...8 {
-            let worst = (2...100).compactMap { level in
-                extremes(badges: badges, johto: true, maximumLevel: level, favoredType: "").map { (level, $0.extra, $0.other) }
-            }.min { $0.2 - $0.1 < $1.2 - $1.1 }
-            guard let (level, extra, other) = worst else { lines.append("| \(badges)개 | 없음 | 없음 | 없음 | 초희귀 없음 |"); continue }
-            lines.append("| \(badges)개 | Lv.\(level) | \(percent(extra)) | \(percent(other)) | \(String(format: "%.4f", (other - extra) * 100))%p |")
+        func margins(_ title: String, _ note: String, johto: Bool, favoredType: String) {
+            lines += ["", title, "", note, "",
+                      "| 배지 | 범위 윗값 | 초희귀 최대 | 더 흔한 등급 최소 | 여유 |", "| --- | --- | --- | --- | --- |"]
+            for badges in 0...8 {
+                let worst = (2...100).compactMap { level in
+                    extremes(badges: badges, johto: johto, maximumLevel: level, favoredType: favoredType).map { (level, $0.extra, $0.other) }
+                }.min { $0.2 - $0.1 < $1.2 - $1.1 }
+                guard let (level, extra, other) = worst else { lines.append("| \(badges)개 | 없음 | 없음 | 없음 | 초희귀 없음 |"); continue }
+                lines.append("| \(badges)개 | Lv.\(level) | \(String(format: "%.4f%%", extra * 100)) | \(String(format: "%.4f%%", other * 100)) | "
+                    + "\(String(format: "%.2e", (other - extra) * 100))%p |")
+            }
         }
+        margins("## 레벨 범위별 최소 여유", "성도를 켜고 선두 특성이 없을 때, 레벨 범위 윗값 Lv.2~100 가운데 초희귀 한 종과 더 흔한 등급의 가장 드문 종의 차이가 가장 작은 곳이다. 초희귀 값은 받아들이는 몫을 줄인 뒤의 값이다.",
+                johto: true, favoredType: "")
+        margins("## 성도를 끈 정전기 선두의 최소 여유", "성도를 끄고(Release) 선두 특성이 정전기일 때 같은 방법으로 구한 값이다.",
+                johto: false, favoredType: "electric")
         return lines.joined(separator: "\n") + "\n"
     }
 }

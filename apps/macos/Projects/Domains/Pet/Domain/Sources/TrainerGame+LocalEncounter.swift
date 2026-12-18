@@ -144,11 +144,7 @@ extension TrainerGame {
             roll -= groups[key, default: 0]
             if roll < 0 { category = key; break }
         }
-        let favoredType: String? = switch pokemon.first?.ability?.identifier {
-        case "static": "electric"
-        case "magnet-pull": "steel"
-        default: nil
-        }
+        let favoredType = localFavoredType
         let maximumLevel = localWildLevelRange.upperBound
         let bias = LocalBattleCatalog.fieldEncounterBias(johto: johto, maximumLevel: maximumLevel)[tier]?[favoredType ?? ""] ?? .init()
         func select(from category: String, random: inout LocalBattleRandom) -> LocalBattleCatalog.Encounter? {
@@ -171,6 +167,52 @@ extension TrainerGame {
             return select(from: "C", random: &random)
         }
         return selected
+    }
+
+    /// The type the lead's field ability prefers in wild draws (Static: electric, Magnet Pull: steel).
+    var localFavoredType: String? {
+        switch pokemon.first?.ability?.identifier {
+        case "static": "electric"
+        case "magnet-pull": "steel"
+        default: nil
+        }
+    }
+
+    /// Each open row's chance to be drawn, the way `localEncounterSpecies` draws it: the tier roll (an empty tier goes to
+    /// common), the lead's type preference, and an extra-rare's acceptance with the rest drawn from common.
+    /// Legendary slots are left out, as in `localWildShares`.
+    func localDrawShares(johto: Bool = JohtoRelease.isEnabled) -> [Int: Double] {
+        let tier = gymBadgeTier, top = localWildLevelRange.upperBound, scale = Double(LocalBattleCatalog.acceptanceScale)
+        guard let basis = LocalBattleCatalog.encounters.tiers.first(where: { $0.badgeCount == tier })?.basisPoints else { return [:] }
+        let open = LocalBattleCatalog.encounterSpecies(johto: johto).filter {
+            $0.minimumBadges <= tier && $0.minimumLevel <= top && $0.category != "L"
+        }
+        let favoredType = localFavoredType
+        let bias = LocalBattleCatalog.fieldEncounterBias(johto: johto, maximumLevel: top)[tier]?[favoredType ?? ""] ?? .init()
+        func pick(_ category: String) -> [(dex: Int, share: Double)] {
+            let group = open.filter { $0.category == category }
+            let total = Double(group.reduce(0) { $0 + $1.weight })
+            let favored = group.filter { entry in
+                favoredType.map { LocalBattleCatalog.battle.species.first { $0.dexNumber == entry.dexNumber }?.types.contains($0) == true } ?? false
+            }
+            let favoredTotal = Double(favored.reduce(0) { $0 + $1.weight })
+            let strength = favored.isEmpty ? 0 : Double(bias.preference[category] ?? LocalBattleCatalog.acceptanceScale / 2) / scale
+            return group.map { entry in
+                let preferred = favored.contains { $0.dexNumber == entry.dexNumber } ? Double(entry.weight) / favoredTotal : 0
+                return (entry.dexNumber, (1 - strength) * Double(entry.weight) / total + strength * preferred)
+            }
+        }
+        var shares: [Int: Double] = [:]
+        func draw(_ category: String, _ mass: Double) {
+            let drawn = open.contains { $0.category == category } ? category : "C"
+            for (dex, share) in pick(drawn) {
+                let kept = drawn == "E" ? Double(bias.extraRareAcceptance[dex] ?? LocalBattleCatalog.acceptanceScale) / scale : 1
+                shares[dex, default: 0] += mass * share * kept
+                if kept < 1 { draw("C", mass * share * (1 - kept)) }
+            }
+        }
+        for category in ["C", "U", "R", "E"] { draw(category, Double(basis[category] ?? 0) / 10_000) }
+        return shares
     }
 
     /// Spec 2026-12-11-wild-evolved-encounters: a common or uncommon draw may become its evolved form. Its own stream,
@@ -320,15 +362,18 @@ extension LocalBattleCatalog {
         func at(_ strength: Double) -> Double { ordinary + strength * delta }
     }
 
-    static let fieldEncounterBias = makeFieldEncounterBias(species: encounters.species)
-    /// With Johto, rows above the window's top level drop out of their tier, so the cap is worked out per window
-    /// (a smaller extra-rare pool would otherwise raise one species above a more common one). Kanto keeps its
-    /// level-blind policy so encounters with Johto off stay the same.
-    private static let johtoFieldEncounterBias: [Int: [Int: [String: FieldEncounterBias]]] = Dictionary(uniqueKeysWithValues:
-        (2...100).map { level in (level, makeFieldEncounterBias(species: johtoEncounterSpecies.filter { $0.minimumLevel <= level })) })
+    /// Rows above the window's top level drop out of their tier, so the cap is worked out per window top (Lv.2-100):
+    /// a smaller extra-rare pool would otherwise raise one species above a more common one (task 1c, user decision
+    /// 2026-12-18: with Johto off this changes only Static leads at badges 5-8 in windows below Lv.55).
+    private static let kantoFieldEncounterBias = windowedFieldEncounterBias(encounters.species)
+    private static let johtoFieldEncounterBias = windowedFieldEncounterBias(johtoEncounterSpecies)
+
+    private static func windowedFieldEncounterBias(_ species: [Encounter]) -> [Int: [Int: [String: FieldEncounterBias]]] {
+        Dictionary(uniqueKeysWithValues: (2...100).map { level in (level, makeFieldEncounterBias(species: species.filter { $0.minimumLevel <= level })) })
+    }
 
     static func fieldEncounterBias(johto: Bool, maximumLevel: Int) -> [Int: [String: FieldEncounterBias]] {
-        johto ? johtoFieldEncounterBias[min(100, max(2, maximumLevel))] ?? [:] : fieldEncounterBias
+        (johto ? johtoFieldEncounterBias : kantoFieldEncounterBias)[min(100, max(2, maximumLevel))] ?? [:]
     }
 
     private static func makeFieldEncounterBias(species: [Encounter]) -> [Int: [String: FieldEncounterBias]] {

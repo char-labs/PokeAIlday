@@ -114,7 +114,8 @@ extension TrainerGame {
     }
 
     /// Expected shares at this badge count and level window, before the lead's type preference and legendaries.
-    func localWildShares(acceptance: [Int: Double], johto: Bool = JohtoRelease.isEnabled) -> LocalWildShares {
+    /// `draws`: each row's chance to be drawn (`localDrawShares`); without it, tier points × weight, ignoring the lead.
+    func localWildShares(acceptance: [Int: Double], johto: Bool = JohtoRelease.isEnabled, draws: [Int: Double]? = nil) -> LocalWildShares {
         let tier = gymBadgeTier, window = localWildLevelRange
         guard let basis = LocalBattleCatalog.encounters.tiers.first(where: { $0.badgeCount == tier })?.basisPoints else { return .init() }
         func candidates(_ category: String) -> [LocalBattleCatalog.Encounter] {
@@ -134,7 +135,8 @@ extension TrainerGame {
             let group = candidates(category)
             let total = Double(group.reduce(0) { $0 + $1.weight })
             for entry in group {
-                let entryShare = (points[category] ?? 0) * Double(entry.weight) / total / Double(window.count)
+                let entryShare = (draws.map { $0[entry.dexNumber] ?? 0 } ?? (points[category] ?? 0) * Double(entry.weight) / total)
+                    / Double(window.count)
                 for drawn in window {
                     let level = max(entry.minimumLevel, drawn)
                     guard category == "C" || category == "U" else { add(entry.dexNumber, entryShare, evolved: false); continue }
@@ -163,9 +165,14 @@ extension TrainerGame {
     /// The share of each extra-rare form's evolutions kept so that it is no more common than the rarest common species.
     /// When its own extra-rare draw is already above that, none are kept and it stays at that draw.
     /// That species' share does not grow when fewer evolutions are kept, so one pass with every evolution kept is enough.
+    /// With Johto (task 1c) the ceiling is the rarest common, uncommon or rare species as actually drawn (`localDrawShares`:
+    /// the lead's preference and the field cut), since the Johto pools can leave an uncommon or rare species below every
+    /// common one. Johto off keeps the original ceiling, which the window sweep shows already holds that cap.
     func localExtraRareAcceptance(johto: Bool = JohtoRelease.isEnabled) -> [Int: Double] {
-        let open = localWildShares(acceptance: [:], johto: johto)
-        guard let ceiling = open.all.filter({ LocalWildEvolution.category(of: $0.key) == "C" }).values.min() else { return [:] }
+        let open = johto ? localWildShares(acceptance: [:], johto: true, draws: localDrawShares(johto: true))
+                         : localWildShares(acceptance: [:], johto: false)
+        let lower: Set<String> = johto ? ["C", "U", "R"] : ["C"]
+        guard let ceiling = open.all.filter({ lower.contains(LocalWildEvolution.category(of: $0.key) ?? "") }).values.min() else { return [:] }
         return Dictionary(uniqueKeysWithValues: open.evolvedExtraRare.map { dex, evolved in
             let drawn = (open.all[dex] ?? 0) - evolved
             return (dex, min(1, max(0, (ceiling - drawn) / evolved)))
