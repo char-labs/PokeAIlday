@@ -144,6 +144,10 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
             return nil
         }
 
+        for name in ["com.apple.screenIsLocked", "com.apple.screenIsUnlocked"] {
+            DistributedNotificationCenter.default().addObserver(self, selector: #selector(screenLockChanged(_:)),
+                name: Notification.Name(name), object: nil, suspensionBehavior: .deliverImmediately)
+        }
         tokenUsageStore.start()
         // The static feed only offers optional updates, so the local profile shares the same update flow.
         tokenUsageStore.setAppUpdateBlocked(updates.state.blocksGameplay)
@@ -269,6 +273,12 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func recordUpdateStarted() {
         if let event = updateAnalytics.started(updates.state, defaults: .standard) { tokenUsageStore.recordAppEvent(event) }
+    }
+
+    @objc private func screenLockChanged(_ notification: Notification) {
+        // Never resume discovery on the strength of a distributed notification alone.
+        tokenUsageStore.setNearbyVisible(notification.name.rawValue == "com.apple.screenIsUnlocked" &&
+                                         TokenUsageStore.canAdvertiseNearby())
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {

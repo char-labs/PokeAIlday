@@ -20,6 +20,7 @@ final class TokenUsageStore: TokenUsageViewState {
         let idleSeconds: TimeInterval
         let sessionActive: Bool
         var claudeComputerUseActive = false
+        var nearbyVisible: Bool?
     }
 
     @ObservationIgnored var pendingActivityAndBattleSaves = 0
@@ -28,6 +29,7 @@ final class TokenUsageStore: TokenUsageViewState {
         didSet {
             gameRevision &+= 1
             gameSubject.send(game)
+            if nearbyStarted, game.tradeTrainer != oldValue.tradeTrainer { refreshNearbyPresence() }
             if isLocalOnly, game.rematchUnlocked != oldValue.rematchUnlocked { queueRematchNotifications() }
         }
     }
@@ -114,7 +116,47 @@ final class TokenUsageStore: TokenUsageViewState {
         }
         return coordinator
     }()
-    /// Made on first use: opening the trade screen is what starts Bonjour.
+    /// Only local adventures publish a Trainer Card. Both services share the invitation budget.
+    @ObservationIgnored private var nearbyStarted = false
+    @ObservationIgnored private var nearbyVisible = true
+
+    func setNearbyVisible(_ visible: Bool) {
+        guard nearbyStarted, nearbyVisible != visible else { return }
+        nearbyVisible = visible
+        localTradeCenter.setDiscoverable(visible)
+        localLinkBattleCenter.setDiscoverable(visible)
+    }
+
+    @ObservationIgnored private let invitationLimit = NearbyInvitationLimit()
+
+    private func configureNearby() {
+        let preferences = NearbyPreferences(defaults: defaults)
+        localTradeCenter.preferences = preferences
+        localLinkBattleCenter.preferences = preferences
+        preferences.onChange = { [weak self] in
+            self?.localTradeCenter.refreshAdvertising()
+            self?.localLinkBattleCenter.refreshAdvertising()
+        }
+        preferences.onChange?()
+        localTradeCenter.otherBusy = { [weak self] in
+            guard let self else { return true }
+            return !self.nearbyVisible || self.preparingAppUpdate || self.localLinkBattleCenter.blocksNewRequest
+        }
+        localLinkBattleCenter.otherBusy = { [weak self] in
+            guard let self else { return true }
+            return !self.nearbyVisible || self.preparingAppUpdate || self.localTradeCenter.blocksNewRequest
+        }
+    }
+
+    private func refreshNearbyPresence() {
+        localTradeCenter.listenForInvitations { [weak self] peer in
+            self?.invitationLimit.admit(peer) ?? false
+        }
+        localLinkBattleCenter.listenForInvitations { [weak self] peer in
+            self?.invitationLimit.admit(peer) ?? false
+        }
+    }
+
     @ObservationIgnored private lazy var localTradeCenter = makeTradeCenter()
     var tradeCenter: TradeCenter? { isLocalOnly ? localTradeCenter : nil }
     @ObservationIgnored private lazy var localLinkBattleCenter = makeLinkBattleCenter()
@@ -255,6 +297,10 @@ final class TokenUsageStore: TokenUsageViewState {
         }
         gameNotifications.onOpen = { [weak self] route in Task { await self?.openGameNotification(route) } }
         if let onlineSession { onlineSession.start(); return }
+        configureNearby()
+        nearbyStarted = true
+        setNearbyVisible(Self.canAdvertiseNearby())
+        refreshNearbyPresence()
         gameNotifications.switchAccount(Self.localOwner)
         let initial = game
         notificationTask = Task { [weak self] in

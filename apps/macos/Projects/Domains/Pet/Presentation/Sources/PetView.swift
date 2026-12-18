@@ -546,6 +546,14 @@ public struct PetView: View {
         showsStatus = true
         guard !updateState.blocksGameplay else { return }
         store.consumeNotificationRoute()
+        if route.isNearbyRequest {
+            let pendingID = route.kind == .trade ? store.tradeCenter?.session?.id : store.linkBattleCenter?.session?.id
+            let expected: CommunicationMode = route.kind == .trade ? .trade : .battle
+            guard pendingID == route.targetId, pendingCommunication == expected else {
+                routeMessage = L10n.t("이미 처리했거나 시간이 지난 신청이에요.")
+                return
+            }
+        }
         showsMainMenu = false; selectedRecoveryItem = nil; heldItemRecipientID = nil; dropScreenQuestions()
         notificationLearningTarget = nil
         // During a nearby battle every notification opens the battle, and its own route is dropped, not kept for later.
@@ -576,8 +584,10 @@ public struct PetView: View {
             guard let pet = store.game.pokemon.first(where: { $0.id == route.targetId }) else { routeMessage = L10n.t("현재 파티에 없는 포켓몬이에요."); return }
             if pet.progression.pendingEvolution == nil { routeMessage = L10n.t("이미 처리된 진화 소식이에요.") }
         case .trade:
+            if store.linkBattleCenter?.blocksNewRequest == false { store.linkBattleCenter?.close() }
             destination = .trade; communicationMode = .trade
         case .linkBattle:
+            if store.tradeCenter?.blocksNewRequest == false { store.tradeCenter?.close() }
             destination = .trade; communicationMode = .battle
         case .levelUp:
             if store.game.battle != nil || !store.localBattleSteps.isEmpty { destination = .battle; return }

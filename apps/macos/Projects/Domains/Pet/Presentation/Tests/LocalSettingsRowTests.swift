@@ -8,7 +8,7 @@ struct LocalSettingsRowTests {
         #expect(rows.first == .notifications)
         #expect(rows.last == .update)
         #expect(Array(rows.dropFirst().dropLast()) == LanguagePreference.all.map(LocalSettingsRow.language)
-            + EncounterWaitingTheme.allCases.map(LocalSettingsRow.encounterTheme) + [.lounge])
+            + EncounterWaitingTheme.allCases.map(LocalSettingsRow.encounterTheme) + [.lounge] + NearbyOption.allCases.map(LocalSettingsRow.nearby))
         #expect(rows.compactMap(\.language) == LanguagePreference.all)
         #expect(rows.compactMap(\.encounterTheme) == EncounterWaitingTheme.allCases)
     }

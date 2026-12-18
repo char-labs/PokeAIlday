@@ -7,6 +7,7 @@ enum LocalSettingsRow: Equatable {
     case encounterTheme(EncounterWaitingTheme)
     /// The Lounge switch.
     case lounge
+    case nearby(NearbyOption)
     case update
 
     var language: LanguagePreference? {
@@ -26,10 +27,39 @@ enum LocalSettingsRow: Equatable {
         case .language: "language"
         case .encounterTheme: "encounterTheme"
         case .lounge: "lounge"
+        case .nearby(let option): option.rawValue
         case .update: "update"
         }
     }
 
     static var all: [LocalSettingsRow] { [.notifications] + LanguagePreference.all.map(Self.language)
-        + EncounterWaitingTheme.allCases.map(Self.encounterTheme) + [.lounge, .update] }
+        + EncounterWaitingTheme.allCases.map(Self.encounterTheme) + [.lounge] + NearbyOption.allCases.map(Self.nearby) + [.update] }
+}
+
+enum NearbyOption: String, CaseIterable {
+    case visible, trades, battles
+
+    var title: String {
+        switch self {
+        case .visible: L10n.t("근처 트레이너에게 내 카드 표시")
+        case .trades: L10n.t("교환 신청 받기")
+        case .battles: L10n.t("대전 신청 받기")
+        }
+    }
+
+    @MainActor func value(_ preferences: NearbyPreferences) -> Bool {
+        switch self {
+        case .visible: preferences.visible
+        case .trades: preferences.trades
+        case .battles: preferences.battles
+        }
+    }
+
+    @MainActor func set(_ preferences: NearbyPreferences, _ enabled: Bool) {
+        switch self {
+        case .visible: preferences.visible = enabled
+        case .trades: preferences.trades = enabled
+        case .battles: preferences.battles = enabled
+        }
+    }
 }

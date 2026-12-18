@@ -9,8 +9,31 @@ extension PetView {
             canPresentMoveLearning: store.canPresentMoveLearning)
     }
 
+    var pendingCommunication: CommunicationMode? {
+        if store.tradeCenter?.session?.phase == .incoming { return .trade }
+        if store.linkBattleCenter?.session?.phase == .incoming { return .battle }
+        return nil
+    }
+
+    var pendingRequestLabel: String? {
+        switch pendingCommunication {
+        case .trade: return L10n.t("교환 신청")
+        case .battle: return L10n.t("대전 신청")
+        default: return nil
+        }
+    }
+
+    var pendingTrainerName: String? {
+        switch pendingCommunication {
+        case .trade: return store.tradeCenter?.session?.peer.name
+        case .battle: return store.linkBattleCenter?.session?.peer.name
+        default: return nil
+        }
+    }
+
     private func menuNotices(_ item: PopoverDestination) -> [String] {
         switch item {
+        case .trade, .lounge: return pendingRequestLabel.map { [$0] } ?? []
         case .battle: return menuAttention.battleBadge.map { [$0] } ?? []
         case .party: return menuAttention.pokemonBadges
         case .badges: return store.game.hasNewSpecialTrainer ? [L10n.t("새 보스")] : []
@@ -325,6 +348,13 @@ extension PetView {
             partyBackSelected = false
             bagRecoveryOnly = false
             if store.game.pokemon.isEmpty { openStarterSelection() }
+            else if let pendingCommunication {
+                if pendingCommunication == .trade, store.linkBattleCenter?.blocksNewRequest == false { store.linkBattleCenter?.close() }
+                if pendingCommunication == .battle, store.tradeCenter?.blocksNewRequest == false { store.tradeCenter?.close() }
+                destination = .trade
+                communicationMode = pendingCommunication
+                showsMainMenu = false
+            }
             else if store.tradeCenter?.isOpen == true {
                 // The nearby trade went on while the panel was hidden: come back to it, not to the menu.
                 destination = .trade

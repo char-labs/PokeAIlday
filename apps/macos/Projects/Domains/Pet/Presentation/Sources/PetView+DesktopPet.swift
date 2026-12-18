@@ -102,6 +102,9 @@ extension PetView {
     private var petAccessibilityLabel: String {
         guard let pet = desktopPokemon else { return L10n.t("가방을 열어 첫 포켓몬 고르기") }
         let displayName = PokemonDisplayName.name(of: pet)
+        if let pendingRequestLabel, let pendingTrainerName {
+            return [displayName, pendingTrainerName, pendingRequestLabel].joined(separator: ", ")
+        }
         if showsFainted(pet) { return L10n.t("{displayName}, 기절", ["displayName": displayName]) }
         return store.isAgentActive ? L10n.t("AI와 함께 작업 중인 {displayName}", ["displayName": displayName]) : displayName
     }

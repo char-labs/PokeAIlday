@@ -150,6 +150,11 @@ extension PetView {
 
     /// Arrow keys walk the local settings in screen order; Enter presses the focused control.
     func handleSettingsKey(_ key: GameKey) -> Bool {
+        if case .nearby(let option) = focusedSettingsRow, key == .left || key == .right,
+           let preferences = store.tradeCenter?.preferences {
+            option.set(preferences, key == .right)
+            return true
+        }
         switch key {
         case .left where focusedSettingsRow == .lounge, .right where focusedSettingsRow == .lounge:
             selectLounge(key == .right) // The switch: → is on, ← is off.
@@ -161,6 +166,8 @@ extension PetView {
             case .language(let option): LanguageSettingRow.select(option)
             case .encounterTheme(let theme): selectEncounterTheme(theme)
             case .lounge: selectLounge(!loungeEnabled)
+            case .nearby(let option):
+                if let preferences = store.tradeCenter?.preferences { option.set(preferences, !option.value(preferences)) }
             case .update: onCheckUpdates(true)
             case nil: break
             }
@@ -190,6 +197,17 @@ extension PetView {
                 EncounterThemeSettingRow(focused: focusedSettingsRow?.encounterTheme, onSelect: selectEncounterTheme)
                     .id(LocalSettingsRow.encounterTheme(.classic).line)
                 LoungeSettingRow(focused: focusedSettingsRow == .lounge, onSelect: selectLounge).id(LocalSettingsRow.lounge.line)
+                if let preferences = store.tradeCenter?.preferences {
+                    Text(L10n.t("카드를 숨기면 신청을 받지 않고 직접 신청만 할 수 있어요."))
+                        .font(HGSS.font(14))
+                    ForEach(NearbyOption.allCases, id: \.self) { option in
+                        HGSSSwitchRow(title: option.title, isOn: option.value(preferences),
+                                      isFocused: focusedSettingsRow == .nearby(option)) {
+                            option.set(preferences, !option.value(preferences))
+                        }
+                        .id(LocalSettingsRow.nearby(option).line)
+                    }
+                }
                 AppUpdateSettingsRow(isFocused: focusedSettingsRow == .update) { onCheckUpdates(true) }
                     .id(LocalSettingsRow.update.line)
             }
@@ -231,7 +249,8 @@ extension PetView {
             switch CommunicationMode.resolved(communicationMode, tradeInProgress: center.isOpen,
                                               battleInProgress: store.linkBattleCenter?.isOpen == true) {
             case .menu:
-                HGSSCommunicationMenu(onTrade: { communicationMode = .trade }, onBattle: { communicationMode = .battle },
+                HGSSCommunicationMenu(pending: pendingCommunication, sender: pendingTrainerName,
+                    onTrade: { communicationMode = .trade }, onBattle: { communicationMode = .battle },
                     onBack: returnToLounge)
             case .trade:
                 HGSSTradeScreen(center: center, game: store.game, icon: { AnyView(menuIconView($0, size: $1)) },

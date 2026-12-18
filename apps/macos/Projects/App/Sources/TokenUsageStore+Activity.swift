@@ -36,6 +36,8 @@ extension TokenUsageStore {
             if now >= nextDesktopEncounterObservation {
                 nextDesktopEncounterObservation = now.addingTimeInterval(2)
                 let sample = readDesktopSample()
+                // Recover missed lock notifications and fast user switches without another timer.
+                setNearbyVisible(sample.nearbyVisible ?? sample.sessionActive)
                 await observeDesktopEncounterActivity(bundleID: sample.bundleID, idleSeconds: sample.idleSeconds,
                     sessionActive: sample.sessionActive, claudeComputerUseActive: sample.claudeComputerUseActive, now: now)
             }
@@ -82,14 +84,19 @@ extension TokenUsageStore {
         if result == .failed { nextAgentSaveRetry = now.addingTimeInterval(2) }
     }
 
-    static func systemDesktopSample() -> DesktopSample {
+    static func canAdvertiseNearby() -> Bool {
         let session = CGSessionCopyCurrentDictionary() as? [String: Any]
-        let active = session?[kCGSessionOnConsoleKey as String] as? Bool == true
+        return session?[kCGSessionOnConsoleKey as String] as? Bool == true
             && session?["CGSSessionScreenIsLocked"] as? Bool != true
-            && CGDisplayIsAsleep(CGMainDisplayID()) == 0
+    }
+
+    static func systemDesktopSample() -> DesktopSample {
+        let visible = canAdvertiseNearby()
+        let active = visible && CGDisplayIsAsleep(CGMainDisplayID()) == 0
         let idle = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: UInt32.max)!)
         return DesktopSample(bundleID: NSWorkspace.shared.frontmostApplication?.bundleIdentifier,
-            idleSeconds: idle, sessionActive: active, claudeComputerUseActive: active && hasClaudeComputerUseHelper())
+            idleSeconds: idle, sessionActive: active, claudeComputerUseActive: active && hasClaudeComputerUseHelper(),
+            nearbyVisible: visible)
     }
 
     private static func hasClaudeComputerUseHelper() -> Bool {

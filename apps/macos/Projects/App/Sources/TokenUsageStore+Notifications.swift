@@ -103,6 +103,10 @@ extension TokenUsageStore {
     func openGameNotification(_ route: GameNotificationRoute) async {
         if let onlineSession { await onlineSession.openGameNotification(route); return }
         guard route.accountId == Self.localOwner, route.kind != .invitation, !preparingAppUpdate else { return }
+        if !route.isNearbyRequest {
+            if route.kind == .trade, tradeCenter?.session?.id != route.targetId { return }
+            if route.kind == .linkBattle, linkBattleCenter?.session?.id != route.targetId { return }
+        }
         notificationRoute = route
     }
 }
