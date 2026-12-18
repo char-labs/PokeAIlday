@@ -20,7 +20,8 @@ extension OnlineGameSession {
     }
 
     func chooseStarter(_ species: String) {
-        store.game.chooseStarter(species)
+        // Server adventures have no Johto starters.
+        store.game.chooseStarter(species, johto: false)
         if let pokemon = store.game.active {
             store.guidePokemonID = pokemon.id
             store.defaults.set(pokemon.id.uuidString, forKey: TokenUsageStore.guideKey)

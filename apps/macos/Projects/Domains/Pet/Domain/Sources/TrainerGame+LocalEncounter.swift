@@ -3,9 +3,9 @@ import Foundation
 // Local v0.1.0 commands own one value transaction. The app persists before publishing it.
 extension TrainerGame {
     public mutating func chooseLocalStarter(_ species: String, seed: UInt64 = UInt64.random(in: .min ... .max), tokenBaseline: Int? = nil,
-                                            now: Date = Date()) {
+                                            now: Date = Date(), johto: Bool = JohtoRelease.isEnabled) {
         guard pokemon.isEmpty else { return }
-        chooseStarter(species)
+        chooseStarter(species, johto: johto)
         guard !pokemon.isEmpty else { return }
         var random = LocalBattleRandom(state: seed)
         pokemon[0].refreshLocalStats(random: &random)

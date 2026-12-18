@@ -48,6 +48,10 @@ public struct TrainerGame: Codable, Equatable, Sendable {
     var hasAnnouncedEvolutionStones = false
     /// Set when the one Exp. Share of a save is given (spec 2026-12-02-exp-share), even if it is later tossed.
     public internal(set) var hasReceivedExpShare = false
+    /// The case the first Pokémon came from; nil for saves from before the Johto starters or with the switch off (Kanto).
+    public internal(set) var starterRegion: StarterRegion?
+    /// Set once the Red reward (a starter of the other region) is taken; it is never offered again.
+    public internal(set) var hasReceivedRedReward = false
     /// Raw values of the special trainers the player has started a battle with, and has beaten.
     public internal(set) var metSpecialTrainers: [String] = []
     public internal(set) var defeatedSpecialTrainers: [String] = []
@@ -159,11 +163,12 @@ public struct TrainerGame: Codable, Equatable, Sendable {
     public var potions: Int { inventory.quantity(of: .potion) }
     public var ethers: Int { inventory.quantity(of: .ether) }
 
-    public mutating func chooseStarter(_ species: String) {
-        guard pokemon.isEmpty, ["Bulbasaur", "Charmander", "Squirtle"].contains(species) else { return }
+    public mutating func chooseStarter(_ species: String, johto: Bool = JohtoRelease.isEnabled) {
+        guard pokemon.isEmpty, let region = StarterRegion.choosable(johto: johto).first(where: { $0.species.contains(species) }) else { return }
         let starter = GamePokemon(species: species)
         pokemon = [starter]
         activeID = starter.id
+        if johto { starterRegion = region }
     }
 
     /// "Make lead": swaps the Pokémon into the first slot, like the party SWITCH.

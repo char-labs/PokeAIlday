@@ -84,8 +84,8 @@
 
 **Files:** `TrainerGame.swift`(`chooseStarter`), `TrainerGame+LocalEncounter.swift`(`chooseLocalStarter`), `SpecialTrainer.swift`, `TrainerGame+Codec.swift` · Test: `JohtoStarterTests.swift`(새 파일)
 
-- [ ] Step 1: 실패하는 테스트. 6마리 모두 고를 수 있다(기능을 끄면 관동 3마리만), 고른 지방을 세이브에 남긴다. 레드 승리 뒤 고르지 않은 지방의 세 마리 중 하나를 한 번만 받는다. 이미 이긴 세이브도 받는다. 파티 6마리면 PC로 간다
-- [ ] Step 2: 구현과 통과
+- [x] Step 1: 실패하는 테스트. 6마리 모두 고를 수 있다(기능을 끄면 관동 3마리만), 고른 지방을 세이브에 남긴다. 레드 승리 뒤 고르지 않은 지방의 세 마리 중 하나를 한 번만 받는다. 이미 이긴 세이브도 받는다. 파티 6마리면 PC로 간다
+- [x] Step 2: 구현과 통과
 
 ### Task 5: 스타팅 화면과 레드 보상 화면
 

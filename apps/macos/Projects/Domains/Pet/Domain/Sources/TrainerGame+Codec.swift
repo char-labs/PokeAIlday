@@ -14,6 +14,7 @@ extension TrainerGame {
         case storage
         case nicknameOfferID
         case hasAnnouncedEvolutionStones, hasReceivedExpShare
+        case starterRegion, hasReceivedRedReward
         case metSpecialTrainers, defeatedSpecialTrainers
         case trainer, adventureStartedAt
         case unsettledTrade, recentTradeIDs, blockedTraders
@@ -60,6 +61,9 @@ extension TrainerGame {
         defeatedSpecialTrainers = try values.decodeIfPresent([String].self, forKey: .defeatedSpecialTrainers) ?? []
         earnedGymBadges = try values.decodeIfPresent([EarnedGymBadge].self, forKey: .earnedGymBadges) ?? []
         hasReceivedExpShare = try values.decodeIfPresent(Bool.self, forKey: .hasReceivedExpShare) ?? false
+        // An unknown region (a later app's) reads as none rather than refusing the save.
+        starterRegion = try values.decodeIfPresent(String.self, forKey: .starterRegion).flatMap(StarterRegion.init(rawValue:))
+        hasReceivedRedReward = try values.decodeIfPresent(Bool.self, forKey: .hasReceivedRedReward) ?? false
         // Local saves that beat Lt. Surge before Exp. Share existed get theirs once, on the first load.
         if activitySyncVersion == 0, gymBadgeTier >= 3 { receiveExpShare() }
         gymProgress = try values.decodeIfPresent(GymProgress.self, forKey: .gymProgress)
@@ -140,6 +144,8 @@ extension TrainerGame {
         try values.encode(inventory, forKey: .inventory)
         if hasAnnouncedEvolutionStones { try values.encode(true, forKey: .hasAnnouncedEvolutionStones) }
         if hasReceivedExpShare { try values.encode(true, forKey: .hasReceivedExpShare) }
+        try values.encodeIfPresent(starterRegion, forKey: .starterRegion)
+        if hasReceivedRedReward { try values.encode(true, forKey: .hasReceivedRedReward) }
         if !metSpecialTrainers.isEmpty { try values.encode(metSpecialTrainers, forKey: .metSpecialTrainers) }
         if !defeatedSpecialTrainers.isEmpty { try values.encode(defeatedSpecialTrainers, forKey: .defeatedSpecialTrainers) }
         try values.encode(earnedGymBadges, forKey: .earnedGymBadges)
