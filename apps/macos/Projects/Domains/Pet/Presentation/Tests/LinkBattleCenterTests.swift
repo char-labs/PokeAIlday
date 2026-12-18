@@ -156,6 +156,60 @@ struct LinkBattleCenterTests {
         if case let .finished(outcome) = player.center.session?.phase { outcome } else { nil }
     }
 
+    @Test func blockingAnIncomingBattleDeclinesAndHidesTheTrainerUntilUnblocked() {
+        let (gold, lyra) = Self.pair()
+        gold.center.request(lyra.card, rule: .single, size: .free)
+        PairedBattleLink.flush()
+        #expect(lyra.center.setBlocked(gold.card.id, true))
+        PairedBattleLink.flush()
+        #expect(lyra.center.session == nil && lyra.center.peers.isEmpty)
+        gold.center.dismissEnding()
+        gold.center.request(lyra.card, rule: .single, size: .free)
+        PairedBattleLink.flush()
+        #expect(lyra.center.session == nil && lyra.notices.isEmpty)
+        #expect(lyra.center.setBlocked(gold.card.id, false))
+        #expect(lyra.center.peers == [gold.card])
+    }
+
+    @Test func disabledBattlesAreQuietAndCanBeEnabledAgain() {
+        let (gold, lyra) = Self.pair()
+        lyra.center.preferences.battles = false
+        gold.center.request(lyra.card, rule: .single, size: .free)
+        PairedBattleLink.flush()
+        #expect(gold.center.session?.declineReason == .unavailable)
+        #expect(lyra.center.session == nil && lyra.notices.isEmpty)
+        gold.center.dismissEnding()
+        lyra.center.preferences.battles = true
+        gold.center.request(lyra.card, rule: .single, size: .free)
+        PairedBattleLink.flush()
+        #expect(lyra.center.session?.phase == .incoming)
+    }
+
+    @Test func backgroundBattleWaitsForExplicitAnswer() {
+        let (gold, lyra) = Self.pair()
+        lyra.center.close()
+        let limit = NearbyInvitationLimit()
+        var now = ContinuousClock.now
+        lyra.center.listenForInvitations { limit.admit($0, now: now) }
+        PairedBattleLink.flush()
+        gold.center.request(lyra.card, rule: .single, size: .free)
+        PairedBattleLink.flush()
+        #expect(!lyra.center.isOpen && lyra.notices.count == 1)
+        lyra.center.open()
+        #expect(lyra.center.session?.phase == .incoming)
+        lyra.center.answer(false)
+        PairedBattleLink.flush()
+        #expect(lyra.center.session == nil && lyra.center.engine == nil)
+        #expect(!lyra.game.isBlocked(gold.card.id))
+        lyra.center.close()
+        gold.center.dismissEnding()
+        PairedBattleLink.flush()
+        now += .seconds(30)
+        gold.center.request(lyra.card, rule: .single, size: .free)
+        PairedBattleLink.flush()
+        #expect(lyra.center.session?.phase == .incoming && lyra.notices.count == 2)
+    }
+
     @Test func requestAcceptAndFinishRecordsBothSides() throws {
         let (gold, lyra) = Self.pair()
         #expect(gold.center.peers == [lyra.card] && gold.center.versionMatches(lyra.card))
@@ -355,6 +409,21 @@ struct LinkBattleCenterTests {
         window.close(); expectedWindow.close(); unchangedWindow.close()
     }
 
+    @Test func thirdTrainerCanAskBeforeFirstSenderDismissesTheRefusal() {
+        let (gold, lyra) = Self.pair()
+        let kris = Player("Kris", party: [("Pikachu", 30)], seed: 5)
+        lyra.link.neighbours = [kris.link]; kris.link.neighbours = [lyra.link]
+        kris.center.open()
+        gold.center.request(lyra.card, rule: .single, size: .free)
+        PairedBattleLink.flush()
+        lyra.center.answer(false)
+        PairedBattleLink.flush()
+        #expect(!lyra.link.isConnected)
+        kris.center.request(lyra.card, rule: .single, size: .free)
+        PairedBattleLink.flush()
+        #expect(lyra.center.session?.peer.id == kris.card.id)
+    }
+
     @Test func aDeclinedRequestDoesNotHoldTheNextOne() throws {
         let (gold, lyra) = Self.pair()
         let kris = Player("Kris", party: [("Pikachu", 30)], seed: 5)
@@ -365,7 +434,7 @@ struct LinkBattleCenterTests {
         PairedBattleLink.flush()
         lyra.center.answer(false)
         PairedBattleLink.flush()
-        // Lyra still holds the connection Gold's request came in on; her own request must reach Kris anyway.
+        #expect(!lyra.link.isConnected)
         lyra.center.request(kris.card, rule: .single, size: .free)
         PairedBattleLink.flush()
         #expect(kris.center.session?.phase == .incoming && kris.center.session?.peer.name == "Lyra")
@@ -398,8 +467,7 @@ struct LinkBattleCenterTests {
         #expect(lyra.center.session?.phase == .battling && kris.center.session?.phase == .battling)
     }
 
-    /// A declined request leaves its connection held until the asking side dismisses. The question about a battle
-    /// with someone else must reach that trainer, not the one still connected, or a good result is taken back.
+    /// After declining, a question must still reach the trainer it concerns.
     @Test func aQuestionGoesToTheTrainerItIsAbout() async throws {
         let (gold, lyra) = Self.pair(timing: Self.quickReconcile)
         let kris = Player("Kris", party: [("Pikachu", 30)], seed: 5)
@@ -412,7 +480,7 @@ struct LinkBattleCenterTests {
         PairedBattleLink.flush()
         gold.center.answer(false)
         PairedBattleLink.flush()
-        #expect(lyra.center.session?.phase == .ended(.declined) && gold.link.isConnected)
+        #expect(lyra.center.session?.phase == .ended(.declined) && !gold.link.isConnected)
         // Kris comes into view while Lyra has not dismissed her refusal yet.
         gold.link.neighbours = [kris.link]; kris.link.neighbours = [gold.link]
         kris.center.open()

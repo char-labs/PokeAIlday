@@ -71,6 +71,70 @@ struct BonjourTradeLinkTests {
         #expect(try await waitUntil { heard == [.request(lyra, session: lyra.id)] })
     }
 
+    @Test func lockedTrainerWithdrawsAndReturnsWithoutDroppingAnExistingSession() async throws {
+        let host = BonjourTradeLink(), guest = BonjourTradeLink()
+        defer { host.stop(); guest.stop() }
+        let gold = try trainer("Gold"), lyra = try trainer("Lyra")
+        var visible = false, heard: [TradeMessage] = []
+        guest.onPeers = { visible = $0.contains(gold) }
+        host.onMessage = { heard.append($0) }
+        host.setDiscoverable(false)
+        host.setBrowsing(false)
+        host.start(as: gold)
+        guest.start(as: lyra)
+        #expect(host.listeningPort == nil)
+        host.setDiscoverable(true)
+        try #require(await waitUntil { visible })
+        guest.connect(to: gold)
+        guest.send(.request(lyra, session: lyra.id))
+        try #require(await waitUntil { heard.count == 1 })
+        host.setDiscoverable(false)
+        #expect(host.listeningPort == nil)
+        try #require(await waitUntil { !visible })
+        guest.send(.cancel)
+        #expect(try await waitUntil { heard.last == .cancel })
+        host.setDiscoverable(true)
+        #expect(try await waitUntil { visible })
+    }
+
+    @Test func hiddenCardCanBrowseAndReceiveAFinalReplyWithoutHoldingThePort() async throws {
+        let host = BonjourTradeLink(), guest = BonjourTradeLink()
+        defer { host.stop(); guest.stop() }
+        let gold = try trainer("Gold"), lyra = try trainer("Lyra")
+        var seen = false, reply: TradeMessage?
+        guest.setAdvertising(false)
+        guest.onPeers = { seen = $0.contains(gold) }
+        guest.onMessage = { reply = $0 }
+        host.onMessage = { [weak host] _ in host?.sendFinal(.unavailable(.retryLater)) }
+        host.start(as: gold); guest.start(as: lyra)
+        try #require(await waitUntil { seen })
+        #expect(guest.listeningPort == nil)
+        guest.connect(to: gold)
+        guest.send(.request(lyra, session: UUID(), detailedReplies: true))
+        #expect(try await waitUntil { reply == .unavailable(.retryLater) })
+        guest.setAdvertising(true)
+        #expect(try await waitUntil { guest.listeningPort != nil })
+    }
+
+    @Test func listenerWithoutBrowserReceivesRequestAndKeepsPort() async throws {
+        let host = BonjourTradeLink(), guest = BonjourTradeLink()
+        defer { host.stop(); guest.stop() }
+        let gold = try trainer("Gold"), lyra = try trainer("Lyra")
+        var seen = false, heard = false
+        host.setBrowsing(false)
+        host.onPeers = { _ in Issue.record("Idle listener browsed") }
+        guest.onPeers = { seen = $0.contains(gold) }
+        host.onMessage = { heard = $0 == .request(lyra, session: lyra.id) }
+        host.start(as: gold); guest.start(as: lyra)
+        try #require(await waitUntil { seen })
+        let port = try #require(host.listeningPort)
+        guest.connect(to: gold)
+        guest.send(.request(lyra, session: lyra.id))
+        #expect(try await waitUntil { heard })
+        host.setBrowsing(true); host.setBrowsing(false)
+        #expect(host.listeningPort == port)
+    }
+
     /// Battles use their own message type over the same TCP framing.
     @Test func battleMessagesRoundTripOverTCP() async throws {
         let host = BonjourLink<BattleLinkMessage>(serviceType: BonjourLink<BattleLinkMessage>.battleServiceType, appVersion: "1.0 (1)", advertises: false)
@@ -102,7 +166,14 @@ struct BonjourTradeLinkTests {
         var versionsAtPeers: [UUID: String] = [:]
         guest.onPeers = { _ in versionsAtPeers = guest.peerVersions }
         host.start(as: gold); guest.start(as: lyra)
-        #expect(try await waitUntil { versionsAtPeers[gold.id] == "0.2.15 (37)" })
+        try #require(await waitUntil { versionsAtPeers[gold.id] == "0.2.15 (37)" })
+        host.setDiscoverable(false)
+        #expect(host.peerVersions.isEmpty)
+        try #require(await waitUntil { versionsAtPeers[gold.id] == nil })
+        host.setDiscoverable(true)
+        #expect(try await waitUntil {
+            versionsAtPeers[gold.id] == "0.2.15 (37)" && host.peerVersions[lyra.id] == "0.2.14 (36)"
+        })
     }
 
     @Test func closingOneSideTellsTheOther() async throws {

@@ -66,6 +66,227 @@ struct TradeCenterTests {
         return (gold, lyra)
     }
 
+    @Test func blockListKeyboardRequiresConfirmationAndReachesOfflineCards() throws {
+        let ids = (0..<TrainerGame.blockedTraderLimit).map { _ in UUID() }
+        var changes: [UUID] = []
+        let panel = NearbyBlockPanel(nearby: [], blocked: ids, incoming: nil, save: { id, blocked in
+            if !blocked { changes.append(id) }
+            return true
+        }, onBack: {}).environment(\.hgssAssetBundle, Bundle(for: PairedTradeLink.self))
+        try withKeyboard(panel) { press in
+            try press(126) // Wrap to the last card.
+            try press(36)
+            try press(36) // No is selected by default.
+            #expect(changes.isEmpty)
+            try press(36)
+            try press(126)
+            try press(36)
+            #expect(changes == [ids[0]])
+        }
+    }
+
+    @Test func secondPageKeepsSelectedCardWhenListChangesBeforeEnter() throws {
+        let gold = Player("Gold", starter: "Squirtle", seed: 1)
+        gold.center.open()
+        let cards = try (1...4).map { index in
+            let player = Player("P\(index)", starter: "Charmander", seed: UInt64(index))
+            return try #require(player.game.tradeTrainer)
+        }
+        gold.link.onPeers?(cards)
+        let screen = HGSSTradeScreen(center: gold.center, game: gold.game, icon: { _, _ in AnyView(EmptyView()) },
+                                     sprite: { _ in nil }, onClose: {})
+            .environment(\.hgssAssetBundle, Bundle(for: PairedTradeLink.self))
+        try withKeyboard(screen) { press in
+            try press(124)
+            gold.link.onPeers?(Array(cards.reversed()))
+            RunLoop.main.run(until: Date().addingTimeInterval(0.12))
+            try press(36)
+            #expect(gold.center.session?.peer.id == cards[3].id)
+        }
+    }
+
+    private func withKeyboard(_ panel: some View, perform: ((UInt16) throws -> Void) throws -> Void) throws {
+        let host = NSHostingView(rootView: panel)
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 512, height: 384),
+                              styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        defer { window.close() }
+        func settle() {
+            host.layoutSubtreeIfNeeded()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.12))
+        }
+        func press(_ code: UInt16) throws {
+            let event = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+                windowNumber: window.windowNumber, context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: code))
+            #expect(GameKeyboardRouter.shared.route(event, in: window))
+            settle()
+        }
+        settle()
+        try perform(press)
+    }
+
+    @Test func manualBlockSurvivesReloadAndCanBeRemovedOffline() throws {
+        let (gold, lyra) = pair()
+        let peer = try #require(gold.game.tradeTrainer)
+        gold.center.request(try #require(lyra.game.tradeTrainer))
+        lyra.savesFail = true
+        #expect(!lyra.center.setBlocked(peer.id, true))
+        #expect(lyra.center.session?.phase == .incoming)
+        lyra.savesFail = false
+        #expect(lyra.center.setBlocked(peer.id, true))
+        #expect(gold.center.session?.phase == .ended(.unavailable(.unavailable)))
+        #expect(lyra.center.session == nil)
+        lyra.center.dismissEnding()
+        lyra.game = try JSONDecoder().decode(TrainerGame.self, from: JSONEncoder().encode(lyra.game))
+        #expect(lyra.game.isBlocked(peer.id) && lyra.center.peers.isEmpty)
+        #expect(lyra.game.blockedTrainerNames[peer.id] == peer.name)
+        lyra.link.onMessage?(.request(peer, session: UUID()))
+        #expect(lyra.center.session == nil)
+        gold.center.close()
+        #expect(NearbyBlockPanel.cards(nearby: lyra.center.nearby, blocked: lyra.game.blockedTraders) == [peer.id])
+        #expect(lyra.center.setBlocked(peer.id, false))
+        #expect(lyra.game.blockedTraders.isEmpty && lyra.game.blockedTrainerNames.isEmpty)
+    }
+
+    @Test func manualBlockNeverEvictsAnExistingCard() throws {
+        let (gold, lyra) = pair()
+        let id = try #require(gold.game.tradeTrainer).id
+        for _ in 0..<TrainerGame.blockedTraderLimit { lyra.game.blockTrader(UUID()) }
+        let saved = lyra.game.blockedTraders
+        #expect(!lyra.center.setBlocked(id, true))
+        #expect(lyra.game.blockedTraders == saved)
+        #expect(NearbyBlockPanel.cards(nearby: lyra.center.nearby, blocked: saved).count == saved.count + 1)
+    }
+
+    @Test func stablePagesReachEveryCardAndNeverSelectAnotherOnDeparture() {
+        let ids = (0..<8).map { _ in UUID() }
+        #expect(NearbyPage(count: 8, cursor: 0).next(1) == 3)
+        #expect(NearbyPage(count: 8, cursor: 5).next(1) == 7)
+        #expect(NearbyPage(count: 8, cursor: 6).next(1) == 0)
+        #expect(NearbyPage.relocated(2, from: ids, to: [UUID()] + ids) == 3)
+        let left = ids.filter { $0 != ids[2] }
+        #expect(NearbyPage.relocated(2, from: ids, to: left) == left.count)
+    }
+
+    @Test func preferencesPersistAndAutomaticRepliesDoNotClaimManualRefusal() throws {
+        let suite = "nearby-choices-\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let preferences = NearbyPreferences(defaults: defaults)
+        #expect(preferences.visible && preferences.trades && preferences.battles)
+        preferences.trades = false
+        let reloaded = NearbyPreferences(defaults: defaults)
+        #expect(!reloaded.trades && reloaded.battles && reloaded.visible)
+        let (gold, lyra) = pair()
+        lyra.center.preferences = reloaded
+        let peer = try #require(lyra.game.tradeTrainer)
+        gold.center.request(peer)
+        #expect(gold.center.session?.phase == .ended(.unavailable(.unavailable)))
+        #expect(lyra.center.session == nil && lyra.notices.isEmpty)
+        gold.center.dismissEnding()
+        reloaded.trades = true
+        reloaded.visible = false
+        gold.center.request(peer)
+        #expect(gold.center.session?.phase == .ended(.unavailable(.unavailable)))
+        #expect(!NearbyPreferences(defaults: defaults).visible)
+    }
+
+    @Test func pendingTradeAndBattleExcludeEachOtherForBothDirections() throws {
+        let (gold, lyra) = pair()
+        let (a, b) = LinkBattleCenterTests.pair()
+        gold.center.otherBusy = { b.center.session != nil }
+        b.center.otherBusy = { gold.center.needsScreen }
+        let peer = try #require(lyra.game.tradeTrainer)
+        a.center.request(b.card, rule: .single, size: .free)
+        PairedBattleLink.flush()
+        gold.center.request(peer)
+        #expect(gold.center.session == nil && lyra.center.session == nil)
+        lyra.center.request(try #require(gold.game.tradeTrainer))
+        #expect(lyra.center.session?.phase == .ended(.unavailable(.busy)))
+        b.center.answer(false)
+        PairedBattleLink.flush()
+        lyra.center.dismissEnding()
+        gold.center.request(peer)
+        a.center.dismissEnding()
+        b.center.request(a.card, rule: .single, size: .free)
+        PairedBattleLink.flush()
+        #expect(gold.center.session?.phase == .requesting && b.center.session == nil)
+    }
+
+    @Test func replyDoesNotBlockNextInvitationAndDisablingEndsPendingRequest() throws {
+        let (gold, lyra) = pair()
+        gold.center.request(try #require(lyra.game.tradeTrainer))
+        lyra.center.decline()
+        #expect(!gold.center.blocksNewRequest)
+        lyra.center.request(try #require(gold.game.tradeTrainer))
+        #expect(gold.center.session?.phase == .incoming && gold.center.blocksNewRequest)
+        gold.center.preferences.trades = false
+        gold.center.refreshAdvertising()
+        #expect(gold.center.session == nil)
+        #expect(lyra.center.session?.phase == .ended(.unavailable(.unavailable)))
+    }
+
+    @Test func invitationCleanupRunsOnceOnCancellation() throws {
+        let (gold, lyra) = pair()
+        var ended: [UUID] = []
+        lyra.center.onInvitationEnd = { ended.append($0) }
+        gold.center.request(try #require(lyra.game.tradeTrainer))
+        let id = try #require(gold.center.session?.id)
+        gold.center.cancel()
+        lyra.center.dismissEnding()
+        #expect(ended == [id])
+    }
+
+    @Test func invitationCooldownAppliesAcrossPeersAndExpires() {
+        let limit = NearbyInvitationLimit(), now = ContinuousClock.now
+        let a = UUID(), b = UUID()
+        #expect(limit.admit(a, now: now))
+        #expect(!limit.admit(b, now: now + .seconds(4)))
+        #expect(limit.admit(b, now: now + .seconds(5)))
+        #expect(!limit.admit(a, now: now + .seconds(29)))
+        #expect(limit.admit(a, now: now + .seconds(30)))
+    }
+
+    @Test func unansweredBackgroundTradeExpiresEvenIfSenderStaysSilent() async throws {
+        var timing = TradeCenter.Timing()
+        timing.answer = .milliseconds(30)
+        let (_, lyra) = pair(timing: timing)
+        lyra.center.close()
+        lyra.center.listenForInvitations { _ in true }
+        let peer = try #require(Player("Gold", starter: "Squirtle", seed: 1).game.tradeTrainer)
+        lyra.link.onMessage?(.request(peer, session: UUID()))
+        #expect(lyra.center.session?.phase == .incoming)
+        try await Task.sleep(for: .milliseconds(150))
+        #expect(lyra.center.session == nil && lyra.notices.count == 1)
+    }
+
+    @Test func backgroundTradeOpensForDecisionAndRejectsRepeat() throws {
+        let (gold, lyra) = pair()
+        let limit = NearbyInvitationLimit()
+        lyra.center.close()
+        var now = ContinuousClock.now
+        lyra.center.listenForInvitations { limit.admit($0, now: now) }
+        let peer = try #require(gold.center.peers.first)
+        gold.center.request(peer)
+        #expect(!lyra.center.isOpen && lyra.notices.count == 1)
+        lyra.center.open()
+        #expect(lyra.center.session?.phase == .incoming)
+        lyra.center.decline()
+        #expect(lyra.center.session == nil)
+        lyra.center.close()
+        gold.center.dismissEnding()
+        gold.center.request(peer)
+        #expect(lyra.center.session == nil && lyra.notices.count == 1)
+        #expect(gold.center.session?.phase == .ended(.unavailable(.retryLater)))
+        gold.center.dismissEnding()
+        now += .seconds(30)
+        gold.center.request(peer)
+        #expect(lyra.center.session?.phase == .incoming && lyra.notices.count == 2)
+        let sender = try #require(gold.game.tradeTrainer)
+        #expect(!lyra.game.isBlocked(sender.id))
+    }
+
     @Test func twoTrainersFindEachOtherAndSwapWhileAWildPokemonWaits() throws {
         let (gold, lyra) = pair()
         for _ in 0..<10 { gold.game.applyDesktopEncounterActivity(seconds: 30) }
@@ -104,7 +325,7 @@ struct TradeCenterTests {
         gold.center.request(try #require(lyra.game.tradeTrainer))
         #expect(gold.center.session == nil && lyra.center.session == nil)
         lyra.center.request(try #require(gold.game.tradeTrainer))
-        #expect(gold.center.session == nil && lyra.center.session?.phase == .ended(.declined))
+        #expect(gold.center.session == nil && lyra.center.session?.phase == .ended(.unavailable(.busy)))
     }
 
     @Test func discoverySkipsMyIDButKeepsAnotherTrainerWithMyName() throws {
@@ -315,7 +536,7 @@ struct TradeCenterTests {
         gold.center.request(lyraCard)
         #expect(gold.center.session == nil)
         lyra.center.request(goldCard)
-        #expect(gold.center.session == nil && lyra.center.session?.phase == .ended(.declined))
+        #expect(gold.center.session == nil && lyra.center.session?.phase == .ended(.unavailable(.unavailable)))
         lyra.center.dismissEnding()
         // The honest side of an ordinary rejection is not blocked: owning the Pokémon already is not cheating.
         #expect(lyra.game.blockedTraders.isEmpty)
@@ -482,7 +703,7 @@ struct TradeCenterTests {
         gold.center.request(lyraCard)
         #expect(gold.center.session == nil && lyra.center.session == nil)
         lyra.center.request(goldCard)
-        #expect(gold.center.session == nil && lyra.center.session?.phase == .ended(.declined))
+        #expect(gold.center.session == nil && lyra.center.session?.phase == .ended(.unavailable(.busy)))
         lyra.center.dismissEnding()
 
         gold.game.settleTrade(previousTrade)

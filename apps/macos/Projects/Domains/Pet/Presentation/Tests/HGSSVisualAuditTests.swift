@@ -1067,16 +1067,18 @@ struct HGSSVisualAuditTests {
         let bundle = try resources()
         try L10n.with(language) {
             // The menu registers keyboard input through an NSView, which ImageRenderer draws as a placeholder.
-            let host = NSHostingView(rootView: HGSSCommunicationMenu(onTrade: {}, onBattle: {}, onBack: {})
-                .background(HGSS.aqua).environment(\.hgssAssetBundle, bundle))
-            host.frame = NSRect(x: 0, y: 0, width: 512, height: 384)
-            host.layoutSubtreeIfNeeded()
-            let rep = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
-            host.cacheDisplay(in: host.bounds, to: rep)
-            let image = try #require(rep.cgImage)
-            try #require(rep.representation(using: .png, properties: [:]))
-                .write(to: artifactDirectory().appendingPathComponent("communication-menu-\(language.rawValue).png"))
-            #expect(image.width >= 512)
+            for pending in [false, true] {
+                let host = NSHostingView(rootView: HGSSCommunicationMenu(pending: pending ? .battle : nil, sender: pending ? "은빛하트골드친" : nil, onTrade: {}, onBattle: {}, onBack: {})
+                    .background(HGSS.aqua).environment(\.hgssAssetBundle, bundle))
+                host.frame = NSRect(x: 0, y: 0, width: 512, height: 384)
+                host.layoutSubtreeIfNeeded()
+                let rep = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                host.cacheDisplay(in: host.bounds, to: rep)
+                let image = try #require(rep.cgImage)
+                try #require(rep.representation(using: .png, properties: [:]))
+                    .write(to: artifactDirectory().appendingPathComponent("communication-\(pending ? "request" : "menu")-\(language.rawValue).png"))
+                #expect(image.width >= 512)
+            }
         }
     }
 
@@ -1261,6 +1263,18 @@ struct HGSSVisualAuditTests {
             HGSSTradeScreen(center: player.center, game: player.game, icon: { _, size in AnyView(Circle().fill(HGSS.ink.opacity(0.25)).frame(width: size, height: size)) }, sprite: { _ in nil }, onClose: {})
                 .environment(\.hgssAssetBundle, bundle)
         }
+        let card = try #require(lyra.game.tradeTrainer)
+        let offline = try (1...8).map { index in
+            try #require(UUID(uuidString: String(format: "%08X-0000-0000-0000-000000000000", index * 0x12345678)))
+        }
+        for incoming in [nil, Optional(card)] {
+            let panel = NearbyBlockPanel(nearby: [card], blocked: incoming == nil ? offline : [],
+                                         incoming: incoming, save: { _, _ in false }, onBack: {})
+            try render(ZStack {
+                HGSSTrainerCardArt(name: "lower-background")
+                panel
+            }.environment(\.hgssAssetBundle, bundle), name: incoming == nil ? "nearby-block-list" : "nearby-block-confirm")
+        }
         let battling = TradeCenterTests.Player("Gold", starter: "Squirtle", seed: 1)
         battling.game.performLocalCommand(.startGym(.boulder), seed: 1)
         #expect(battling.game.tradeBlock == .battleInProgress)
@@ -1281,6 +1295,13 @@ struct HGSSVisualAuditTests {
         let list = try render(screen(gold), name: "trade-list")
         #expect((50...60).contains(trainerCardRows(list, in: 36..<96)))
         #expect((50...60).contains(trainerCardRows(list, in: 126..<330)))
+        let peers = try (1...3).map { index in
+            let peer = TradeCenterTests.Player("P\(index)", starter: "Squirtle", seed: UInt64(index))
+            return try #require(peer.game.tradeTrainer)
+        }
+        gold.link.onPeers?([card] + peers)
+        let paged = try render(screen(gold), name: "trade-paged")
+        #expect((150...180).contains(trainerCardRows(paged, in: 126..<330)))
         gold.center.request(try #require(lyra.game.tradeTrainer))
         let incoming = try render(screen(lyra), name: "trade-incoming")
         try render(screen(gold), name: "trade-requesting")

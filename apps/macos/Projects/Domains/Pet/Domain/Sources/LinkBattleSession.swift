@@ -1,7 +1,7 @@
 import Foundation
 
 /// Why the asked trainer said no. `busy` means their save has a `linkBattleBlocker`.
-public enum LinkBattleDecline: String, Codable, Sendable { case refused, notEnoughPokemon, busy }
+public enum LinkBattleDecline: String, Codable, Sendable { case refused, notEnoughPokemon, busy, unavailable, retryLater }
 
 /// One line of the nearby-battle conversation between two Macs (spec 2026-11-28-local-network-battle).
 public enum BattleLinkMessage: Codable, Equatable, Sendable {

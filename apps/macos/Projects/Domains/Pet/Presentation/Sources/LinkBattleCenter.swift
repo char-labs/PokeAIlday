@@ -7,7 +7,7 @@ import PetDomain
 /// and settling a result that only one side saved. The link carries messages; `apply` changes the save.
 ///
 /// The battle belongs to the battle screen, not to the panel: hiding the panel keeps the link and the session
-/// (`setHidden`), and only leaving the screen ends them (`close`).
+/// (`setHidden`). Leaving the screen ends the session, while app-level listening can continue.
 @MainActor
 @Observable
 public final class LinkBattleCenter {
@@ -18,7 +18,30 @@ public final class LinkBattleCenter {
     public private(set) var nearby: [TradeTrainer] = []
     /// Nearby trainers who are not blocked. A trainer on another app version is listed but cannot be asked.
     public var peers: [TradeTrainer] { let game = game(); return nearby.filter { !game.isBlocked($0.id) } }
-    public private(set) var session: LinkBattleSession?
+    public private(set) var session: LinkBattleSession? {
+        didSet {
+            if let oldValue, oldValue.phase == .incoming, session?.phase != .incoming {
+                onInvitationEnd?(oldValue.id)
+            }
+        }
+    }
+    @ObservationIgnored public var onInvitationEnd: ((UUID) -> Void)?
+    @ObservationIgnored public var otherBusy: () -> Bool = { false }
+    public var preferences = NearbyPreferences()
+    public var blocksNewRequest: Bool {
+        switch session?.phase {
+        case nil, .ended(.declined): return false
+        default: return true
+        }
+    }
+
+    public func refreshAdvertising() {
+        link.setAdvertising(preferences.visible)
+        if session?.phase == .incoming, !preferences.visible || !preferences.battles {
+            answer(false)
+        }
+    }
+
     /// The running battle. The screen draws `engine.viewerGame` only: `engine.game` holds the other side's hidden party.
     public var engine: LinkBattleEngine? { session?.engine }
     /// The steps of the turn being read: the opening, then each turn's resolutions. A mid-turn choice (a one-sided
@@ -33,7 +56,7 @@ public final class LinkBattleCenter {
     public private(set) var savedBattlePoints = 0
     /// Shown once on the list, for example after an unconfirmed result was taken back.
     public private(set) var notice: String?
-    /// Called while the panel is hidden and the other trainer did something the player should see.
+    /// Incoming invitations and session updates while the screen is hidden.
     @ObservationIgnored public var onAttention: ((_ peer: TradeTrainer, _ text: String) -> Void)?
 
     @ObservationIgnored private let link: BattleLink
@@ -66,13 +89,48 @@ public final class LinkBattleCenter {
     /// Whether `peer` runs this same app version and build. Their advertised value is only compared, never shown.
     public func versionMatches(_ peer: TradeTrainer) -> Bool { link.peerVersions[peer.id] == appVersion }
 
-    /// Starts advertising and looking for trainers. Does nothing without a Trainer Card.
+    /// Non-nil when the app owns the listener beyond this screen's lifetime.
+    @ObservationIgnored private var admit: ((UUID) -> Bool)?
+
+    /// Keep the listener available independently of the screen. Refresh on Trainer Card changes.
+    public func listenForInvitations(admit: @escaping (UUID) -> Bool) {
+        let reopen = isOpen, hidden = isHidden
+        self.admit = nil
+        close()
+        self.admit = admit
+        guard let me = game().tradeTrainer else { return }
+        isHidden = hidden || !reopen
+        isOpen = reopen
+        link.setBrowsing(!isHidden)
+        start(as: me)
+    }
+
+    /// Manual blocks use the same saved Trainer Card IDs as the legality checks.
+    func setBlocked(_ id: UUID, _ blocked: Bool) -> Bool {
+        guard session == nil || (session?.phase == .incoming && session?.peer.id == id) else { return false }
+        let name = session?.peer.name ?? nearby.first(where: { $0.id == id })?.name
+        guard NearbyTrainerBlocks.update(id, name: name, blocked: blocked, game: game, apply: apply) else { return false }
+        if blocked, session?.phase == .incoming { answer(false) }
+        return true
+    }
+
+    public func setDiscoverable(_ enabled: Bool) {
+        link.setDiscoverable(enabled)
+    }
+
     public func open() {
-        setHidden(false)
-        guard !isOpen, let me = game().tradeTrainer else { return }
+        guard let me = game().tradeTrainer else { return }
+        if isOpen { setHidden(false); return }
+        isOpen = true
+        isHidden = false
+        if admit != nil { link.setBrowsing(true) }
+        else { start(as: me) }
+    }
+
+    private func start(as me: TradeTrainer) {
         status = .searching
         link.onPeers = { [weak self] trainers in
-            guard let self, self.isOpen else { return }
+            guard let self, self.isOpen, !self.isHidden else { return }
             self.nearby = trainers.filter { $0.id != me.id }
             self.askAboutUnconfirmedBattle()
         }
@@ -82,10 +140,8 @@ public final class LinkBattleCenter {
         // Another trainer asks while this one is connected: tell them so, as an answer, not a dropped connection.
         link.onBusyMessage = { [weak self] message in
             guard let self, case .request(let trainer, _, _, _, _, _) = message else { return nil }
-            return .decline(self.game().isBlocked(trainer.id) ? .refused : .busy)
+            return .decline(self.game().isBlocked(trainer.id) ? .unavailable : .busy)
         }
-        isOpen = true
-        asked = []; waited = []
         link.start(as: me)
     }
 
@@ -94,16 +150,22 @@ public final class LinkBattleCenter {
         if session?.phase == .battling { forfeit() }
         cancelTimer(); questionTimer?.cancel(); questionTimer = nil
         if let lines = session?.cancel() { send(lines) }
-        link.stop()
-        isOpen = false; isHidden = false; nearby = []; session = nil; asking = nil; notice = nil; pendingSteps = []
+        if admit == nil { link.stop() }
+        else { link.disconnect(); link.setBrowsing(false) }
+        asked = []; waited = []
+        isOpen = false; isHidden = admit != nil; nearby = []; session = nil; asking = nil; notice = nil; pendingSteps = []
         savedFirstRecord = false; savedBattlePoints = 0
     }
 
     /// The panel was hidden or shown again with the battle screen on it. Hidden, the battle goes on;
-    /// without a session advertising stops by itself after `Timing.hiddenIdle`.
+    /// without a session the screen closes by itself after `Timing.hiddenIdle`.
     public func setHidden(_ hidden: Bool) {
         guard isOpen, isHidden != hidden else { return }
         isHidden = hidden
+        if admit != nil {
+            link.setBrowsing(!hidden)
+            if hidden { nearby = [] }
+        }
         if hidden, !hasLiveSession { setIdleTimer() } else if !hidden, !hasLiveSession { cancelTimer() }
         if !hidden { askAboutUnconfirmedBattle() }
     }
@@ -111,6 +173,11 @@ public final class LinkBattleCenter {
     /// `seedHalf` is this side's half of the battle seed; tests fix it, the app draws it.
     public func request(_ peer: TradeTrainer, rule: LinkBattleRule, size: LinkBattleSize, seedHalf: UInt64 = .random(in: .min ... .max)) {
         let current = game()
+        guard !otherBusy() else { notice = L10n.t("진행 중인 통신을 먼저 마쳐 주세요."); return }
+        guard peers.contains(where: { $0.id == peer.id }) else {
+            notice = L10n.t("상대가 목록에서 사라졌어요.")
+            return
+        }
         guard isOpen, session == nil, current.linkBattleBlocker == nil, !current.isBlocked(peer.id), versionMatches(peer),
               size.allowsParty(count: current.pokemon.count), let me = current.tradeTrainer, peer.id != me.id else { return }
         // Drop whatever connection is held (a reconciliation, or the one a declined request came in on):
@@ -131,12 +198,16 @@ public final class LinkBattleCenter {
         let game = game()
         let before = session
         cancelTimer()
-        let reason: LinkBattleDecline? = !accept ? .refused : game.linkBattleBlocker != nil ? .busy
-            : !current.size.allowsParty(count: game.pokemon.count) ? .notEnoughPokemon : nil
+        let reason: LinkBattleDecline? = if game.isBlocked(current.peer.id) || !preferences.visible || !preferences.battles {
+            .unavailable
+        } else if !accept { .refused }
+        else if game.linkBattleBlocker != nil { .busy }
+        else {
+            current.size.allowsParty(count: game.pokemon.count) ? nil : .notEnoughPokemon
+        }
         if let reason {
-            // Saying no goes straight back to the list; the asking side hangs up when it reads the answer.
-            send(session?.decline(reason) ?? [])
             session = nil
+            link.sendFinal(.decline(reason))
             if reason == .notEnoughPokemon {
                 notice = L10n.t("{name}의 신청을 받을 수 없었어요.", ["name": current.peer.name]) + "\n" + Self.partyNeeded(current.size)
             }
@@ -208,25 +279,47 @@ public final class LinkBattleCenter {
             return
         case .request(let trainer, _, _, _, _, _):
             let current = game()
-            guard session == nil, trainer.id != current.trainer?.id, !current.isBlocked(trainer.id),
+            // A second request on a live stream cannot replace its active session.
+            guard !blocksNewRequest else {
+                switch session?.phase {
+                case .ended, .finished(.some): link.sendFinal(.decline(.busy))
+                default: break
+                }
+                return
+            }
+            session = nil
+            guard preferences.visible, preferences.battles, !current.isBlocked(trainer.id) else {
+                link.sendFinal(.decline(.unavailable)); return
+            }
+            guard !otherBusy(), trainer.id != current.trainer?.id,
                   var incoming = LinkBattleSession(incoming: message, appVersion: appVersion) else {
-                link.send(.decline(current.isBlocked(trainer.id) ? .refused : .busy)); return
+                link.sendFinal(.decline(.busy)); return
             }
             asking = nil
             cancelTimer()
-            if current.linkBattleBlocker != nil { send(incoming.decline(.busy)); return }
+            if current.linkBattleBlocker != nil { link.sendFinal(.decline(.busy)); return }
             // Another version: accepting only tells the asking app so; both end without asking the player.
             if !incoming.peerVersionMatches, let me = current.tradeTrainer {
-                send(incoming.accept(as: me)); return
+                if let reply = incoming.accept(as: me).first { link.sendFinal(reply) }; return
             }
             if !incoming.size.allowsParty(count: current.pokemon.count) {
-                send(incoming.decline(.notEnoughPokemon))
+                link.sendFinal(.decline(.notEnoughPokemon))
                 notice = L10n.t("{name}의 신청을 받을 수 없었어요.", ["name": trainer.name]) + "\n" + Self.partyNeeded(incoming.size)
-                if isHidden, let notice { onAttention?(trainer, notice) }
+                if isHidden, admit == nil, let notice { onAttention?(trainer, notice) }
                 return
             }
             let before = session
+            guard admit?(trainer.id) != false else { link.sendFinal(.decline(.retryLater)); return }
+            notice = nil
             session = incoming
+            if admit != nil {
+                schedule(after: timing.answer) { center in
+                    guard center.session?.phase == .incoming else { return }
+                    center.session = nil
+                    center.link.sendFinal(.cancel)
+                    center.notice = L10n.t("신청 시간이 지났어요.")
+                }
+            }
             settle(after: before)
         default:
             guard var current = session else { return }
@@ -274,9 +367,10 @@ public final class LinkBattleCenter {
             confirmed = id
         }
         if case .ended(.refusedParty) = current.phase, before?.phase != current.phase {
-            _ = apply("link-battle-block") { $0.blockTrader(current.peer.id) }
+            _ = apply("link-battle-block") { $0.blockTrader(current.peer.id, name: current.peer.name) }
         }
-        if isHidden, current.phase != before?.phase, let text = attention(for: current, after: before) {
+        if (isHidden || (admit != nil && current.phase == .incoming)), before?.phase != .incoming || admit == nil,
+           current.phase != before?.phase, let text = attention(for: current, after: before) {
             onAttention?(current.peer, text)
         }
         if isHidden, let text = turnAttention(for: current, after: before) { onAttention?(current.peer, text) }
@@ -364,12 +458,15 @@ public final class LinkBattleCenter {
             guard center.session?.phase == .requesting else { return }
             let before = center.session
             center.session?.timeOut()
-            center.link.send(.cancel)
+            center.link.sendFinal(.cancel)
             center.settle(after: before)
         }
     }
 
-    private func setIdleTimer() { schedule(after: timing.hiddenIdle) { $0.close() } }
+    private func setIdleTimer() {
+        guard isOpen else { return }
+        schedule(after: timing.hiddenIdle) { $0.close() }
+    }
     private func cancelTimer() { timer?.cancel(); timer = nil }
 
     private func schedule(after delay: Duration, on slot: ReferenceWritableKeyPath<LinkBattleCenter, Task<Void, Never>?> = \.timer,

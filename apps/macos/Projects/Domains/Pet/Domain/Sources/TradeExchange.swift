@@ -243,13 +243,19 @@ public extension TradeLink {
     func sendFinal(_ message: TradeMessage) { send(message); disconnect() }
 }
 
+public enum TradeRequestFailure: String, Codable, Sendable {
+    case busy, unavailable, retryLater
+}
+
+/// One line of the nearby-trade conversation between two Macs.
 public enum TradeMessage: Codable, Equatable, Sendable {
     /// Sent by the trainer who picked the other from the list, with the ID both sides file the trade under.
     /// `acceptsVoltTackle`: this app reads a Volt Tackle Pikachu as legal; `acceptsJohto`: it reads #152-251 and their
     /// moves (and baby moves a Heart Scale recalls). Older apps neither send nor read them.
-    case request(TradeTrainer, session: UUID, previewsFocus: Bool? = nil, acceptsVoltTackle: Bool? = nil, acceptsJohto: Bool? = nil)
+    case request(TradeTrainer, session: UUID, previewsFocus: Bool? = nil, acceptsVoltTackle: Bool? = nil, acceptsJohto: Bool? = nil, detailedReplies: Bool? = nil)
     case accept(TradeTrainer, previewsFocus: Bool? = nil, acceptsVoltTackle: Bool? = nil, acceptsJohto: Bool? = nil)
     case decline
+    case unavailable(TradeRequestFailure)
     /// A cursor preview shows a species during selection. Nil clears it.
     case focus(dexNumber: Int?)
     /// The Pokémon put up for trade; sending another replaces it and clears both confirmations.
@@ -281,7 +287,7 @@ public struct TradeSession: Equatable, Sendable {
         case ended(Ending)
     }
 
-    public enum Ending: Equatable, Sendable { case declined, cancelled, peerCancelled, disconnected, timedOut, failed(TradeRejection) }
+    public enum Ending: Equatable, Sendable { case unavailable(TradeRequestFailure), declined, cancelled, peerCancelled, disconnected, timedOut, failed(TradeRejection) }
 
     public let id: UUID
     public let peer: TradeTrainer
@@ -378,6 +384,7 @@ public struct TradeSession: Equatable, Sendable {
             peerAcceptsVoltTackle = acceptsVoltTackle == true
             peerAcceptsJohto = acceptsJohto == true
             phase = .choosing
+        case (.unavailable(let reason), .requesting): phase = .ended(.unavailable(reason))
         case (.decline, .requesting): phase = .ended(.declined)
         case (.focus(let dexNumber), .choosing) where supportsFocusPreview && !theyConfirmed:
             if let dexNumber {

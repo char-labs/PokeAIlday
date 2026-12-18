@@ -80,6 +80,7 @@ struct HGSSTradeScreen: View {
     var isPanelVisible: () -> Bool = { true }
     let onClose: () -> Void
     private enum CursorInput: Equatable { case mouse, keyboard }
+    @State private var managingBlocks = false
     @State private var cursor = 0
     @State private var cursorInput: CursorInput?
     @State private var notice: String?
@@ -110,14 +111,33 @@ struct HGSSTradeScreen: View {
         .environment(\.colorScheme, .light)
         .onAppear { center.open() }
         .onDisappear { if isPanelVisible() { center.close() } }
-        .onChange(of: session?.phase) { _, _ in cursor = 0; cursorInput = nil; notice = nil }
+        .onChange(of: session?.phase, initial: true) { _, phase in
+            // As in a battle, Enter already in flight must not accept an unsolicited request.
+            managingBlocks = false
+            unblockID = nil
+            cursor = phase == .incoming ? 1 : 0
+            cursorInput = nil
+            notice = nil
+        }
         .onChange(of: center.isHidden) { _, hidden in if hidden { cursorInput = nil } }
         .onChange(of: focusedPokemonID) { _, id in center.previewFocus(on: id) }
+        .onChange(of: lobbyIDs) { old, new in
+            guard session == nil, !managingBlocks else { return }
+            cursor = NearbyPage.relocated(cursor, from: old, to: new)
+        }
         .gameKeyboard(priority: 20, handle: handle)
     }
 
     @ViewBuilder private var content: some View {
-        if let block = game.tradeBlock {
+        if managingBlocks {
+            NearbyBlockPanel(nearby: center.nearby, blocked: game.blockedTraders, names: game.blockedTrainerNames, directID: unblockID,
+                             incoming: session?.phase == .incoming ? session?.peer : nil,
+                             save: center.setBlocked) {
+                managingBlocks = false
+                unblockID = nil
+                cursor = session?.phase == .incoming ? 1 : 0
+            }
+        } else if let block = game.tradeBlock {
             dialogue(block.message, buttons: [(L10n.t("돌아가기"), onClose)])
         } else if let session {
             switch session.phase {
@@ -126,7 +146,8 @@ struct HGSSTradeScreen: View {
                          buttons: [(L10n.t("그만두기"), center.cancel)])
             case .incoming:
                 dialogue(L10n.t("{name|이/가} 교환을 신청했어요.\n교환할까요?", ["name": session.peer.name]), peer: session.peer,
-                         buttons: [(L10n.t("예"), center.accept), (L10n.t("아니요"), center.decline)])
+                         buttons: [(L10n.t("예"), center.accept), (L10n.t("아니요"), center.decline),
+                                   (L10n.t("차단"), { managingBlocks = true })])
             case .choosing, .settled:
                 choosing(session)
             case .ended(let ending):
@@ -139,6 +160,9 @@ struct HGSSTradeScreen: View {
 
     static func text(for ending: TradeSession.Ending, peer: TradeTrainer) -> String {
         switch ending {
+        case .unavailable(.busy): L10n.t("상대가 지금 통신할 수 없어요.")
+        case .unavailable(.unavailable): L10n.t("지금은 신청할 수 없어요.")
+        case .unavailable(.retryLater): L10n.t("잠시 후 다시 신청해 주세요.")
         case .declined: L10n.t("{name|이/가} 교환을 거절했어요.", ["name": peer.name])
         case .cancelled: L10n.t("교환을 그만두었어요.")
         case .peerCancelled: L10n.t("{name|이/가} 교환을 그만두었어요.", ["name": peer.name])
@@ -152,14 +176,16 @@ struct HGSSTradeScreen: View {
 
     // MARK: Lobby
 
-    /// ponytail: three trainers fit under the player's own card; more are counted, not scrolled. Scroll when rooms get busy.
-    private static let visiblePeers = 3
+    @State private var unblockID: UUID?
+    private var lobbyIDs: [UUID] { lobbyRows.map { $0.trainer.id } }
+    private var page: NearbyPage { NearbyPage(count: lobbyIDs.count, cursor: cursor) }
 
     private var lobby: some View {
-        let shown = lobbyRows
+        let shown = lobbyRows.dropFirst(page.start).prefix(NearbyPage.size)
         let nearbyCount = center.peers.count + center.blockedPeers.count
         return ZStack(alignment: .topLeading) {
             heading(L10n.t("교환"))
+            NearbyPageButtons(page: page, cursor: $cursor)
             if let me = game.tradeTrainer {
                 HGSSTradeTrainerRow(trainer: me, caption: L10n.t("나")).frame(width: 496).offset(x: 8, y: 36)
             }
@@ -167,12 +193,12 @@ struct HGSSTradeScreen: View {
                 .offset(x: 12, y: 104)
             ForEach(Array(shown.enumerated()), id: \.element.trainer.id) { index, row in
                 Button { choose(row) } label: {
-                    HGSSTradeTrainerRow(trainer: row.trainer, caption: row.blocked ? L10n.t("차단함 · 누르면 해제") : nil, selected: cursor == index)
+                    HGSSTradeTrainerRow(trainer: row.trainer, caption: row.blocked ? L10n.t("차단한 트레이너") : nil, selected: cursor == page.start + index)
                         .frame(width: 496).opacity(row.blocked ? 0.6 : 1)
                 }
                 .buttonStyle(.plain)
                 .disabled(game.unsettledTrade != nil && !row.blocked)
-                .onHover { if $0 { cursor = index } }
+                .onHover { if $0 { cursor = page.start + index } }
                 .offset(x: 8, y: CGFloat(126 + 68 * index))
             }
             if nearbyCount == 0 {
@@ -181,19 +207,20 @@ struct HGSSTradeScreen: View {
                     .offset(y: 150)
             }
             strip(text: game.unsettledTrade != nil ? TradeRejection.pendingTrade.message : center.notice ?? (nearbyCount > shown.count
-                    ? L10n.t("교환할 상대를 골라 주세요. (외 {count}명)", ["count": "\(nearbyCount - shown.count)"])
+                    ? L10n.t("← →로 목록을 넘겨요.")
                     : center.peers.isEmpty ? "" : L10n.t("교환할 상대를 골라 주세요.")),
-                  buttons: lobbyButtons, firstIndex: shown.count)
+                  buttons: lobbyButtons, firstIndex: lobbyIDs.count)
         }
     }
 
-    /// Trainers to ask first, then the ones this player blocked (so a block can be lifted), up to what fits.
+    /// Trainers to ask first, followed by blocked cards.
     private var lobbyRows: [(trainer: TradeTrainer, blocked: Bool)] {
-        Array((center.peers.map { ($0, false) } + center.blockedPeers.map { ($0, true) }).prefix(Self.visiblePeers))
+        center.peers.map { ($0, false) } + center.blockedPeers.map { ($0, true) }
     }
 
     private func choose(_ row: (trainer: TradeTrainer, blocked: Bool)) {
-        row.blocked ? center.unblock(row.trainer) : center.request(row.trainer)
+        if row.blocked { unblockID = row.trainer.id; managingBlocks = true }
+        else { center.request(row.trainer) }
     }
 
     /// macOS 14 has no local network permission (it came with macOS 15), but its firewall can refuse the link, so an
@@ -205,7 +232,7 @@ struct HGSSTradeScreen: View {
         switch status {
         case .searching where guidesFirewall:
             L10n.t("근처에 교환할 수 있는 트레이너가 없어요.\n같은 Wi‑Fi인지, 시스템 설정 > 네트워크 > 방화벽에서\nPokeAIlday 연결이 허용됐는지 확인해 주세요.")
-        case .searching: L10n.t("근처에 교환할 수 있는 트레이너가 없어요.\n같은 Wi‑Fi에서 상대도 교환 화면을 열어야 해요.")
+        case .searching: L10n.t("근처에 교환할 수 있는 트레이너가 없어요.\n같은 Wi‑Fi에서 상대가 앱을 켰는지 확인해 주세요.")
         case .permissionDenied: L10n.t("로컬 네트워크 접근이 꺼져 있어요.\n개인정보 보호 및 보안 > 로컬 네트워크에서 켜 주세요.")
         case .unavailable: L10n.t("네트워크에 연결할 수 없어요.\nWi‑Fi 연결을 확인해 주세요.")
         }
@@ -213,8 +240,9 @@ struct HGSSTradeScreen: View {
 
     private var lobbyButtons: [(String, () -> Void)] {
         let back = (L10n.t("돌아가기"), onClose)
-        guard center.peers.isEmpty, let open = Self.settingsAction(for: center.status) else { return [back] }
-        return [(L10n.t("설정 열기"), open), back]
+        let manage: (String, () -> Void) = (L10n.t("차단 관리"), { managingBlocks = true })
+        guard center.peers.isEmpty, let open = Self.settingsAction(for: center.status) else { return [manage, back] }
+        return [(L10n.t("설정 열기"), open), manage, back]
     }
 
     /// What **설정 열기** beside an empty lobby opens, if settings can help: the local network permission, or on macOS
@@ -409,7 +437,7 @@ struct HGSSTradeScreen: View {
         }
         switch session.phase {
         case .requesting: return [center.cancel]
-        case .incoming: return [center.accept, center.decline]
+        case .incoming: return [center.accept, center.decline, { managingBlocks = true }]
         case .ended: return [center.dismissEnding]
         case .choosing, .settled:
             if session.phase == .settled { return [{}] }
@@ -418,6 +446,12 @@ struct HGSSTradeScreen: View {
     }
 
     private func handle(_ key: GameKey) -> Bool {
+        if managingBlocks { return false }
+        if session == nil, game.tradeBlock == nil, page.last > 0,
+           key == .left || key == .right {
+            cursor = page.next(key == .left ? -1 : 1)
+            return true
+        }
         let actions = actions
         switch key {
         case .up, .left:
@@ -430,6 +464,7 @@ struct HGSSTradeScreen: View {
         case .cancel, .back:
             if center.completed != nil { finishTrade() }
             else if session?.phase == .settled { break }
+            else if session?.phase == .incoming { center.decline() }
             else if let session, !session.isOver { center.cancel() }
             else if session != nil { center.dismissEnding() }
             else { onClose() }

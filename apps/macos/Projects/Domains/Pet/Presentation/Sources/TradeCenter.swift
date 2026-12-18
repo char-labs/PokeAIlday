@@ -6,7 +6,7 @@ import PetDomain
 /// The link carries messages; `apply` changes the save and reports whether the change is on disk.
 ///
 /// The trade belongs to the trade screen, not to the panel: hiding the panel keeps the link and the session
-/// (`setHidden`), and only leaving the screen ends them (`close`).
+/// (`setHidden`). Leaving the screen ends the session, while app-level listening can continue.
 @MainActor
 @Observable
 public final class TradeCenter {
@@ -22,7 +22,7 @@ public final class TradeCenter {
         public var answer: Duration = .seconds(60)
         /// The other side's "saved" line after both confirmed.
         public var commit: Duration = .seconds(5)
-        /// Advertising with the panel hidden and no session.
+        /// How long to return to an idle lobby after hiding the panel.
         public var hiddenIdle: Duration = .seconds(600)
         /// A nearby battle's question about an unconfirmed result, before giving up on the answer.
         public var reconcileAnswer: Duration = .seconds(10)
@@ -40,10 +40,33 @@ public final class TradeCenter {
     public var peers: [TradeTrainer] { let game = game(); return nearby.filter { !game.isBlocked($0.id) } }
     /// Nearby trainers this player blocked; the list shows them so a block can be lifted.
     public var blockedPeers: [TradeTrainer] { let game = game(); return nearby.filter { game.isBlocked($0.id) } }
-    public private(set) var session: TradeSession?
+    public private(set) var session: TradeSession? {
+        didSet {
+            if let oldValue, oldValue.phase == .incoming, session?.phase != .incoming {
+                onInvitationEnd?(oldValue.id)
+            }
+        }
+    }
+    @ObservationIgnored public var onInvitationEnd: ((UUID) -> Void)?
+    @ObservationIgnored public var otherBusy: () -> Bool = { false }
+    public var preferences = NearbyPreferences()
+    public var blocksNewRequest: Bool {
+        switch session?.phase {
+        case nil, .ended(.declined), .ended(.unavailable): return completed != nil
+        default: return true
+        }
+    }
+
+    public func refreshAdvertising() {
+        link.setAdvertising(preferences.visible)
+        if session?.phase == .incoming, !preferences.visible || !preferences.trades {
+            finishRequest(.unavailable(.unavailable))
+        }
+    }
+
     /// Set once both sides saved the swap; the screen plays the trade and then calls `finishTrade()`.
     public private(set) var completed: Completed?
-    /// Called while the panel is hidden and the other trainer did something the player should see.
+    /// Incoming invitations and session updates while the screen is hidden.
     @ObservationIgnored public var onAttention: ((_ peer: TradeTrainer, _ text: String) -> Void)?
 
     /// A session or a finished trade waits on the trade screen.
@@ -71,20 +94,58 @@ public final class TradeCenter {
         self.apply = apply
     }
 
-    /// Starts advertising and looking for trainers. Does nothing without a Trainer Card.
+    /// Non-nil when the app owns the listener beyond this screen's lifetime.
+    @ObservationIgnored private var admit: ((UUID) -> Bool)?
+
+    /// Keep the listener available independently of the screen. Refresh on Trainer Card changes.
+    public func listenForInvitations(admit: @escaping (UUID) -> Bool) {
+        let reopen = isOpen, hidden = isHidden
+        self.admit = nil
+        close()
+        self.admit = admit
+        guard let me = game().tradeTrainer else { return }
+        isHidden = hidden || !reopen
+        isOpen = reopen
+        link.setBrowsing(!isHidden)
+        start(as: me)
+    }
+
+    /// Manual blocks use the same saved Trainer Card IDs as the legality checks.
+    func setBlocked(_ id: UUID, _ blocked: Bool) -> Bool {
+        guard session == nil || (session?.phase == .incoming && session?.peer.id == id) else { return false }
+        let name = session?.peer.name ?? nearby.first(where: { $0.id == id })?.name
+        guard NearbyTrainerBlocks.update(id, name: name, blocked: blocked, game: game, apply: apply) else { return false }
+        if blocked, session?.phase == .incoming { finishRequest(.unavailable(.unavailable)) }
+        return true
+    }
+
+    public func setDiscoverable(_ enabled: Bool) {
+        link.setDiscoverable(enabled)
+    }
+
     public func open() {
-        setHidden(false)
-        guard !isOpen, let me = game().tradeTrainer else { return }
+        guard let me = game().tradeTrainer else { return }
+        if isOpen { setHidden(false); return }
+        isOpen = true
+        isHidden = false
+        if admit != nil { link.setBrowsing(true) }
+        else { start(as: me) }
+    }
+
+    private func start(as me: TradeTrainer) {
         status = .searching
         link.onPeers = { [weak self] trainers in
-            guard let self, self.isOpen else { return }
+            guard let self, self.isOpen, !self.isHidden else { return }
             self.nearby = trainers.filter { $0.id != me.id }
             self.askAboutUnsettledTrade()
         }
         link.onMessage = { [weak self] in self?.receive($0) }
         link.onDisconnect = { [weak self] in self?.peerDisconnected() }
         link.onStatus = { [weak self] in self?.status = $0 }
-        isOpen = true
+        link.onBusyMessage = { message in
+            guard case .request(_, _, _, _, _, let detailed) = message else { return nil }
+            return detailed == true ? .unavailable(.busy) : .decline
+        }
         link.start(as: me)
     }
 
@@ -92,8 +153,9 @@ public final class TradeCenter {
     public func close() {
         timer?.cancel(); timer = nil
         if let message = session?.cancel() { link.send(message) }
-        link.stop()
-        isOpen = false; isHidden = false; nearby = []; session = nil; saved = nil; completed = nil; asking = nil; notice = nil
+        if admit == nil { link.stop() }
+        else { link.disconnect(); link.setBrowsing(false) }
+        isOpen = false; isHidden = admit != nil; nearby = []; session = nil; saved = nil; completed = nil; asking = nil; notice = nil
     }
 
     /// The panel was hidden or shown again with the trade screen on it. Hidden, the trade goes on;
@@ -101,6 +163,10 @@ public final class TradeCenter {
     public func setHidden(_ hidden: Bool) {
         guard isOpen, isHidden != hidden else { return }
         isHidden = hidden
+        if admit != nil {
+            link.setBrowsing(!hidden)
+            if hidden { nearby = [] }
+        }
         if hidden { previewFocus(on: nil) }
         switch session?.phase {
         case nil, .ended: hidden ? setIdleTimer() : cancelTimer()
@@ -116,29 +182,41 @@ public final class TradeCenter {
 
     public func request(_ peer: TradeTrainer) {
         let current = game()
+        guard !otherBusy() else { notice = L10n.t("진행 중인 통신을 먼저 마쳐 주세요."); return }
+        guard peers.contains(where: { $0.id == peer.id }) else {
+            notice = L10n.t("상대가 목록에서 사라졌어요.")
+            return
+        }
         guard isOpen, session == nil, completed == nil, current.tradeBlock == nil, current.unsettledTrade == nil, !current.isBlocked(peer.id),
               let me = current.tradeTrainer, peer.id != me.id else { return }
-        if asking != nil { asking = nil; link.disconnect() }
+        asking = nil
+        link.disconnect()
         notice = nil
         let started = TradeSession(requesting: peer)
         session = started
         link.connect(to: peer)
-        link.send(.request(me, session: started.id, previewsFocus: true, acceptsVoltTackle: true, acceptsJohto: true))
+        link.send(.request(me, session: started.id, previewsFocus: true, acceptsVoltTackle: true, acceptsJohto: true, detailedReplies: true))
         scheduleAnswerTimeout()
     }
 
     public func accept() {
         let current = game()
-        guard current.tradeBlock == nil else { decline(); return }
+        guard let peer = session?.peer, !current.isBlocked(peer.id), current.tradeBlock == nil else { finishRequest(.unavailable(.unavailable)); return }
         guard let me = current.tradeTrainer, let message = session?.accept(as: me) else { return }
         cancelTimer()
         link.send(message)
     }
 
-    public func decline() {
-        guard let message = session?.decline() else { return }
+    @ObservationIgnored private var detailedReplies = false
+
+    public func decline() { finishRequest(.decline) }
+
+    private func finishRequest(_ reply: TradeMessage) {
+        guard session?.phase == .incoming else { return }
         cancelTimer()
-        link.send(message)
+        session = nil
+        link.sendFinal(detailedReplies ? reply : .decline)
+        if isHidden { setIdleTimer() }
     }
 
     /// Preview only party species. A hidden panel clears its preview while the trade continues.
@@ -205,17 +283,36 @@ public final class TradeCenter {
                 notice = L10n.t("지난 교환이 상대에게 저장되지 않아 원래대로 되돌렸어요.")
             }
             return
-        case .request(let trainer, let id, let previewsFocus, let acceptsVoltTackle, let acceptsJohto):
-            // Only one trade at a time; a request during one is answered for the player.
-            // A blocked trainer is answered without the player being asked. Settling an earlier trade with them
-            // (`unsettled` above) still works.
+        case .request(let trainer, let id, let previewsFocus, let acceptsVoltTackle, let acceptsJohto, let detailed):
+            func reject(_ reason: TradeRequestFailure) {
+                link.sendFinal(detailed == true ? .unavailable(reason) : .decline)
+            }
             let current = game()
-            guard session == nil, completed == nil, current.tradeBlock == nil, current.unsettledTrade == nil,
-                  trainer.id != current.trainer?.id, !current.isBlocked(trainer.id) else { link.send(.decline); return }
+            // A second request on a live stream cannot replace its active session.
+            guard !blocksNewRequest else {
+                if session?.isOver == true || completed != nil { reject(.busy) }
+                return
+            }
+            session = nil
+            guard preferences.visible, preferences.trades, trainer.id != current.trainer?.id,
+                  !current.isBlocked(trainer.id) else { reject(.unavailable); return }
+            guard !otherBusy(), completed == nil, current.tradeBlock == nil,
+                  current.unsettledTrade == nil else { reject(.busy); return }
+            guard admit?(trainer.id) != false else { reject(.retryLater); return }
             asking = nil
             cancelTimer()
+            notice = nil
+            detailedReplies = detailed == true
             session = TradeSession(incomingFrom: trainer, id: id, previewsFocus: previewsFocus == true, acceptsVoltTackle: acceptsVoltTackle == true,
                                    acceptsJohto: acceptsJohto == true)
+            if admit != nil {
+                schedule(after: timing.answer) { center in
+                    guard center.session?.phase == .incoming else { return }
+                    center.session = nil
+                    center.link.sendFinal(.cancel)
+                    center.notice = L10n.t("신청 시간이 지났어요.")
+                }
+            }
         case .focus:
             session?.receive(message)
             return
@@ -223,7 +320,7 @@ public final class TradeCenter {
             guard session?.phase == .choosing else { return }
             if let rejection = game().tradeRejection(receiving: pokemon, giving: session?.myOffer?.id) {
                 // A Pokémon that breaks the rules ends the trade and blocks the trainer who offered it.
-                if rejection == .illegalPokemon, let offender = session?.peer.id { _ = apply("trade-block") { $0.blockTrader(offender) } }
+                if rejection == .illegalPokemon, let offender = session?.peer { _ = apply("trade-block") { $0.blockTrader(offender.id, name: offender.name) } }
                 session?.fail(rejection)
                 // Tell the sender why, so an edited Pokémon's owner sees the reason instead of a plain cancel.
                 link.send(rejection == .illegalPokemon ? .offerRefused : .cancel)
@@ -235,7 +332,8 @@ public final class TradeCenter {
         }
         if session?.phase != before?.phase, session?.phase != .requesting, session?.phase != .incoming { cancelTimer() }
         settleIfBothConfirmed()
-        if isHidden, session != before, completed == nil, let session, let text = Self.attention(for: session, after: before) {
+        if session != before, completed == nil, let session,
+           (isHidden || (admit != nil && session.phase == .incoming)), before?.phase != .incoming || admit == nil, let text = Self.attention(for: session, after: before) {
             onAttention?(session.peer, text)
         }
         // A request withdrawn while nobody was looking goes back to the list by itself.
@@ -253,6 +351,7 @@ public final class TradeCenter {
         guard let session, case .ended = session.phase, session.phase != before?.phase else { return }
         cancelTimer()
         if isHidden {
+            if admit != nil, before?.phase == .incoming { dismissEnding(); return }
             if let text = Self.attention(for: session, after: before) { onAttention?(session.peer, text) }
             setIdleTimer()
         }
@@ -320,12 +419,15 @@ public final class TradeCenter {
         schedule(after: timing.answer) { center in
             guard center.session?.phase == .requesting else { return }
             center.session?.timeOut()
-            center.link.send(.cancel)
+            center.link.sendFinal(.cancel)
             if center.isHidden { center.setIdleTimer() }
         }
     }
 
-    private func setIdleTimer() { schedule(after: timing.hiddenIdle) { $0.close() } }
+    private func setIdleTimer() {
+        guard isOpen else { return }
+        schedule(after: timing.hiddenIdle) { $0.close() }
+    }
     private func cancelTimer() { timer?.cancel(); timer = nil }
 
     /// One wait at a time: each step of the trade has at most one thing it is waiting for.
@@ -337,5 +439,61 @@ public final class TradeCenter {
             self.timer = nil
             action(self)
         }
+    }
+}
+
+/// Shared by both nearby services. Pruning on admission avoids an idle timer.
+@MainActor
+public final class NearbyInvitationLimit {
+    private var latest: ContinuousClock.Instant?
+    private var recent: [UUID: ContinuousClock.Instant] = [:]
+
+    public init() {}
+
+    public func admit(_ peer: UUID, now: ContinuousClock.Instant = .now) -> Bool {
+        if let latest, now - latest < .seconds(5) { return false }
+        recent = recent.filter { now - $0.value < .seconds(30) }
+        guard recent[peer] == nil else { return false }
+        recent[peer] = now
+        latest = now
+        return true
+    }
+}
+
+
+@MainActor
+enum NearbyTrainerBlocks {
+    static func update(_ id: UUID, name: String?, blocked: Bool, game: () -> TrainerGame,
+                       apply: (String, (inout TrainerGame) -> Void) -> Bool) -> Bool {
+        let current = game()
+        guard id != current.trainer?.id, !blocked || current.blockedTraders.count < TrainerGame.blockedTraderLimit else {
+            return false
+        }
+        let saved = apply(blocked ? "trade-block" : "trade-unblock") { game in
+            if blocked { game.blockTrader(id, name: name) } else { game.unblockTrader(id) }
+        }
+        return saved && game().isBlocked(id) == blocked
+    }
+}
+
+/// One set of device preferences for the two nearby services.
+@MainActor @Observable
+public final class NearbyPreferences {
+    private let defaults: UserDefaults?
+    @ObservationIgnored public var onChange: (() -> Void)?
+    public var visible: Bool { didSet { save(visible, "visible") } }
+    public var trades: Bool { didSet { save(trades, "trades") } }
+    public var battles: Bool { didSet { save(battles, "battles") } }
+
+    public init(defaults: UserDefaults? = nil) {
+        self.defaults = defaults
+        visible = defaults?.object(forKey: "nearby-visible") as? Bool ?? true
+        trades = defaults?.object(forKey: "nearby-trades") as? Bool ?? true
+        battles = defaults?.object(forKey: "nearby-battles") as? Bool ?? true
+    }
+
+    private func save(_ value: Bool, _ key: String) {
+        defaults?.set(value, forKey: "nearby-" + key)
+        onChange?()
     }
 }
