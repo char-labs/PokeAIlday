@@ -2,6 +2,8 @@ import Foundation
 
 public struct GameNotificationRoute: Codable, Equatable, Sendable, Identifiable {
     public enum Kind: String, Codable, Sendable { case levelUp, encounter, evolution, learning, invitation, trade, gymRematch, linkBattle }
+    public static let nearbyRequestPrefix = "nearby-request-"
+    public var isNearbyRequest: Bool { id.hasPrefix(Self.nearbyRequestPrefix) }
     public let id: String
     public let kind: Kind
     public let accountId: UUID

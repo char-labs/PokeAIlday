@@ -41,6 +41,9 @@ public final class GameNotificationCoordinator: ObservableObject {
         transport.remove(ids: Array(ledger.routes.keys)); inFlight = []; retryAfter = [:]; unsentEncounter = nil
         account = accountId
         ledger = defaults.data(forKey: key).flatMap { try? JSONDecoder().decode(Ledger.self, from: $0) } ?? Ledger()
+        // No invitation survives the app process. Keep the bounded route for clicks already in flight.
+        let expired = Set(ledger.routes.values.filter(\.isNearbyRequest).map(\.id))
+        if !expired.isEmpty { transport.remove(ids: Array(expired)) }
         error = nil
     }
     public func refreshPermission(requestIfNeeded: Bool = false) async {
@@ -167,12 +170,20 @@ public final class GameNotificationCoordinator: ObservableObject {
             title: title, body: body)
         if ledger.seen.contains("encounter-\(id)"), unsentEncounter == id { unsentEncounter = nil }
     }
-    /// A nearby trade (or, with `kind: .linkBattle`, a nearby battle) needs the player while the panel is hidden.
+    /// Nearby requests and hidden-panel updates target a specific session.
     /// Each event is announced once.
-    public func trade(peer: UUID, title: String, body: String, accountId: UUID, kind: GameNotificationRoute.Kind = .trade) async {
+    public func trade(session: UUID, title: String, body: String, accountId: UUID, kind: GameNotificationRoute.Kind = .trade, invitation: Bool = false) async {
         switchAccount(accountId)
         let key = "\(kind.rawValue)-\(UUID())"
-        await send(eventKey: key, route: .init(id: opaqueID(for: key), kind: kind, accountId: accountId, targetId: peer), title: title, body: body)
+        let id = (invitation ? GameNotificationRoute.nearbyRequestPrefix : "") + opaqueID(for: key)
+        await send(eventKey: key, route: .init(id: id, kind: kind, accountId: accountId, targetId: session), title: title, body: body)
+    }
+
+    public func endInvitation(_ session: UUID, kind: GameNotificationRoute.Kind) {
+        let ids = Set(ledger.routes.values.filter {
+            $0.isNearbyRequest && $0.kind == kind && $0.targetId == session
+        }.map(\.id))
+        if !ids.isEmpty { transport.remove(ids: Array(ids)) }
     }
     public func invitations(_ values: [BattleInvitation], accountId: UUID) async {
         switchAccount(accountId)

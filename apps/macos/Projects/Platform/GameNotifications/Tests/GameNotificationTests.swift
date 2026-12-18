@@ -35,6 +35,33 @@ private final class CountingNoticeDefaults: UserDefaults {
 @MainActor
 struct GameNotificationTests {
     private func defaults() -> UserDefaults { UserDefaults(suiteName: "notices-\(UUID())")! }
+    @Test(arguments: [GameNotificationRoute.Kind.trade, .linkBattle])
+    func nearbyNotificationOpensTheRequestedSession(kind: GameNotificationRoute.Kind) async throws {
+        let transport = NoticeTransport(), session = UUID(), owner = UUID()
+        let coordinator = GameNotificationCoordinator(transport: transport, defaults: defaults())
+        var opened: GameNotificationRoute?
+        coordinator.onOpen = { opened = $0 }
+        await coordinator.trade(session: session, title: "Request", body: "Gold", accountId: owner, kind: kind)
+        let notice = try #require(transport.notices.first)
+        coordinator.open(notice.id)
+        #expect(opened?.kind == kind && opened?.targetId == session && opened?.accountId == owner)
+    }
+
+    @Test func resolvedRequestRetiresOnlyItsBannerAndKeepsLateClickIdentifiable() async throws {
+        let transport = NoticeTransport(), session = UUID(), owner = UUID()
+        let coordinator = GameNotificationCoordinator(transport: transport, defaults: defaults())
+        await coordinator.trade(session: session, title: "Trade", body: "Request", accountId: owner, invitation: true)
+        await coordinator.trade(session: session, title: "Trade", body: "Update", accountId: owner)
+        let first = try #require(transport.notices.first)
+        let last = try #require(transport.notices.last)
+        coordinator.endInvitation(session, kind: .trade)
+        #expect(transport.liveIDs == [last.id])
+        var opened: GameNotificationRoute?
+        coordinator.onOpen = { opened = $0 }
+        coordinator.open(first.id)
+        #expect(opened?.isNearbyRequest == true && opened?.targetId == session)
+    }
+
     @Test func unchangedGameObservationsKeepTheStoredLedger() async throws {
         let suite = "notices-\(UUID())"
         let storage = try #require(CountingNoticeDefaults(suiteName: suite))
