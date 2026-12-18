@@ -131,14 +131,6 @@ extension PetView {
         return learner
     }
 
-    /// Saves the waiting-screen choice and records it, so the themes' popularity can be compared.
-    func selectEncounterTheme(_ theme: EncounterWaitingTheme) {
-        let previous = EncounterWaitingTheme(storedValue: encounterThemeValue)
-        guard theme != previous else { return }
-        encounterThemeValue = theme.rawValue
-        store.recordEncounterThemeChoice(theme, previous: previous)
-    }
-
     /// Saves the Lounge on/off choice and records it (spec 2026-12-03-lounge-setting).
     func selectLounge(_ on: Bool) {
         guard on != loungeEnabled else { return }
@@ -164,7 +156,6 @@ extension PetView {
             switch focusedSettingsRow {
             case .notifications: store.openNotificationSettings()
             case .language(let option): LanguageSettingRow.select(option)
-            case .encounterTheme(let theme): selectEncounterTheme(theme)
             case .lounge: selectLounge(!loungeEnabled)
             case .nearby(let option):
                 if let preferences = store.tradeCenter?.preferences { option.set(preferences, !option.value(preferences)) }
@@ -194,8 +185,6 @@ extension PetView {
                     .buttonStyle(HGSSButtonStyle(selected: focusedSettingsRow == .notifications))
                 if let message = store.accountMessage { Text(message).font(HGSS.font(14)) }
                 LanguageSettingRow(focused: focusedSettingsRow?.language).id(LocalSettingsRow.language(.system).line)
-                EncounterThemeSettingRow(focused: focusedSettingsRow?.encounterTheme, onSelect: selectEncounterTheme)
-                    .id(LocalSettingsRow.encounterTheme(.classic).line)
                 LoungeSettingRow(focused: focusedSettingsRow == .lounge, onSelect: selectLounge).id(LocalSettingsRow.lounge.line)
                 if let preferences = store.tradeCenter?.preferences {
                     Text(L10n.t("카드를 숨기면 신청을 받지 않고 직접 신청만 할 수 있어요."))

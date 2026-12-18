@@ -102,8 +102,6 @@ public protocol TokenUsageViewState: AnyObject, Observable {
     func acceptPendingEvolution(of pokemonID: UUID)
     func cancelPendingEvolution(of pokemonID: UUID)
     func recordDisplay(_ display: AnalyticsDisplay)
-    /// The player switched the wild-encounter waiting screen in settings.
-    func recordEncounterThemeChoice(_ theme: EncounterWaitingTheme, previous: EncounterWaitingTheme)
     /// The player turned the Lounge on or off in settings.
     func recordLoungeChoice(enabled: Bool)
     /// The player opened the Lounge from the menu (spec 2026-12-11-lounge-usage-analytics).
@@ -119,8 +117,6 @@ public protocol TokenUsageViewState: AnyObject, Observable {
 
 public extension TokenUsageViewState {
     var linkBattleCenter: LinkBattleCenter? { nil }
-
-    func recordEncounterThemeChoice(_ theme: EncounterWaitingTheme, previous: EncounterWaitingTheme) {}
 
     func recordLoungeChoice(enabled: Bool) {}
 

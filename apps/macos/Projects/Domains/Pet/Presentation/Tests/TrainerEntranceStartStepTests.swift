@@ -16,8 +16,6 @@ struct TrainerEntranceStartStepTests {
     /// in flight, a save, then the game, its steps and the entrance marker in one change (`finishLocalCommand`).
     @Test(arguments: [false, true])
     func gaugeTrainerEntrancePlaysAfterBattleNow(leadIntimidates: Bool) async throws {
-        UserDefaults.standard.set(EncounterWaitingTheme.field.rawValue, forKey: EncounterWaitingTheme.storageKey)
-        defer { UserDefaults.standard.removeObject(forKey: EncounterWaitingTheme.storageKey) }
         let store = try FakeRecoveryStore(party: [GamePokemon(species: "Squirtle", level: 20)], item: .potion)
         store.game.setTrainer(name: "Gold", appearance: .male)
         var lead = GamePokemon(species: "Gyarados", level: 20)
@@ -87,8 +85,6 @@ struct TrainerEntranceStartStepTests {
     /// Closing the panel mid-entrance (Esc, or a click in another app while working) and opening it again: the trainer
     /// entrance has not finished, so it must still play instead of leaving the first Pokémon standing.
     @Test func gaugeTrainerEntranceSurvivesClosingThePanel() async throws {
-        UserDefaults.standard.set(EncounterWaitingTheme.field.rawValue, forKey: EncounterWaitingTheme.storageKey)
-        defer { UserDefaults.standard.removeObject(forKey: EncounterWaitingTheme.storageKey) }
         let store = try FakeRecoveryStore(party: [GamePokemon(species: "Squirtle", level: 20)], item: .potion)
         store.game.setTrainer(name: "Gold", appearance: .male)
         var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(store.game)) as? [String: Any])

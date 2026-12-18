@@ -126,7 +126,6 @@ public struct PetView: View {
     @State var accountPanel = AccountPanelState()
     @AppStorage(LanguagePreference.storageKey) var languagePreference = LanguagePreference.system.storedValue
     @AppStorage(PetDisplayPreferences.petScaleKey) var petScale = 1.0
-    @AppStorage(EncounterWaitingTheme.storageKey) var encounterThemeValue = EncounterWaitingTheme.field.rawValue
     @AppStorage(PetDisplayPreferences.walkingKey) var allowsPetWalking = false
     @AppStorage(PetDisplayPreferences.miniPetKey) var usesMiniPet = false
     @AppStorage(PetDisplayPreferences.showsNameKey) var showsPetName = true
@@ -446,16 +445,13 @@ public struct PetView: View {
 
     var usesBattleCanvas: Bool {
         !showsMainMenu && destination == .battle && evolutionPlayback == nil
-        && (usesFieldTheme ? !asksEncounter : localEncounterOffer == nil)
+        && !asksEncounter
         && (hasBattleActivity || holdsBattleCanvas || awardedBadge != nil || nicknameOfferPokemon != nil)
     }
 
-    /// The meadow waiting screen; the 0.3.2 screens otherwise (spec 2026-12-03-encounter-waiting-theme).
-    var usesFieldTheme: Bool { EncounterWaitingTheme(storedValue: encounterThemeValue) == .field }
-
     /// A local wild Pokémon has appeared and the player has not chosen to battle it yet.
     var askedEncounter: WildEncounter? {
-        guard usesFieldTheme, let offer = localEncounterOffer, offer.pokemon.id != acceptedEncounterID, battleSteps.isEmpty else { return nil }
+        guard let offer = localEncounterOffer, offer.pokemon.id != acceptedEncounterID, battleSteps.isEmpty else { return nil }
         return offer
     }
 
@@ -463,7 +459,7 @@ public struct PetView: View {
 
     /// Waiting for a wild encounter, or asking about one that appeared: one screen, the size of the menu.
     var usesEncounterField: Bool {
-        usesFieldTheme && !showsMainMenu && destination == .battle && evolutionPlayback == nil && selectedRecoveryItem == nil
+        !showsMainMenu && destination == .battle && evolutionPlayback == nil && selectedRecoveryItem == nil
             && !store.game.pokemon.isEmpty
             // A wild Pokémon is asked about before a badge or nickname question left from an earlier battle (as in 0.3.2).
             && (asksEncounter || !hasBattleActivity && awardedBadge == nil && nicknameOfferPokemon == nil)

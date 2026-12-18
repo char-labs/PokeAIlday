@@ -132,11 +132,6 @@ extension PetView {
         }
     }
 
-    /// The wild-encounter "!" over the pet in the battle panel, placed from this species' own sprite.
-    func waitingAlertOrigin(_ pet: GamePokemon) -> CGPoint? {
-        frontSprite(pet).map { HGSSFieldExclamation.panelOrigin(image: $0, scale: 1) }
-    }
-
     /// The pet's first frame; a shiny Pokémon's comes from `PokemonSprites/<dex>-shiny.png`
     /// (`scripts/export-shiny-pet-colors.py`). A shiny mini pet uses `ShinyPetSprite.menuIcon` (`petArtwork`).
     func petSprite(_ name: String, shiny: Bool) -> NSImage? {

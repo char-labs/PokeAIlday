@@ -114,19 +114,6 @@ extension PetView {
             .disabled(!canAdvanceBattleDialogueFromInput)
             .accessibilityLabel(L10n.t("{message} 다음", ["message": "\(step.message)"]))
         }
-        else if !usesFieldTheme, let offer = localEncounterOffer {
-            HGSSEncounterWaitingPanel(encounterProgress: 1, offer: .init(canBattle: (store.game.active?.hp ?? 0) > 0,
-                trainerName: offer.trainer?.trainerClass?.name, onYes: {
-                    Task { @MainActor in
-                        guard localEncounterOffer?.pokemon.id == offer.pokemon.id, !store.gameCommandInFlight else { return }
-                        battleMenu = "main"
-                        battleCursor = 0
-                        await store.startBattle()
-                    }
-                }, onNo: openMainMenu), alertOrigin: store.game.active.flatMap(waitingAlertOrigin), pet: { waitingPet })
-                .id(offer.pokemon.id)
-                .disabled(routeMessage != nil || !learnedMoveNotice.isEmpty || learningPanelPokemon != nil)
-        }
         // The battle scene is two DS screens: only on the battle canvas, never squeezed into a menu-sized panel.
         else if usesBattleCanvas, let pet = battleSteps.first?.player ?? battleFrame?.player ?? entranceFrame?.player ?? store.online?.battlePresentation?.player ?? battleGame.active,
                 let opponent = battleSteps.first?.opponent ?? battleFrame?.opponent ?? entranceFrame?.opponent ?? store.online?.battlePresentation?.opponent ?? battleGame.battle?.wild ?? battleGame.pendingEncounter?.pokemon {
@@ -225,21 +212,10 @@ extension PetView {
                 onGyms: { awardedBadge = nil; destination = .badges },
                 onMenu: { awardedBadge = nil; menuCursor = PopoverDestination.menuOrder.firstIndex(of: destination) ?? 0; showsMainMenu = true })
             .background(HGSS.paper)
-        } else if usesFieldTheme {
+        } else {
             encounterField
                 .onAppear { waitingPartyCursor = nil }
-        } else if usesBattleCanvas {
-            HGSSEncounterWaitingScreen(partyCount: store.game.pokemon.count, encounterProgress: store.encounterDisplayProgress, pet: {
-                if let pet = store.game.active { frontSpriteView(pet, standsOnBottom: true) }
-            }, onMenu: { menuCursor = PopoverDestination.menuOrder.firstIndex(of: destination) ?? 0; showsMainMenu = true })
-            .background(HGSS.paper)
-        } else {
-            HGSSEncounterWaitingPanel(encounterProgress: store.encounterDisplayProgress, pet: { waitingPet })
         }
-    }
-
-    @ViewBuilder private var waitingPet: some View {
-        if let pet = store.game.active { frontSpriteView(pet) }
     }
 
     private var encounterField: some View {

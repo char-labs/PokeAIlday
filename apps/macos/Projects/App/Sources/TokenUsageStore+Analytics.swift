@@ -51,17 +51,6 @@ extension TokenUsageStore {
         return events
     }
 
-    /// `encounter_theme_selected`: which waiting screen players switch to (spec 2026-12-03-encounter-waiting-theme).
-    func recordEncounterThemeChoice(_ theme: EncounterWaitingTheme, previous: EncounterWaitingTheme) {
-        analytics.record(Self.encounterThemeEvent(theme, previous: previous))
-    }
-
-    static func encounterThemeEvent(_ theme: EncounterWaitingTheme, previous: EncounterWaitingTheme) -> AnalyticsEvent {
-        AnalyticsEvent(name: "encounter_theme_selected", properties: [
-            "theme": .string(theme.rawValue), "previousTheme": .string(previous.rawValue),
-        ])
-    }
-
     /// `lounge_setting_changed`: who turns the Lounge off or back on (spec 2026-12-03-lounge-setting).
     func recordLoungeChoice(enabled: Bool) {
         analytics.record(Self.loungeSettingEvent(enabled: enabled))

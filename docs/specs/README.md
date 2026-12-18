@@ -55,7 +55,7 @@
 - [배틀 HP 표시 어긋남 분석](2026-12-16-battle-hp-display-mismatch-analytics.md) — Implementing — 맞는 페이지가 HUD가 보여 준 HP와 다른 값에서 시작하면 상대마다 한 번 `battle_hp_display_mismatch`(HP 숫자·화면 종류·배틀 종류만).
 - [라운지 입장·시설 이용 분석](2026-12-11-lounge-usage-analytics.md) — Implementing — 메뉴에서 라운지를 열 때 `lounge_entered`, 시설에 말을 걸 때 `lounge_facility_used`(`facility`만).
 - [라운지 켜기·끄기 설정](2026-12-03-lounge-setting.md) — Implementing — 라운지를 기본으로 켜고, 설정에서 끌 수 있게 하며, 첫 방문 안내에 그 사실을 한 번 알리고, 바꿀 때 `lounge_setting_changed`를 기록.
-- [배틀 대기 화면 테마 선택](2026-12-03-encounter-waiting-theme.md) — Implementing — 설정에서 들판(새 화면)과 기존(0.3.2) 대기 화면 중 고르고, 바꿀 때 `encounter_theme_selected`를 기록.
+- [배틀 대기 화면을 들판으로 통일](2026-12-03-encounter-waiting-theme.md) — 설정의 테마 선택과 선택 이벤트를 종료하고 기존 설정에 관계없이 들판을 표시한다.
 - [야생 출현 대기 화면의 풀숲과 파티](2026-12-02-wild-waiting-field-and-party.md) — Implementing — 대기 화면을 두 화면으로(위는 대표 펫이 선 루트 29 풀숲, 흔들림이 펫에게 다가옴; 아래는 원작 파티 화면). 조우는 원작 배틀 등장과 싸운다·가방·나중에·포켓몬 명령으로.
 - [포획 뒤 이름 질문을 원작 배틀 화면으로](2026-12-02-capture-nickname-question.md) — Implementing — 검은 화면에서 페이드인, 배틀 배경 가운데의 포켓몬과 메시지 창, 아래화면 배틀 예/아니요, 예면 페이드아웃 뒤 이름 입력.
 - [비전머신 기술과 스킬스웹을 배틀에서 쓰기](2026-12-02-hm-battle-moves.md) — Implementing — 풀베기·공중날기·파도타기·괴력·바위깨기·락클라임·스킬스웹을 배틀 규칙에 넣어, 호환되는 포켓몬이 기술머신 화면에서 배울 수 있다.

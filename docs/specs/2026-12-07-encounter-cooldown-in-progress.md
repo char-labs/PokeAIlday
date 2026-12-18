@@ -12,7 +12,7 @@ Current contract: [로컬 모험: 조우](../domain/local-single-player.md)
 1. 보이는 진행률은 `min(쌓인 진행, 직전 조우 종료 뒤 경과 ÷ 180초)`이다(`TrainerGame.encounterProgress(observedDesktopSeconds:now:)`). 직전 조우가 없으면 쌓인 진행 그대로다.
 2. 간격이 더 느리면 진행률이 시간에 따라 오른다. 앱은 간격이 끝날 때까지만 시계(`TokenUsageStore.encounterClock`)를 움직여 화면을 다시 그린다.
 3. 진행이 다 찼고 보이는 진행률이 100%가 되면 다음 활동 확인 주기(약 0.35초) 안에 조우를 만들고 저장한 뒤 조우 알림을 보낸다. 토큰이나 데스크톱 활동이 없어도 생긴다.
-4. 들판·기존 대기 화면 모두 같은 값을 쓴다.
+4. 들판 대기 화면에서 이 진행률을 표시한다.
 
 Non-goals:
 - 180초 간격과 400 credit·300초 기준은 바꾸지 않는다.

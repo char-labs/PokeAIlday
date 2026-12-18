@@ -387,16 +387,12 @@ final class FakeRecoveryStore: TokenUsageViewState {
     var startedBattles = 0
     var onStartBattle: (() async -> Void)?
     func startBattle() async { startedBattles += 1; await onStartBattle?() }
-    var themeChoices: [(EncounterWaitingTheme, EncounterWaitingTheme)] = []
     var loungeChoices: [Bool] = []
     func recordLoungeChoice(enabled: Bool) { loungeChoices.append(enabled) }
     var loungeVisits = 0
     func recordLoungeVisit() { loungeVisits += 1 }
     var petMenuUses: [String] = []
     func recordPetMenu(item: String, from: String) { petMenuUses.append("\(item)/\(from)") }
-    func recordEncounterThemeChoice(_ theme: EncounterWaitingTheme, previous: EncounterWaitingTheme) {
-        themeChoices.append((theme, previous))
-    }
     var startedGyms: [GymBadge] = []
     func startGym(_ badge: GymBadge) { startedGyms.append(badge) }
     func rematchGym(_ badge: GymBadge) {}

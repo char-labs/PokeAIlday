@@ -488,13 +488,13 @@ struct GymBattlePresentationTests {
         #expect(store.game.activeID == first)
     }
 
-    /// A nickname question left from an earlier capture must not leave the wild-encounter question nowhere to go: the
-    /// menu-sized waiting screen still asks, in either theme (user report 2026-12-03: the battle commands squeezed into the
-    /// menu-sized panel, and Enter started the battle without asking).
-    @Test(arguments: EncounterWaitingTheme.allCases)
-    func aPendingNicknameOfferStillAsksTheWildEncounter(theme: EncounterWaitingTheme) async throws {
-        UserDefaults.standard.set(theme.rawValue, forKey: EncounterWaitingTheme.storageKey)
-        defer { UserDefaults.standard.removeObject(forKey: EncounterWaitingTheme.storageKey) }
+    /// A saved classic preference must not bypass the meadow when a nickname question is pending.
+    @Test(arguments: [false, true])
+    func aPendingNicknameOfferStillAsksTheWildEncounter(savedClassic: Bool) async throws {
+        let key = "encounterWaitingTheme"
+        let previous = UserDefaults.standard.object(forKey: key)
+        defer { UserDefaults.standard.set(previous, forKey: key) }
+        UserDefaults.standard.set(savedClassic ? "classic" : nil, forKey: key)
         let bundle = try resources()
         let store = try FakeRecoveryStore(party: [GamePokemon(species: "Squirtle", level: 6), GamePokemon(species: "Pidgey", level: 3)],
                                           item: .potion, encounter: GamePokemon(species: "Rattata", level: 5))
@@ -533,13 +533,8 @@ struct GymBattlePresentationTests {
         try await press(19, command: "2", wait: 1) // 배틀 asks on the menu-sized waiting screen.
         #expect(panel.frame.height == menu && store.startedBattles == 0)
         try await press(36, wait: 3)
-        switch theme {
-        case .field: // 배틀하기 starts the battle on the battle screens.
-            #expect(store.startedBattles == 1)
-            #expect(panel.frame.height > menu)
-        case .classic: // 예 starts the battle, as in 0.3.2.
-            #expect(store.startedBattles == 1)
-        }
+        #expect(store.startedBattles == 1)
+        #expect(panel.frame.height > menu)
     }
 
     /// The nickname question draws the battle's HGSS front sprite, never the desktop pet's Black/White frame.
@@ -631,8 +626,8 @@ struct GymBattlePresentationTests {
         let settings = try #require(PopoverDestination.menuOrder.firstIndex(of: .account))
         #expect(settings == 7)
         try await press(numberKeys[settings], command: "\(settings + 1)")
-        // 알림 설정, the languages, the two waiting screens, then the Lounge switch; Enter turns it off.
-        for _ in 0..<(LanguagePreference.all.count + EncounterWaitingTheme.allCases.count + 1) { try await press(125) }
+        // 알림 설정, the languages, then the Lounge switch; Enter turns it off.
+        for _ in 0..<(LanguagePreference.all.count + 1) { try await press(125) }
         try await press(36)
         #expect(UserDefaults.standard.object(forKey: LoungeSetting.storageKey) as? Bool == false)
         #expect(store.loungeChoices == [false])
@@ -866,57 +861,6 @@ struct GymBattlePresentationTests {
         #expect(store.loungeVisits == 0)
         try await press(numberKeys[lounge], command: "\(lounge + 1)")
         #expect(store.loungeVisits == 1)
-    }
-
-    /// Spec 2026-12-03-encounter-waiting-theme: settings reach the waiting-screen options by arrow keys, choosing 기존
-    /// records the choice, and the battle menu then asks with the 0.3.2 panel (예 starts the battle on the menu-sized panel).
-    @Test func settingsSwitchToTheClassicWaitingScreen() async throws {
-        UserDefaults.standard.removeObject(forKey: EncounterWaitingTheme.storageKey)
-        defer { UserDefaults.standard.removeObject(forKey: EncounterWaitingTheme.storageKey) }
-        let bundle = try resources()
-        let store = try FakeRecoveryStore(party: [GamePokemon(species: "Squirtle", level: 6)], item: .potion,
-                                          encounter: GamePokemon(species: "Rattata", level: 5))
-        store.game.setTrainer(name: "Gold", appearance: .male)
-        let app = NSApplication.shared, existing = Set(app.windows.map(\.windowNumber))
-        let host = NSHostingView(rootView: PetView(tokenUsageStore: store).environment(\.hgssAssetBundle, bundle))
-        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 160, height: 160), styleMask: .borderless, backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
-        window.contentView = host
-        window.orderFront(nil)
-        defer { window.close() }
-        func settle(_ seconds: TimeInterval = 0.3) async throws {
-            host.layoutSubtreeIfNeeded()
-            try await Task.sleep(for: .seconds(seconds))
-        }
-        try await settle()
-        for type: NSEvent.EventType in [.leftMouseDown, .leftMouseUp] {
-            window.sendEvent(try #require(NSEvent.mouseEvent(with: type, location: NSPoint(x: 60, y: 60), modifierFlags: [],
-                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)))
-        }
-        try await settle(1)
-        let panel = try #require(app.windows.first { $0 is NSPanel && $0.isVisible && !existing.contains($0.windowNumber) })
-        defer { panel.close() }
-        let menu = panel.frame.height
-        func press(_ code: UInt16, command: String? = nil, wait: TimeInterval = 0.3) async throws {
-            let event = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: command == nil ? [] : .command,
-                timestamp: 0, windowNumber: panel.windowNumber, context: nil, characters: command ?? "",
-                charactersIgnoringModifiers: command ?? "", isARepeat: false, keyCode: code))
-            #expect(GameKeyboardRouter.shared.route(event, in: panel))
-            try await settle(wait)
-        }
-        let numberKeys: [UInt16] = [18, 19, 20, 21, 23, 22, 26, 28, 25]
-        let settings = try #require(PopoverDestination.menuOrder.firstIndex(of: .account))
-        try await press(numberKeys[settings], command: "\(settings + 1)")
-        // 알림 설정, the languages, then 기존 (first) and 들판.
-        for _ in 0..<(LanguagePreference.all.count + 1) { try await press(125) }
-        try await press(36)
-        #expect(UserDefaults.standard.string(forKey: EncounterWaitingTheme.storageKey) == EncounterWaitingTheme.classic.rawValue)
-        #expect(store.themeChoices.count == 1 && store.themeChoices.first?.0 == .classic && store.themeChoices.first?.1 == .field)
-
-        try await press(19, command: "2", wait: 1) // 배틀 asks with the 0.3.2 YES/NO panel.
-        #expect(panel.frame.height == menu && store.startedBattles == 0)
-        try await press(36, wait: 1) // 예
-        #expect(store.startedBattles == 1)
     }
 
     /// A wild encounter is asked about first; 배틀하기 opens the battle as HGSS does. Its commands are 싸운다, 가방, 도망,
