@@ -68,6 +68,8 @@ enum HGSS {
         static let fieldWindowFrame = ds(8)
         /// The badge screen's page arrow, as tall as its 18pt title.
         static let badgePageArrow = ds(9)
+        /// The Elite Four page: each figure's own column beside its name, so a wide picture shrinks instead of overlapping.
+        static let leagueFigureWidth = ds(22)
     }
     enum Lettering { case body, secondary }
     static func text(_ role: Lettering = .body) -> Font {

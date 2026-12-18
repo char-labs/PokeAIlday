@@ -562,6 +562,15 @@ public struct PetView: View {
             return
         }
         switch route.kind {
+        case .gymRematch where route.johtoBadge != nil:
+            guard let badge = route.johtoBadge, store.game.johtoRematchUnlocked() else { openMainMenu(); return }
+            if store.game.battle != nil || !store.localBattleSteps.isEmpty { destination = .battle; return }
+            navigate(to: .badges)
+            badgeSelection = HGSSGymChallengeView.base(of: .johto, game: store.game)
+                .map { $0 + (JohtoGymBadge.allCases.firstIndex(of: badge) ?? 0) }
+            if !store.game.canRematch(badge, at: Date()) {
+                routeMessage = L10n.t("오늘의 재대결 시간이 지났어요. 배지에서 다음 일정을 확인해 주세요.")
+            }
         case .gymRematch:
             guard let badge = route.badge, store.game.rematchUnlocked else { openMainMenu(); return }
             if store.game.battle != nil || !store.localBattleSteps.isEmpty { destination = .battle; return }

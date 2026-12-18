@@ -120,6 +120,28 @@ struct GameNotificationTests {
         #expect(opened == nil)
     }
 
+    @Test func johtoRematchesJoinAfterTheEighthJohtoBadgeAndOpenTheirLeader() async throws {
+        let transport = NoticeTransport(), owner = UUID()
+        let coordinator = GameNotificationCoordinator(transport: transport, defaults: defaults())
+        coordinator.switchAccount(owner)
+        await coordinator.refreshPermission()
+        #expect(await coordinator.scheduleRematches(unlocked: true, accountId: owner))
+        #expect(transport.liveIDs.count == 8)
+        #expect(await coordinator.scheduleRematches(unlocked: true, johtoUnlocked: true, accountId: owner))
+        #expect(transport.liveIDs.count == 16)
+        var opened: [GameNotificationRoute] = []
+        coordinator.onOpen = { opened.append($0) }
+        for notice in transport.notices { coordinator.open(notice.id) }
+        let johto = opened.compactMap(\.johtoBadge)
+        #expect(Set(johto) == Set(JohtoGymBadge.allCases) && opened.filter { $0.badge == nil }.count == 8)
+        let clair = try #require(transport.notices.first { $0.title.contains(JohtoGymBadge.rising.leaderName) })
+        #expect(clair.body.contains(JohtoGym.invitation(for: .rising)))
+        #expect(clair.weekly?.weekday == JohtoGym.schedule(for: .rising).weekday)
+        // Kanto alone again (an older save restored): the Johto notices go, the Kanto ones stay.
+        #expect(await coordinator.scheduleRematches(unlocked: true, accountId: owner))
+        #expect(transport.liveIDs.count == 8)
+    }
+
     @Test func rematchesFollowPermissionAndRetryUnregisteredRequests() async {
         let transport = NoticeTransport(), owner = UUID()
         let coordinator = GameNotificationCoordinator(transport: transport, defaults: defaults())

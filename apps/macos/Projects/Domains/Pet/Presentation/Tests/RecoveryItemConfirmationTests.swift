@@ -402,6 +402,7 @@ final class FakeRecoveryStore: TokenUsageViewState {
     var startedGyms: [GymBadge] = []
     func startGym(_ badge: GymBadge) { startedGyms.append(badge) }
     func rematchGym(_ badge: GymBadge) {}
+    func startJohtoBattle(_ command: GameCommand) {}
     func startTrainerBattle(_ trainer: SpecialTrainer) {}
     func switchGym(to id: UUID) {}
     func forfeitGym() {}

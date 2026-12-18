@@ -27,7 +27,7 @@ struct GymBadgeCaseVisualTests {
             game.chooseStarter("Bulbasaur")
             for badge in GymBadge.allCases.prefix(tier) { game.applyGymBattleResult(.init(badge: badge, outcome: .victory)) }
             for blocked in [false, true] {
-                let view = HGSSGymChallengeView(game: game, signedIn: true, busy: blocked, onStart: { _ in })
+                let view = HGSSGymChallengeView(game: game, signedIn: true, busy: blocked, johto: false, onStart: { _ in })
                     .padding(8).frame(width: 492).background(HGSS.aqua)
                     .environment(\.hgssAssetBundle, bundle)
                 let renderer = ImageRenderer(content: view); renderer.scale = 1
@@ -76,12 +76,12 @@ struct GymBadgeCaseVisualTests {
         var game = TrainerGame()
         game.chooseStarter("Bulbasaur")
         for badge in GymBadge.allCases.prefix(4) { game.applyGymBattleResult(.init(badge: badge, outcome: .victory)) }
-        #expect(HGSSGymChallengeView.selectableSlots(for: game) == [0, 1, 2, 3, 4])
-        #expect(HGSSGymChallengeView.slot(nil, game: game) == 4)
-        #expect(HGSSGymChallengeView.slot(6, game: game) == 4) // a locked leader falls back to the next one
+        #expect(HGSSGymChallengeView.selectableSlots(for: game, johto: false) == [0, 1, 2, 3, 4])
+        #expect(HGSSGymChallengeView.slot(nil, game: game, johto: false) == 4)
+        #expect(HGSSGymChallengeView.slot(6, game: game, johto: false) == 4) // a locked leader falls back to the next one
         #expect(GameGridNavigation.move(.up, index: 4, count: 9, columns: 4, selectable: [0, 1, 2, 3, 4]) == 0)
         for badge in GymBadge.allCases.dropFirst(4) { game.applyGymBattleResult(.init(badge: badge, outcome: .victory)) }
-        #expect(HGSSGymChallengeView.selectableSlots(for: game) == Array(0...9))
+        #expect(HGSSGymChallengeView.selectableSlots(for: game, johto: false) == Array(0...9))
     }
 
     /// Spec 2026-12-09-boss-page: eight badges, then Green and Red met/beaten as named.
@@ -105,10 +105,10 @@ struct GymBadgeCaseVisualTests {
         func press(_ key: GameKey) {
             let screen = HGSSGymChallengeView(game: game, signedIn: true, busy: false, selection: selection,
                 focus: focus, onSelect: { selection = $0 }, onFocus: { focus = $0 },
-                onStartTrainer: { bosses.append($0) }, onStart: { _ in })
+                onStartTrainer: { bosses.append($0) }, johto: false, onStart: { _ in })
             #expect(screen.handle(key))
         }
-        #expect(HGSSGymChallengeView.slot(nil, game: game) == 8) // the next boss, Green
+        #expect(HGSSGymChallengeView.slot(nil, game: game, johto: false) == 8) // the next boss, Green
         press(.left)
         #expect(selection == 7)
         press(.right)
@@ -126,7 +126,7 @@ struct GymBadgeCaseVisualTests {
         selection = 5; focus = .badges
         press(.down)
         #expect(selection == 5 && focus == .back)
-        #expect(HGSSGymChallengeView.slot(nil, game: try bossGame(met: [.green, .red], beaten: [.green, .red])) == 9)
+        #expect(HGSSGymChallengeView.slot(nil, game: try bossGame(met: [.green, .red], beaten: [.green, .red]), johto: false) == 9)
     }
 
     /// Spec 2026-12-09-boss-page: a boss is a silhouette until its first battle; the boss page is as tall as the
@@ -149,7 +149,7 @@ struct GymBadgeCaseVisualTests {
             let game = try bossGame(met: met, beaten: beaten)
             #expect(SpecialTrainer.allCases.map { HGSSGymChallengeView.isKnown($0, game: game) }
                 == SpecialTrainer.allCases.map { met.contains($0) || beaten.contains($0) })
-            let view = HGSSGymChallengeView(game: game, signedIn: true, busy: false, selection: selection, onStart: { _ in })
+            let view = HGSSGymChallengeView(game: game, signedIn: true, busy: false, selection: selection, johto: false, onStart: { _ in })
                 .padding(8).frame(width: 492).background(HGSS.aqua)
                 .environment(\.hgssAssetBundle, bundle)
             let renderer = ImageRenderer(content: view); renderer.scale = 1
@@ -173,7 +173,7 @@ struct GymBadgeCaseVisualTests {
         func press(_ key: GameKey) {
             let screen = HGSSGymChallengeView(game: game, signedIn: true, busy: false, selection: selection,
                 focus: focus, onSelect: { selection = $0 }, onFocus: { focus = $0 }, onBack: { returns += 1 },
-                onStart: { battles.append($0) })
+                johto: false, onStart: { battles.append($0) })
             #expect(screen.handle(key))
         }
         press(.left)
@@ -203,7 +203,7 @@ struct GymBadgeCaseVisualTests {
         var selection: Int? = 4
         func press(_ key: GameKey) {
             let screen = HGSSGymChallengeView(game: game, signedIn: true, busy: false, selection: selection,
-                onSelect: { selection = $0 }, onStart: { _ in })
+                onSelect: { selection = $0 }, johto: false, onStart: { _ in })
             #expect(screen.handle(key))
         }
         press(.left)
@@ -229,7 +229,7 @@ struct GymBadgeCaseVisualTests {
         var nextFocus: BadgeCaseFocus?
         var screen = HGSSGymChallengeView(game: game, signedIn: true, busy: false, focus: .challenge,
             onFocus: { nextFocus = $0 }, onStartTrainer: { bosses.append($0) }, onRematch: { rematches.append($0) },
-            now: saturday, onStart: { _ in Issue.record("Unexpected first-time gym battle") })
+            now: saturday, johto: false, onStart: { _ in Issue.record("Unexpected first-time gym battle") })
         let boss = try #require(game.nextSpecialTrainer)
         #expect(screen.handle(.confirm))
         #expect(bosses == [boss])
@@ -244,7 +244,7 @@ struct GymBadgeCaseVisualTests {
         #expect(screen.handle(.confirm))
         screen = HGSSGymChallengeView(game: game, signedIn: true, busy: true, selection: 0, focus: .challenge,
             onFocus: { nextFocus = $0 }, onRematch: { rematches.append($0) }, now: saturday,
-            onStart: { _ in Issue.record("Busy gym started") })
+            johto: false, onStart: { _ in Issue.record("Busy gym started") })
         #expect(screen.handle(.confirm))
         screen.focus = .badges
         #expect(screen.handle(.confirm))
@@ -259,7 +259,7 @@ struct GymBadgeCaseVisualTests {
         try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
         for focus in [BadgeCaseFocus.badges, .challenge, .back] {
             let panel = VStack(spacing: 6) {
-                HGSSGymChallengeView(game: game, signedIn: true, busy: false, focus: focus, onStart: { _ in })
+                HGSSGymChallengeView(game: game, signedIn: true, busy: false, focus: focus, johto: false, onStart: { _ in })
                 HGSSPromptBar(text: L10n.t("배지를 모아 보세요."), backSelected: focus == .back, onBack: {})
             }
             .padding(8).frame(width: 492).background(HGSS.aqua)
@@ -292,7 +292,7 @@ struct GymBadgeCaseVisualTests {
         let output = FileManager.default.temporaryDirectory.appendingPathComponent("poke-badge-case-frames", isDirectory: true)
         try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
         for (name, now) in [("open", saturdayNight), ("closed", monday)] {
-            let view = HGSSGymChallengeView(game: game, signedIn: true, busy: false, selection: 0, now: now, onStart: { _ in })
+            let view = HGSSGymChallengeView(game: game, signedIn: true, busy: false, selection: 0, now: now, johto: false, onStart: { _ in })
                 .padding(8).frame(width: 492).background(HGSS.aqua)
                 .environment(\.hgssAssetBundle, bundle)
             let renderer = ImageRenderer(content: view); renderer.scale = 1

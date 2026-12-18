@@ -372,6 +372,14 @@ extension PetView {
             },
             onRematch: { badge in
                 askToChallenge(L10n.t("{name}에게 재대결을 신청할까요?", ["name": badge.leaderName])) { store.rematchGym(badge) }
+            },
+            onJohto: { command, name in
+                let question = if case .rematchJohtoGym = command {
+                    L10n.t("{name}에게 재대결을 신청할까요?", ["name": name])
+                } else {
+                    L10n.t("{name}에게 도전할까요?", ["name": name])
+                }
+                askToChallenge(question) { store.startJohtoBattle(command) }
             }) { badge in
                 askToChallenge(L10n.t("{name}에게 도전할까요?", ["name": badge.leaderName])) { store.startGym(badge) }
             }

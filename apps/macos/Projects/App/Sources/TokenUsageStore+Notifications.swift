@@ -84,7 +84,8 @@ extension TokenUsageStore {
             await previous?.value
             guard let self, self.isLocalOnly else { return }
             let complete = await self.gameNotifications.scheduleRematches(
-                unlocked: self.game.rematchUnlocked && !self.localSaveBlocked, accountId: Self.localOwner)
+                unlocked: self.game.rematchUnlocked && !self.localSaveBlocked,
+                johtoUnlocked: self.game.johtoRematchUnlocked() && !self.localSaveBlocked, accountId: Self.localOwner)
             self.rematchRetryTask?.cancel()
             self.rematchRetryTask = nil
             if !complete {

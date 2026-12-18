@@ -80,7 +80,7 @@ struct GymBattlePresentationTests {
         game.chooseStarter("Bulbasaur")
         // Same budget as GymBadgeCaseVisualTests: the menu panel's scroll area between its title and prompt bars.
         func caseImage(_ game: TrainerGame) throws -> CGImage {
-            try capture(HGSSGymChallengeView(game: game, signedIn: true, busy: false, onStart: { _ in })
+            try capture(HGSSGymChallengeView(game: game, signedIn: true, busy: false, johto: false, onStart: { _ in })
                 .padding(8).frame(width: 492, height: 294, alignment: .top).background(HGSS.aqua)
                 .environment(\.hgssAssetBundle, bundle))
         }

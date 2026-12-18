@@ -1032,6 +1032,14 @@ struct HGSSVisualAuditTests {
             .environment(\.hgssAssetBundle, bundle), name: "trainer-card-four-badges")
         try render(HGSSTrainerCardScreen(game: fourBadges, trainer: trainer, onEdit: {}, onClose: {})
             .environment(\.hgssAssetBundle, bundle), name: "trainer-card-four-badges-front")
+        // Eight Kanto badges and three Johto ones: the Johto strip above the Kanto strip, both clear of the buttons.
+        json["earnedGymBadges"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(
+            GymBadge.allCases.map { EarnedGymBadge(badge: $0, earnedAt: Date(timeIntervalSince1970: 1_795_100_000)) }))
+        json["earnedJohtoBadges"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(
+            JohtoGymBadge.allCases.prefix(3).map { EarnedJohtoBadge(badge: $0, earnedAt: Date(timeIntervalSince1970: 1_795_200_000)) }))
+        let johtoBadges = try JSONDecoder().decode(TrainerGame.self, from: JSONSerialization.data(withJSONObject: json))
+        try render(HGSSTrainerCardScreen(game: johtoBadges, trainer: trainer, startsOnBadges: true, onEdit: {}, onClose: {})
+            .environment(\.hgssAssetBundle, bundle), name: "trainer-card-johto-badges")
         try expectEdgeToEdgeWindow(try render(HGSSTrainerSetupFlow(current: nil, onCommit: { _, _ in true }, onCancel: {})
             .environment(\.hgssAssetBundle, bundle), name: "trainer-setup-appearance"), top: false, "trainer-setup-appearance")
         L10n.with(.korean) {

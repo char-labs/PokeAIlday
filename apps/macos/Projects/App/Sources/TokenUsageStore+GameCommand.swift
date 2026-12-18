@@ -176,6 +176,7 @@ extension TokenUsageStore {
 
     func startTrainerBattle(_ trainer: SpecialTrainer) { performGameCommand(.startTrainerBattle(trainer)) }
     func rematchGym(_ badge: GymBadge) { performGameCommand(.rematchGym(badge)) }
+    func startJohtoBattle(_ command: GameCommand) { performGameCommand(command) }
 
     func switchGym(to id: UUID) { performGameCommand(.switchGym(to: id)) }
 
@@ -342,7 +343,7 @@ extension TokenUsageStore {
 #endif
         battleFeedback = command.showsBattleFeedback && !game.message.isEmpty ? game.message : nil
         switch command {
-        case .startGym, .startTrainerBattle, .rematchGym, .startBattle:
+        case .startGym, .startTrainerBattle, .rematchGym, .startBattle, .startJohtoGym, .rematchJohtoGym, .startJohtoBoss:
             // A gauge trainer starts from the encounter like a wild Pokémon but enters like a Gym Leader.
             if before.battle == nil, game.battle?.gym != nil { gymEntranceOpponentID = game.battle?.wild.id }
         default: break
@@ -365,7 +366,8 @@ extension GameCommand {
 
     var showsBattleFeedback: Bool {
         switch self {
-        case .startGym, .startTrainerBattle, .rematchGym, .strike, .capture, .runAway, .forfeitGym, .switchGym: true
+        case .startGym, .startTrainerBattle, .rematchGym, .startJohtoGym, .rematchJohtoGym, .startJohtoBoss,
+             .strike, .capture, .runAway, .forfeitGym, .switchGym: true
         default: false
         }
     }

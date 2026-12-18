@@ -26,7 +26,7 @@ public final class GameNotificationCoordinator: ObservableObject {
     private var inFlight: Set<String> = []
     private var retryAfter: [String: Date] = [:]
     // Resubmit once per launch with the same OS identifiers, and when the localized content changes.
-    private var scheduledRematches: [GymBadge: GameNotice] = [:]
+    private var scheduledRematches: [String: GameNotice] = [:]
     private var unsentEncounter: UUID?
     public init(transport: GameNotificationTransport, defaults: UserDefaults = .standard) { self.transport = transport; self.defaults = defaults }
     private var key: String { "game-notices-v1-\(account?.uuidString ?? "none")" }
@@ -62,47 +62,56 @@ public final class GameNotificationCoordinator: ObservableObject {
         onOpen?(route)
     }
     /// Called serially by the local store. Keep weekly routes separate from the bounded one-shot ledger.
-    public func scheduleRematches(unlocked: Bool, accountId: UUID) async -> Bool {
+    /// Kanto leaders after the eighth Kanto badge, Johto leaders after the eighth Johto badge.
+    public func scheduleRematches(unlocked: Bool, johtoUnlocked: Bool = false, accountId: UUID) async -> Bool {
         guard accountId == account else { return true }
-        guard unlocked, permission == .allowed else {
-            if let routes = ledger.rematches {
-                transport.remove(ids: routes.values.map(\.id))
-                ledger.rematches = nil
-                scheduledRematches.removeAll()
-                persist()
-            }
-            return true
+        typealias Leader = (key: String, kanto: GymBadge?, johto: JohtoGymBadge?, schedule: (weekday: Int, slot: GymRematch.Slot),
+                            leader: String, city: String, invitation: String)
+        let kanto: [Leader] = GymBadge.allCases.map {
+            ($0.rawValue, $0, nil, GymRematch.schedule(for: $0), $0.leaderName, GymLeaderParty.party(for: $0).city, GymRematch.invitation(for: $0))
+        }
+        let johto: [Leader] = JohtoGymBadge.allCases.map {
+            ($0.rawValue, nil, $0, JohtoGym.schedule(for: $0), $0.leaderName, JohtoGym.city(for: $0), JohtoGym.invitation(for: $0))
+        }
+        let leaders = permission == .allowed ? (unlocked ? kanto : []) + (johtoUnlocked ? johto : []) : []
+        let keys = Set(leaders.map(\.key))
+        if let routes = ledger.rematches, routes.keys.contains(where: { !keys.contains($0) }) {
+            let stale = routes.filter { !keys.contains($0.key) }
+            transport.remove(ids: stale.values.map(\.id))
+            for key in stale.keys { scheduledRematches[key] = nil }
+            ledger.rematches = keys.isEmpty ? nil : routes.filter { keys.contains($0.key) }
+            persist()
         }
 
         var complete = true
-        for badge in GymBadge.allCases {
+        for leader in leaders {
             guard account == accountId else { return true }
             let route: GameNotificationRoute
-            if let existing = ledger.rematches?[badge.rawValue] {
+            if let existing = ledger.rematches?[leader.key] {
                 route = existing
             } else {
                 let id = UUID()
-                route = .init(id: id.uuidString, kind: .gymRematch, accountId: accountId, targetId: id, badge: badge)
+                route = .init(id: id.uuidString, kind: .gymRematch, accountId: accountId, targetId: id,
+                              badge: leader.kanto, johtoBadge: leader.johto)
                 var routes = ledger.rematches ?? [:]
-                routes[badge.rawValue] = route
+                routes[leader.key] = route
                 ledger.rematches = routes
                 persist()
             }
-            let (weekday, slot) = GymRematch.schedule(for: badge)
-            let hours = slot.hours
+            let hours = leader.schedule.slot.hours
             let time = L10n.t("오늘 {start}~{end} · {city} 체육관", [
-                "start": "\(hours.lowerBound):00", "end": "\(hours.upperBound - 1):59", "city": GymLeaderParty.party(for: badge).city])
-            let notice = GameNotice(id: route.id, title: L10n.t("{leader} 관장의 재대결 신청!", ["leader": badge.leaderName]),
-                                    body: time + "\n" + GymRematch.invitation(for: badge),
-                                    weekly: DateComponents(hour: hours.lowerBound, minute: 0, second: 0, weekday: weekday))
-            guard scheduledRematches[badge] != notice else { continue }
+                "start": "\(hours.lowerBound):00", "end": "\(hours.upperBound - 1):59", "city": leader.city])
+            let notice = GameNotice(id: route.id, title: L10n.t("{leader} 관장의 재대결 신청!", ["leader": leader.leader]),
+                                    body: time + "\n" + leader.invitation,
+                                    weekly: DateComponents(hour: hours.lowerBound, minute: 0, second: 0, weekday: leader.schedule.weekday))
+            guard scheduledRematches[leader.key] != notice else { continue }
             do {
                 try await transport.deliver(notice)
-                guard account == accountId, ledger.rematches?[badge.rawValue] == route else {
+                guard account == accountId, ledger.rematches?[leader.key] == route else {
                     transport.remove(ids: [notice.id])
                     return true
                 }
-                scheduledRematches[badge] = notice
+                scheduledRematches[leader.key] = notice
             } catch {
                 complete = false
                 Self.log.error("Could not schedule a gym rematch reminder: \(String(describing: error), privacy: .public)")

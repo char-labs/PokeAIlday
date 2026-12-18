@@ -30,7 +30,9 @@ final class TokenUsageStore: TokenUsageViewState {
             gameRevision &+= 1
             gameSubject.send(game)
             if nearbyStarted, game.tradeTrainer != oldValue.tradeTrainer { refreshNearbyPresence() }
-            if isLocalOnly, game.rematchUnlocked != oldValue.rematchUnlocked { queueRematchNotifications() }
+            if isLocalOnly, game.rematchUnlocked != oldValue.rematchUnlocked || game.johtoRematchUnlocked() != oldValue.johtoRematchUnlocked() {
+                queueRematchNotifications()
+            }
         }
     }
     @ObservationIgnored private let gameSubject = PassthroughSubject<TrainerGame, Never>()

@@ -201,27 +201,41 @@ struct HGSSTrainerCardScreen: View {
 
     // MARK: Badge case
 
-    /// The title (y 0…16) and the Kanto strip (y 104…192) of screen 52, with the strip moved up under the title;
-    /// this game has no Johto badges.
+    /// The title (y 0…16) and the Kanto strip (y 104…192) of screen 52, with the strip moved up under the title.
+    /// Once the Johto Gyms open, the Johto strip (y 16…104) and the Kanto strip stack from the top instead: the title
+    /// makes way so the Kanto cells end above the buttons at 1× pixels.
     private var badgeCase: some View {
         ZStack(alignment: .topLeading) {
-            HGSSTrainerCardArt(name: "badge-case-johto-kanto").frame(width: 512, height: 384)
-                .offset(y: -208).frame(width: 512, height: 176, alignment: .top).clipped().offset(y: 32)
-            HGSSTrainerCardArt(name: "badge-case-johto-kanto").frame(width: 512, height: 384)
-                .frame(width: 512, height: 32, alignment: .top).clipped()
-            ForEach(Array(GymBadge.allCases.enumerated()), id: \.element) { index, badge in
-                badgeSlot(badge, index: index)
+            if game.johtoGymsUnlocked() {
+                HGSSTrainerCardArt(name: "badge-case-johto-kanto").frame(width: 512, height: 384)
+                    .offset(y: -32).frame(width: 512, height: 352, alignment: .top).clipped()
+                ForEach(Array(JohtoGymBadge.allCases.enumerated()), id: \.element) { index, badge in
+                    badgeSlot(image: "gym-badge-\(badge.rawValue)", name: badge.displayName,
+                              earnedAt: game.earnedJohtoBadges.first { $0.badge == badge }?.earnedAt, index: index, top: 6)
+                }
+                ForEach(Array(GymBadge.allCases.enumerated()), id: \.element) { index, badge in
+                    badgeSlot(image: "gym-badge-\(badge.rawValue)", name: badge.displayName,
+                              earnedAt: game.earnedGymBadges.first { $0.badge == badge }?.earnedAt, index: index, top: 94)
+                }
+            } else {
+                HGSSTrainerCardArt(name: "badge-case-johto-kanto").frame(width: 512, height: 384)
+                    .offset(y: -208).frame(width: 512, height: 176, alignment: .top).clipped().offset(y: 32)
+                HGSSTrainerCardArt(name: "badge-case-johto-kanto").frame(width: 512, height: 384)
+                    .frame(width: 512, height: 32, alignment: .top).clipped()
+                ForEach(Array(GymBadge.allCases.enumerated()), id: \.element) { index, badge in
+                    badgeSlot(image: "gym-badge-\(badge.rawValue)", name: badge.displayName,
+                              earnedAt: game.earnedGymBadges.first { $0.badge == badge }?.earnedAt, index: index, top: 22)
+                }
             }
         }
     }
 
-    /// Screen 52 face cells: 40×36 at (56 + 48·column, 110 + 40·row), moved up 88 with the strip.
-    /// An earned badge sits on the lower right of its Gym Leader's cell.
-    private func badgeSlot(_ badge: GymBadge, index: Int) -> some View {
-        let earned = game.earnedGymBadges.first { $0.badge == badge }
-        let x = HGSS.ds(CGFloat(56 + 48 * (index % 4))), y = HGSS.ds(CGFloat(22 + 40 * (index / 4)))
+    /// Screen 52 face cells: 40×36 at (56 + 48·column, 22 + 40·row) for Johto and 110 + 40·row for Kanto, `top` being
+    /// that first row after the strips move. An earned badge sits on the lower right of its Gym Leader's cell.
+    private func badgeSlot(image: String, name: String, earnedAt: Date?, index: Int, top: Int) -> some View {
+        let x = HGSS.ds(CGFloat(56 + 48 * (index % 4))), y = HGSS.ds(CGFloat(top + 40 * (index / 4)))
         return Group {
-            if earned != nil, let url = bundle.url(forResource: "gym-badge-\(badge.rawValue)", withExtension: "png"),
+            if earnedAt != nil, let url = bundle.url(forResource: image, withExtension: "png"),
                let image = NSImage(contentsOf: url) {
                 Image(nsImage: image).resizable().interpolation(.none).frame(width: 48, height: 48)
                     .frame(width: 80, height: 72, alignment: .bottomTrailing)
@@ -231,7 +245,7 @@ struct HGSSTrainerCardScreen: View {
         }
         .offset(x: x, y: y)
         .accessibilityElement()
-        .accessibilityLabel(earned.map { L10n.t("{badge}, {date}", ["badge": badge.displayName, "date": Self.dateText($0.earnedAt)]) }
-            ?? L10n.t("{badge}, 아직 없음", ["badge": badge.displayName]))
+        .accessibilityLabel(earnedAt.map { L10n.t("{badge}, {date}", ["badge": name, "date": Self.dateText($0)]) }
+            ?? L10n.t("{badge}, 아직 없음", ["badge": name]))
     }
 }

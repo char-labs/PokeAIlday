@@ -82,6 +82,8 @@ public protocol TokenUsageViewState: AnyObject, Observable {
     func startGym(_ badge: GymBadge)
     func startTrainerBattle(_ trainer: SpecialTrainer)
     func rematchGym(_ badge: GymBadge)
+    /// A Johto Gym, rematch, Elite Four, Lance or Silver battle (local adventures only).
+    func startJohtoBattle(_ command: GameCommand)
     func switchGym(to id: UUID)
     func forfeitGym()
     func runAway()

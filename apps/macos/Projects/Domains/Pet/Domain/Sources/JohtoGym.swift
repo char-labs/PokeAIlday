@@ -7,6 +7,20 @@ public enum JohtoGymBadge: String, CaseIterable, Codable, Sendable, Identifiable
 
     public var id: String { rawValue }
 
+    /// The label under the badge in the badge case, like `GymBadge.shortName`.
+    public var shortName: String {
+        switch self {
+        case .zephyr: L10n.t("윙")
+        case .hive: L10n.t("인섹트")
+        case .plain: L10n.t("레귤러")
+        case .fog: L10n.t("팬텀")
+        case .storm: L10n.t("쇼크")
+        case .mineral: L10n.t("스틸")
+        case .glacier: L10n.t("아이스")
+        case .rising: L10n.t("라이징")
+        }
+    }
+
     public var displayName: String {
         switch self {
         case .zephyr: L10n.t("윙배지")
@@ -55,6 +69,20 @@ public enum JohtoGym {
     public static let rulesVersion = "johto-gym-v1"
     public static let rematchRulesVersion = "johto-gym-rematch-v1"
 
+    /// Rematch notice copy written for this app, in each leader's voice.
+    public static func invitation(for badge: JohtoGymBadge) -> String {
+        switch badge {
+        case .zephyr: L10n.t("내 새 포켓몬들이 더 높이 날게 됐어. 확인하러 와!")
+        case .hive: L10n.t("벌레 포켓몬 연구가 한 단계 나아갔어. 배틀로 보여 줄게!")
+        case .plain: L10n.t("이번엔 안 울 거야! 아마도… 얼른 와!")
+        case .fog: L10n.t("오늘 네가 올 미래가 보였어.")
+        case .storm: L10n.t("수행으로 단련한 주먹을 받아 봐라! 우오오!")
+        case .mineral: L10n.t("저기… 강철 포켓몬들과 기다리고 있을게요.")
+        case .glacier: L10n.t("겨울을 견딘 늙은이의 배틀을 다시 보여 주마.")
+        case .rising: L10n.t("드래곤 사용자의 자존심을 걸고 다시 붙어 보자!")
+        }
+    }
+
     /// User decision 2026-12-18: the original weekdays spread over the week, on the Kanto afternoon and evening slots.
     public static func schedule(for badge: JohtoGymBadge) -> (weekday: Int, slot: GymRematch.Slot) {
         switch badge {
@@ -76,6 +104,25 @@ public enum JohtoGym {
     }
 
     /// User answer 2026-12-18: the Kanto first-battle formula (`CalcPrizeMoney`, leader factor 30) on the highest level.
+    /// The badge case card: the city after the leader's name (HGSS town names).
+    public static func city(for badge: JohtoGymBadge) -> String {
+        switch badge {
+        case .zephyr: L10n.t("도라지시티")
+        case .hive: L10n.t("고동마을")
+        case .plain: L10n.t("금빛시티")
+        case .fog: L10n.t("인주시티")
+        case .storm: L10n.t("진청시티")
+        case .mineral: L10n.t("담청시티")
+        case .glacier: L10n.t("황토마을")
+        case .rising: L10n.t("검은먹시티")
+        }
+    }
+
+    /// The badge case card's party, the first battle's or the rematch's.
+    public static func members(for badge: JohtoGymBadge, rematch: Bool) -> [GymLeaderParty.Member] {
+        rematch ? rematchEntries(for: badge).map { .init($0.species, $0.level) } : firstMembers(for: badge)
+    }
+
     public static func prize(for badge: JohtoGymBadge) -> Int {
         (firstMembers(for: badge).map(\.level).max() ?? 0) * 4 * 30
     }

@@ -640,6 +640,7 @@ final class FakeLinkStore: TokenUsageViewState {
     func startBattle() {}
     func startGym(_ badge: GymBadge) {}
     func rematchGym(_ badge: GymBadge) {}
+    func startJohtoBattle(_ command: GameCommand) {}
     func startTrainerBattle(_ trainer: SpecialTrainer) {}
     func switchGym(to id: UUID) {}
     func forfeitGym() {}

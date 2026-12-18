@@ -241,9 +241,23 @@ extension TrainerGame {
     }
 
     func johtoBossParty(_ boss: JohtoBoss, random: inout LocalBattleRandom) -> (party: [GamePokemon], items: Int) {
-        guard boss == .silver else { return (JohtoGym.party(JohtoBoss.eliteParty(boss), random: &random), boss.trainerItems(silverStage: 0)) }
-        let stage = JohtoBoss.silverStage(kantoBadges: gymBadgeTier, johtoBadges: johtoBadgeTier)
-        let column = JohtoBoss.silverStarterColumn(playerStarterDex: caughtSpecies.first)
-        return (JohtoGym.party(JohtoBoss.silverParties[column][stage], random: &random), boss.trainerItems(silverStage: stage))
+        (JohtoGym.party(johtoBossEntries(boss), random: &random), boss.trainerItems(silverStage: silverStage))
+    }
+
+    private var silverStage: Int { JohtoBoss.silverStage(kantoBadges: gymBadgeTier, johtoBadges: johtoBadgeTier) }
+
+    private func johtoBossEntries(_ boss: JohtoBoss) -> [JohtoGym.Entry] {
+        guard boss == .silver else { return JohtoBoss.eliteParty(boss) }
+        return JohtoBoss.silverParties[JohtoBoss.silverStarterColumn(playerStarterDex: caughtSpecies.first)][silverStage]
+    }
+
+    /// The badge case card's party: Silver's for the current badge stage, the league's as they are.
+    public func johtoBossMembers(_ boss: JohtoBoss) -> [GymLeaderParty.Member] {
+        johtoBossEntries(boss).map { .init($0.species, $0.level) }
+    }
+
+    /// The prize on the card, from the last member's level as in the battle.
+    public func johtoBossPrize(_ boss: JohtoBoss) -> Int {
+        JohtoBoss.prize(lastLevel: johtoBossEntries(boss).last?.level ?? 0, boss: boss)
     }
 }
