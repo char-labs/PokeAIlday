@@ -75,25 +75,24 @@ struct PetDisplayPreferencesTests {
         #expect(screen.contains(PetDisplayPreferences.petFrame(current: corner, size: normalSize, visibleFrame: screen)))
     }
 
-    /// Report 2026-11-24: a mini Pikachu looked the same at neighbouring scales because of pixel snapping.
-    @Test func petScaleStepSkipsScalesThatDrawTheSamePicture() throws {
+    /// Report 2026-12-20: on the 펫 page ← went from 100% straight to 50%, because 75% snapped to 100%'s picture.
+    /// Every 0.25 step is visited, and each draws a different size: the step nearest a whole screen pixel keeps it.
+    @Test func everyPetScaleStepDrawsItsOwnSize() throws {
         let defaults = try defaults()
-        // 1.2pt per art pixel on a 2× display: 1.5 and 1.75 both draw 4 screen pixels per art pixel.
-        let picture: (Double) -> CGFloat = { PetPixelGrid.pixels(1.2, zoom: $0, displayScale: 2) }
-        #expect(picture(1.5) == 4 && picture(1.75) == 4)
-        defaults.set(1.25, forKey: PetDisplayPreferences.petScaleKey)
-        var seen = [picture(1.25)]
-        for _ in 0..<20 {
-            let before = PetDisplayPreferences.petScale(in: defaults)
-            PetDisplayPreferences.stepPetScale(by: 1, in: defaults, picture: picture)
-            let after = PetDisplayPreferences.petScale(in: defaults)
-            if after == before { break }
-            #expect(picture(after) > seen.last!)
-            seen.append(picture(after))
+        defaults.set(1.0, forKey: PetDisplayPreferences.petScaleKey)
+        PetDisplayPreferences.stepPetScale(by: -1, in: defaults)
+        #expect(PetDisplayPreferences.petScale(in: defaults) == 0.75)
+        let steps = Array(stride(from: 0.5, through: 3, by: PetDisplayPreferences.petScaleStep))
+        // Chikorita's 1pt and a mini icon's 1.2pt per art pixel, on 2× and 1× displays.
+        for design in [1.0, 1.2] as [CGFloat] {
+            for screen in [2.0, 1.0] as [CGFloat] {
+                let drawn = steps.map { PetPixelGrid.spriteUnit(design, zoom: $0, screen: screen) * $0 * screen }
+                #expect(zip(drawn, drawn.dropFirst()).allSatisfy { $0 < $1 }, "\(design) \(screen) \(drawn)")
+            }
         }
-        #expect(seen == [3, 4, 5, 6, 7])
-        for _ in 0..<20 { PetDisplayPreferences.stepPetScale(by: -1, in: defaults, picture: picture) }
-        #expect(PetDisplayPreferences.petScale(in: defaults) == 0.5)
+        // The default size on a 2× display stays on whole screen pixels; 75% draws its true 1.5.
+        #expect(PetPixelGrid.spriteUnit(1, zoom: 1, screen: 2) * 2 == 2)
+        #expect(PetPixelGrid.spriteUnit(1, zoom: 0.75, screen: 2) * 0.75 * 2 == 1.5)
     }
 
     @Test func emptyRoomBelowThePetEndsAtTheFeetOrTheNameplate() {

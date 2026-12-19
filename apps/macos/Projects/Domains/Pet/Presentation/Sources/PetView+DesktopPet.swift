@@ -170,15 +170,6 @@ extension PetView {
         return (icon, image, scale, fit)
     }
 
-    /// Screen pixels per art pixel at a pet scale, for `PetDisplayPreferences.stepPetScale`.
-    var petPicture: ((Double) -> CGFloat)? {
-        guard let pet = desktopPokemon else { return nil }
-        let artwork = petArtwork(pet)
-        guard let fit = artwork.fit else { return nil }
-        let design = fit * artwork.scale, displayScale = displayScale
-        return { PetPixelGrid.pixels(design, zoom: $0, displayScale: displayScale) }
-    }
-
     /// The desktop pet's picture and its placement in the pet window at a zoom (the 크게/작게 scale).
     /// `screenPixels` is screen pixels per point of the drawn window, the display's when 0.
     private func desktopPetPlacement(_ pet: GamePokemon, zoom: CGFloat, walkingRight: Bool?, screenPixels: CGFloat = 0)
@@ -188,8 +179,9 @@ extension PetView {
         let mirrored = DesktopPetLayout.mirrorsSprite(species: pet.name, miniIcon: icon != nil, walkingRight: walkingRight)
         var scale = artwork.scale
         // Whole screen pixels per sprite pixel after the zoom, so the art stays even and sharp.
-        let pixelsPerPoint = zoom * (screenPixels > 0 ? screenPixels : displayScale)
-        if let fit = artwork.fit { scale = PetPixelGrid.unit(fit * scale, pixelsPerPoint: pixelsPerPoint) / fit }
+        let screen = screenPixels > 0 ? screenPixels : displayScale
+        let pixelsPerPoint = zoom * screen
+        if let fit = artwork.fit { scale = PetPixelGrid.spriteUnit(fit * scale, zoom: Double(zoom), screen: screen) / fit }
         let layout = DesktopPetLayout(mini: usesMiniPet, imageSize: image?.size ?? .zero, imageScale: scale,
             footRow: image.map(HGSSBattleSpriteStore.footRow) ?? 0,
             nameplateHeight: PetNameplate.height(showsName: showsPetName, showsExperience: showsPetExperience))

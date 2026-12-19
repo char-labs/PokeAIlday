@@ -80,7 +80,7 @@ extension PetView {
             item.toggle()
         case .larger, .smaller:
             guard hasPokemon else { return }
-            PetDisplayPreferences.stepPetScale(by: item == .larger ? 1 : -1, picture: petPicture)
+            PetDisplayPreferences.stepPetScale(by: item == .larger ? 1 : -1)
         case .quit:
             store.recordPetMenu(item: item.rawValue, from: source.rawValue)
             NSApp.terminate(nil)

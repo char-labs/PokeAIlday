@@ -6,9 +6,19 @@ import SwiftUI
 /// covers a fractional number of screen pixels, columns come out 4 and 5 pixels wide and the edges blur.
 /// `unit` nudges the points per art pixel so it covers whole screen pixels, changing the size by at most a third.
 enum PetPixelGrid {
-    /// Screen pixels one art pixel covers at `zoom`. Two zooms with the same value draw the same picture.
-    static func pixels(_ design: CGFloat, zoom: CGFloat, displayScale: CGFloat) -> CGFloat {
-        unit(design, pixelsPerPoint: zoom * displayScale) * zoom * displayScale
+    /// The sprite's points per art pixel at a 크게/작게 `zoom` on `screen` pixels per point. Like `unit`, it lands on
+    /// whole screen pixels, unless a neighbouring 0.25 step would draw the same size and sits nearer that whole pixel:
+    /// then it draws its exact size, so every step looks different (2026-12-20: 75% on a 2× display draws 1.5).
+    static func spriteUnit(_ design: CGFloat, zoom: Double, screen: CGFloat) -> CGFloat {
+        let pixelsPerPoint = CGFloat(zoom) * screen
+        guard pixelsPerPoint > 0 else { return design }
+        func exact(_ zoom: Double) -> CGFloat { design * CGFloat(zoom) * screen }
+        let whole = max(1, exact(zoom).rounded())
+        let taken = [zoom - PetDisplayPreferences.petScaleStep, zoom + PetDisplayPreferences.petScaleStep].contains {
+            PetDisplayPreferences.petScaleRange.contains($0) && max(1, exact($0).rounded()) == whole
+                && abs(exact($0) - whole) < abs(exact(zoom) - whole)
+        }
+        return (taken ? exact(zoom) : whole) / pixelsPerPoint
     }
 
     static func unit(_ design: CGFloat, pixelsPerPoint: CGFloat) -> CGFloat {
