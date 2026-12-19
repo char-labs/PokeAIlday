@@ -1,18 +1,18 @@
 {
-  "version": "0.3.17",
-  "build": 54,
+  "version": "0.4.0",
+  "build": 55,
   "downloadPage": {
     "ko": "https://pokeailday.vercel.app/#download",
     "en": "https://pokeailday.vercel.app/en/#download"
   },
   "notes": {
-    "ko": "상점, 자판기, 상금의 돈 단위를 모두 '원'으로 맞췄어요. AI 작업을 여러 개 동시에 돌리면 토큰 경험치가 조금 천천히 쌓여요. 업데이트해도 지금까지의 모험은 그대로 이어져요.",
-    "en": "Prices and prize money in the shop, vending machine and battles now all show in dollars. When you run many AI sessions at once, token XP now builds up a little more slowly. Updating keeps your adventure as it is."
+    "ko": "성도 지방이 열렸어요. 이제 총 251마리의 포켓몬을 만나고, 성도 체육관 8곳과 사천왕·목호에게 도전할 수 있어요. 새 모험은 관동과 성도 중에서 첫 포켓몬을 골라요. 라운지에서 받은 알은 AI 작업을 하는 동안 자라서 부화해요. 성도 포켓몬을 플레이어와 교환하려면 서로의 PC 모두 업데이트해 주세요. 설정 하단의 '업데이트 확인'에서 업데이트할 수 있어요. 게임 화면과 펫의 도트가 더 선명해졌어요. 게임 화면 크기는 선명하게 보이는 단계로 맞춰져요.",
+    "en": "Johto is open. You can now meet all 251 Pokémon and challenge the eight Johto Gyms, the Elite Four and Lance. A new adventure starts with a partner from Kanto or Johto. An Egg from the Lounge grows and hatches while you work with AI. To trade Johto Pokémon with another player, both of you need to update. Use Check for Updates at the bottom of Settings. The game screen and your pet look sharper. The game screen now resizes in steps that keep the pixels crisp."
   },
   "artifact": {
-    "url": "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.3.17/pokeAIlday.dmg",
-    "bytes": 32876554,
-    "sha256": "d9379e3a067c7ee4141620702baa76680e210aedeb896b0344cca6bf0c6e68c2",
-    "edSignature": "/fc9xnVp2oX/vDsvzxf+7mykWbdgbv7XvFjyDYGdzrow6wjxALsKtjV3tDD1dPApuQH0fAiJVoWJyLMbICb0BQ=="
+    "url": "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.4.0/pokeAIlday.dmg",
+    "bytes": 50178151,
+    "sha256": "ca29326dbeab5d07377b8c5958bb4db9f86519880c4d73870dd37b8a16241dc9",
+    "edSignature": "ws7BE8EWWEw6vh1hN+DHlJWhsjXNmqlDNudknXjQ+jZ+FJpUFUUqFwVYPtMQRcEswombL4Yl5/zXhK6dl1dmCw=="
   }
 }

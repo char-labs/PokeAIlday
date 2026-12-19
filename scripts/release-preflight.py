@@ -3,7 +3,7 @@
 
 Catches what was found by hand before: artwork restored from an older private-assets pin, a build
 with in-app updates switched off, a version without what's-new notes or their English text, a version
-without Lounge TV news (no numbers, English text), and a notary keychain profile that is missing
+without Lounge TV news (no numbers, English text), feed notes longer than the app accepts, and a notary keychain profile that is missing
 (POKEAILDAY_NOTARY_PROFILE, default "pokeailday").
 
     python3 scripts/release-preflight.py
@@ -20,6 +20,9 @@ PROJECT = "apps/macos/Projects/App/Project.swift"
 NOTICE = "apps/macos/Projects/Domains/Pet/Domain/Sources/AppVersionNotice.swift"
 ENGLISH = "apps/macos/Projects/Domains/Pet/Domain/Resources/localization-en.json"
 ASSETS = "private-assets"
+FEED = "apps/web/public/releases/latest.json"
+# StaticReleaseFeed.maximumNotesLength: a longer note makes every app reject the whole feed.
+FEED_NOTES_LIMIT = 500
 
 
 def git(root: Path, *args: str) -> str:
@@ -78,6 +81,12 @@ def version_news_missing(root: Path) -> List[str]:
     return problems or ([] if "L10n.t" in entry.group(1) else [f'newsByVersion "{version}" has no L10n.t lines'])
 
 
+def feed_notes_too_long(root: Path) -> List[str]:
+    notes = json.loads((root / FEED).read_text(encoding="utf-8")).get("notes", {})
+    return [f"{FEED}: {language} notes are {len(text)} characters; apps reject the feed over {FEED_NOTES_LIMIT}"
+            for language, text in notes.items() if len(text) > FEED_NOTES_LIMIT]
+
+
 def notary_profile_missing(profile: str, run=subprocess.run) -> List[str]:
     """build-dmg.sh notarizes with this keychain profile; a deleted profile otherwise fails only after the build."""
     result = run(["xcrun", "notarytool", "history", "--keychain-profile", profile], capture_output=True, text=True)
@@ -101,6 +110,7 @@ def check(root: Path) -> List[str]:
         problems.append(f'{PROJECT}: POKEAILDAY_UPDATES_ENABLED is not "YES" (in-app updates would be off)')
     problems += version_notice_missing(root)
     problems += version_news_missing(root)
+    problems += feed_notes_too_long(root)
     problems += notary_profile_missing(os.environ.get("POKEAILDAY_NOTARY_PROFILE", "pokeailday"))
     if git(root, "status", "--porcelain"):
         problems.append("working tree has uncommitted changes")

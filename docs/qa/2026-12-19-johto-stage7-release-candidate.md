@@ -45,3 +45,17 @@
 - 라운지 TV의 0.4.0 소식. TV가 입구에서 멀어 키 입력으로 가지 않았고, 한국어·영어 렌더(`make ui-check`, `make macos-audit-en`)로만 봤다.
 - Mac 두 대 사이의 교환·대전. 같은 Mac의 두 앱으로만 확인했다.
 - DMG, 서명·공증, Sparkle 업데이트 설치. 이 단계 범위 밖이다. 0.3.17 → 0.4.0 Sparkle 앱 안 업데이트(검증용 사전 릴리스 피드, 교체·세이브 유지)는 사용자 결정(2026-12-19)으로 0.4.0 배포 때 `make macos-release-verify`와 함께 한다.
+
+## 0.4.0(build 55) 배포 검증 (2026-12-20)
+
+- 후보: 빌드 커밋 `30ae93a5`에서 `build-dmg.sh`로 만든 DMG. 50,178,151바이트, SHA-256 `ca29326dbeab5d07377b8c5958bb4db9f86519880c4d73870dd37b8a16241dc9`, Developer ID 서명·공증(Accepted, 스테이플). 앱은 업데이트 켜짐, 운영 분석 지문 일치, `--verify-battle-catalogs` 통과. dSYM UUID가 DMG 안 앱과 같다(`PokeAIlday-release/dSYMs/v0.4.0-55`).
+- `make macos-release-verify`(이전 공개 0.3.17 DMG·피드, `STYLED_DMG=1`): PASS.
+
+| 경로 | 결과 |
+| --- | --- |
+| 0.3.17 → 0.4.0 Sparkle 앱 안 업데이트 | 공개 0.3.17 앱을 격리 폴더·홈(`POKEAILDAY_ANALYTICS_QA=1`)에 두고 피드 주소만 `PokeAIlday-downloads` v0.4.0 사전 릴리스의 검증용 피드로 바꿔 Developer ID로 다시 서명했다. 새 모험(트레이너 "가", 이상해씨 Lv.5)을 저장하고 설정의 **업데이트 확인** → "0.3.17 → 0.4.0" → **업데이트**. 약 18초 뒤 같은 경로가 build 55(Notarized Developer ID)로 바뀌었다. 같은 격리 홈으로 다시 열자 0.4.0 새로워진 점 네 줄이 나왔고, 세이브를 복호화해 스키마·트레이너·포켓몬 ID·레벨·HP·돈이 업데이트 전과 같음을 확인했다. |
+| 자동 재실행 | 재실행된 앱은 격리 홈을 이어받지 않아 실제 홈의 단일 실행 잠금에 막혀 종료됐다(이전 기록과 같다). |
+
+- 실측에서 찾은 결함: 첫 검증용 `latest.json`은 영어 `notes`가 502자라 0.3.17이 피드 전체를 거부했다("업데이트를 확인하지 못했어요"). 앱은 언어별 500자(`StaticReleaseFeed.maximumNotesLength`)를 넘는 피드를 받지 않는다. 피드 끝의 안심 문장을 빼 한국어 255자·영어 462자로 줄였고, `release-preflight.py`가 500자를 넘는 피드 문구를 잡게 했다. 앱 안 새로워진 점은 바꾸지 않았다.
+- 실측 동안 같은 번들 ID 때문에 설치본 설정 도메인(`com.pokeailday.macos`)에 QA 값이 쓰였다. 시작 전 내보낸 백업으로 되돌렸고 백업과 차이가 없음을 확인했다.
+- 보지 못한 것: 처음 설치의 DMG 창과 설치 안내(쌍 검증만), Finder 교체 뒤 화면에서의 저장 복구(쌍 검증만).

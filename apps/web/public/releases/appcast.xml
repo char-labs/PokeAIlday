@@ -1,22 +1,19 @@
-<?xml version="1.0" standalone="yes"?>
-<!-- sparkle-sign-warning:
+<?xml version="1.0" standalone="yes"?><!-- sparkle-sign-warning:
 IMPORTANT: This file was signed by Sparkle. Any modifications to this file requires re-signing this file with generate_appcast or sign_update! The signed signature will be embedded at the end of this file.
--->
-<rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" xmlns:pokeailday="https://pokeailday.app/xml-namespaces/app-update" version="2.0">
+--><rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" xmlns:pokeailday="https://pokeailday.app/xml-namespaces/app-update" version="2.0">
     <channel>
         <title>PokeAIlday</title>
         <item>
-            <title>0.3.17</title>
-            <pubDate>Wed, 16 Dec 2026 21:12:24 +0900</pubDate>
-            <sparkle:version>54</sparkle:version>
-            <sparkle:shortVersionString>0.3.17</sparkle:shortVersionString>
+            <title>0.4.0</title>
+            <pubDate>Sun, 20 Dec 2026 01:12:48 +0900</pubDate>
+            <sparkle:version>55</sparkle:version>
+            <sparkle:shortVersionString>0.4.0</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-            <pokeailday:sha256>d9379e3a067c7ee4141620702baa76680e210aedeb896b0344cca6bf0c6e68c2</pokeailday:sha256>
-            <enclosure url="https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.3.17/pokeAIlday.dmg" length="32876554" type="application/octet-stream" sparkle:edSignature="/fc9xnVp2oX/vDsvzxf+7mykWbdgbv7XvFjyDYGdzrow6wjxALsKtjV3tDD1dPApuQH0fAiJVoWJyLMbICb0BQ=="/>
+            <pokeailday:sha256>ca29326dbeab5d07377b8c5958bb4db9f86519880c4d73870dd37b8a16241dc9</pokeailday:sha256>
+            <enclosure url="https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.4.0/pokeAIlday.dmg" length="50178151" type="application/octet-stream" sparkle:edSignature="ws7BE8EWWEw6vh1hN+DHlJWhsjXNmqlDNudknXjQ+jZ+FJpUFUUqFwVYPtMQRcEswombL4Yl5/zXhK6dl1dmCw=="></enclosure>
         </item>
     </channel>
-</rss>
-<!-- sparkle-signatures:
-edSignature: b/HlahipqmUClpGrThfw61U6qUrcIvvMJLBHnUkNBMaV4dy4aZpvgLF8r3RUbqhk31X85kBHHZPbpLjxyMumCQ==
-length: 1233
+</rss><!-- sparkle-signatures:
+edSignature: IXwd/mS4KgQb9jDDHGz9vXSyZO0uRymN/R4q238cOnjXZeeF2zDDUj2D5HTjC6B9GWjJCfX3FVESrhZ3Osd1AA==
+length: 1238
 -->

@@ -99,6 +99,13 @@ class PreflightTests(unittest.TestCase):
         self.assertEqual(len(problems), 1)
         self.assertIn("number", problems[0])
 
+    def test_flags_feed_notes_the_app_rejects(self):
+        # 2026-12-20: 0.4.0's English notes were 502 characters and every app refused the whole feed.
+        self.write(preflight.FEED, json.dumps({"notes": {"ko": "가" * 500, "en": "a" * 501}}))
+        problems = preflight.feed_notes_too_long(self.root)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("en", problems[0])
+
     def test_notary_profile(self):
         ok = lambda *a, **k: subprocess.CompletedProcess(a, 0, "", "")
         missing = lambda *a, **k: subprocess.CompletedProcess(
