@@ -92,6 +92,12 @@ struct HGSSEggHatchScreen: View {
         let frame = timeline?.frame(at: tick)
         let ended = tick >= (timeline?.cry ?? 0)
         return ZStack(alignment: .topLeading) {
+            // `HatchEggApp` shows the evolution scene's BG3; the panel behind never shows through.
+            Color.black
+            if let background = HGSSEvolutionArtwork.shared(in: bundle).background {
+                Image(nsImage: background).resizable().interpolation(.none)
+                    .frame(width: HGSS.Metrics.canvas.width, height: HGSS.Metrics.canvas.height)
+            }
             if let frame {
                 if frame.show, let egg = HGSSEggArtwork.image("egg-hatch-\(frame.cell)", bundle: bundle) {
                     Image(nsImage: egg).resizable().interpolation(.none)

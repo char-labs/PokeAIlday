@@ -139,6 +139,30 @@ struct JohtoEggScreenTests {
         #expect(timeline.particles(at: 55).isEmpty && !timeline.particles(at: 56).isEmpty && !timeline.particles(at: 113).isEmpty)
     }
 
+    /// `HatchEggApp` draws the evolution scene's BG3 behind the egg (the asset record, 2026-12-17); the panel's menu
+    /// must not show through anywhere, and between the black bands the scene is that background.
+    @Test func theHatchDrawsTheOriginalBackgroundOverThePanel() throws {
+        var baby = GamePokemon(species: "Togepi", level: 1), random = LocalBattleRandom(state: 1)
+        baby.refreshLocalStats(random: &random)
+        func snapshot<V: View>(_ view: V) throws -> NSBitmapImageRep {
+            let window = window(view)
+            defer { window.close() }
+            let content = try #require(window.contentView)
+            let rep = try #require(content.bitmapImageRepForCachingDisplay(in: content.bounds))
+            content.cacheDisplay(in: content.bounds, to: rep)
+            return rep
+        }
+        let hatch = try snapshot(HGSSEggHatchScreen(baby: baby, startTick: 0) { _ in }.background(Color(red: 1, green: 0, blue: 0)))
+        let background = try #require(HGSSEvolutionArtwork.shared(in: bundle).background)
+        let reference = try snapshot(Image(nsImage: background).resizable().interpolation(.none)
+            .frame(width: HGSS.Metrics.canvas.width, height: HGSS.Metrics.canvas.height))
+        // Both edges of the middle band, clear of the egg and the black bands: the scene's background, not the panel.
+        for x in [8, hatch.pixelsWide - 8] {
+            let y = hatch.pixelsHigh / 2
+            #expect(hatch.colorAt(x: x, y: y) == reference.colorAt(x: x, y: y), "x \(x)")
+        }
+    }
+
     /// Key frames rendered; the last one waits for Enter, then asks for a nickname, and YES opens the naming.
     @Test(arguments: [AppLanguage.korean, .english]) func theHatchEndsWithTheNicknameQuestion(language: AppLanguage) throws {
         try registerFonts()
