@@ -1,4 +1,5 @@
 import AppKit
+import PetDomain
 import SwiftUI
 
 /// `HGSSGymLeaderArtwork/gym-leader-artwork-manifest.json` from `scripts/export-hgss-gym-leader-artwork.py`:
@@ -18,6 +19,12 @@ struct HGSSGymLeaderArtwork: Decodable {
     let trainerDayTransition: Sprite?
     let trainerNightTransition: Sprite?
     let partyGauge: Sprite
+
+    /// Whether the battle start shows the VS cut-in: a mugshot to slide in, or Red's own wipe. Silver, the Elite Four
+    /// and Lance have no HGSS mugshot and start like any trainer (user decision 2026-12-19).
+    func hasCutIn(_ gymId: String) -> Bool {
+        gymId == SpecialTrainer.red.rawValue || leaders[gymId]?.mugshot != nil
+    }
 
     @MainActor private static var cache: [URL: HGSSGymLeaderArtwork] = [:]
     @MainActor private static var images: [String: NSImage] = [:]

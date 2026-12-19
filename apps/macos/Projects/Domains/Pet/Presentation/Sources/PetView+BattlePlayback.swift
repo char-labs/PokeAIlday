@@ -96,16 +96,19 @@ extension PetView {
             var sendOut = BattleEntranceTimeline(player: player, opponent: opponent, reducedMotion: reduceMotion,
                 mode: .trainer, appearance: appearance, gym: gym)
             sendOut.playerSparkle = timeline.playerSparkle
-            do {
-                let clock = ContinuousClock(), start = clock.now
-                for tick in 0...cutIn.totalFrames {
-                    try Task.checkCancellation()
-                    if FramePacing.passed(tick, last: cutIn.totalFrames, clock: clock, start: start, nanoseconds: 16_666_667) { continue }
-                    entranceFrame = sendOut.frame(at: 0)
-                    gymCutIn = (cutIn.frame(at: tick), challenge.gymId, name)
-                    try await clock.sleep(until: start.advanced(by: .nanoseconds(Int64(tick + 1) * 16_666_667)))
-                }
-            } catch { return }
+            // Silver, the Elite Four and Lance have no HGSS cut-in picture and start like any trainer.
+            if HGSSGymLeaderArtwork.load(bundle: environmentAssetBundle)?.hasCutIn(challenge.gymId) == true {
+                do {
+                    let clock = ContinuousClock(), start = clock.now
+                    for tick in 0...cutIn.totalFrames {
+                        try Task.checkCancellation()
+                        if FramePacing.passed(tick, last: cutIn.totalFrames, clock: clock, start: start, nanoseconds: 16_666_667) { continue }
+                        entranceFrame = sendOut.frame(at: 0)
+                        gymCutIn = (cutIn.frame(at: tick), challenge.gymId, name)
+                        try await clock.sleep(until: start.advanced(by: .nanoseconds(Int64(tick + 1) * 16_666_667)))
+                    }
+                } catch { return }
+            }
             gymCutIn = nil
             try? await playEntranceFrames(sendOut)
             return

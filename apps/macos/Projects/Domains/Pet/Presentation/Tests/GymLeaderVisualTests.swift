@@ -164,6 +164,16 @@ struct GymLeaderVisualTests {
         }
     }
 
+    /// HGSS has cut-in mugshots for the 16 leaders only (a/1/0/9 0x3F + 4 × leader); Silver, the Elite Four and Lance
+    /// start like any trainer. Red keeps his own wipe; Green and the leaders keep the VS cut-in.
+    @Test func onlyTrainersWithACutInPictureGetTheVSCutIn() throws {
+        let artwork = try #require(HGSSGymLeaderArtwork.load(bundle: Bundle(for: GymLeaderFixtureResources.self)))
+        for boss in JohtoBoss.allCases { #expect(!artwork.hasCutIn(boss.rawValue), "\(boss)") }
+        for id in GymBadge.allCases.map(\.rawValue) + JohtoGymBadge.allCases.map(\.rawValue) + ["green", "red"] {
+            #expect(artwork.hasCutIn(id), "\(id)")
+        }
+    }
+
     @Test func specialTrainerEntrancesUseTheirOwnArtworkAndLocation() throws {
         let bundle = Bundle(for: GymLeaderFixtureResources.self)
         let artwork = try #require(HGSSGymLeaderArtwork.load(bundle: bundle))
