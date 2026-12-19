@@ -13,12 +13,16 @@ enum LoungeGuide: CaseIterable {
     /// The girl on a front-row seat who shows the pet's right-click menu, every visit
     /// (docs/specs/2026-12-17-pet-menu-discoverability.md).
     case petMenuHelper
+    /// The egg keeper standing by the entrance (Johto stage 6): his lines come from `HGSSLoungeView.eggDialogue`.
+    case eggKeeper
 
     /// The eleven who take turns visiting, five at a time (spec D6, D13).
-    static let guests: [LoungeGuide] = allCases.filter { ![.tvWatcher, .pcHelper, .petMenuHelper].contains($0) }
+    static let guests: [LoungeGuide] = allCases.filter { ![.tvWatcher, .pcHelper, .petMenuHelper, .eggKeeper].contains($0) }
 
     var pages: [String] {
         switch self {
+        case .eggKeeper:
+            [L10n.t("나는 포켓몬 알을 맡아 두고 있단다."), L10n.t("배지를 3개 모으면\n알을 하나 맡기마.")]
         case .centerStroll:
             [
                 L10n.t("우리 애는 바탕화면에만 나가면\n그렇게 산책을 좋아한단다."),
@@ -103,7 +107,8 @@ enum LoungeGuide: CaseIterable {
         switch self {
         case .centerStroll: "lounge-actor-gsmiddleman1"
         case .centerLead: "lounge-actor-gswoman1"
-        case .centerBox: "lounge-actor-gsoldman1"
+        // The old man went to the egg keeper, the Day-Care Man's look; this guest is the plaza's unused fisherman.
+        case .centerBox: "lounge-actor-fishing-2"
         case .martSleep: "lounge-actor-gsboy1"
         case .martHeartScale: "lounge-actor-gsoldwoman1"
         case .frontierSash: "lounge-actor-cowgirl"
@@ -115,6 +120,7 @@ enum LoungeGuide: CaseIterable {
         case .tvWatcher: "lounge-actor-gsbabyboy1"
         case .pcHelper: "lounge-actor-gsgentleman"
         case .petMenuHelper: "lounge-actor-gsbabygirl1"
+        case .eggKeeper: "lounge-actor-gsoldman1"
         }
     }
 }
@@ -160,6 +166,15 @@ struct LoungeWanderer: Equatable {
     /// Front-row seats no guest's range reaches (spec 2026-12-17-pet-menu-discoverability): (6, 10)'s range ends at
     /// x 7 and (9, 9)'s at z 10; the seated guest keeps (9, 11).
     static let helperSeats: [LoungeTile] = [.init(x: 8, z: 11), .init(x: 10, z: 11), .init(x: 11, z: 11)]
+
+    /// The egg keeper on the floor right of the entrance's path, facing it, outside every guest's range and off the
+    /// counter stands: (13, 8)'s range ends at x 14 and the gentleman's at z 8.
+    static let eggKeeper: LoungeWanderer = {
+        var keeper = LoungeWanderer(guide: .eggKeeper, floor: .first, home: .init(x: 16, z: 10), sheet: LoungeGuide.eggKeeper.sheet)
+        keeper.facing = .left
+        keeper.wanders = false
+        return keeper
+    }()
 
     /// The pet menu girl on `seat`, facing up and staying there like the seated guest (spec D13).
     static func petMenuHelper(seat: LoungeTile) -> LoungeWanderer {

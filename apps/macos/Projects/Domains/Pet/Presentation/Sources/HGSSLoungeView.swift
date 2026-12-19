@@ -23,6 +23,9 @@ struct HGSSLoungeView: View {
     var onIntroShown: () -> Void = {}
     /// The balls the heal puts on the machine: the party's size (spec 2026-12-01-lounge-center-heal-animation).
     var partyCount: () -> Int = { 1 }
+    /// The egg keeper (Johto stage 6): what he offers, and taking the egg (true when saved).
+    var eggOffer: () -> EggOffer = { .unavailable }
+    var onEgg: () -> Bool = { false }
     /// Talking to a facility, before its conversation (spec 2026-12-11-lounge-usage-analytics).
     var onFacility: (LoungeService) -> Void = { _ in }
 
@@ -177,7 +180,7 @@ struct HGSSLoungeView: View {
         case .guide(let guide):
             walker.turnGuide(toward: spot)
             redraw()
-            dialogue = LoungeDialogue(pages: guide.pages)
+            dialogue = guide == .eggKeeper ? eggDialogue() : LoungeDialogue(pages: guide.pages)
         case .heal:
             let progress = healProgress()
             let ready = progress >= 1
@@ -286,7 +289,25 @@ struct HGSSLoungeView: View {
         dialogue = LoungeDialogue(pages: pages, money: money(), then: then)
     }
 
+    /// The egg keeper (app's own lines; the original Day-Care Man hands an egg over with a YES/NO question).
+    private func eggDialogue() -> LoungeDialogue {
+        let greeting = L10n.t("나는 포켓몬 알을 맡아 두고 있단다.")
+        return switch eggOffer() {
+        case .ready:
+            LoungeDialogue(pages: [greeting, L10n.t("일하는 동안 품어 주면 태어나는 알이야.\n하나 데려가 주겠니?")], asks: true, then: .egg)
+        case .holding: LoungeDialogue(pages: [L10n.t("알은 잘 품고 있니?"), L10n.t("AI 작업을 하는 동안\n알도 조금씩 자란단다.")])
+        case .partyFull: LoungeDialogue(pages: [greeting, L10n.t("데리고 다니는 포켓몬이 가득하구나.\nPC에 한 마리를 맡기고 다시 오렴.")])
+        case .needsBadges, .unavailable: LoungeDialogue(pages: LoungeGuide.eggKeeper.pages)
+        }
+    }
+
     private func answer(_ yes: Bool, _ current: LoungeDialogue) {
+        if current.then == .egg, current.isAsking {
+            dialogue = !yes ? LoungeDialogue(pages: [L10n.t("그래, 마음이 바뀌면 다시 오렴.")])
+                : onEgg() ? LoungeDialogue(pages: [L10n.t("{name|은/는} 알을 받았다!", ["name": playerName]), L10n.t("소중히 품어 주렴.")])
+                : LoungeDialogue(pages: [L10n.t("알을 받지 못했다.\n파티와 가방은 그대로다.")])
+            return
+        }
         if case .escort = current.then, current.isAsking {
             dialogue = yes ? LoungeDialogue(pages: [L10n.t("이쪽으로 들어오세요.")], then: current.then)
                 : LoungeDialogue(pages: [L10n.t("또 이용해 주십시오.")]) // msg_0046_00029
@@ -368,7 +389,7 @@ struct HGSSLoungeView: View {
 struct LoungeDialogue: Equatable {
     /// `vending` opens the vending machine's menu again; `escort` walks the player in through a link counter;
     /// `handBack` plays the player taking the balls back and the nurse's bow.
-    enum Then: Equatable { case close, heal, open(LoungeService), vending, escort(LoungeSpot), handBack }
+    enum Then: Equatable { case close, heal, open(LoungeService), vending, escort(LoungeSpot), handBack, egg }
     var pages: [String]
     var page = 0
     var asks = false

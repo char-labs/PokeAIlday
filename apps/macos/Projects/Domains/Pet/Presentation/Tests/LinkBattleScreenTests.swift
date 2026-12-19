@@ -656,6 +656,8 @@ final class FakeLinkStore: TokenUsageViewState {
     func usePotion() {}
     func useEther() {}
     func healAtCenter() -> CenterHealOutcome { .notReady }
+    func receiveEgg() -> Bool { false }
+    func hatchEgg() -> GamePokemon? { nil }
     func exchangeBattlePoints(for item: InventoryItem, quantity: Int) -> Bool { false }
     func vend(_ item: InventoryItem) -> VendingOutcome { .notSaved }
     func acceptPendingEvolution(of pokemonID: UUID) {}

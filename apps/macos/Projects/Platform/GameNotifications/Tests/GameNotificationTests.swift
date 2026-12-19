@@ -223,6 +223,22 @@ struct GameNotificationTests {
         #expect(LearningText.nominative("이상해씨") == "이상해씨가")
         #expect(LearningText.nominative("리자몽") == "리자몽이")
     }
+    /// Johto stage 6: a ready egg is announced once, and the tap opens the menu that hatches it.
+    @Test func aReadyEggIsAnnouncedOnce() async throws {
+        let transport = NoticeTransport(), account = UUID(), storage = defaults()
+        let coordinator = GameNotificationCoordinator(transport: transport, defaults: storage)
+        var game = TrainerGame(); game.chooseStarter("Bulbasaur")
+        await coordinator.observe(game: game, accountId: account)
+        var json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(game)) as! [String: Any]
+        let egg = UUID()
+        json["egg"] = ["id": egg.uuidString, "dexNumber": 175, "remainingTokens": 0, "receivedAt": 0]
+        let ready = try JSONDecoder().decode(TrainerGame.self, from: JSONSerialization.data(withJSONObject: json))
+        await coordinator.observe(game: ready, accountId: account)
+        await coordinator.observe(game: ready, accountId: account)
+        #expect(transport.notices.count == 1)
+        #expect(transport.notices.first?.body.contains("알이 태어날") == true)
+    }
+
     @Test func allPartyGrowthUsesConfirmedTransitionsAndExistingPendingDoesNotBurst() async throws {
         let transport = NoticeTransport(), account = UUID(), storage = defaults()
         let coordinator = GameNotificationCoordinator(transport: transport, defaults: storage)

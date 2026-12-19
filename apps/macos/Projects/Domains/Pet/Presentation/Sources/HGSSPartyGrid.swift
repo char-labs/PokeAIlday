@@ -117,6 +117,33 @@ struct HGSSPartyCard<Sprite: View>: View {
     }
 }
 
+/// An egg's slot: HGSS draws only the egg icon and "EGG" (`PartyMenu_DrawMonsList`, no level, HP or gender).
+struct HGSSPartyEggCard: View {
+    let isSelected: Bool
+    @Environment(\.hgssAssetBundle) private var bundle
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            HGSSPartyArtwork(name: "party-member-compat\(isSelected ? "-selected" : "")") // no HP bar for an egg
+            HGSSPartyArtwork(name: "party-ball").frame(width: 64, height: 64).offset(x: 0, y: -4)
+            if let sheet = HGSSEggArtwork.image("egg-icon", bundle: bundle),
+               let cg = sheet.cgImage(forProposedRect: nil, context: nil, hints: nil),
+               let icon = cg.cropping(to: CGRect(x: 0, y: 0, width: cg.width, height: cg.width)) {
+                Image(decorative: icon, scale: 1).resizable().interpolation(.none)
+                    .frame(width: 64, height: 64).offset(x: 32, y: 0)
+            }
+            Text(L10n.t("알")).font(HGSS.font(22)).hgssFit()
+                .shadow(color: .black.opacity(0.65), radius: 0, x: 2, y: 2)
+                .frame(width: 142, alignment: .leading).offset(x: 92, y: 20)
+        }
+        .frame(width: HGSS.ds(128), height: HGSS.ds(48))
+        .foregroundStyle(.white)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(L10n.t("알"))
+    }
+}
+
 struct HGSSPartyNumber: View {
     let value: Int
     var body: some View {

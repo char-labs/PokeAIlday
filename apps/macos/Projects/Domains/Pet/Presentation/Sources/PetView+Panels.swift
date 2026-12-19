@@ -491,6 +491,8 @@ extension PetView {
             introPending: !loungeIntroSeen,
             onIntroShown: { loungeIntroSeen = true },
             partyCount: { store.game.pokemon.count },
+            eggOffer: { store.game.eggOffer() },
+            onEgg: { store.receiveEgg() },
             onFacility: { store.recordLoungeFacility($0.analyticsName) })
     }
 

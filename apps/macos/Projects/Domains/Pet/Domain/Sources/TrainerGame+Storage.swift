@@ -25,7 +25,7 @@ extension TrainerGame {
     }
 
     /// Local saves send a full-party capture to the boxes; with every box full no ball can be thrown.
-    var canStoreCapture: Bool { serverAuthority || pokemon.count < Self.maximumPokemonCount || !storage.isFull }
+    var canStoreCapture: Bool { serverAuthority || pokemon.count < partyRoom || !storage.isFull }
 
     /// Fill from Box 1 and open the receiving box on the next PC visit.
     mutating func storeCaptured(_ caught: GamePokemon, now: Date = Date()) -> (box: Int, previous: Int)? {
@@ -121,7 +121,7 @@ extension TrainerGame {
     /// Box → end of the party.
     @discardableResult
     public mutating func withdraw(box: Int, slot: Int, now: Date = Date()) -> StorageRejection? {
-        guard pokemon.count < Self.maximumPokemonCount || battle != nil else { return .partyFull }
+        guard pokemon.count < partyRoom || battle != nil else { return .partyFull }
         return move(from: .box(box, slot), to: .party(pokemon.count), now: now)
     }
 
@@ -155,7 +155,7 @@ extension TrainerGame {
                 pokemon[to] = arriving
                 storage.place(occupant, box: box, slot: slot, now: now)
             } else {
-                guard pokemon.count < Self.maximumPokemonCount else { return .partyFull }
+                guard pokemon.count < partyRoom else { return .partyFull }
                 pokemon.append(arriving)
                 storage.boxes[box].slots[slot] = nil
             }

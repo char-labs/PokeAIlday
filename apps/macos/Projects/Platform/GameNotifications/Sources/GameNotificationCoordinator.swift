@@ -143,6 +143,9 @@ public final class GameNotificationCoordinator: ObservableObject {
                 signals[id] = (.learning, pokemon.id, L10n.t("새로운 기술이 떠올랐어요!"), LearningText.invitation(pokemon: name, move: MoveDisplayName.name(for: move)))
             }
         }
+        if let egg = game.egg, egg.isReadyToHatch {
+            signals["hatch-\(egg.id)"] = (.hatch, egg.id, L10n.t("어라? 알이 움직이고 있어요!"), L10n.t("곧 알이 태어날 것 같아요. 패널을 열어 지켜봐 주세요."))
+        }
         if !ledger.initialized { ledger.initialized = true; ledger.active = Set(signals.keys); ledger.seen.append(contentsOf: signals.keys); persist(); return }
         let removed = ledger.active.subtracting(signals.keys)
         retireRoutes(keys: removed)

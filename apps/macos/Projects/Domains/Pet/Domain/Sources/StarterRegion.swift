@@ -49,7 +49,7 @@ extension TrainerGame {
         var random = LocalBattleRandom(state: seed)
         reward.refreshLocalStats(random: &random)
         let claim: RedRewardClaim
-        if pokemon.count < Self.maximumPokemonCount {
+        if pokemon.count < partyRoom {
             pokemon.append(reward)
             claim = .party(pokemon.count - 1)
         } else {

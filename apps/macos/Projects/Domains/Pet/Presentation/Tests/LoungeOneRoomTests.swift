@@ -80,7 +80,9 @@ struct LoungeOneRoomTests {
         #expect(LoungeWanderer.visitors(round: 2).map(\.guide) == [all[10], all[0], all[1], all[2], all[3]])
         #expect(LoungeWanderer.visitors(round: 1).map(\.home) == LoungeWanderer.slots + [LoungeWanderer.seat])
         // The corner's two residents come every visit, after the guests (spec D9), then the pet menu girl.
-        #expect(LoungeWalker.entry(round: 1).guides.map(\.guide) == Array(all[5...9]) + [.tvWatcher, .pcHelper, .petMenuHelper])
+        #expect(LoungeWalker.entry(round: 1, johto: false).guides.map(\.guide) == Array(all[5...9]) + [.tvWatcher, .pcHelper, .petMenuHelper])
+        // Johto stage 6: the egg keeper stands by the entrance path last.
+        #expect(LoungeWalker.entry(round: 1, johto: true).guides.map(\.guide).last == .eggKeeper)
     }
 
     /// Spec 2026-12-17-pet-menu-discoverability: the pet menu girl sits on a front-row seat no walker reaches, a random

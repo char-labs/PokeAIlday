@@ -71,6 +71,8 @@ public struct TrainerGame: Codable, Equatable, Sendable {
     public internal(set) var legendaryEncounterCount = 0
     /// Roamers met and still roaming, with the HP and status they left the last battle with (Johto stage 4).
     var roamingLegends: [GamePokemon] = []
+    /// The Lounge egg (Johto stage 6), kept apart from `pokemon`; it takes a party slot (`partyRoom`).
+    public internal(set) var egg: GameEgg?
     /// Wild encounters since the last gauge trainer; the next one after three is a trainer.
     var localWildEncountersSinceTrainer = 0
     /// Species of the last wild encounters, oldest first (spec 2026-12-15-wild-first-stage-variety).
@@ -244,6 +246,7 @@ public struct TrainerGame: Codable, Equatable, Sendable {
         }
         guard total > processedTokens else { return createsLocalEncounter && createEncounterIfReady(now: now) }
         countCenterHealTokens(upTo: total)
+        countEggTokens(upTo: total)
         let oldXP = processedTokens / 100
         let newXP = total / 100
         processedTokens = total
@@ -341,7 +344,7 @@ public struct TrainerGame: Codable, Equatable, Sendable {
             recordUniqueWildCapture(caught)
             caught.captureBall = ball
             caught.hp = caught.maxHP
-            if pokemon.count < maximumPokemonCount {
+            if pokemon.count < min(maximumPokemonCount, partyRoom) {
                 pokemon.append(caught)
                 nicknameOfferID = caught.id
             } else if storeCaptured(caught, now: now) == nil {
@@ -352,7 +355,7 @@ public struct TrainerGame: Codable, Equatable, Sendable {
             money += max(50, caught.progression.profile.level * 20)
             self.battle = nil
             lastResolvedAt = now
-            message = pokemon.count == maximumPokemonCount && pendingCapturedPokemon != nil
+            message = pokemon.count >= min(maximumPokemonCount, partyRoom) && pendingCapturedPokemon != nil
                 ? L10n.t("{pokemon|을/를} 잡았다! 함께하려면 포켓몬 한 마리를 놓아주세요.", ["pokemon": PokemonDisplayName.name(of: caught)])
                 : L10n.t("{ball|으로/로} {pokemon|을/를} 잡았다!", ["ball": ball.displayName, "pokemon": PokemonDisplayName.name(of: caught)])
             return resolution
@@ -370,7 +373,7 @@ public struct TrainerGame: Codable, Equatable, Sendable {
                 message = L10n.t("새로 잡은 {pokemon|을/를} 놓아주었다.", ["pokemon": PokemonDisplayName.name(of: pending)])
                 return
             }
-            guard pokemon.count == maximumPokemonCount,
+            guard pokemon.count >= min(maximumPokemonCount, partyRoom),
                   let index = pokemon.firstIndex(where: { $0.id == id }) else { return }
             guard !pokemon[index].holdsExpShare else { message = StorageRejection.holdsExpShare.message; return }
             let released = pokemon.remove(at: index)

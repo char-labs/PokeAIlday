@@ -173,7 +173,7 @@ extension TrainerGame {
         let owned = (next.pokemon + next.storage.allPokemon).contains { $0.id == record.given.id }
         if let slot { next.pokemon[slot] = record.given }
         else if owned {}
-        else if next.pokemon.count < Self.maximumPokemonCount { next.pokemon.append(record.given) }
+        else if next.pokemon.count < next.partyRoom { next.pokemon.append(record.given) }
         else if let free = next.storage.firstEmptySlot(from: next.storage.currentBox) {
             next.storage.place(record.given, box: free.box, slot: free.slot, now: now)
         }

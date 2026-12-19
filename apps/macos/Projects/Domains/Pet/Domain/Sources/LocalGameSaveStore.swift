@@ -116,8 +116,10 @@ public struct LocalGameSaveStore: Sendable {
         let owned = ownedPokemon(in: game)
         let pets = heldPokemon(in: game)
         let badges = game.earnedGymBadges.map(\.badge)
-        return game.money >= 0 && game.money <= TrainerGame.maximumMoney && game.pokemon.count <= TrainerGame.maximumPokemonCount
+        return game.money >= 0 && game.money <= TrainerGame.maximumMoney && game.pokemon.count <= game.partyRoom
             && Set(owned.map(\.id)).count == owned.count
+            && (game.egg.map { LocalWildEncounterPolicy.babies.contains($0.dexNumber)
+                && (0...GameEgg.cycles(of: $0.dexNumber) * GameEgg.tokensPerCycle).contains($0.remainingTokens) } ?? true)
             && game.storage.isWellFormed
             && (game.pokemon.isEmpty ? game.activeID == nil : game.pokemon.contains(where: { $0.id == game.activeID }))
             && badges == Array(GymBadge.allCases.prefix(badges.count))
@@ -263,7 +265,7 @@ public extension TrainerGame {
         let pets = LocalGameSaveStore.heldPokemon(in: self) + [unsettledTrade?.given].compactMap { $0 }
         return pets.contains(where: \.holdsJohtoData)
             || (caughtSpecies + recentWildSpecies + wildCaughtUniqueSpecies).contains { $0 > PokemonLegality.kantoAppsLastDex }
-            || inventory.holdsJohtoItems || !roamingLegends.isEmpty
+            || inventory.holdsJohtoItems || !roamingLegends.isEmpty || egg != nil
             // An older app would drop these on re-save: a Johto start would read as Kanto, a taken reward would come back.
             || starterRegion == .johto || hasReceivedRedReward || !earnedJohtoBadges.isEmpty || lastSilverBattleAt != nil
     }

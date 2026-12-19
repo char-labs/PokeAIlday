@@ -95,20 +95,21 @@ extension PetView {
         if destination == .account, store.online == nil { return handleSettingsKey(key) }
         if destination == .pet { return handlePetPageKey(key) }
         if destination == .party {
-            let members = Array(store.game.pokemon.prefix(store.rosterMaximumPokemonCount))
-            if members.isEmpty {
+            // The egg's slot follows the Pokémon (Johto stage 6).
+            let members = Array(store.game.pokemon.prefix(store.rosterMaximumPokemonCount)).map(\.id) + [store.game.egg?.id].compactMap { $0 }
+            if store.game.pokemon.isEmpty {
                 return false // StarterBriefcaseView owns exploration and deliberate confirmation.
             } else {
-                let index = members.firstIndex { $0.id == selectedPartyID } ?? 0
+                let index = members.firstIndex { $0 == selectedPartyID } ?? 0
                 if key == .confirm {
                     if partyBackSelected { showsMainMenu = true; partyBackSelected = false }
-                    else { selectPartySlot(members[index].id) }
+                    else { selectPartySlot(members[index]) }
                 } else {
                     switch key {
                     case .up, .down, .left, .right, .number:
                         let next = GamePartyNavigation.move(key, index: partyBackSelected ? members.count : index, count: members.count)
                         partyBackSelected = next == members.count
-                        if !partyBackSelected { selectedPartyID = members[next].id }
+                        if !partyBackSelected { selectedPartyID = members[next] }
                     default: return false
                     }
                 }

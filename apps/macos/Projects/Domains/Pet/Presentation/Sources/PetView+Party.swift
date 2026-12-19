@@ -28,6 +28,8 @@ extension PetView {
         partyBackSelected = false
         partyNotice = nil; partyMenuShowsItems = false
         selectedPartyID = id
+        // An egg opens its memo; it cannot be switched (Johto stage 6, kept out of `pokemon`).
+        if id == store.game.egg?.id { partySwapSourceID = nil; openPartySummary(id); return }
         if let source = partySwapSourceID {
             partySwapSourceID = nil
             // Choosing the source again cancels without a swap, as in HGSS.
@@ -92,15 +94,15 @@ extension PetView {
             }
             return true
         }
-        let members = Array(store.game.pokemon.prefix(store.rosterMaximumPokemonCount))
-        let index = members.firstIndex { $0.id == selectedPartyID } ?? 0
+        let members = Array(store.game.pokemon.prefix(store.rosterMaximumPokemonCount)).map(\.id) + [store.game.egg?.id].compactMap { $0 }
+        let index = members.firstIndex { $0 == selectedPartyID } ?? 0
         switch key {
-        case .confirm: if members.indices.contains(index) { selectPartySlot(members[index].id) }
+        case .confirm: if members.indices.contains(index) { selectPartySlot(members[index]) }
         case .cancel, .back: closePartyFlow()
         case .up, .down, .left, .right, .number:
             // Target selection skips the back button; HGSS moves only between occupied slots here.
             let next = GamePartyNavigation.move(key, index: index, count: members.count)
-            if members.indices.contains(next) { selectedPartyID = members[next].id }
+            if members.indices.contains(next) { selectedPartyID = members[next] }
         default: return false
         }
         return true
@@ -130,7 +132,9 @@ extension PetView {
 
     var partyContent: some View {
       Group {
-        if showsPartySummary, let selected = store.game.pokemon.first(where: { $0.id == selectedPartyID }) {
+        if showsPartySummary, let egg = store.game.egg, egg.id == selectedPartyID {
+            HGSSEggSummaryView(egg: egg, onBack: { showsPartySummary = false })
+        } else if showsPartySummary, let selected = store.game.pokemon.first(where: { $0.id == selectedPartyID }) {
             PartyPokemonSummaryView(pokemon: selected, sprite: HGSSBattleSpriteStore.image(name: selected.name, back: false, shiny: selected.isShiny) ?? sprite(selected.name),
                 isActive: selected.id == store.game.activeID,
                 onBack: { showsPartySummary = false },
@@ -174,6 +178,12 @@ extension PetView {
             .buttonStyle(.plain)
             .disabled(partySwapping)
             .offset(x: partySwapOffsets[index] ?? 0)
+        } else if index == store.game.pokemon.count, let egg = store.game.egg {
+            Button { selectPartySlot(egg.id) } label: {
+                HGSSPartyEggCard(isSelected: !partyBackSelected && selectedPartyID == egg.id)
+            }
+            .buttonStyle(.plain)
+            .disabled(partySwapping)
         } else {
             HGSSPartyArtwork(name: "party-empty")
                 .frame(width: HGSS.ds(128), height: HGSS.ds(48))

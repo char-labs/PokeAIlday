@@ -238,6 +238,8 @@ public struct PetView: View {
     @State var isEvolving = false
     /// The scene on screen; it outlives `isEvolving` for the congratulations message.
     @State var evolutionPlayback: EvolutionPlayback?
+    /// The Pokémon just hatched while its scene plays (Johto stage 6); already saved in the party.
+    @State var hatchingBaby: GamePokemon?
     @State var postEvolutionLearnerID: UUID?
     @State var evolutionConfirmSignal = 0
     @State var evolutionCancelSignal = 0
@@ -489,7 +491,7 @@ public struct PetView: View {
         if isEvolving, let evolutionPlayback { return [.evolution(pokemonID: evolutionPlayback.pokemonID) ] }
         switch destination {
         case .party where selectedRecoveryItem == nil && store.firstPokemonGuide == nil:
-            if showsPartySummary, let id = selectedPartyID { return [.pokemon([id], surface: .summary)] }
+            if showsPartySummary, let id = selectedPartyID { return id == store.game.egg?.id ? [] : [.pokemon([id], surface: .summary)] }
             let members = store.game.pokemon.prefix(store.rosterMaximumPokemonCount).map(\.id)
             return members.isEmpty ? [] : [.pokemon(members, surface: .party)]
         case .battle:
@@ -585,6 +587,10 @@ public struct PetView: View {
         case .invitation:
             destination = .account; showsBattleInvitations = true
             if !(store.online?.battleInvitations ?? []).contains(where: { $0.id == route.targetId && $0.isPending() }) { routeMessage = L10n.t("이미 처리되었거나 만료된 도전장이에요.") }
+        case .hatch:
+            // The open menu hatches the ready egg by itself (`dueHatch`).
+            showsMainMenu = true; showsPartySummary = false
+            if store.game.egg?.id != route.targetId { routeMessage = L10n.t("이미 태어난 알이에요.") }
         case .evolution:
             // The open menu plays the waiting evolution by itself (`dueEvolutionID`).
             showsMainMenu = true; showsPartySummary = false

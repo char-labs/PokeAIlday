@@ -192,11 +192,11 @@ struct LoungeWalker: Equatable {
     /// Opening the Lounge from the menu: on the entrance mat while the field fades in (sub_020565FC → ov01_021EA128).
     /// `round` counts the visits, so each brings the next five guests (spec D6, D13); the two residents and the pet menu
     /// girl on a random free seat always come.
-    static func entry(round: Int) -> LoungeWalker {
+    static func entry(round: Int, johto: Bool = JohtoRelease.isEnabled) -> LoungeWalker {
         let seat = LoungeWanderer.helperSeats.randomElement() ?? LoungeWanderer.helperSeats[0]
         var walker = LoungeWalker(place: .entrance, seed: .random(in: .min ... .max),
                                   guides: LoungeWanderer.visitors(round: round) + LoungeWanderer.residents
-                                      + [LoungeWanderer.petMenuHelper(seat: seat)])
+                                      + [LoungeWanderer.petMenuHelper(seat: seat)] + (johto ? [LoungeWanderer.eggKeeper] : []))
         walker.arriving = 0
         return walker
     }

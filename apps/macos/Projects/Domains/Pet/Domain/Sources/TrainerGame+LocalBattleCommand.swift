@@ -301,7 +301,7 @@ extension TrainerGame {
                 recordUniqueWildCapture(current.wild)
                 restoreLocalBattleParty(battle)
                 var transfer: (box: Int, previous: Int)?
-                if pokemon.count < Self.maximumPokemonCount { pokemon.append(current.wild) }
+                if pokemon.count < partyRoom { pokemon.append(current.wild) }
                 else if let stored = storeCaptured(current.wild, now: now) { transfer = stored }
                 else { pendingCapturedPokemon = current.wild }
                 if pendingCapturedPokemon?.id != current.wild.id { nicknameOfferID = current.wild.id }

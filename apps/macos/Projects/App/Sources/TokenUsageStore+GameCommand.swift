@@ -231,6 +231,24 @@ extension TokenUsageStore {
         }
     }
 
+    func receiveEgg() -> Bool {
+        guard isLocalOnly else { return false }
+        var received = false
+        switch changeLocal({ received = $0.receiveEgg() }) {
+        case .saved: return received
+        case .unchanged, .notAttempted, .failed: return false
+        }
+    }
+
+    func hatchEgg() -> GamePokemon? {
+        guard isLocalOnly else { return nil }
+        var baby: GamePokemon?
+        switch changeLocal({ baby = $0.hatchEgg() }) {
+        case .saved: return baby
+        case .unchanged, .notAttempted, .failed: return nil
+        }
+    }
+
     func exchangeBattlePoints(for item: InventoryItem, quantity: Int) -> Bool {
         guard isLocalOnly else { return false }
         var exchanged = false

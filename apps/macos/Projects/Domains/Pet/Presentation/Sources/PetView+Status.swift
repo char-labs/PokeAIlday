@@ -213,6 +213,8 @@ extension PetView {
         .environment(\.colorScheme, .light)
         .gameKeyboard(handle: handleGameKey)
         .onExitCommand { _ = handleGameKey(.cancel) }
+        .overlay(alignment: .topLeading) { hatchOverlay }
+        .onChange(of: dueHatch, initial: true) { _, due in if due { startHatch() } }
         .onChange(of: destination) { _, next in
             menuCursor = PopoverDestination.menuOrder.firstIndex(of: next) ?? 0
             selectedRecoveryItem = nil

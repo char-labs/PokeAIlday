@@ -99,6 +99,10 @@ public protocol TokenUsageViewState: AnyObject, Observable {
     func useEther()
     /// The Lounge nurse; a failed save keeps the party and the gauge as they were.
     func healAtCenter() -> CenterHealOutcome
+    /// The Lounge egg keeper (Johto stage 6): true when the egg was saved.
+    func receiveEgg() -> Bool
+    /// The hatch scene's end: the baby, saved, or nil when nothing changed.
+    func hatchEgg() -> GamePokemon?
     /// Battle Frontier exchange: true when the BP and the item were saved together.
     func exchangeBattlePoints(for item: InventoryItem, quantity: Int) -> Bool
     /// The Lounge Mart vending machine: the money and the cans are saved together, or nothing changes.
