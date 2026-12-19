@@ -33,21 +33,34 @@ struct EnglishBattleTextTests {
 
     @Test(arguments: Array(stride(from: 1, through: 151, by: 5)))
     func wholeWildBattlesProduceNoHangul(dexNumber: Int) throws {
-        try L10n.with(.english) {
-            let species = try #require(KantoSpecies.species(dexNumber: dexNumber)).name
-            let opponent = try #require(KantoSpecies.species(dexNumber: 152 - dexNumber)).name
-            var game = try Self.game(with: [GamePokemon(species: species, level: 40)],
-                                     encounter: GamePokemon(species: opponent, level: 40))
-            var texts: [String] = []
-            game.performLocalCommand(.startBattle, seed: UInt64(dexNumber)) { texts.append($0.message) }
-            for turn in 0..<30 where game.battle != nil {
-                game.performLocalCommand(.strike(slot: turn % max(1, game.active?.moves.count ?? 1)), seed: UInt64(dexNumber * 100 + turn)) { texts.append($0.message) }
-                texts.append(game.message ?? "")
-                texts.append(game.battle?.log ?? "")
+        let species = try #require(KantoSpecies.species(dexNumber: dexNumber)).name
+        let opponent = try #require(KantoSpecies.species(dexNumber: 152 - dexNumber)).name
+        var game = try Self.game(with: [GamePokemon(species: species, level: 40)],
+                                 encounter: GamePokemon(species: opponent, level: 40))
+        var texts: [String] = []
+        Self.onMainThreadSizedStack {
+            L10n.with(.english) {
+                game.performLocalCommand(.startBattle, seed: UInt64(dexNumber)) { texts.append($0.message) }
+                for turn in 0..<30 where game.battle != nil {
+                    game.performLocalCommand(.strike(slot: turn % max(1, game.active?.moves.count ?? 1)), seed: UInt64(dexNumber * 100 + turn)) { texts.append($0.message) }
+                    texts.append(game.message ?? "")
+                    texts.append(game.battle?.log ?? "")
+                }
             }
-            let hangul = texts.filter { $0.unicodeScalars.contains { (0xAC00...0xD7A3).contains($0.value) } }
-            #expect(hangul.isEmpty, "\(species) vs \(opponent): \(hangul.prefix(5))")
         }
+        let hangul = texts.filter { $0.unicodeScalars.contains { (0xAC00...0xD7A3).contains($0.value) } }
+        #expect(hangul.isEmpty, "\(species) vs \(opponent): \(hangul.prefix(5))")
+    }
+
+    /// The app runs battle turns on the main thread (8 MB stack). Unoptimised Debug code gives `LocalCombat.attack` an
+    /// ~82 KB frame, so a called move inside the opponent's forecast (Mew vs Bulbasaur, seed 1) overflows the 512 KB
+    /// test thread; Release frames on the same path stay under 20 KB.
+    private static func onMainThreadSizedStack(_ body: @escaping () -> Void) {
+        let done = DispatchSemaphore(value: 0)
+        let thread = Thread { body(); done.signal() }
+        thread.stackSize = 8 << 20
+        thread.start()
+        done.wait()
     }
 
     private static func game(with roster: [GamePokemon], encounter: GamePokemon) throws -> TrainerGame {

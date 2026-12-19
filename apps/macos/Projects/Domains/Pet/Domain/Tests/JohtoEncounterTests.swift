@@ -12,6 +12,14 @@ struct JohtoEncounterTests {
         #expect(LocalWildEvolution.nextForms(johto: false).values.flatMap { $0 }.allSatisfy { $0.dex <= 151 })
     }
 
+    /// `createLocalEncounter` force-unwraps the catalog entry of every species a wild draw can evolve into.
+    @Test(arguments: [false, true]) func everyWildDrawAndEvolutionHasABattleCatalogEntry(johto: Bool) {
+        let catalog = Set(LocalBattleCatalog.stats.species.map(\.dexNumber))
+        let drawn = LocalBattleCatalog.encounterSpecies(johto: johto).map(\.dexNumber)
+        let evolved = LocalWildEvolution.nextForms(johto: johto).values.flatMap { $0 }.map(\.dex)
+        #expect(Set(drawn + evolved).subtracting(catalog).isEmpty)
+    }
+
     /// Spec section 1 table, the user's answer on Hitmontop, and the babies from the third badge.
     @Test func specSpeciesOpenInTheirTier() {
         let table: [(category: String, badges: Int, dex: [Int])] = [
