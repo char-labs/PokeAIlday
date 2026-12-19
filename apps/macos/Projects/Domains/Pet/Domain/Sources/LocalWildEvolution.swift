@@ -115,11 +115,12 @@ extension TrainerGame {
 
     /// Expected shares at this badge count and level window, before the lead's type preference and legendaries.
     /// `draws`: each row's chance to be drawn (`localDrawShares`); without it, tier points × weight, ignoring the lead.
-    func localWildShares(acceptance: [Int: Double], johto: Bool = JohtoRelease.isEnabled, draws: [Int: Double]? = nil) -> LocalWildShares {
+    func localWildShares(acceptance: [Int: Double], johto: Bool = JohtoRelease.isEnabled, draws: [Int: Double]? = nil,
+                         night: Bool? = nil) -> LocalWildShares {
         let tier = gymBadgeTier, window = localWildLevelRange
         guard let basis = LocalBattleCatalog.encounters.tiers.first(where: { $0.badgeCount == tier })?.basisPoints else { return .init() }
         func candidates(_ category: String) -> [LocalBattleCatalog.Encounter] {
-            LocalBattleCatalog.encounterSpecies(johto: johto).filter {
+            LocalBattleCatalog.encounterSpecies(johto: johto, night: night).filter {
                 $0.minimumBadges <= tier && $0.category == category && $0.minimumLevel <= window.upperBound
             }
         }
@@ -168,8 +169,8 @@ extension TrainerGame {
     /// With Johto (task 1c) the ceiling is the rarest common, uncommon or rare species as actually drawn (`localDrawShares`:
     /// the lead's preference and the field cut), since the Johto pools can leave an uncommon or rare species below every
     /// common one. Johto off keeps the original ceiling, which the window sweep shows already holds that cap.
-    func localExtraRareAcceptance(johto: Bool = JohtoRelease.isEnabled) -> [Int: Double] {
-        let open = johto ? localWildShares(acceptance: [:], johto: true, draws: localDrawShares(johto: true))
+    func localExtraRareAcceptance(johto: Bool = JohtoRelease.isEnabled, night: Bool? = nil) -> [Int: Double] {
+        let open = johto ? localWildShares(acceptance: [:], johto: true, draws: localDrawShares(johto: true, night: night), night: night)
                          : localWildShares(acceptance: [:], johto: false)
         let lower: Set<String> = johto ? ["C", "U", "R"] : ["C"]
         guard let ceiling = open.all.filter({ lower.contains(LocalWildEvolution.category(of: $0.key) ?? "") }).values.min() else { return [:] }

@@ -81,7 +81,26 @@ enum LocalBattleCatalog {
     static let encountersFile = BattleCatalogFile<Encounters>("local-encounters-v1")
     static let encounters = try! encountersFile.read()
     static let johtoEncounterSpecies = encounters.species + encounters.johtoSpecies
-    static func encounterSpecies(johto: Bool = JohtoRelease.isEnabled) -> [Encounter] { johto ? johtoEncounterSpecies : encounters.species }
+    /// `night` (Johto stage 6, plan 2026-12-19): at night (`PetProgression.isNight`) Hoothoot and Sneasel weigh ×2 and
+    /// Ledyba ×½; by day the reverse. Tier odds stay; only the shares inside a tier move. nil is the plain table.
+    static func encounterSpecies(johto: Bool = JohtoRelease.isEnabled, night: Bool? = nil) -> [Encounter] {
+        guard johto else { return encounters.species }
+        switch night {
+        case nil: return johtoEncounterSpecies
+        case true?: return johtoNightSpecies
+        case false?: return johtoDaySpecies
+        }
+    }
+    static let nightOwls: Set<Int> = [163, 215], dayBugs: Set<Int> = [165]
+    private static let johtoNightSpecies = timed(night: true), johtoDaySpecies = timed(night: false)
+    private static func timed(night: Bool) -> [Encounter] {
+        johtoEncounterSpecies.map { entry in
+            let up = night ? nightOwls : dayBugs, down = night ? dayBugs : nightOwls
+            let weight = up.contains(entry.dexNumber) ? entry.weight * 2 : down.contains(entry.dexNumber) ? entry.weight / 2 : entry.weight
+            return Encounter(dexNumber: entry.dexNumber, minimumBadges: entry.minimumBadges, category: entry.category, weight: weight,
+                             minimumLevel: entry.minimumLevel, requiresSpecialVictories: entry.requiresSpecialVictories)
+        }
+    }
     static let uniqueEncounters = encounters.species.filter { $0.category == "L" }
     static let uniqueSpeciesNames = Set(uniqueEncounters.compactMap { KantoSpecies.species(dexNumber: $0.dexNumber)?.name })
     /// Lugia, Ho-Oh and Celebi own slots in a separate 10,000-point roll, so the tiers' L points stay the Kanto five's.
