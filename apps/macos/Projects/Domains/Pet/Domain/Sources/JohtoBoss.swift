@@ -256,7 +256,7 @@ extension TrainerGame {
         johtoBossEntries(boss).map { .init($0.species, $0.level) }
     }
 
-    /// The prize on the card, from the last member's level as in the battle.
+    /// The prize on the card and after the battle: HGSS CalcPrizeMoney uses the party table's last member.
     public func johtoBossPrize(_ boss: JohtoBoss) -> Int {
         JohtoBoss.prize(lastLevel: johtoBossEntries(boss).last?.level ?? 0, boss: boss)
     }

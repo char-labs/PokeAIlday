@@ -670,8 +670,8 @@ extension TrainerGame {
                                            player: active, opponent: current.wild, gymID: gym.gymId, onStep: onStep)
                 }
                 if let boss = JohtoBoss(rawValue: gym.gymId) {
-                    // Like Red: no party heal; the original prize factor on the last member's level.
-                    let prize = JohtoBoss.prize(lastLevel: current.wild.progression.profile.level, boss: boss)
+                    // Like Red: no party heal. HGSS CalcPrizeMoney: the last member of the party table, whichever fainted last.
+                    let prize = johtoBossPrize(boss)
                     money = min(Self.maximumMoney, money + prize)
                     let win = L10n.t("{trainer}에게 승리했다!", ["trainer": "\(boss.className) \(boss.name)"])
                     let prizeLine = L10n.t("상금으로 {prize}원을 손에 넣었다!", ["prize": "\(prize)"])

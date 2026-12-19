@@ -108,14 +108,15 @@ struct JohtoBossTests {
         game.performLocalCommand(.startJohtoBoss(.will), now: now, seed: 1)
         var battle = try #require(game.battle)
         game.bossTrainerItems = nil
-        for index in battle.gym!.remainingOpponents.indices { battle.gym?.remainingOpponents[index].hp = 1 }
+        // The lead (Xatu Lv.58) faints last, as when the AI switched it out and back in. HGSS CalcPrizeMoney still uses
+        // the last member of the trainer's party (Xatu Lv.62), like the badge case card.
+        battle.gym?.remainingOpponents = []
         battle.wild.hp = 1
         game.battle = battle
         for _ in 0..<8 where game.battle != nil { game.performLocalCommand(.strike(slot: 0), now: now) }
         #expect(game.battle == nil)
-        // The last member is whichever the replacement AI sent out last.
-        let prize = game.money - money
-        #expect(prize % (4 * 30) == 0 && JohtoBoss.eliteParty(.will).map(\.level).contains(prize / (4 * 30)))
+        #expect(game.money - money == 62 * 4 * 30)
+        #expect(game.money - money == game.johtoBossPrize(.will))
         #expect(game.hasDefeated(JohtoBoss.will) && game.nextLeagueBoss(johto: true) == .koga)
         let decoded = try JSONDecoder().decode(TrainerGame.self, from: JSONEncoder().encode(game))
         #expect(decoded.hasDefeated(JohtoBoss.will))
