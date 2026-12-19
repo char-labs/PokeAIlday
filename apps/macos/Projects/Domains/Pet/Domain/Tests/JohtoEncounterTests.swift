@@ -17,7 +17,7 @@ struct JohtoEncounterTests {
         let table: [(category: String, badges: Int, dex: [Int])] = [
             ("C", 0, [161, 163, 165, 167, 187, 194, 191, 179, 183]), ("C", 3, [177, 218, 220, 204]),
             ("U", 0, [209, 206, 193, 190]),
-            ("U", 3, [170, 223, 231, 216, 234, 185, 228, 198, 200, 202, 203, 207, 211, 222, 213]), ("U", 5, [215]),
+            ("U", 3, [170, 223, 231, 216, 234, 185, 228, 198, 200, 201, 202, 203, 207, 211, 222, 213]), ("U", 5, [215]),
             ("R", 3, [152, 155, 158] + Array(LocalWildEncounterPolicy.babies)),
             ("R", 5, [214, 225, 226, 227, 235, 241, 246, 237, 106, 107]),
             ("E", 5, [169, 242]), ("E", 8, [154, 157, 160, 248]),
@@ -35,7 +35,8 @@ struct JohtoEncounterTests {
             for dex in [169, 176, 182, 186, 192, 196, 197, 199, 208, 212, 230, 233, 242, 154, 157, 160, 248] where open[dex] != nil {
                 #expect(open[dex] == "E")
             }
-            #expect(open[201] == nil && [243, 244, 245, 249, 250, 251].allSatisfy { open[$0] == nil })
+            // Unown opened in stage 6 (decision 15); the roamers and the three legends never join the tier draw.
+            #expect([243, 244, 245, 249, 250, 251].allSatisfy { open[$0] == nil })
         }
     }
 

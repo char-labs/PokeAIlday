@@ -44,7 +44,7 @@ struct RecoveryItemPanel<Sprite: View>: View {
     var body: some View {
         Group {
             if moveSelection, store.game.battle != nil, let pet = displayed.first(where: { $0.id == selectedPokemonID }) {
-                HGSSBattleRestorePPScreen(pokemon: pet, icon: sprite(pet.name), selectedIndex: moveCursor,
+                HGSSBattleRestorePPScreen(pokemon: pet, icon: sprite(pet.appearanceName), selectedIndex: moveCursor,
                     message: message, onMove: { chooseMove(pet, $0) }, onCancel: { moveSelection = false })
                     .allowsHitTesting(!animating)
             } else {
@@ -78,7 +78,7 @@ struct RecoveryItemPanel<Sprite: View>: View {
                     Button { choose(pet.id) } label: {
                         HGSSPartyCard(pokemon: pet, isSelected: selectedPokemonID == pet.id,
                             isActive: false, isLead: slot == 0) {
-                            sprite(pet.name).frame(width: 64, height: 64)
+                            sprite(pet.appearanceName).frame(width: 64, height: 64)
                         }
                     }.buttonStyle(.plain)
                     .disabled(!animating && !canChoose(pet.id))

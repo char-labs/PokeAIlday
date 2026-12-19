@@ -299,6 +299,7 @@ extension TrainerGame {
                 current.wild.restoreTemporaryBattleForm()
                 current.wild.restoreKnockedOffItem()
                 recordUniqueWildCapture(current.wild)
+                recordUnownForm(of: current.wild)
                 restoreLocalBattleParty(battle)
                 var transfer: (box: Int, previous: Int)?
                 if pokemon.count < partyRoom { pokemon.append(current.wild) }

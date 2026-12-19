@@ -659,7 +659,7 @@ public struct PetView: View {
             } else {
                 Image(systemName: "questionmark.circle")
             }
-        }.frame(width: size, height: size).accessibilityLabel(PokemonDisplayName.name(for: name))
+        }.frame(width: size, height: size).accessibilityLabel(PokemonDisplayName.name(for: PokemonAppearance.speciesName(name)))
     }
 
 }

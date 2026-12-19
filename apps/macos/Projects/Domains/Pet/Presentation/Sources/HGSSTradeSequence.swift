@@ -428,7 +428,7 @@ struct HGSSTradeSequenceView: View {
     private func pokemon(_ pokemon: GamePokemon, corner: CGPoint, footY: CGFloat? = nil, white: Double = 0, _ graphics: inout GraphicsContext) {
         // `sprite` takes only the name, so a shiny Pokémon loads its shiny palette here.
         let shiny = pokemon.isShiny ? HGSSBattleSpriteStore.image(name: pokemon.name, back: false, shiny: true, bundle: bundle) : nil
-        guard let image = shiny ?? sprite(pokemon.name), image.size.width > 0, image.size.height > 0 else { return }
+        guard let image = shiny ?? sprite(pokemon.appearanceName), image.size.width > 0, image.size.height > 0 else { return }
         let scale = min(80 / image.size.width, 80 / image.size.height, 1)
         let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
         let top = footY.map { $0 - HGSSBattleSpriteStore.footRow(image) * scale } ?? (corner.y + 80 - size.height)

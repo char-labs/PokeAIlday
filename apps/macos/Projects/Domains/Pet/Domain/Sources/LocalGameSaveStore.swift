@@ -120,6 +120,7 @@ public struct LocalGameSaveStore: Sendable {
             && Set(owned.map(\.id)).count == owned.count
             && (game.egg.map { LocalWildEncounterPolicy.babies.contains($0.dexNumber)
                 && (0...GameEgg.cycles(of: $0.dexNumber) * GameEgg.tokensPerCycle).contains($0.remainingTokens) } ?? true)
+            && game.unownForms.allSatisfy(UnownForm.all.contains) && Set(game.unownForms).count == game.unownForms.count
             && game.storage.isWellFormed
             && (game.pokemon.isEmpty ? game.activeID == nil : game.pokemon.contains(where: { $0.id == game.activeID }))
             && badges == Array(GymBadge.allCases.prefix(badges.count))
@@ -140,6 +141,7 @@ public struct LocalGameSaveStore: Sendable {
             // Levels never outrun normalized experience (100 per level); starters begin at Lv.5.
             && (0...10_000).contains(profile.experience) && profile.level <= max(5, profile.experience / 100)
             && pet.hp >= 0 && pet.hp <= pet.maxHP && pet.moves.count <= 4
+            && (pet.unownForm.map { pet.name == "Unown" && UnownForm.all.contains($0) } ?? true)
             && pet.moves.allSatisfy { $0.pp >= 0 && $0.pp <= $0.maxPP && $0.maxPP > 0 && $0.maxPP <= 100 }
             && (pet.serverStats.map { $0.values.count == 6 && $0.ivs.count == 6 && $0.ivs.allSatisfy { (0...31).contains($0) } && $0.values.allSatisfy { (1...1000).contains($0) } } ?? true)
     }

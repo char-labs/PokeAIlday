@@ -128,12 +128,12 @@ extension PetView {
             } else if let item = selectedRecoveryItem, !usesBattleCanvas {
                 if givingItem == item {
                     HeldItemPanel(item: item, party: store.game.pokemon, recipientID: heldItemRecipientID,
-                        icon: { AnyView(menuIconView($0.name)) }, onBack: closeHeldItemPanel,
+                        icon: { AnyView(menuIconView($0.appearanceName)) }, onBack: closeHeldItemPanel,
                         onGive: { id in store.changeHeldItem { $0.giveItem(item, to: id) } })
                 } else if item.category == .technicalMachines {
                     MachineTeachingPanel(item: item, party: store.game.pokemon,
                         canUse: store.game.inventory.quantity(of: item) > 0 && store.game.battle == nil && store.canPresentMoveLearning,
-                        icon: { AnyView(menuIconView($0.name)) }, onBack: { selectedRecoveryItem = nil },
+                        icon: { AnyView(menuIconView($0.appearanceName)) }, onBack: { selectedRecoveryItem = nil },
                         onTeach: { store.teachMachine(item, pokemonID: $0, replacing: $1) })
                 } else {
                     recoverySelection(item).frame(width: 512, height: usesRelearnerCanvas ? 768 : 384)

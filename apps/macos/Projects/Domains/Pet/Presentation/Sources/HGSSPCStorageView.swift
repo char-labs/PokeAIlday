@@ -137,7 +137,7 @@ struct HGSSPCStorageView: View {
                 // the markings here; only five full-frame sprites still reach the ability window, so that
                 // window's art is drawn again above the sprite and stays in front.
                 Group {
-                    if let image = HGSSBattleSpriteStore.image(name: pet.name, back: false, shiny: pet.isShiny) ?? sprite(pet.name) {
+                    if let image = HGSSBattleSpriteStore.image(name: pet.appearanceName, back: false, shiny: pet.isShiny) ?? sprite(pet.appearanceName) {
                         Image(nsImage: image).resizable().interpolation(.none).scaledToFit()
                     } else { Color.clear }
                 }
@@ -266,7 +266,7 @@ struct HGSSPCStorageView: View {
                 // Party icons: centre the drawn Pokémon (not the 32×32 frame) on the oval.
                 if let pet {
                     Group {
-                        if case .party = location { icon(pet).offset(Self.centring(menuIcon(pet.name))) } else { icon(pet) }
+                        if case .party = location { icon(pet).offset(Self.centring(menuIcon(pet.appearanceName))) } else { icon(pet) }
                     }
                     .scaleEffect(releasing?.location == location ? CGFloat(releasing?.sixteenths ?? 16) / 16 : 1)
                 }
@@ -323,7 +323,7 @@ struct HGSSPCStorageView: View {
 
     private func icon(_ pet: GamePokemon) -> some View {
         Group {
-            if let image = menuIcon(pet.name) { Image(nsImage: image).resizable().interpolation(.none).scaledToFit() }
+            if let image = menuIcon(pet.appearanceName) { Image(nsImage: image).resizable().interpolation(.none).scaledToFit() }
             else { Image(systemName: "questionmark.circle") }
         }
         .frame(width: 64, height: 64)

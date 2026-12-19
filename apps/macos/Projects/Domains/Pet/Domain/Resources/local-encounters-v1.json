@@ -1498,6 +1498,13 @@
       "minimumLevel": 2
     },
     {
+      "dexNumber": 201,
+      "minimumBadges": 3,
+      "category": "U",
+      "weight": 40,
+      "minimumLevel": 2
+    },
+    {
       "dexNumber": 202,
       "minimumBadges": 3,
       "category": "U",

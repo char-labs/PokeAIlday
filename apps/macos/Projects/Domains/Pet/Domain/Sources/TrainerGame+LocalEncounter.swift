@@ -321,6 +321,7 @@ extension TrainerGame {
         wild.refreshLocalStats(random: &random, initialIVs: ivs, initialNature: synchronizedNature)
         if !serverAuthority, activitySyncVersion == 0, LocalWildEncounterPolicy.rollShiny(seed: seed) { wild.shiny = true }
         if !serverAuthority, activitySyncVersion == 0 { LocalWildEncounterPolicy.teachVoltTackle(to: &wild, seed: seed) }
+        if dex == UnownForm.dexNumber { wild.unownForm = localUnownForm(seed: seed) }
         announce(wild)
         return true
     }

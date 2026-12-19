@@ -152,7 +152,7 @@ extension PetView {
                         let benched = LocalBattleExperiencePresentation.isBenched(step) ? step.experienceRecipient : nil
                         HGSSLevelUpStats(summary: summary, nameplate: benched.map { pokemon in
                             .init(name: PokemonDisplayName.name(of: pokemon), level: step.experienceDisplayLevel ?? pokemon.progression.profile.level,
-                                  icon: menuIcon(pokemon.name))
+                                  icon: menuIcon(pokemon.appearanceName))
                         }).padding(.top, HGSSLevelUpStats.origin.y)
                             .allowsHitTesting(false)
                     }
@@ -406,7 +406,7 @@ extension PetView {
             // The server judges online switches; a local or nearby battle refuses a held-in switch here, as the original does.
             HGSSBattleSelectPokemonPanel(pokemon: chosen, activeID: battleGame.activeID,
                 trappedActive: store.online == nil && localEncounterOffer == nil && battleGame.playerSwitchTrapped ? battleGame.active : nil,
-                icon: menuIconView(chosen.name),
+                icon: menuIconView(chosen.appearanceName),
                 summarySprite: HGSSBattleSpriteStore.image(name: chosen.name, back: false, shiny: chosen.isShiny),
                 onShift: {
                     battleSelectedPokemonID = nil

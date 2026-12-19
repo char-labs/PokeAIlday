@@ -8,7 +8,7 @@ final class PokemonSpriteLoader {
     private let bundle: Bundle
     init(bundle: Bundle = .main) { self.bundle = bundle }
     func menuIcon(for name: String) -> NSImage? {
-        guard let number = KantoSpecies.species(named: name)?.dexNumber else { return nil }
+        guard let number = PokemonAppearance.fileKey(name) else { return nil }
         if let image = icons[number] { return image }
         guard let url = bundle.url(forResource: "menu-\(number)", withExtension: "png", subdirectory: "PokemonMenuIcons")
                 ?? bundle.url(forResource: "menu-\(number)", withExtension: "png") else { return nil }
@@ -21,15 +21,15 @@ final class PokemonSpriteLoader {
         let metrics: SpriteDisplayMetrics
         init(image: NSImage, metrics: SpriteDisplayMetrics) { self.image = image; self.metrics = metrics }
     }
-    private let cache: NSCache<NSNumber, Sprite> = {
-        let cache = NSCache<NSNumber, Sprite>()
+    private let cache: NSCache<NSString, Sprite> = {
+        let cache = NSCache<NSString, Sprite>()
         cache.countLimit = 16
         cache.totalCostLimit = 8 * 1_024 * 1_024
         return cache
     }()
     /// Kept for the app's lifetime: all 251 icons of 32×32 decode to under 1 MB, and views read them while drawing,
     /// so an evicted icon would be read from disk on the main thread again.
-    private var icons: [Int: NSImage] = [:]
+    private var icons: [String: NSImage] = [:]
 
     func image(for speciesName: String) -> NSImage? {
         load(speciesName)?.image
@@ -40,10 +40,9 @@ final class PokemonSpriteLoader {
     }
 
     private func load(_ speciesName: String) -> Sprite? {
-        guard let dexNumber = KantoSpecies.species(named: speciesName)?.dexNumber else { return nil }
-        let key = NSNumber(value: dexNumber)
+        guard let name = PokemonAppearance.fileKey(speciesName) else { return nil }
+        let key = name as NSString
         if let cached = cache.object(forKey: key) { return cached }
-        let name = String(dexNumber)
         guard let png = bundle.url(forResource: name, withExtension: "png"),
               let json = bundle.url(forResource: name, withExtension: "json"),
               let data = try? Data(contentsOf: json),

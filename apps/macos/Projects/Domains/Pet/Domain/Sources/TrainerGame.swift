@@ -73,6 +73,8 @@ public struct TrainerGame: Codable, Equatable, Sendable {
     var roamingLegends: [GamePokemon] = []
     /// The Lounge egg (Johto stage 6), kept apart from `pokemon`; it takes a party slot (`partyRoom`).
     public internal(set) var egg: GameEgg?
+    /// Unown forms caught (Johto stage 6), `UnownForm.all` names.
+    var unownForms: [String] = []
     /// Wild encounters since the last gauge trainer; the next one after three is a trainer.
     var localWildEncountersSinceTrainer = 0
     /// Species of the last wild encounters, oldest first (spec 2026-12-15-wild-first-stage-variety).

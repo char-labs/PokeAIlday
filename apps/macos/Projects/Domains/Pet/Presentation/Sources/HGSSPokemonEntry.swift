@@ -72,13 +72,17 @@ struct HGSSPokemonEntry: Decodable {
         let cache = NSCache<NSString, NSImage>(); cache.countLimit = 512; return cache
     }()
     @MainActor static func image(pokemon: GamePokemon, back: Bool, tick: Int?, bundle: Bundle) -> NSImage? {
-        image(name: pokemon.battleAppearanceName, back: back, female: pokemon.battleAppearanceGender == .female,
+        image(name: pokemon.battleSpeciesName == nil ? pokemon.appearanceName : pokemon.battleAppearanceName, back: back, female: pokemon.battleAppearanceGender == .female,
               shiny: pokemon.isShiny, tick: tick, bundle: bundle)
     }
     /// `shiny` picks the `-shiny` sheet: the same characters with the shiny palette (`GetMonSpriteCharAndPlttNarcIdsEx`).
     @MainActor static func image(name: String, back: Bool, female: Bool = false, shiny: Bool = false, tick: Int? = nil, bundle: Bundle) -> NSImage? {
-        guard let animation = cached(bundle: bundle)?.animation(name: name, back: back),
-              let normal = animation.sheets[female ? "female" : "male"] ?? animation.sheets["male"] else { return nil }
+        guard let animation = cached(bundle: bundle)?.animation(name: PokemonAppearance.speciesName(name), back: back),
+              var normal = animation.sheets[female ? "female" : "male"] ?? animation.sheets["male"] else { return nil }
+        // Unown's forms share the species animation; only the sheet differs (`201-front-male` → `201-k-front-male`).
+        if let form = PokemonAppearance.form(name), let dash = normal.firstIndex(of: "-") {
+            normal.insert(contentsOf: "-\(form)", at: dash)
+        }
         let sheet = shiny ? normal + "-shiny" : normal
         let pose = animation.sample(at: tick).pose
         let key = "\(bundle.bundlePath):\(sheet):\(pose)" as NSString

@@ -20,9 +20,9 @@ import PetDomain
         load(name, file: { "menu-\($0)-shiny" }, subdirectory: "PokemonMenuIcons", bundle: bundle)
     }
 
-    private static func load(_ name: String, file: (Int) -> String, subdirectory: String, bundle: Bundle) -> NSImage? {
-        guard let dex = KantoSpecies.species(named: name)?.dexNumber else { return nil }
-        let resource = file(dex)
+    private static func load(_ name: String, file: (String) -> String, subdirectory: String, bundle: Bundle) -> NSImage? {
+        guard let stem = PokemonAppearance.fileKey(name) else { return nil }
+        let resource = file(stem)
         let key = resource as NSString
         if let image = cache.object(forKey: key) { return image }
         guard let url = bundle.url(forResource: resource, withExtension: "png")

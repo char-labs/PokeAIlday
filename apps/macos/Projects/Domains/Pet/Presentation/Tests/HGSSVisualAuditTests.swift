@@ -853,8 +853,8 @@ struct HGSSVisualAuditTests {
             for y in 344..<380 { for x in 0..<512 {
                 if let c = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB), c.blueComponent > c.redComponent + 0.15 { footerBlue += 1 }
             } }
-            // The original "능력" page is the top screen; only the touch-screen pages carry Cancel.
-            if page != .stats { #expect(footerBlue > 1000, "Summary footer disappeared on \(page.rawValue)") }
+            // The original "능력" page and Unown's forms page are top screens; only the touch-screen pages carry Cancel.
+            if page != .stats && page != .forms { #expect(footerBlue > 1000, "Summary footer disappeared on \(page.rawValue)") }
         }
     }
 

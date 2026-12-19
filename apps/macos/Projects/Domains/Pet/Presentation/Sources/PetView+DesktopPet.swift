@@ -150,13 +150,13 @@ extension PetView {
 
     /// The desktop pet's artwork with its scale and canvas fit before the zoom and pixel snapping.
     private func petArtwork(_ pet: GamePokemon) -> (icon: NSImage?, image: NSImage?, scale: CGFloat, fit: CGFloat?) {
-        let shinyIcon = usesMiniPet && pet.isShiny ? ShinyPetSprite.menuIcon(name: pet.name, bundle: environmentAssetBundle) : nil
-        let icon = usesMiniPet ? shinyIcon ?? menuIcon(pet.name) : nil
-        let regular = petSprite(pet.name, shiny: pet.isShiny)
+        let shinyIcon = usesMiniPet && pet.isShiny ? ShinyPetSprite.menuIcon(name: pet.appearanceName, bundle: environmentAssetBundle) : nil
+        let icon = usesMiniPet ? shinyIcon ?? menuIcon(pet.appearanceName) : nil
+        let regular = petSprite(pet.appearanceName, shiny: pet.isShiny)
         let image = icon ?? regular
         let canvas = PetSurfaceMetrics.canvas(mini: usesMiniPet)
         let standardCanvas = PetSurfaceMetrics.spriteCanvas
-        let standardScale = spriteScale(pet.name, width: standardCanvas.width, height: standardCanvas.height)
+        let standardScale = spriteScale(pet.appearanceName, width: standardCanvas.width, height: standardCanvas.height)
         let scale: CGFloat
         if let icon, let regular {
             let original = DesktopPetLayout.visibleSize(regular, canvas: standardCanvas, scale: standardScale)

@@ -135,7 +135,7 @@ extension PetView {
         if showsPartySummary, let egg = store.game.egg, egg.id == selectedPartyID {
             HGSSEggSummaryView(egg: egg, onBack: { showsPartySummary = false })
         } else if showsPartySummary, let selected = store.game.pokemon.first(where: { $0.id == selectedPartyID }) {
-            PartyPokemonSummaryView(pokemon: selected, sprite: HGSSBattleSpriteStore.image(name: selected.name, back: false, shiny: selected.isShiny) ?? sprite(selected.name),
+            PartyPokemonSummaryView(pokemon: selected, sprite: HGSSBattleSpriteStore.image(name: selected.appearanceName, back: false, shiny: selected.isShiny) ?? sprite(selected.appearanceName),
                 isActive: selected.id == store.game.activeID,
                 onBack: { showsPartySummary = false },
                 onHeal: { bagRecoveryOnly = true; destination = .bag },
@@ -144,7 +144,8 @@ extension PetView {
                 onLearn: store.canPresentMoveLearning ? { moveID, slot in store.chooseLearnedMove(pokemonID: selected.id, moveID: moveID, replacing: slot) } : nil,
                 learningFeedback: store.online == nil ? nil : store.battleFeedback, learningBusy: store.gameCommandInFlight,
                 onLearningShown: { move in recordLearningShown(pokemonID: selected.id, move: move, surface: .summary) },
-                party: store.game.pokemon, menuIcon: menuIcon, onSelectPokemon: { selectedPartyID = $0 })
+                party: store.game.pokemon, menuIcon: menuIcon, onSelectPokemon: { selectedPartyID = $0 },
+                unownForms: store.game.collectedUnownForms)
         } else {
         VStack(alignment: .leading, spacing: 6) {
             if store.game.pokemon.isEmpty {
@@ -194,7 +195,7 @@ extension PetView {
     private func partyCard(_ pokemon: GamePokemon, isSelected: Bool, isLead: Bool, isSwapSource: Bool = false) -> some View {
         HGSSPartyCard(pokemon: pokemon, isSelected: isSelected, isActive: pokemon.id == store.game.activeID, isLead: isLead,
                       isSwapSource: isSwapSource) {
-            menuIconView(pokemon.name, size: 64)
+            menuIconView(pokemon.appearanceName, size: 64)
         }
     }
 }

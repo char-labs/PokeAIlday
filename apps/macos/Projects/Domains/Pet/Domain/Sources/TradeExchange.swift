@@ -129,6 +129,7 @@ extension TrainerGame {
         if given.heldItem == InventoryItem.expShare.heldID { given.heldItem = nil }
         arrived.progression.arriveByTrade(holding: arrived.heldItem)
         pokemon[index] = arrived
+        recordUnownForm(of: arrived)
         if let dex = KantoSpecies.species(named: received.name)?.dexNumber, !caughtSpecies.contains(dex) { caughtSpecies.append(dex) }
         if let record {
             unsettledTrade = TradeRecord(id: record.id, peer: record.peer, given: given, receivedID: received.id)

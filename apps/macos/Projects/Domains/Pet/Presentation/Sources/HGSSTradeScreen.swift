@@ -273,7 +273,7 @@ struct HGSSTradeScreen: View {
                 let offered = session.myOffer?.id == pokemon.id
                 Button { choose(pokemon) } label: {
                     HStack(spacing: 6) {
-                        icon(pokemon.name, 40)
+                        icon(pokemon.appearanceName, 40)
                         Text(PokemonDisplayName.name(of: pokemon)).hgssFit()
                         Spacer(minLength: 0)
                         Text("Lv.\(pokemon.progression.profile.level)")
@@ -360,7 +360,7 @@ struct HGSSTradeScreen: View {
             }
             .font(HGSS.font(HGSS.ds(8)))
             if let pokemon {
-                icon(pokemon.name, iconSize)
+                icon(pokemon.appearanceName, iconSize)
                 Text(PokemonDisplayName.name(of: pokemon)).font(HGSS.font(HGSS.ds(10))).hgssFit()
                 Text("Lv.\(pokemon.progression.profile.level)").font(HGSS.font(HGSS.ds(9)))
             } else {

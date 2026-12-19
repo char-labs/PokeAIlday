@@ -7,7 +7,7 @@ extension TrainerGame {
         case activitySyncVersion, encounterEpochId, activityRemainder, battleControlDeviceId, battleControlGeneration, encounterNotificationClaimed
         case pokemon, pendingCapturedPokemon, activeID, money, inventory, balls, potions, ethers, earnedGymBadges, lastFreeRestAt, centerHealTokens, battlePoints
         case gymProgress, caughtSpecies, wildCaughtUniqueSpecies, legendaryEncounterCount, localWildEncountersSinceTrainer, recentWildSpecies
-        case roamingLegends, egg
+        case roamingLegends, egg, unownForms
         case encounterProgressRemainder, encounterProgressVersion
         case processedTokens, encounterXP, pendingEncounter, battle, lastResolvedAt, message
         case analyticsProfile, analyticsMilestones, starterPokemonID, encounterDesktopUnits, dailyTokenGrowth, tokenGrowthWindows
@@ -81,6 +81,7 @@ extension TrainerGame {
             .filter { KantoSpecies.species(dexNumber: $0) != nil }.suffix(Self.recentWildSpeciesLimit))
         roamingLegends = try values.decodeIfPresent([GamePokemon].self, forKey: .roamingLegends) ?? []
         egg = try values.decodeIfPresent(GameEgg.self, forKey: .egg)
+        unownForms = try values.decodeIfPresent([String].self, forKey: .unownForms) ?? []
         lastFreeRestAt = try values.decodeIfPresent(Date.self, forKey: .lastFreeRestAt)
         centerHealTokens = try values.decodeIfPresent(Int.self, forKey: .centerHealTokens)
         battlePoints = min(max(0, try values.decodeIfPresent(Int.self, forKey: .battlePoints) ?? 0), Self.maximumBattlePoints)
@@ -171,6 +172,7 @@ extension TrainerGame {
         if !recentWildSpecies.isEmpty { try values.encode(recentWildSpecies, forKey: .recentWildSpecies) }
         if !roamingLegends.isEmpty { try values.encode(roamingLegends, forKey: .roamingLegends) }
         try values.encodeIfPresent(egg, forKey: .egg)
+        if !unownForms.isEmpty { try values.encode(unownForms, forKey: .unownForms) }
         try values.encodeIfPresent(lastFreeRestAt, forKey: .lastFreeRestAt)
         try values.encodeIfPresent(centerHealTokens, forKey: .centerHealTokens)
         if battlePoints > 0 { try values.encode(battlePoints, forKey: .battlePoints) }

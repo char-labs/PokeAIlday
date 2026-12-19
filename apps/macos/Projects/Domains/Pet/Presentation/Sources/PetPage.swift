@@ -143,7 +143,7 @@ extension PetView {
     /// The pet's party icon for its main menu entry and heading.
     var petMenuImage: NSImage? {
         guard let pet = desktopPokemon else { return nil }
-        return (pet.isShiny ? ShinyPetSprite.menuIcon(name: pet.name, bundle: environmentAssetBundle) : nil) ?? menuIcon(pet.name)
+        return (pet.isShiny ? ShinyPetSprite.menuIcon(name: pet.appearanceName, bundle: environmentAssetBundle) : nil) ?? menuIcon(pet.appearanceName)
     }
 
     var petPage: some View {

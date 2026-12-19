@@ -24,6 +24,8 @@ struct PartyPokemonSummaryView: View {
     var party: [GamePokemon] = []
     var menuIcon: (String) -> NSImage? = { _ in nil }
     var onSelectPokemon: (UUID) -> Void = { _ in }
+    /// Unown forms caught so far (`TrainerGame.collectedUnownForms`), for an Unown's forms page.
+    var unownForms: [String] = []
     @Environment(\.hgssAssetBundle) private var bundle
     @State private var hidesLearning = false
     @State private var inspectedMove: GameMove?
@@ -34,12 +36,15 @@ struct PartyPokemonSummaryView: View {
 
     enum SummaryPage: String, CaseIterable {
         case condition, stats, moves
+        /// Unown only (Johto stage 6): the forms caught, after the original three pages.
+        case forms
 
         var title: String {
             switch self {
             case .condition: L10n.t("상태", context: "summary-tab")
             case .stats: L10n.t("능력치")
             case .moves: L10n.t("기술")
+            case .forms: L10n.t("모습")
             }
         }
 
@@ -49,13 +54,14 @@ struct PartyPokemonSummaryView: View {
             case .condition: L10n.t("포켓몬 정보")
             case .stats: L10n.t("능력")
             case .moves: L10n.t("싸울 기술")
+            case .forms: L10n.t("모은 모습")
             }
         }
 
         var artwork: String {
             switch self {
             case .condition: "summary-info-tabs"
-            case .stats: "summary-learn-info"
+            case .stats, .forms: "summary-learn-info"
             case .moves: "summary-moves-tabs"
             }
         }
@@ -89,8 +95,9 @@ struct PartyPokemonSummaryView: View {
             case .condition: infoPage
             case .stats: statsPage
             case .moves: movesPage
+            case .forms: formsPage
             }
-            if page != .stats { touchScreenControls }
+            if page != .stats && page != .forms { touchScreenControls }
         }
         .frame(width: HGSS.Metrics.canvas.width, height: HGSS.Metrics.canvas.height, alignment: .topLeading)
         .clipped()
@@ -238,7 +245,7 @@ struct PartyPokemonSummaryView: View {
     }
 
     private func turnPage(_ step: Int) {
-        let pages = SummaryPage.allCases
+        let pages = SummaryPage.allCases.filter { $0 != .forms || pokemon.name == "Unown" }
         let index = pages.firstIndex(of: page) ?? 0
         page = pages[min(max(index + step, 0), pages.count - 1)]
         footerCursor = nil
@@ -320,6 +327,13 @@ struct PartyPokemonSummaryView: View {
                 .font(HGSS.text()).foregroundStyle(Self.ink).shadow(color: Self.inkShadow, radius: 0, x: 2, y: 2)
                 .lineSpacing(6).hgssFit(lines: 2)
                 .frame(width: 276, height: 64, alignment: .topLeading).offset(x: 12, y: 306)
+            profileColumn
+        }
+    }
+
+    /// The top screen's right half: name plate, level, picture, markings and held item.
+    private var profileColumn: some View {
+        ZStack(alignment: .topLeading) {
             // Name plate DS (157…255, 31…60): ball, name and gender over the Lv. line.
             HStack(spacing: 6) {
                 HGSSBallMark(pixelScale: 2).frame(width: 24, height: 24)
@@ -350,6 +364,47 @@ struct PartyPokemonSummaryView: View {
             label(pokemon.heldItemDisplayName ?? L10n.t("없음"))
                 .frame(width: 180, height: 30, alignment: .leading).offset(x: 328, y: 352)
         }
+    }
+
+    // MARK: - 모은 모습 (Unown, Johto stage 6)
+
+    /// The panel covers the stat rows and the ability box (y 40…372); the 7×4 grid is centred under the title.
+    static let formPanel = CGRect(x: 8, y: 40, width: 284, height: 332)
+    static let formCell = CGSize(width: 38, height: 64)
+    static let formGridOrigin = CGPoint(x: formPanel.midX - 3.5 * formCell.width, y: 92)
+
+    /// 7×4 cells over the stat rows: a caught form shows its icon, a missing one its letter; `!` and `?` stay dotted
+    /// until A–Z are caught, as they cannot appear before then.
+    private var formsPage: some View {
+        let lettersDone = Set(UnownForm.letters).isSubset(of: unownForms)
+        return ZStack(alignment: .topLeading) {
+            HGSSFrame(radius: HGSS.Radius.panel).fill(HGSS.paper)
+                .overlay { HGSSFrame(radius: HGSS.Radius.panel).stroke(HGSS.slate, lineWidth: 4) }
+                .frame(width: Self.formPanel.width, height: Self.formPanel.height).offset(x: Self.formPanel.minX, y: Self.formPanel.minY)
+            label(L10n.t("{name} {count}/28", ["name": PokemonDisplayName.name(for: pokemon.name), "count": "\(unownForms.count)"]))
+                .frame(width: 260, height: 32, alignment: .leading).offset(x: 22, y: 48)
+            ForEach(Array(UnownForm.all.enumerated()), id: \.offset) { index, form in
+                let x = Self.formGridOrigin.x + CGFloat(index % 7) * Self.formCell.width
+                let y = Self.formGridOrigin.y + CGFloat(index / 7) * Self.formCell.height
+                Group {
+                    if unownForms.contains(form), let icon = menuIcon(form == "a" ? "Unown" : "Unown#\(form)") {
+                        // 32×32 icons at the screen's ×2, centred on their drawn pixels; the transparent margin overlaps.
+                        let drawn = HGSSBattleSpriteStore.drawnBounds(icon) ?? CGRect(origin: .zero, size: icon.size)
+                        Image(nsImage: icon).resizable().interpolation(.none).frame(width: HGSS.ds(32), height: HGSS.ds(32))
+                            .offset(x: HGSS.ds(icon.size.width / 2 - drawn.midX), y: HGSS.ds(icon.size.height / 2 - drawn.midY))
+                    } else {
+                        Text(form.count == 1 ? form.uppercased() : lettersDone ? (form == "question" ? "?" : "!") : "·")
+                            .font(HGSS.text()).foregroundStyle(Self.ink.opacity(0.5))
+                    }
+                }
+                .frame(width: Self.formCell.width, height: Self.formCell.height)
+                .background(Rectangle().fill(Self.inkShadow.opacity(0.12)).padding(1))
+                .offset(x: x, y: y)
+            }
+            profileColumn
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(L10n.t("모은 모습 {count}/28", ["count": "\(unownForms.count)"]))
     }
 
     // MARK: - 싸울 기술 (map 17)
@@ -409,7 +464,7 @@ struct PartyPokemonSummaryView: View {
                     if member.id != pokemon.id { onSelectPokemon(member.id) } else { page = .stats; footerCursor = nil }
                 } label: {
                     Group {
-                        if let icon = menuIcon(member.name) {
+                        if let icon = menuIcon(member.appearanceName) {
                             Image(nsImage: icon).resizable().interpolation(.none).frame(width: 64, height: 64)
                                 .saturation(member.hp == 0 ? 0 : 1)
                         }

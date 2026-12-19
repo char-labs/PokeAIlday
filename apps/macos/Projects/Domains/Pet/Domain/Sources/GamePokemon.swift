@@ -37,6 +37,8 @@ public struct GamePokemon: Codable, Equatable, Identifiable, Sendable {
     var knockedOffItem: String?
     public var captureBall: InventoryItem?
     var shiny: Bool?
+    /// Unown only (Johto stage 6): one of `UnownForm.all`; nil reads as A.
+    public internal(set) var unownForm: String?
     public var isShiny: Bool { shiny == true }
     public var heldItemDisplayName: String? {
         heldItem.map { InventoryItem(heldID: $0)?.displayName ?? LocalBattleCatalog.abilityMetadata.itemNames[$0] ?? L10n.t("도구") }

@@ -335,7 +335,7 @@ extension PetView {
                     if store.game.nicknameOfferID == id { store.dismissNicknameOffer() }
                     namingPokemonID = nil
                 }) {
-                menuIconView(pokemon.name)
+                menuIconView(pokemon.appearanceName)
             }
             .id(id)
         }
@@ -552,14 +552,14 @@ extension PetView {
     @ViewBuilder func recoverySelection(_ item: InventoryItem) -> some View {
         if item == .heartScale {
             MoveRelearnerPanel(party: store.game.pokemon, scales: store.game.inventory.quantity(of: item),
-                relearnable: { store.game.relearnableMoves(for: $0) }, icon: { AnyView(menuIconView($0.name)) },
+                relearnable: { store.game.relearnableMoves(for: $0) }, icon: { AnyView(menuIconView($0.appearanceName)) },
                 portrait: { AnyView(frontSpriteView($0)) },
                 onBack: { selectedRecoveryItem = nil },
                 onRelearn: { store.relearnMove($0, pokemonID: $1, replacing: $2) })
         } else if item.category == .items {
             EvolutionStonePanel(item: item, party: store.game.pokemon,
                 target: { store.game.evolutionStoneTarget(item, for: $0.id) },
-                icon: { AnyView(menuIconView($0.name)) }, onBack: { id in
+                icon: { AnyView(menuIconView($0.appearanceName)) }, onBack: { id in
                 selectedRecoveryItem = nil
                 if let id {
                     postEvolutionLearnerID = id

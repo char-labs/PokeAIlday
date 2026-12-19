@@ -85,7 +85,7 @@ struct HGSSLinkBattleEntryScreen: View {
                     Button { select(slot) } label: {
                         HGSSPartyCard(pokemon: shown[slot], isSelected: !waiting && cursor == slot, isActive: false, isLead: slot == 0,
                                       compatibility: Self.orderText(entries.firstIndex(of: slot))) {
-                            if let image = menuIcon(party[slot].name) {
+                            if let image = menuIcon(party[slot].appearanceName) {
                                 Image(nsImage: image).resizable().interpolation(.none).scaledToFit().frame(width: 64, height: 64)
                             }
                         }

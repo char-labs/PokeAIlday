@@ -65,7 +65,7 @@ struct HGSSEncounterField: View {
             }
             .frame(width: Self.size.width, height: Self.sceneHeight)
             .clipped()
-            if let question { WildWaitQuestionBox(question: question, lead: lead, icon: lead.flatMap { party.icon($0.name) }) } else { WildWaitPartyTray(party: party) }
+            if let question { WildWaitQuestionBox(question: question, lead: lead, icon: lead.flatMap { party.icon($0.appearanceName) }) } else { WildWaitPartyTray(party: party) }
         }
         .frame(width: Self.size.width, height: Self.size.height)
         .background(WildWaitPalette.tray)
@@ -417,7 +417,7 @@ struct WildWaitPartyTray: View {
             let pokemon = party.members[index]
             Button { party.onSelect(pokemon.id) } label: {
                 WildWaitSlot(pokemon: pokemon, selected: party.cursor == index,
-                             isActive: pokemon.id == party.activeID, icon: party.icon(pokemon.name))
+                             isActive: pokemon.id == party.activeID, icon: party.icon(pokemon.appearanceName))
             }
             .buttonStyle(.plain)
         } else {
