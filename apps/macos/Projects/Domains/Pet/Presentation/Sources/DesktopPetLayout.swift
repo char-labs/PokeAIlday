@@ -71,22 +71,34 @@ struct DesktopPetLayout {
         return PetNameplate.placement(footY: foot, height: nameplateHeight, surfaceHeight: surface.height)
     }
 
-    var spriteOffset: CGFloat { spriteDrop - nameplate.spriteLift }
+    /// Moves the picture's top edge onto a screen pixel (`centringBody`); the nameplate stays put.
+    var pixelNudgeY: CGFloat = 0
+    var spriteOffset: CGFloat { spriteDrop - nameplate.spriteLift + pixelNudgeY }
     private var spriteCenterY: CGFloat { surface.height / 2 + spriteOffset }
+    /// The drawn picture's top-left on the surface.
+    var spriteOrigin: CGPoint {
+        CGPoint(x: surface.width / 2 + shift - imageSize.width * fit / 2, y: spriteCenterY - imageSize.height * fit / 2)
+    }
     private var fit: CGFloat {
         guard imageSize.width > 0, imageSize.height > 0 else { return 0 }
         return min(canvas.width / imageSize.width, canvas.height / imageSize.height) * imageScale
     }
 
     /// The same layout with `shift` putting `bodyX` (the shown picture's body centre in image points, already
-    /// mirrored) at the surface centre, in whole screen pixels, as far as the frame stays inside the surface.
+    /// mirrored) at the surface centre, in whole screen pixels, as far as the frame stays inside the surface. The
+    /// picture's top-left then lands on a screen pixel, so its pixels stay even (2026-12-19).
     func centringBody(at bodyX: CGFloat?, pixelsPerPoint: CGFloat) -> DesktopPetLayout {
         var layout = self
         layout.bodyX = bodyX
-        guard let bodyX, fit > 0, pixelsPerPoint > 0 else { return layout }
+        guard fit > 0, pixelsPerPoint > 0 else { return layout }
         func pixels(_ value: CGFloat, _ rule: FloatingPointRoundingRule) -> CGFloat { (value * pixelsPerPoint).rounded(rule) / pixelsPerPoint }
-        let room = pixels(max(0, (surface.width - imageSize.width * fit) / 2), .down)
-        layout.shift = min(room, max(-room, pixels((imageSize.width / 2 - bodyX) * fit, .toNearestOrAwayFromZero)))
+        if let bodyX {
+            let room = pixels(max(0, (surface.width - imageSize.width * fit) / 2), .down)
+            layout.shift = min(room, max(-room, pixels((imageSize.width / 2 - bodyX) * fit, .toNearestOrAwayFromZero)))
+        }
+        let origin = layout.spriteOrigin
+        layout.shift += pixels(origin.x, .toNearestOrAwayFromZero) - origin.x
+        layout.pixelNudgeY = pixels(origin.y, .toNearestOrAwayFromZero) - origin.y
         return layout
     }
 

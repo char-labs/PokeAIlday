@@ -180,14 +180,15 @@ extension PetView {
     }
 
     /// The desktop pet's picture and its placement in the pet window at a zoom (the 크게/작게 scale).
-    private func desktopPetPlacement(_ pet: GamePokemon, zoom: CGFloat, walkingRight: Bool?)
+    /// `screenPixels` is screen pixels per point of the drawn window, the display's when 0.
+    private func desktopPetPlacement(_ pet: GamePokemon, zoom: CGFloat, walkingRight: Bool?, screenPixels: CGFloat = 0)
         -> (image: NSImage?, layout: DesktopPetLayout, mirrored: Bool, pixelsPerPoint: CGFloat) {
         let artwork = petArtwork(pet)
         let icon = artwork.icon, image = artwork.image
         let mirrored = DesktopPetLayout.mirrorsSprite(species: pet.name, miniIcon: icon != nil, walkingRight: walkingRight)
         var scale = artwork.scale
         // Whole screen pixels per sprite pixel after the zoom, so the art stays even and sharp.
-        let pixelsPerPoint = zoom * displayScale
+        let pixelsPerPoint = zoom * (screenPixels > 0 ? screenPixels : displayScale)
         if let fit = artwork.fit { scale = PetPixelGrid.unit(fit * scale, pixelsPerPoint: pixelsPerPoint) / fit }
         let layout = DesktopPetLayout(mini: usesMiniPet, imageSize: image?.size ?? .zero, imageScale: scale,
             footRow: image.map(HGSSBattleSpriteStore.footRow) ?? 0,
@@ -201,14 +202,14 @@ extension PetView {
     /// The pet and its nameplate exactly as the pet window draws them at the current size, for the 펫 page preview:
     /// the same artwork, per-species sizing, pixel grid and window size, without the window's effects and alerts.
     /// The stage passes its own walking direction and jump while the pet is not pinned.
-    func petFigure(walkingRight: Bool?, jump: PetJump?) -> some View {
+    func petFigure(walkingRight: Bool?, jump: PetJump?, screenPixels: CGFloat = 0) -> some View {
         let mini = usesMiniPet
         let surface = PetSurfaceMetrics.size(hasPokemon: true, mini: mini)
         let scaled = PetSurfaceMetrics.size(hasPokemon: true, scale: petScale, mini: mini)
         let zoom = scaled.width / surface.width
         return ZStack {
             if let pet = desktopPokemon {
-                let placed = desktopPetPlacement(pet, zoom: zoom, walkingRight: walkingRight)
+                let placed = desktopPetPlacement(pet, zoom: zoom, walkingRight: walkingRight, screenPixels: screenPixels)
                 desktopPetSprite(pet, image: placed.image, layout: placed.layout, mirrored: placed.mirrored, jump: jump)
                 PetNameplate(pokemon: pet, showsName: showsPetName, showsExperience: showsPetExperience,
                              pixelsPerPoint: placed.pixelsPerPoint)

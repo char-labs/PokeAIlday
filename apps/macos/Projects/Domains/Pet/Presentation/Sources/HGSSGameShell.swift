@@ -20,6 +20,7 @@ struct HGSSGameShellMetrics {
 struct HGSSGameShell<Content: View>: View {
     static var size: CGSize { HGSSGameShellMetrics(dualScreen: false).size }
     @State private var showsKeyboardHelp = false
+    @Environment(\.displayScale) private var backing
     private let content: Content
     private let onClose: () -> Void
     private let metrics: HGSSGameShellMetrics
@@ -83,6 +84,7 @@ struct HGSSGameShell<Content: View>: View {
             }
         }
         .frame(width: metrics.unscaledSize.width, height: metrics.unscaledSize.height, alignment: .topLeading)
+        .environment(\.hgssPixelsPerPoint, backing * metrics.displayScale)
         .scaleEffect(metrics.displayScale, anchor: .topLeading)
         .frame(width: metrics.size.width, height: metrics.size.height, alignment: .topLeading)
         .environment(\.colorScheme, .light)

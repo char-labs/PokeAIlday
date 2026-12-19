@@ -29,8 +29,9 @@ struct PetPage: View {
     static let stageFill: CGFloat = 0.85
 
     /// The pet window as the desktop draws it (`PetView.petFigure`) and its size in points.
-    /// Draws the pet window for a walking direction and jump (`PetView.petFigure`).
-    let figure: (Bool?, PetJump?) -> AnyView
+    /// Draws the pet window for a walking direction and jump (`PetView.petFigure`), its pixels snapped to the given
+    /// screen pixels per point of the drawn window (0 for the desktop's).
+    let figure: (Bool?, PetJump?, CGFloat) -> AnyView
     let figureSize: CGSize
     let cursor: Int
     /// A press on a switch line flips it.
@@ -43,6 +44,7 @@ struct PetPage: View {
     @AppStorage(PetDisplayPreferences.showsNameKey) private var showsName = true
     @AppStorage(PetDisplayPreferences.showsExperienceKey) private var showsExperience = true
     @AppStorage(PetDisplayPreferences.petScaleKey) private var petScale = 1.0
+    @Environment(\.hgssPixelsPerPoint) private var panelPixels
 
     var body: some View {
         HStack(spacing: HGSS.ds(6)) {
@@ -73,7 +75,8 @@ struct PetPage: View {
                 let body = max(figureSize.width * 0.6, PetNameplate.barWidth + HGSS.ds(4))
                 PetStageWalk(walks: allowsWalking, fit: fit, range: max(0, room.width - body * fit)) { right, jump in
                     // scaleEffect leaves the layout size alone, so scale about the centre of the full-size frame.
-                    AnyView(figure(right, jump)
+                    // Pixels snapped for the stage and panel scale too, so the art stays even (2026-12-19).
+                    AnyView(figure(right, jump, fit * panelPixels)
                         .frame(width: figureSize.width, height: figureSize.height)
                         .scaleEffect(fit)
                         .frame(width: figureSize.width * fit, height: figureSize.height * fit))
@@ -147,7 +150,7 @@ extension PetView {
     }
 
     var petPage: some View {
-        PetPage(figure: { AnyView(petFigure(walkingRight: $0, jump: $1)) },
+        PetPage(figure: { AnyView(petFigure(walkingRight: $0, jump: $1, screenPixels: $2)) },
                 figureSize: PetSurfaceMetrics.size(hasPokemon: true, scale: petScale, mini: usesMiniPet),
                 cursor: petPageCursor) { row, item in
             petPageCursor = PetPage.Row.allCases.firstIndex(of: row) ?? 0

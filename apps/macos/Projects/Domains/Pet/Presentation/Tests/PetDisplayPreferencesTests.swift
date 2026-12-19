@@ -261,16 +261,62 @@ struct PetDisplayPreferencesTests {
         #expect(PanelZoomShortcut.command(for: try key("=", [.command, .option])) == nil)
     }
 
-    @Test func panelZoomStepsByATenthWithinTheScreenLimits() {
-        let limits: ClosedRange<CGFloat> = 1.0667...2.4
-        // Steps land on the 0.1 grid, so 1.0667 goes to 1.1 and back down to the limit.
-        #expect(abs(PetDisplayPreferences.steppedZoom(1.0667, by: .step(1), limits: limits) - 1.1) < 0.0001)
-        #expect(PetDisplayPreferences.steppedZoom(1.1, by: .step(-1), limits: limits) == limits.lowerBound)
-        #expect(abs(PetDisplayPreferences.steppedZoom(1.5, by: .step(-1), limits: limits) - 1.4) < 0.0001)
-        #expect(PetDisplayPreferences.steppedZoom(2.4, by: .step(1), limits: limits) == 2.4)
-        // ⌘0 is the default size, pulled into this screen's range.
-        #expect(PetDisplayPreferences.steppedZoom(2, by: .reset, limits: 0.8...2.4) == 1)
-        #expect(PetDisplayPreferences.steppedZoom(2, by: .reset, limits: limits) == limits.lowerBound)
+    /// One DS pixel covers whole screen pixels (spec 2026-12-19-pixel-perfect-panel-scale): the menu's 0.625 base on
+    /// a 2× display drew 2.5 screen pixels per DS pixel. Screen pixels per DS pixel = 2 × base × zoom × backing.
+    @Test func panelZoomSnapsToWholeScreenPixelsPerDSPixel() {
+        func pixels(_ zoom: CGFloat, base: CGFloat, backing: CGFloat) -> CGFloat { 2 * base * zoom * backing }
+        let wide: ClosedRange<CGFloat> = 0.8...2.4
+        // Menu, 2×: 2.5 → 3 (about 399 pt wide); 2.25 → 2; the range holds 2…6.
+        #expect(PetDisplayPreferences.pixelZoom(1, baseScale: 0.625, backing: 2, limits: wide) == 1.2)
+        #expect(PetDisplayPreferences.pixelZoom(0.9, baseScale: 0.625, backing: 2, limits: wide) == 0.8)
+        // Battle, 2×: already 2. Menu, 1×: 1.25 → 1.
+        #expect(PetDisplayPreferences.pixelZoom(1, baseScale: 0.5, backing: 2, limits: wide) == 1)
+        #expect(PetDisplayPreferences.pixelZoom(1, baseScale: 0.625, backing: 1, limits: wide) == 0.8)
+        // No whole step inside a narrow screen range: the largest one under its upper bound.
+        #expect(PetDisplayPreferences.pixelZoom(1.1, baseScale: 0.625, backing: 2, limits: 1.05...1.15) == 0.8)
+        for zoom in stride(from: CGFloat(0.8), through: 2.4, by: 0.05) {
+            let snapped = PetDisplayPreferences.pixelZoom(zoom, baseScale: 0.625, backing: 2, limits: wide)
+            let value = pixels(snapped, base: 0.625, backing: 2)
+            #expect(abs(value - value.rounded()) < 0.0001 && wide.contains(snapped), "\(zoom)")
+        }
+    }
+
+    /// The sprite's top-left lands on a screen pixel too, not only its size (2026-12-19: Chikorita's 82×86 frame was
+    /// drawn 83×87 between pixels). Sizes odd and even, with and without a body centre, at 2× and at zoom 1.25.
+    @Test func theDesktopPetSpriteStartsOnAScreenPixel() {
+        let canvas = PetSurfaceMetrics.canvas(mini: false)
+        for (width, height) in [(42, 44), (41, 43), (37, 38), (44, 37), (29, 35)] {
+            for pixelsPerPoint in [CGFloat(2), 2.5, 1] {
+                let size = CGSize(width: width, height: height)
+                let fit = min(canvas.width / size.width, canvas.height / size.height)
+                let scale = PetPixelGrid.unit(fit, pixelsPerPoint: pixelsPerPoint) / fit
+                for bodyX in [nil, CGFloat(width) / 2 - 3.3] {
+                    let layout = DesktopPetLayout(mini: false, imageSize: size, imageScale: scale, footRow: CGFloat(height - 2),
+                                                  nameplateHeight: PetNameplate.height(showsName: true, showsExperience: true))
+                        .centringBody(at: bodyX, pixelsPerPoint: pixelsPerPoint)
+                    let origin = layout.spriteOrigin
+                    for value in [origin.x * pixelsPerPoint, origin.y * pixelsPerPoint] {
+                        #expect(abs(value - value.rounded()) < 0.001, "\(width)×\(height) at \(pixelsPerPoint), body \(String(describing: bodyX)): \(origin)")
+                    }
+                }
+            }
+        }
+    }
+
+    @Test func panelZoomStepsOneScreenPixelPerDSPixelWithinTheScreenLimits() {
+        let limits: ClosedRange<CGFloat> = 0.8...2.4
+        func step(_ zoom: CGFloat, _ command: PanelZoomCommand) -> CGFloat {
+            PetDisplayPreferences.steppedZoom(zoom, by: command, baseScale: 0.625, backing: 2, limits: limits)
+        }
+        #expect(step(1.2, .step(1)) == 1.6)
+        #expect(step(1.2, .step(-1)) == 0.8)
+        #expect(step(0.8, .step(-1)) == 0.8)
+        #expect(step(2.4, .step(1)) == 2.4)
+        // From an off-step zoom (a saved 1.0), + lands on the next step above the snapped 3 pixels.
+        #expect(step(1, .step(1)) == 1.6)
+        // ⌘0 is the default step, pulled into this screen's range.
+        #expect(step(2, .reset) == 1.2)
+        #expect(PetDisplayPreferences.steppedZoom(2, by: .reset, baseScale: 0.625, backing: 2, limits: 1.6...2.4) == 1.6)
     }
 
     @Test func panelZoomLimitsFollowTheScreenSize() {
@@ -456,7 +502,7 @@ struct PetDisplayPreferencesTests {
         #expect(wide.shift == 12)
         let mirrored = DesktopPetLayout(mini: false, imageSize: CGSize(width: 100, height: 100), imageScale: 1, footRow: 100, nameplateHeight: 0)
             .centringBody(at: 100 - 41.3, pixelsPerPoint: 2)
-        // (50 - 58.7) × 1.12 = -9.744, rounded to whole pixels at 2×.
-        #expect(mirrored.shift == -9.5)
+        // (50 - 58.7) × 1.12 = -9.744, rounded to whole pixels at 2×; the frame then already starts on a pixel.
+        #expect(abs(mirrored.shift - -9.5) < 1e-9)
     }
 }

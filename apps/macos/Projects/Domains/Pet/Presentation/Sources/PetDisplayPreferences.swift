@@ -19,8 +19,6 @@ public enum PetDisplayPreferences {
     /// Screen-relative bounds on top of `panelZoomRange`: the panel height is at least 20% of the usable area's
     /// shorter side and at most 90% of the usable width and height, so it is never a speck nor covers the whole display.
     static let panelScreenShare: ClosedRange<CGFloat> = 0.2...0.9
-    /// One ⌘+/⌘− step of the panel zoom.
-    static let panelZoomStep: CGFloat = 0.1
 
     public static func petScale(in defaults: UserDefaults = .standard) -> Double {
         let stored = defaults.object(forKey: petScaleKey) as? Double ?? 1
@@ -74,18 +72,37 @@ public enum PetDisplayPreferences {
         return min(max(zoom, limits.lowerBound), limits.upperBound)
     }
 
-    /// ⌘+/⌘− move to the next 0.1 step, ⌘0 to the default; both stay within this screen's `limits`.
-    static func steppedZoom(_ zoom: CGFloat, by command: PanelZoomCommand, limits: ClosedRange<CGFloat>) -> CGFloat {
-        let target: CGFloat
+    /// Screen pixels one DS pixel covers: the canvas is 512 pt for 256 DS pixels at scale 1.
+    private static func screenPixels(_ zoom: CGFloat, baseScale: CGFloat, backing: CGFloat) -> CGFloat {
+        2 * baseScale * zoom * backing
+    }
+
+    /// Whole screen pixels per DS pixel that fit `limits`: the lowest and highest, never below one.
+    private static func pixelSteps(baseScale: CGFloat, backing: CGFloat, limits: ClosedRange<CGFloat>) -> ClosedRange<CGFloat> {
+        let high = max(1, (screenPixels(limits.upperBound, baseScale: baseScale, backing: backing) + 0.0001).rounded(.down))
+        let low = min(high, max(1, (screenPixels(limits.lowerBound, baseScale: baseScale, backing: backing) - 0.0001).rounded(.up)))
+        return low...high
+    }
+
+    /// The zoom drawing one DS pixel on whole screen pixels, nearest to `zoom` (ties to the larger) within `limits`;
+    /// without a whole step inside them, the largest one under the upper bound (spec 2026-12-19-pixel-perfect-panel-scale).
+    static func pixelZoom(_ zoom: CGFloat, baseScale: CGFloat, backing: CGFloat, limits: ClosedRange<CGFloat>) -> CGFloat {
+        let steps = pixelSteps(baseScale: baseScale, backing: backing, limits: limits)
+        let pixels = min(max(screenPixels(zoom, baseScale: baseScale, backing: backing).rounded(), steps.lowerBound), steps.upperBound)
+        return pixels / screenPixels(1, baseScale: baseScale, backing: backing)
+    }
+
+    /// ⌘+/⌘− move one screen pixel per DS pixel, ⌘0 to the default step; both stay within this screen's `limits`.
+    static func steppedZoom(_ zoom: CGFloat, by command: PanelZoomCommand, baseScale: CGFloat, backing: CGFloat,
+                            limits: ClosedRange<CGFloat>) -> CGFloat {
+        let unit = screenPixels(1, baseScale: baseScale, backing: backing)
         switch command {
-        case .reset: target = 1
+        case .reset: return pixelZoom(1, baseScale: baseScale, backing: backing, limits: limits)
         case let .step(steps):
-            let grid = zoom / panelZoomStep
-            // From an off-grid zoom, the first step lands on the neighbouring grid line.
-            let next = steps > 0 ? (grid + 0.0001).rounded(.down) + CGFloat(steps) : (grid - 0.0001).rounded(.up) + CGFloat(steps)
-            target = next * panelZoomStep
+            let range = pixelSteps(baseScale: baseScale, backing: backing, limits: limits)
+            let current = pixelZoom(zoom, baseScale: baseScale, backing: backing, limits: limits) * unit
+            return min(max(current + CGFloat(steps), range.lowerBound), range.upperBound) / unit
         }
-        return min(max(target, limits.lowerBound), limits.upperBound)
     }
 
     /// Each launch (an update relaunch too) opens the panel at its default place; the size the user set is kept and

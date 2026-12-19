@@ -15,8 +15,10 @@ struct HGSSGameShellMetricsTests {
             for (key, value) in zip(keys, saved) { defaults.set(value, forKey: key) }
         }
         // A zoom the screen's limits allow; a large display raises the minimum above 1.
-        let zoom = PetDisplayPreferences.clampedZoom(1.03, baseScale: 0.625,
-            unscaled: HGSSGameShellMetrics(dualScreen: false, displayScale: 1).unscaledSize, visibleFrame: visible)
+        // The panel then snaps to whole screen pixels per DS pixel (spec 2026-12-19-pixel-perfect-panel-scale).
+        let unscaled = HGSSGameShellMetrics(dualScreen: false, displayScale: 1).unscaledSize
+        let zoom = PetDisplayPreferences.pixelZoom(1.03, baseScale: 0.625, backing: screen.backingScaleFactor,
+            limits: PetDisplayPreferences.zoomLimits(baseScale: 0.625, unscaled: unscaled, visibleFrame: visible))
         let menuHeight = HGSSGameShellMetrics(dualScreen: false, displayScale: 0.625 * zoom).size.height
         let menuBottom = visible.minY + 16
         let topLeft = [Double(visible.midX - 100), Double(menuBottom + menuHeight)]
@@ -115,7 +117,10 @@ struct HGSSGameShellMetricsTests {
         }
 
         try press("=", keyCode: 24)
-        let stepped = PetDisplayPreferences.steppedZoom(limits.lowerBound, by: .step(1), limits: limits)
+        // The panel opens on the whole-pixel step nearest the saved zoom (spec 2026-12-19-pixel-perfect-panel-scale).
+        let backing = panel.backingScaleFactor
+        let opening = PetDisplayPreferences.pixelZoom(limits.lowerBound, baseScale: 0.625, backing: backing, limits: limits)
+        let stepped = PetDisplayPreferences.steppedZoom(opening, by: .step(1), baseScale: 0.625, backing: backing, limits: limits)
         let zoomed = try await waitUntil { abs(panel.frame.width - unscaled.width * 0.625 * stepped) <= 1 }
         try #require(zoomed)
         #expect(abs(PetDisplayPreferences.panelZoom() - stepped) < 0.001)
@@ -123,7 +128,7 @@ struct HGSSGameShellMetricsTests {
         #expect(abs(panel.frame.minX - start.minX) <= 1 && abs(panel.frame.maxY - start.maxY) <= 1)
 
         try press("0", keyCode: 29)
-        let reset = PetDisplayPreferences.steppedZoom(stepped, by: .reset, limits: limits)
+        let reset = PetDisplayPreferences.steppedZoom(stepped, by: .reset, baseScale: 0.625, backing: backing, limits: limits)
         let restored = try await waitUntil { abs(panel.frame.width - unscaled.width * 0.625 * reset) <= 1 }
         #expect(restored)
         #expect(abs(PetDisplayPreferences.panelZoom() - reset) < 0.001)

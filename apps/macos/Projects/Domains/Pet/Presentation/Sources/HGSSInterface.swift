@@ -156,7 +156,17 @@ private struct HGSSAssetBundleKey: EnvironmentKey {
     static let defaultValue = Bundle.main
 }
 
+private struct HGSSPixelsPerPointKey: EnvironmentKey {
+    static let defaultValue: CGFloat = 0
+}
+
 extension EnvironmentValues {
+    /// Screen pixels per design point inside the game panel (`HGSSGameShell`), 0 outside it.
+    var hgssPixelsPerPoint: CGFloat {
+        get { self[HGSSPixelsPerPointKey.self] }
+        set { self[HGSSPixelsPerPointKey.self] = newValue }
+    }
+
     var hgssAssetBundle: Bundle {
         get { self[HGSSAssetBundleKey.self] }
         set { self[HGSSAssetBundleKey.self] = newValue }
