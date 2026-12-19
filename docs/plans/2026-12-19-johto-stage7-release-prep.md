@@ -48,6 +48,7 @@
 | 성도 지방이 열렸어요. 이제 총 251마리의 포켓몬을 만나고, 성도 체육관 8곳과 사천왕·목호에게 도전할 수 있어요. | Johto is open. You can now meet all 251 Pokémon and challenge the eight Johto Gyms, the Elite Four and Lance. |
 | 새 모험은 관동과 성도 중에서 첫 포켓몬을 골라요. 라운지에서 받은 알은 AI 작업을 하는 동안 자라서 부화해요. | A new adventure starts with a partner from Kanto or Johto. An Egg from the Lounge grows and hatches while you work with AI. |
 | 성도 포켓몬을 플레이어와 교환하려면 서로의 PC 모두 업데이트해 주세요. 설정 하단의 '업데이트 확인'에서 업데이트할 수 있어요. | To trade Johto Pokémon with another player, both of you need to update. Use Check for Updates at the bottom of Settings. |
+| 게임 화면과 펫의 도트가 더 선명해졌어요. 게임 화면 크기는 선명하게 보이는 단계로 맞춰져요. (2026-12-20 추가, 사용자 승인) | The game screen and your pet look sharper. The game screen now resizes in steps that keep the pixels crisp. |
 
 ### 라운지 TV 소식
 
