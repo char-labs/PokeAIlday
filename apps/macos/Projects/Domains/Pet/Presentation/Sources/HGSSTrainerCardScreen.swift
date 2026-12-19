@@ -52,6 +52,8 @@ struct HGSSTrainerCardScreen: View {
     static let ink = Color(red: 72 / 255, green: 72 / 255, blue: 80 / 255)
     static let shadow = Color(red: 208 / 255, green: 160 / 255, blue: 150 / 255)
 
+    static func badgeCount(_ game: TrainerGame) -> Int { game.earnedGymBadges.count + game.earnedJohtoBadges.count }
+
     /// The card prints dates like the original ("--- --, ----" until the day exists).
     static func dateText(_ date: Date?) -> String {
         guard let date else { return "--- --, ----" }
@@ -124,7 +126,7 @@ struct HGSSTrainerCardScreen: View {
                     row(L10n.t("이름"), trainer.name, x: 134, y: 24, right: 242)
                     row(L10n.t("용돈"), L10n.t("{money}원", ["money": "\(game.money)"]), x: 14, y: 49, right: 154)
                     row(L10n.t("포켓몬 도감"), "\(game.registeredSpeciesCount)", x: 14, y: 73, right: 154)
-                    row(L10n.t("배지"), "\(game.earnedGymBadges.count)", x: 14, y: 105, right: 154)
+                    row(L10n.t("배지"), "\(Self.badgeCount(game))", x: 14, y: 105, right: 154)
                     row(L10n.t("모험을 시작한 때"), Self.dateText(game.adventureStartedAt), x: 14, y: 145, right: 242)
                 }
             }

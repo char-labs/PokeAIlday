@@ -79,6 +79,12 @@ struct JohtoBadgeCasePageTests {
         #expect(focus == .back)
     }
 
+    /// The card front counts every badge like the original (16 at most), not only the Kanto ones.
+    @Test func theTrainerCardCountsJohtoBadgesToo() {
+        #expect(HGSSTrainerCardScreen.badgeCount(game(kanto: 3)) == 3)
+        #expect(HGSSTrainerCardScreen.badgeCount(game(johto: 8)) == 16)
+    }
+
     @Test func silverCanBeBattledOnceAWeek() throws {
         var game = game(kanto: 1, met: ["silver"])
         let base = try #require(HGSSGymChallengeView.base(of: .bosses, game: game, johto: true))
