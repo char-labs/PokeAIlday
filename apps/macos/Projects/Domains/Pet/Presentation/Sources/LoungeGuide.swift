@@ -167,10 +167,10 @@ struct LoungeWanderer: Equatable {
     /// x 7 and (9, 9)'s at z 10; the seated guest keeps (9, 11).
     static let helperSeats: [LoungeTile] = [.init(x: 8, z: 11), .init(x: 10, z: 11), .init(x: 11, z: 11)]
 
-    /// The egg keeper on the floor right of the entrance's path, facing it, outside every guest's range and off the
-    /// counter stands: (13, 8)'s range ends at x 14 and the gentleman's at z 8.
+    /// The egg keeper two tiles right of the entrance on its row (the user's pick, 2026-12-19), facing it, outside every
+    /// guest's range and off the counter stands: (13, 8)'s range ends at x 14 and the gentleman's at z 8.
     static let eggKeeper: LoungeWanderer = {
-        var keeper = LoungeWanderer(guide: .eggKeeper, floor: .first, home: .init(x: 16, z: 10), sheet: LoungeGuide.eggKeeper.sheet)
+        var keeper = LoungeWanderer(guide: .eggKeeper, floor: .first, home: .init(x: 17, z: 11), sheet: LoungeGuide.eggKeeper.sheet)
         keeper.facing = .left
         keeper.wanders = false
         return keeper
