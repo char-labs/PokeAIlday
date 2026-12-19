@@ -286,6 +286,18 @@ struct StarterCaseTests {
         }
     }
 
+    // The plates ship as lossless WebP (2026-12-20, smaller download); every one of them still loads at 1024×768.
+    @Test func everyPlateLoads() throws {
+        let kinds: [StarterCasePlates.Kind] = [.choose, .opening, .open, .reward]
+        for kind in kinds {
+            for region in [StarterRegion.kanto, .johto] {
+                let image = try #require(StarterCasePlates.image(kind, region, bundle: bundle), "\(kind) \(region)")
+                #expect(image.representations.first?.pixelsWide == 1024)
+            }
+        }
+        #expect(StarterCasePlates.artwork("starter-case-invitation", folder: "StarterBriefcaseArtwork", bundle: bundle) != nil)
+    }
+
     // A checkout without private-assets has no plates: the screens still draw.
     @Test func missingPlatesDrawTheFallback() throws {
         let empty = Bundle(for: NSObject.self)

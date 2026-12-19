@@ -39,7 +39,8 @@ def package(app: Path, volume_name: str, output: Path) -> None:
         "files": [str(app)],
         "symlinks": {"Applications": "/Applications"},
         "background": "#f4f1dd",
-        "format": "UDZO",
+        # lzma: about 10 MB smaller than zlib (UDZO); opens on macOS 10.15+, below the app's macOS 14 minimum.
+        "format": "ULMO",
         # Finder includes the title bar in the window rectangle.
         "window_rect": ((120, 140), (640, 424)),
         "icon_size": 112,

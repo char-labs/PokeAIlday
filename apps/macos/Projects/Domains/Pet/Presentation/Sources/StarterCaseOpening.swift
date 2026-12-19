@@ -124,13 +124,15 @@ enum StarterCasePlates {
     /// Misses are kept too (nil), so a missing file is looked up once, not on every animation frame.
     @MainActor private static var cache: [String: NSImage?] = [:]
 
-    /// One PNG of the starter screens (plates, the capture ball, the PC hand), loaded once per bundle; the folder is
-    /// tried first, then the bundle root (the app bundle flattens resources).
+    /// One picture of the starter screens (plates, the capture ball, the PC hand), loaded once per bundle; the folder
+    /// is tried first, then the bundle root (the app bundle flattens resources).
     @MainActor static func artwork(_ name: String, folder: String, bundle: Bundle) -> NSImage? {
         let key = bundle.bundlePath + "/" + folder + "/" + name
         if let cached = cache[key] { return cached }
-        let url = bundle.url(forResource: name, withExtension: "png", subdirectory: folder)
-            ?? bundle.url(forResource: name, withExtension: "png")
+        // The plates are lossless WebP (a smaller download); the ball and the hand are PNG.
+        let url = ["webp", "png"].lazy.compactMap {
+            bundle.url(forResource: name, withExtension: $0, subdirectory: folder) ?? bundle.url(forResource: name, withExtension: $0)
+        }.first
         let image = url.flatMap(NSImage.init(contentsOf:))
         cache.updateValue(image, forKey: key) // stores nil too (a plain subscript assignment of nil would remove the key)
         return image
