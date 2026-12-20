@@ -3,24 +3,24 @@
     "version": "0.4.2",
     "date": "2026-12-20",
     "notes": {
-      "ko": "성도 지방이 열렸어요. 이제 총 251마리의 포켓몬을 만나고, 성도 체육관 8곳과 사천왕·목호에게 도전할 수 있어요. 새 모험은 관동과 성도 중에서 첫 포켓몬을 골라요. 라운지에서 받은 알은 AI 작업을 하는 동안 자라서 부화해요. 성도 포켓몬을 교환하려면 서로의 PC 모두 업데이트해 주세요. 게임 화면과 펫의 도트가 더 선명해졌어요. 앱 다운로드 크기가 약 3분의 1 줄었고, 게임 화면 가장자리를 끌어 바꾼 크기가 그대로 유지돼요. 배틀에서 졌을 때 잃는 돈이 절반으로 줄었어요. 배지 6개부터 프렌들리숍에서 회복약을 살 수 있어요.",
-      "en": "Johto is open: meet all 251 Pokémon and challenge the Johto Gyms, the Elite Four and Lance. A new adventure starts with a partner from Kanto or Johto. An Egg from the Lounge hatches while you work with AI. To trade Johto Pokémon, both players need to update. The game screen and your pet look sharper. The download is about a third smaller, and the game screen keeps the size you drag it to. Losing a battle now costs half as much money. Full Restores are on sale at the Poké Mart from six Badges."
+      "ko": "배지 6개부터 프렌들리숍에서 회복약을 살 수 있어요. HP를 모두 회복하고 상태 이상도 고쳐요. 성도 관장·사천왕·목호의 레벨이 올랐고, 성도 관장·실버·사천왕·목호·레드의 포켓몬은 개체값이 모두 최고예요. 상대도 HP가 줄면 회복약을 써요. 성도 관장 8명을 모두 이기면 각자 기술머신을 하나씩 줘요. 상대가 쓰는 회복약 이름이 잘못 보이던 문제를 고쳤어요.",
+      "en": "Full Restores are on sale at the Poké Mart from six Badges; they restore all HP and cure status problems. Johto Gym Leaders, the Elite Four and Lance are stronger, and the Pokémon of Johto Gym Leaders, Silver, the Elite Four, Lance and Red have perfect IVs. Opponents now use Full Restores when their HP runs low. Each of the eight Johto Gym Leaders gives you a TM once you have beaten them all. Fixed the wrong name shown for an opponent's Full Restore."
     }
   },
   {
     "version": "0.4.1",
     "date": "2026-12-20",
     "notes": {
-      "ko": "성도 지방이 열렸어요. 이제 총 251마리의 포켓몬을 만나고, 성도 체육관 8곳과 사천왕·목호에게 도전할 수 있어요. 새 모험은 관동과 성도 중에서 첫 포켓몬을 골라요. 라운지에서 받은 알은 AI 작업을 하는 동안 자라서 부화해요. 성도 포켓몬을 교환하려면 서로의 PC 모두 업데이트해 주세요. 게임 화면과 펫의 도트가 더 선명해졌어요. 앱 다운로드 크기가 약 3분의 1 줄었고, 게임 화면 가장자리를 끌어 바꾼 크기가 그대로 유지돼요. 배틀에서 졌을 때 잃는 돈이 절반으로 줄었어요.",
-      "en": "Johto is open: meet all 251 Pokémon and challenge the Johto Gyms, the Elite Four and Lance. A new adventure starts with a partner from Kanto or Johto. An Egg from the Lounge hatches while you work with AI. To trade Johto Pokémon, both players need to update. The game screen and your pet look sharper. The download is about a third smaller, and the game screen keeps the size you drag it to. Losing a battle now costs half as much money."
+      "ko": "앱 다운로드 크기가 약 3분의 1 줄었어요. 그림은 그대로예요. 게임 화면 가장자리를 끌어 바꾼 크기가 손을 놓은 뒤에도 유지돼요. 배틀에서 졌을 때 잃는 돈이 원작처럼 절반으로 줄었어요. 배틀 중 회복 도구를 쓰면 파티 카드와 배틀 화면의 HP가 함께 올라요.",
+      "en": "The download is about a third smaller, with the same pictures. The game screen keeps the size you drag its edges to. Losing a battle now costs half as much money, as in the original games. Using a healing item in battle raises the HP on both the party card and the battle screen."
     }
   },
   {
     "version": "0.4.0",
     "date": "2026-12-20",
     "notes": {
-      "ko": "성도 지방이 열렸어요. 이제 총 251마리의 포켓몬을 만나고, 성도 체육관 8곳과 사천왕·목호에게 도전할 수 있어요. 새 모험은 관동과 성도 중에서 첫 포켓몬을 골라요. 라운지에서 받은 알은 AI 작업을 하는 동안 자라서 부화해요. 성도 포켓몬을 플레이어와 교환하려면 서로의 PC 모두 업데이트해 주세요. 설정 하단의 '업데이트 확인'에서 업데이트할 수 있어요. 게임 화면과 펫의 도트가 더 선명해졌어요. 게임 화면 크기는 선명하게 보이는 단계로 맞춰져요.",
-      "en": "Johto is open. You can now meet all 251 Pokémon and challenge the eight Johto Gyms, the Elite Four and Lance. A new adventure starts with a partner from Kanto or Johto. An Egg from the Lounge grows and hatches while you work with AI. To trade Johto Pokémon with another player, both of you need to update. Use Check for Updates at the bottom of Settings. The game screen and your pet look sharper. The game screen now resizes in steps that keep the pixels crisp."
+      "ko": "성도 지방이 열렸어요. 총 251마리의 포켓몬을 만나고, 성도 체육관 8곳과 사천왕·목호에게 도전할 수 있어요. 새 모험은 관동과 성도 중에서 첫 포켓몬을 골라요. 라운지 할아버지가 맡겨 주는 알은 AI 작업을 하는 동안 자라서 부화해요. 게임 화면과 펫의 도트가 더 선명해졌어요. 성도 포켓몬을 교환하려면 두 Mac 모두 업데이트해 주세요.",
+      "en": "Johto is open: meet all 251 Pokémon and challenge the eight Johto Gyms, the Elite Four and Lance. A new adventure starts with a partner from Kanto or Johto. An Egg from the old man in the Lounge grows and hatches while you work with AI. The game screen and your pet look sharper. To trade Johto Pokémon, both Macs need to update."
     }
   },
   {
