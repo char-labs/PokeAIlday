@@ -10,6 +10,8 @@ public enum PetDisplayPreferences {
     public static let showsExperienceKey = "pet-shows-experience"
     static let panelZoomKey = "game-panel-zoom"
     static let panelTopLeftKey = "game-panel-top-left"
+    /// Set when the user last sized the panel by dragging an edge, so that size is kept as dragged.
+    static let panelZoomDraggedKey = "game-panel-zoom-dragged"
 
     /// Right-click 크게/작게 steps. 3× (432×468pt) is about half of a 14" MacBook Pro's usable height (~870pt of 982pt).
     public static let petScaleRange: ClosedRange<Double> = 0.5...3
@@ -44,9 +46,20 @@ public enum PetDisplayPreferences {
     }
 
     /// `zoom` is the game screen's, not the window's: a resized window can hold margins around it.
-    static func savePanel(zoom: CGFloat, frame: CGRect, in defaults: UserDefaults = .standard) {
+    /// `dragged` records how the size was chosen (an edge drag or ⌘+/⌘−/⌘0); `nil` (a move) keeps the last answer.
+    static func savePanel(zoom: CGFloat, frame: CGRect, dragged: Bool? = nil, in defaults: UserDefaults = .standard) {
         defaults.set(Double(min(max(zoom, panelZoomRange.lowerBound), panelZoomRange.upperBound)), forKey: panelZoomKey)
         defaults.set([Double(frame.minX), Double(frame.maxY)], forKey: panelTopLeftKey)
+        if let dragged { defaults.set(dragged, forKey: panelZoomDraggedKey) }
+    }
+
+    /// The zoom the panel is drawn at on this screen: a dragged size as dragged (within `limits`), like a browser
+    /// window; otherwise the nearest whole-pixel step (spec 2026-12-19-pixel-perfect-panel-scale).
+    static func openingZoom(baseScale: CGFloat, backing: CGFloat, limits: ClosedRange<CGFloat>,
+                            in defaults: UserDefaults = .standard) -> CGFloat {
+        let zoom = panelZoom(in: defaults)
+        if defaults.bool(forKey: panelZoomDraggedKey) { return min(max(zoom, limits.lowerBound), limits.upperBound) }
+        return pixelZoom(zoom, baseScale: baseScale, backing: backing, limits: limits)
     }
 
     /// Zooms the panel may take on this screen: `panelZoomRange` narrowed by `panelScreenShare` of the visible area.

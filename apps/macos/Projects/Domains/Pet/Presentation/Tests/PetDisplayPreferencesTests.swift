@@ -372,6 +372,29 @@ struct PetDisplayPreferencesTests {
         #expect(shrunk.width == 266)
     }
 
+    // 2026-12-20: an edge drag of a 266 pt panel to about 325 pt (zoom 0.977, 2.44 screen pixels per DS pixel) snapped
+    // back to 266 pt on release. A dragged size now stays as dragged, like a browser window; ⌘+/⌘−/⌘0 and the first
+    // size still land on whole-pixel steps.
+    @Test func aDraggedPanelSizeStaysAndOnlyTheZoomKeysStep() throws {
+        let defaults = try defaults()
+        let frame = CGRect(x: 10, y: 20, width: 325, height: 264)
+        func opening() -> CGFloat {
+            PetDisplayPreferences.openingZoom(baseScale: 0.625, backing: 2, limits: 0.8...2.4, in: defaults)
+        }
+        #expect(opening() == 1.2) // nothing saved: the default whole-pixel step
+        PetDisplayPreferences.savePanel(zoom: 0.977, frame: frame, dragged: true, in: defaults)
+        #expect(abs(opening() - 0.977) < 0.001)
+        // Moving the panel afterwards keeps the dragged size.
+        PetDisplayPreferences.savePanel(zoom: 0.977, frame: frame.offsetBy(dx: 40, dy: 0), in: defaults)
+        #expect(abs(opening() - 0.977) < 0.001)
+        // A dragged size outside this screen's limits is pulled in.
+        PetDisplayPreferences.savePanel(zoom: 2.4, frame: frame, dragged: true, in: defaults)
+        #expect(PetDisplayPreferences.openingZoom(baseScale: 0.625, backing: 2, limits: 0.8...1.5, in: defaults) == 1.5)
+        // ⌘+/⌘− save a whole-pixel step; a saved off-step zoom that was not dragged opens on the nearest step.
+        PetDisplayPreferences.savePanel(zoom: 0.977, frame: frame, dragged: false, in: defaults)
+        #expect(opening() == 0.8)
+    }
+
     @Test func launchResetKeepsThePanelSizeAndForgetsItsPlace() throws {
         let defaults = try defaults()
         PetDisplayPreferences.savePanel(zoom: 1.6, frame: CGRect(x: 10, y: 20, width: 532, height: 432), in: defaults)

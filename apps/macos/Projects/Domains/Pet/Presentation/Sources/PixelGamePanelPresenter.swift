@@ -90,9 +90,8 @@ private struct PixelGamePanelPresenter<Content: View>: NSViewRepresentable {
             baseScale = base
             let unscaled = HGSSGameShellMetrics(dualScreen: dualScreen, displayScale: 1).unscaledSize
             let limits = PetDisplayPreferences.zoomLimits(baseScale: base, unscaled: unscaled, visibleFrame: screen.visibleFrame)
-            // One DS pixel on whole screen pixels, so pictures and text stay even (spec 2026-12-19-pixel-perfect-panel-scale).
-            let zoom = PetDisplayPreferences.pixelZoom(PetDisplayPreferences.panelZoom(), baseScale: base,
-                                                       backing: screen.backingScaleFactor, limits: limits)
+            // Whole-pixel steps keep pictures and text even; an edge-dragged size stays as dragged.
+            let zoom = PetDisplayPreferences.openingZoom(baseScale: base, backing: screen.backingScaleFactor, limits: limits)
             let scale = base * zoom
             self.zoom = zoom
             let metrics = HGSSGameShellMetrics(dualScreen: dualScreen, displayScale: scale)
@@ -123,7 +122,7 @@ private struct PixelGamePanelPresenter<Content: View>: NSViewRepresentable {
                 PetDisplayPreferences.frame(topLeft: $0, size: metrics.size, visibleFrame: screen.visibleFrame)
             } ?? PixelPanelPlacement.frame(anchor: rect, size: metrics.size, visibleFrame: screen.visibleFrame)
             panel.contentAspectRatio = metrics.size
-            // Same bounds the zoom snaps within; releasing a resize snaps to the nearest whole-pixel step.
+            // Same bounds the zoom keeps within; a released resize keeps its size.
             zoomLimits = limits
             panel.contentMinSize = NSSize(width: unscaled.width * base * limits.lowerBound, height: unscaled.height * base * limits.lowerBound)
             panel.contentMaxSize = NSSize(width: unscaled.width * base * limits.upperBound, height: unscaled.height * base * limits.upperBound)
@@ -227,14 +226,14 @@ private struct PixelGamePanelPresenter<Content: View>: NSViewRepresentable {
             guard let panel, panel.isVisible, !panel.isResizing else { return }
             let next = PetDisplayPreferences.steppedZoom(zoom, by: command, baseScale: baseScale, backing: panel.screen?.backingScaleFactor ?? panel.backingScaleFactor, limits: zoomLimits)
             guard abs(next - zoom) > 0.0001 else { return }
-            PetDisplayPreferences.savePanel(zoom: next, frame: panel.frame)
+            PetDisplayPreferences.savePanel(zoom: next, frame: panel.frame, dragged: false)
             synchronize()
         }
 
         private func rememberUserFrame() {
             guard let panel, panel.isVisible else { return }
             let unscaledWidth = HGSSGameShellMetrics(dualScreen: dualScreen, displayScale: 1).unscaledSize.width
-            PetDisplayPreferences.savePanel(zoom: panel.frame.width / (unscaledWidth * baseScale), frame: panel.frame)
+            PetDisplayPreferences.savePanel(zoom: panel.frame.width / (unscaledWidth * baseScale), frame: panel.frame, dragged: true)
             restingTopLeft = CGPoint(x: panel.frame.minX, y: panel.frame.maxY)
             synchronize()
         }
