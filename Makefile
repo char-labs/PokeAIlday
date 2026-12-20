@@ -4,7 +4,7 @@ export DEVELOPER_DIR
 
 .DEFAULT_GOAL := help
 
-.PHONY: help windows-check windows-build web-build contract-lint api-lint api-test api-load-test api-load-constrained api-load-k6 macos-test macos-release-verify macos-audit-en ui-check web-footage web-deploy layout-check check harness-setup harness-sync claude-setup
+.PHONY: help windows-check windows-build windows-dev-dist web-build contract-lint api-lint api-test api-load-test api-load-constrained api-load-k6 macos-test macos-release-verify macos-audit-en ui-check web-footage web-deploy layout-check check harness-setup harness-sync claude-setup
 
 help:
 	@printf '%s\n' 'PokeAIlday monorepo commands:' \
@@ -92,7 +92,7 @@ windows-build:
 	rsync -a --delete private-assets/apps/macos/Projects/App/Resources/PokemonMenuIcons/ apps/windows/dist/PokemonMenuIcons/
 	mkdir -p apps/windows/dist/Fonts apps/windows/dist/HGSSTrainerCardArtwork
 	cp apps/macos/Projects/App/Resources/Fonts/Galmuri11.ttf apps/macos/Projects/App/Resources/Fonts/Galmuri11-Bold.ttf apps/macos/Projects/App/Resources/Fonts/Galmuri9.ttf apps/macos/Projects/App/Resources/Fonts/Galmuri-LICENSE.txt apps/windows/dist/Fonts/
-	$(foreach d,HGSSPokemonEntry HGSSBattlefieldArtwork HGSSBattlePartyArtwork HGSSPictureEffects HGSSPokemonPictureMetadata HGSSEvolutionArtwork HGSSMoveRelearnerArtwork HGSSMoveEffects HGSSBattleBackgrounds HGSSMoveSprites HGSSNativeWindowArtwork HGSSLoungeArtwork HGSSShopArtwork HGSSBoxArtwork HGSSTradeArtwork,rsync -a --delete private-assets/apps/macos/Projects/App/Resources/$(d)/ apps/windows/dist/$(d)/;)
+	$(foreach d,HGSSPokemonEntry HGSSBattlefieldArtwork HGSSBattlePartyArtwork HGSSPictureEffects HGSSPokemonPictureMetadata HGSSEvolutionArtwork HGSSMoveRelearnerArtwork HGSSMoveEffects HGSSBattleBackgrounds HGSSMoveSprites HGSSNativeWindowArtwork HGSSLoungeArtwork HGSSShopArtwork HGSSBoxArtwork HGSSTradeArtwork HGSSEggArtwork,rsync -a --delete private-assets/apps/macos/Projects/App/Resources/$(d)/ apps/windows/dist/$(d)/;)
 	cp private-assets/apps/macos/Projects/App/Resources/HGSSTrainerCardArtwork/intro-male.png private-assets/apps/macos/Projects/App/Resources/HGSSTrainerCardArtwork/intro-female.png private-assets/apps/macos/Projects/App/Resources/HGSSTrainerCardArtwork/lower-background.png private-assets/apps/macos/Projects/App/Resources/HGSSTrainerCardArtwork/card-front-0.png private-assets/apps/macos/Projects/App/Resources/HGSSTrainerCardArtwork/card-back-0.png private-assets/apps/macos/Projects/App/Resources/HGSSTrainerCardArtwork/card-trainer-male.png private-assets/apps/macos/Projects/App/Resources/HGSSTrainerCardArtwork/card-trainer-female.png private-assets/apps/macos/Projects/App/Resources/HGSSTrainerCardArtwork/badge-case-johto-kanto.png apps/windows/dist/HGSSTrainerCardArtwork/
 	rsync -a --delete private-assets/apps/macos/Projects/App/Resources/HGSSNamingArtwork/ apps/windows/dist/HGSSNamingArtwork/
 	rsync -a --delete private-assets/apps/macos/Projects/App/Resources/HGSSFieldWindowArtwork/ apps/windows/dist/HGSSFieldWindowArtwork/
@@ -102,8 +102,8 @@ windows-build:
 	cp private-assets/apps/macos/Projects/App/Resources/MenuUIIcons/hgss-field-exclamation.png apps/windows/dist/MenuUIIcons/
 	mkdir -p apps/windows/dist/TrainerSprites
 	cp private-assets/apps/macos/Projects/App/Resources/TrainerSprites/*.png apps/windows/dist/TrainerSprites/
-	mkdir -p apps/windows/dist/HGSSGymLeaderArtwork
-	cp private-assets/apps/macos/Projects/App/Resources/HGSSGymLeaderArtwork/gym-banner-*.png private-assets/apps/macos/Projects/App/Resources/HGSSGymLeaderArtwork/gym-vs-*.png private-assets/apps/macos/Projects/App/Resources/HGSSGymLeaderArtwork/gym-mugshot-*.png private-assets/apps/macos/Projects/App/Resources/HGSSGymLeaderArtwork/gym-front-*.png private-assets/apps/macos/Projects/App/Resources/HGSSGymLeaderArtwork/party-gauge-*.png private-assets/apps/macos/Projects/App/Resources/HGSSGymLeaderArtwork/trainer-*.png private-assets/apps/macos/Projects/App/Resources/HGSSGymLeaderArtwork/gym-leader-artwork-manifest.json apps/windows/dist/HGSSGymLeaderArtwork/
+	# Every leader, Elite Four, rival and Red picture and the manifest (Johto included).
+	rsync -a --delete private-assets/apps/macos/Projects/App/Resources/HGSSGymLeaderArtwork/ apps/windows/dist/HGSSGymLeaderArtwork/
 	mkdir -p apps/windows/dist/CaptureBalls apps/windows/dist/HGSSTrainerBackArtwork
 	cp private-assets/apps/macos/Projects/App/Resources/CaptureBalls/capture-*.png apps/windows/dist/CaptureBalls/
 	cp private-assets/apps/macos/Projects/App/Resources/HGSSTrainerBackArtwork/trainer-back-*.png apps/windows/dist/HGSSTrainerBackArtwork/
@@ -112,8 +112,24 @@ windows-build:
 	mkdir -p apps/windows/dist/HGSSBoxArtwork
 	rsync -a --delete --exclude '*.json' private-assets/apps/macos/Projects/App/Resources/HGSSSummaryArtwork/ apps/windows/dist/HGSSSummaryArtwork/
 	cp private-assets/apps/macos/Projects/App/Resources/HGSSBoxArtwork/pc-button.png private-assets/apps/macos/Projects/App/Resources/HGSSBoxArtwork/pc-type-*.png apps/windows/dist/HGSSBoxArtwork/
+	cp private-assets/apps/macos/Projects/App/Resources/HGSSBoxArtwork/pc-hand-open.png apps/windows/dist/HGSSBoxArtwork/
+	# The starter case plates are lossless WebP; the app decodes them with image-webp.
+	rsync -a --delete private-assets/apps/macos/Projects/App/Resources/StarterBriefcaseArtwork/ apps/windows/dist/StarterBriefcaseArtwork/
 	rsync -a --delete private-assets/apps/macos/Projects/App/Resources/HGSSBagArtwork/ apps/windows/dist/HGSSBagArtwork/
 	rsync -a --delete private-assets/apps/macos/Projects/App/Resources/ItemSprites/ apps/windows/dist/ItemSprites/
+
+# Zips for the dev download page (x64 and ARM64), built with the debug Mixpanel token; see docs/operations/windows-dev-download.md.
+windows-dev-dist: windows-build
+	@test -n "$$POKEAILDAY_MIXPANEL_TOKEN_DEBUG" || { echo "windows-dev-dist: set POKEAILDAY_MIXPANEL_TOKEN_DEBUG" >&2; exit 1; }
+	rm -rf apps/windows/target/dev-download && mkdir -p apps/windows/target/dev-download
+	set -e; cd apps/windows; for t in x86_64 aarch64; do \
+		cargo xwin build --profile dev-dist --target $$t-pc-windows-msvc; \
+		d=target/dev-download/PokeAIlday-windows-$$t; mkdir -p $$d; \
+		rsync -a --exclude soak.ps1 --exclude pokeailday.exe dist/ $$d/; \
+		cp target/$$t-pc-windows-msvc/dev-dist/pokeailday.exe $$d/; \
+		(cd target/dev-download && zip -qr -X PokeAIlday-windows-$$t.zip PokeAIlday-windows-$$t && shasum -a 256 PokeAIlday-windows-$$t.zip > PokeAIlday-windows-$$t.zip.sha256); \
+	done
+	ls -la apps/windows/target/dev-download/*.zip
 
 macos-release-verify:
 	python3 scripts/verify-macos-release-pair.py "$(PREVIOUS_DMG)" "$(PREVIOUS_MANIFEST)" "$(CANDIDATE_DMG)" "$(CANDIDATE_MANIFEST)" "$(CANDIDATE_APPCAST)" $(if $(filter 1,$(STYLED_DMG)),--styled-dmg)
