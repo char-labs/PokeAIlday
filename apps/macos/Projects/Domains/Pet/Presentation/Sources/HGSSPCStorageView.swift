@@ -269,6 +269,9 @@ struct HGSSPCStorageView: View {
                         if case .party = location { icon(pet).offset(Self.centring(menuIcon(pet.appearanceName))) } else { icon(pet) }
                     }
                     .scaleEffect(releasing?.location == location ? CGFloat(releasing?.sixteenths ?? 16) / 16 : 1)
+                } else if holdsEgg(location), let egg = HGSSEggArtwork.icon(bundle: bundle) {
+                    // The Lounge egg takes the place after the last Pokémon (`partyRoom`); HGSS shows it in the tray too.
+                    Image(decorative: egg, scale: 1).resizable().interpolation(.none).frame(width: 64, height: 64)
                 }
             }
             .frame(width: 48, height: 48)
@@ -633,12 +636,17 @@ struct HGSSPCStorageView: View {
         _ = run { $0.renameBox(target, to: name) }
     }
 
+    private func holdsEgg(_ location: StorageLocation) -> Bool {
+        game.egg != nil && location == .party(game.pokemon.count)
+    }
+
     private func accessibilityLabel(_ location: StorageLocation, pet: GamePokemon?) -> String {
         let place: String
         switch location {
         case .box(let box, let slot): place = L10n.t("{box}, {slot}번 칸", ["box": game.storage.name(of: box), "slot": "\(slot + 1)"])
         case .party(let index): place = L10n.t("파티 {slot}번", ["slot": "\(index + 1)"])
         }
+        if pet == nil, holdsEgg(location) { return "\(place), " + L10n.t("알") }
         guard let pet else { return L10n.t("{place}, 비어 있음", ["place": place]) }
         let state = pet.hp == 0 ? ", " + L10n.t("기절") : ""
         return "\(place), \(PokemonDisplayName.name(of: pet)) Lv.\(pet.progression.profile.level)\(state)"

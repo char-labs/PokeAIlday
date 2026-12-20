@@ -192,10 +192,10 @@ struct JohtoEggScreenTests {
     @Test(arguments: [AppLanguage.korean, .english]) func theEggMemoAndSlotRender(language: AppLanguage) throws {
         try registerFonts()
         try L10n.with(language) {
-            for (name, remaining) in [("long", 0), ("soon", 3_000)] {
+            for (name, remaining) in [("long", 0), ("soon", GameEgg.tokensPerCycle)] {
                 // 41 cycles is past the babies' 25 but shows the longest memo line.
                 var egg = GameEgg(dexNumber: 236, receivedAt: .distantPast)
-                egg.remainingTokens = name == "long" ? 41 * 3_000 : remaining
+                egg.remainingTokens = name == "long" ? 41 * GameEgg.tokensPerCycle : remaining
                 try render(HGSSEggSummaryView(egg: egg, onBack: {}), name: "egg-summary-\(name)-\(language.rawValue)")
             }
             try render(HGSSPartyEggCard(isSelected: true).padding(8).background(HGSS.aqua), name: "party-egg-card-\(language.rawValue)")

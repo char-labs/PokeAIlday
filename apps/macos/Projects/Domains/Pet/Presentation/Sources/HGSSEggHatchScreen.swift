@@ -65,6 +65,12 @@ enum HGSSEggArtwork {
     }
 
     static func image(_ name: String, bundle: Bundle) -> NSImage? { url(name, "png", bundle: bundle).flatMap(NSImage.init(contentsOf:)) }
+
+    /// The egg's party icon: the first square frame of `egg-icon` (party screen and PC party tray).
+    static func icon(bundle: Bundle) -> CGImage? {
+        guard let cg = image("egg-icon", bundle: bundle)?.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
+        return cg.cropping(to: CGRect(x: 0, y: 0, width: cg.width, height: cg.width))
+    }
 }
 
 struct HGSSEggHatchScreen: View {

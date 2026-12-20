@@ -89,6 +89,7 @@ struct PCStoragePresentationTests {
             ("pc-release-confirm", game, .slot(0), nil, .release(1), false),
             ("pc-box-list", game, .header, nil, .boxList(0), false),
             ("pc-party-focus", game, .party(1), nil, nil, true),
+            ("pc-party-egg", try Self.gameWithEgg(), .party(4), nil, nil, true),
             ("pc-empty-box", empty, .slot(0), nil, nil, false),
             ("pc-bottom-bar", game, .bar(0), nil, nil, false),
             ("pc-box-menu", game, .header, nil, .boxMenu(1), false),
@@ -149,6 +150,34 @@ struct PCStoragePresentationTests {
         defer { refusal.close() }
         #expect(try snapshot(pressed) == snapshot(refusal))
         #expect(applied == 0)
+    }
+
+    /// 2026-12-20 user report: with five Pokémon and the Lounge egg the tray showed five, yet withdrawing said the party
+    /// was full. The egg takes the place after the last Pokémon, as HGSS shows an egg in the PC party tray.
+    @Test func partyTrayShowsTheEggInItsPlace() throws {
+        let bundle = try resources()
+        let withEgg = try Self.gameWithEgg()
+        #expect(withEgg.egg != nil && withEgg.pokemon.count == 4)
+        func eggPlace(_ game: TrainerGame) throws -> Data {
+            let view = HGSSPCStorageView(game: game, sprite: { _ in nil }, menuIcon: Self.menuIcon, apply: { _ in nil }, onClose: {},
+                                         focus: .party(0), partyOpen: true)
+                .environment(\.hgssAssetBundle, bundle).environment(\.colorScheme, .light)
+            let renderer = ImageRenderer(content: view)
+            renderer.scale = 1
+            let image = try #require(renderer.cgImage)
+            // Bottom screen starts at y 384; the fifth place is the oval at `partyCenter(4)`.
+            let center = View.partyCenter(4)
+            let place = try #require(image.cropping(to: CGRect(x: center.x - 24, y: 384 + center.y - 24, width: 48, height: 48)))
+            return try #require(NSBitmapImageRep(cgImage: place).representation(using: .png, properties: [:]))
+        }
+        #expect(try eggPlace(withEgg) != eggPlace(Self.game()))
+    }
+
+    /// `game()` with the Lounge egg after its four Pokémon.
+    static func gameWithEgg() throws -> TrainerGame {
+        var object = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(game())) as? [String: Any])
+        object["egg"] = ["id": UUID().uuidString, "dexNumber": 172, "remainingTokens": 30_000, "receivedAt": 0]
+        return try JSONDecoder().decode(TrainerGame.self, from: JSONSerialization.data(withJSONObject: object))
     }
 
     /// Party of four, box 1 holding three (one fainted).

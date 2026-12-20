@@ -3,8 +3,9 @@ import Foundation
 /// Johto stage 6 (spec 2026-12-17-johto-generation section 9): an egg from the Lounge that hatches with work tokens.
 /// Kept apart from `TrainerGame.pokemon`, so it never leads, battles, trades or goes into a box.
 public struct GameEgg: Codable, Equatable, Sendable {
-    /// App decision 2026-12-19: each original egg cycle is 3,000 effective tokens (a wild encounter is 30,000).
-    static let tokensPerCycle = 3_000
+    /// App decision 2026-12-20 (3,000 from 2026-12-19, hatched too soon): each original egg cycle is 10,000 effective
+    /// tokens (a wild encounter is 30,000). An egg received before keeps its remaining tokens.
+    static let tokensPerCycle = 10_000
 
     public let id: UUID
     public let dexNumber: Int

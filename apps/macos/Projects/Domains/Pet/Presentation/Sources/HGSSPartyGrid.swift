@@ -126,9 +126,7 @@ struct HGSSPartyEggCard: View {
         ZStack(alignment: .topLeading) {
             HGSSPartyArtwork(name: "party-member-compat\(isSelected ? "-selected" : "")") // no HP bar for an egg
             HGSSPartyArtwork(name: "party-ball").frame(width: 64, height: 64).offset(x: 0, y: -4)
-            if let sheet = HGSSEggArtwork.image("egg-icon", bundle: bundle),
-               let cg = sheet.cgImage(forProposedRect: nil, context: nil, hints: nil),
-               let icon = cg.cropping(to: CGRect(x: 0, y: 0, width: cg.width, height: cg.width)) {
+            if let icon = HGSSEggArtwork.icon(bundle: bundle) {
                 Image(decorative: icon, scale: 1).resizable().interpolation(.none)
                     .frame(width: 64, height: 64).offset(x: 32, y: 0)
             }

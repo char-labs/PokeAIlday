@@ -40,29 +40,29 @@ struct JohtoEggTests {
         #expect(drawn == LocalWildEncounterPolicy.babies)
     }
 
-    /// App decision 2026-12-19: original egg cycles × 3,000 effective tokens (one wild encounter is 30,000).
+    /// App decision 2026-12-20 (was 3,000 on 2026-12-19): original egg cycles × 10,000 effective tokens (one wild encounter is 30,000).
     @Test func tokensCountTowardHatching() {
         #expect(GameEgg.cycles(of: 175) == 10 && GameEgg.cycles(of: 236) == 25)
         var game = game()
         _ = game.applyTokens(1_000, now: now)
         game.egg = GameEgg(dexNumber: 175, receivedAt: now)
-        #expect(game.egg?.remainingTokens == 30_000)
-        _ = game.applyTokens(1_000 + 29_999, now: now)
+        #expect(game.egg?.remainingTokens == 100_000)
+        _ = game.applyTokens(1_000 + 99_999, now: now)
         #expect(game.egg?.isReadyToHatch == false)
-        _ = game.applyTokens(1_000 + 40_000, now: now)
+        _ = game.applyTokens(1_000 + 110_000, now: now)
         #expect(game.egg?.remainingTokens == 0 && game.egg?.isReadyToHatch == true)
-        #expect(GameEgg(dexNumber: 240, receivedAt: now).remainingTokens == 75_000)
+        #expect(GameEgg(dexNumber: 240, receivedAt: now).remainingTokens == 250_000)
     }
 
     /// `FormatEggWatch`: remaining cycles ≤ 5, ≤ 10, ≤ 40, more.
     @Test func theEggWatchFollowsTheRemainingCycles() {
         var egg = GameEgg(dexNumber: 240, receivedAt: now)
         #expect(egg.watch == .notClose) // 25 cycles
-        egg.remainingTokens = 10 * 3_000
+        egg.remainingTokens = 10 * GameEgg.tokensPerCycle
         #expect(egg.watch == .close)
-        egg.remainingTokens = 5 * 3_000 + 1 // still six cycles to go
+        egg.remainingTokens = 5 * GameEgg.tokensPerCycle + 1 // still six cycles to go
         #expect(egg.watch == .close)
-        egg.remainingTokens = 5 * 3_000
+        egg.remainingTokens = 5 * GameEgg.tokensPerCycle
         #expect(egg.watch == .soon)
         #expect(GameEgg.Watch.long.line != GameEgg.Watch.soon.line)
     }
