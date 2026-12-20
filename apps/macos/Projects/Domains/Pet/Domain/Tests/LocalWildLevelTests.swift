@@ -71,8 +71,11 @@ struct LocalWildLevelTests {
     @Test(arguments: [false, true]) func extraRareOddsStayBelowEveryUnlockedLowerRarityWithEachFieldAbility(johto: Bool) throws {
         let catalog = LocalBattleCatalog.encounters
         let types = Dictionary(uniqueKeysWithValues: LocalBattleCatalog.battle.species.map { ($0.dexNumber, $0.types) })
-        for tier in catalog.tiers {
-            let unlocked = LocalBattleCatalog.encounterSpecies(johto: johto).filter { $0.minimumBadges <= tier.badgeCount }
+        for (badges, johtoBadges) in JohtoEncounterRates.states {
+            let tier = try #require(catalog.tiers.first { $0.badgeCount == badges })
+            let unlocked = LocalBattleCatalog.encounterSpecies(johto: johto).filter {
+                LocalBattleCatalog.isOpen($0, badges: badges, johtoBadges: johtoBadges)
+            }
             for favoredType in ["", "electric", "steel"] {
                 var highestExtraRare = 0.0
                 var lowestOther = Double.infinity
@@ -88,14 +91,17 @@ struct LocalWildLevelTests {
                         let ordinary = Double(points * species.weight) / weight
                         let boosted = favored.contains { $0.dexNumber == species.dexNumber }
                             ? Double(points * species.weight) / favoredWeight : 0
-                        let policy = LocalBattleCatalog.fieldEncounterBias(johto: johto, maximumLevel: 100)[tier.badgeCount]?[favoredType]
+                        let policy = LocalBattleCatalog.fieldEncounterBias(johto: johto, maximumLevel: 100, badges: badges, johtoBadges: johtoBadges)[favoredType]
                         let strength = Double(policy?.preference[category] ?? 500_000) / Double(LocalBattleCatalog.acceptanceScale)
                         let odds = favored.isEmpty ? ordinary : ordinary + strength * (boosted - ordinary)
                         if category == "E" {
                             let acceptance = policy?.extraRareAcceptance[species.dexNumber]
                             let actual = odds * Double(acceptance ?? LocalBattleCatalog.acceptanceScale) / Double(LocalBattleCatalog.acceptanceScale)
                             highestExtraRare = max(highestExtraRare, actual)
-                            if favoredType == "electric" && types[species.dexNumber]?.contains("electric") == true {
+                            // Without a lead the cap already trims this row (Johto: Kanto 8 + Johto 5), so Static cannot raise it.
+                            let trimmed = LocalBattleCatalog.fieldEncounterBias(johto: johto, maximumLevel: 100, badges: badges,
+                                                                                johtoBadges: johtoBadges)[""]?.extraRareAcceptance[species.dexNumber] != nil
+                            if favoredType == "electric" && types[species.dexNumber]?.contains("electric") == true && !trimmed {
                                 #expect(actual >= ordinary)
                                 #expect(actual > ordinary || favored.count == group.count)
                             }

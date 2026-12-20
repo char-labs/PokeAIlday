@@ -6,9 +6,9 @@ extension TrainerGame {
     static let roamingLegendDex = [243, 244, 245]
     /// HGSS `Save_CreateRoamerByID` creates Raikou and Entei at Lv.40.
     static let roamingLegendMinimumLevel = 40
-    /// Chances out of 10,000 per encounter: 1% before the first meeting, 2% after (app choice, spec section 8).
-    static let roamingChanceUnmet = 100
-    static let roamingChanceMet = 200
+    /// Chances out of 10,000 per encounter: 0.3% before the first meeting, 0.5% after (user decision 2026-12-20, spec section 8).
+    static let roamingChanceUnmet = 30
+    static let roamingChanceMet = 50
 
     /// This roamer's chance out of 10,000 for the next wild encounter, 0 while it cannot appear.
     func roamingLegendChance(of dex: Int, johto: Bool = JohtoRelease.isEnabled) -> Int {

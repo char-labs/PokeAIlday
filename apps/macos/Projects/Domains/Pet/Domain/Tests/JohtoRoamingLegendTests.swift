@@ -29,7 +29,7 @@ struct JohtoRoamingLegendTests {
     /// A game waiting on the first roamer the seeds give, and that roamer's dex.
     private func meetRoamer(_ game: TrainerGame, wanted: Int? = nil) throws -> (TrainerGame, Int) {
         // The roamer draw is cheap and comes first, so only the seed that meets one runs the whole encounter.
-        for seed in UInt64(0)..<5_000 {
+        for seed in UInt64(0)..<30_000 {
             var probe = game
             guard let found = probe.drawRoamingLegend(seed: seed)?.serverStats?.dexNumber, wanted.map({ $0 == found }) ?? true else { continue }
             let met = encounter(game, seed: seed)
@@ -45,7 +45,7 @@ struct JohtoRoamingLegendTests {
         let eight = try game(badges: 8)
         for dex in Self.roamers {
             #expect(seven.roamingLegendChance(of: dex) == 0)
-            #expect(eight.roamingLegendChance(of: dex) == 100)
+            #expect(eight.roamingLegendChance(of: dex) == TrainerGame.roamingChanceUnmet)
         }
         for seed in UInt64(0)..<300 {
             #expect(!Self.roamers.contains(dex(encounter(seven, seed: seed)) ?? 0))
@@ -53,26 +53,26 @@ struct JohtoRoamingLegendTests {
         }
     }
 
-    @Test func eachRoamerIsOnePercentThenTwoOnceMet() throws {
+    @Test func eachRoamerIsPointThreePercentThenPointFiveOnceMet() throws {
         var game = try game(badges: 8)
         func counts(_ game: TrainerGame) -> [Int: Int] {
             var result: [Int: Int] = [:]
-            for seed in UInt64(0)..<10_000 {
+            for seed in UInt64(0)..<100_000 {
                 var copy = game
                 if let found = copy.drawRoamingLegend(seed: seed)?.serverStats?.dexNumber { result[found, default: 0] += 1 }
             }
             return result
         }
-        // 1% of 10,000 is 100 (σ ≈ 10), 2% is 200 (σ ≈ 14); bounds are about three σ.
+        // 0.3% of 100,000 is 300 (σ ≈ 17), 0.5% is 500 (σ ≈ 22); bounds are about three σ.
         let unmet = counts(game)
-        for dex in Self.roamers { #expect((70...130).contains(unmet[dex, default: 0]), "unmet \(unmet)") }
+        for dex in Self.roamers { #expect((250...350).contains(unmet[dex, default: 0]), "unmet \(unmet)") }
         for dex in Self.roamers {
             game = try meetRoamer(game, wanted: dex).0
             game.pendingEncounter = nil
         }
-        for dex in Self.roamers { #expect(game.roamingLegendChance(of: dex) == 200) }
+        for dex in Self.roamers { #expect(game.roamingLegendChance(of: dex) == TrainerGame.roamingChanceMet) }
         let met = counts(game)
-        for dex in Self.roamers { #expect((158...242).contains(met[dex, default: 0]), "met \(met)") }
+        for dex in Self.roamers { #expect((433...567).contains(met[dex, default: 0]), "met \(met)") }
     }
 
     @Test func aMetRoamerKeepsItsLevelAndIsTheSamePokemon() throws {
@@ -104,7 +104,7 @@ struct JohtoRoamingLegendTests {
         #expect(game.message.contains("도망쳤다") || game.message.contains("fled"), "\(game.message)")
         let saved = try #require(game.roamingLegends.first { $0.serverStats?.dexNumber == dex })
         #expect(saved.status == .paralysis)
-        #expect(game.roamingLegendChance(of: dex) == 200)
+        #expect(game.roamingLegendChance(of: dex) == TrainerGame.roamingChanceMet)
 
         // Saved and loaded, then met again with the same HP and status.
         let loaded = try JSONDecoder().decode(TrainerGame.self, from: JSONEncoder().encode(game))
@@ -163,7 +163,7 @@ struct JohtoRoamingLegendTests {
         for seed in UInt64(0)..<3_000 { var copy = game; #expect(copy.drawRoamingLegend(seed: seed)?.serverStats?.dexNumber != dex) }
     }
 
-    @Test func faintedComesBackHealedAtOnePercent() throws {
+    @Test func faintedComesBackHealedAtTheFirstChance() throws {
         let (met, dex) = try meetRoamer(try game(badges: 8))
         var fainted: TrainerGame?
         for seed in UInt64(0)..<40 {
@@ -175,7 +175,7 @@ struct JohtoRoamingLegendTests {
             if game.battle == nil, !game.roamingLegends.contains(where: { $0.serverStats?.dexNumber == dex }) { fainted = game; break }
         }
         let game = try #require(fainted)
-        #expect(game.roamingLegendChance(of: dex) == 100)
+        #expect(game.roamingLegendChance(of: dex) == TrainerGame.roamingChanceUnmet)
         #expect(!game.wildCaughtUniqueSpecies.contains(dex))
         let (again, _) = try meetRoamer(game, wanted: dex)
         let back = try #require(again.pendingEncounter?.pokemon)
@@ -186,7 +186,7 @@ struct JohtoRoamingLegendTests {
         var game = try game(badges: 8)
         game.pokemon.append(GamePokemon(species: "Raikou", level: 40))
         #expect(game.roamingLegendChance(of: 243) == 0)
-        #expect(game.roamingLegendChance(of: 244) == 100)
+        #expect(game.roamingLegendChance(of: 244) == TrainerGame.roamingChanceUnmet)
     }
 
     /// User decision 2026-12-18: the Kanto legend ownership rule (party, every box, unsettled trade) covers the roamers.

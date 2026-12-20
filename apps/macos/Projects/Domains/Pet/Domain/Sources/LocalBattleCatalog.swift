@@ -91,6 +91,13 @@ enum LocalBattleCatalog {
         case false?: return johtoDaySpecies
         }
     }
+    /// Whether a tier draw can pick `entry`. Spec 2026-12-20-johto-rare-by-johto-badges (app choice, not in HGSS): a Johto
+    /// rare or extra-rare row waits for all eight Kanto badges, then opens at its `minimumBadges` in Johto badges.
+    static func isOpen(_ entry: Encounter, badges: Int, johtoBadges: Int) -> Bool {
+        guard entry.minimumBadges <= badges else { return false }
+        guard entry.dexNumber > 151, entry.category == "R" || entry.category == "E" else { return true }
+        return badges >= GymBadge.allCases.count && entry.minimumBadges <= johtoBadges
+    }
     static let nightOwls: Set<Int> = [163, 215], dayBugs: Set<Int> = [165]
     private static let johtoNightSpecies = timed(night: true), johtoDaySpecies = timed(night: false)
     private static func timed(night: Bool) -> [Encounter] {

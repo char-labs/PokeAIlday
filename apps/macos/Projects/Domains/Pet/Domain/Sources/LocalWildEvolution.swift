@@ -44,7 +44,7 @@ enum LocalWildEvolution {
 
     /// What a draw of `dex` at `level` becomes. `acceptance` is the share of each extra-rare form's evolutions kept;
     /// the rest stay at the form before it.
-    static func distribution(_ dex: Int, level: Int, badges: Int, acceptance: [Int: Double] = [:],
+    static func distribution(_ dex: Int, level: Int, badges: Int, johtoBadges: Int = 0, acceptance: [Int: Double] = [:],
                              johto: Bool = JohtoRelease.isEnabled) -> [Outcome: Double] {
         let nextForms = nextForms(johto: johto)
         let rate = evolveShare(badges: badges)
@@ -52,7 +52,7 @@ enum LocalWildEvolution {
         var pending: [(dex: Int, share: Double)] = [(dex, 1)]
         while let (current, share) = pending.popLast() {
             let reached = nextForms[current, default: []].filter { level >= $0.level }
-            let open = reached.filter { !keptRare.contains($0.dex) && isUnlocked($0.dex, badges: badges) }
+            let open = reached.filter { !keptRare.contains($0.dex) && isUnlocked($0.dex, badges: badges, johtoBadges: johtoBadges) }
             guard !open.isEmpty else {
                 if current == dex, reached.contains(where: { keptRare.contains($0.dex) }) {
                     result[.drawAgain, default: 0] += share * rate
@@ -73,9 +73,9 @@ enum LocalWildEvolution {
         return result
     }
 
-    static func evolve(_ dex: Int, level: Int, badges: Int, acceptance: [Int: Double] = [:],
+    static func evolve(_ dex: Int, level: Int, badges: Int, johtoBadges: Int = 0, acceptance: [Int: Double] = [:],
                        johto: Bool = JohtoRelease.isEnabled, random: inout LocalBattleRandom) -> Outcome {
-        let outcomes = distribution(dex, level: level, badges: badges, acceptance: acceptance, johto: johto).sorted { $0.key.order < $1.key.order }
+        let outcomes = distribution(dex, level: level, badges: badges, johtoBadges: johtoBadges, acceptance: acceptance, johto: johto).sorted { $0.key.order < $1.key.order }
         guard outcomes.count > 1 else { return outcomes.first?.key ?? .species(dex) }
         var roll = Double(random.next(rollScale)) / Double(rollScale)
         for (outcome, share) in outcomes {
@@ -88,8 +88,8 @@ enum LocalWildEvolution {
     /// Kanto entries are the same with or without Johto, and a #152+ dex is only asked about with it on.
     private static let entries = Dictionary(uniqueKeysWithValues: LocalBattleCatalog.johtoEncounterSpecies.map { ($0.dexNumber, $0) })
 
-    static func isUnlocked(_ dex: Int, badges: Int) -> Bool {
-        entries[dex].map { $0.minimumBadges <= badges } ?? false
+    static func isUnlocked(_ dex: Int, badges: Int, johtoBadges: Int) -> Bool {
+        entries[dex].map { LocalBattleCatalog.isOpen($0, badges: badges, johtoBadges: johtoBadges) } ?? false
     }
 
     static func category(of dex: Int) -> String? { entries[dex]?.category }
@@ -117,12 +117,10 @@ extension TrainerGame {
     /// `draws`: each row's chance to be drawn (`localDrawShares`); without it, tier points × weight, ignoring the lead.
     func localWildShares(acceptance: [Int: Double], johto: Bool = JohtoRelease.isEnabled, draws: [Int: Double]? = nil,
                          night: Bool? = nil) -> LocalWildShares {
-        let tier = gymBadgeTier, window = localWildLevelRange
+        let tier = gymBadgeTier, johtoTier = johtoBadgeTier, window = localWildLevelRange
         guard let basis = LocalBattleCatalog.encounters.tiers.first(where: { $0.badgeCount == tier })?.basisPoints else { return .init() }
         func candidates(_ category: String) -> [LocalBattleCatalog.Encounter] {
-            LocalBattleCatalog.encounterSpecies(johto: johto, night: night).filter {
-                $0.minimumBadges <= tier && $0.category == category && $0.minimumLevel <= window.upperBound
-            }
+            localOpenEncounters(johto: johto, night: night).filter { $0.category == category && $0.minimumLevel <= window.upperBound }
         }
         var shares = LocalWildShares()
         func add(_ dex: Int, _ share: Double, evolved: Bool) {
@@ -141,14 +139,14 @@ extension TrainerGame {
                 for drawn in window {
                     let level = max(entry.minimumLevel, drawn)
                     guard category == "C" || category == "U" else { add(entry.dexNumber, entryShare, evolved: false); continue }
-                    for (outcome, share) in LocalWildEvolution.distribution(entry.dexNumber, level: level, badges: tier, acceptance: acceptance, johto: johto) {
+                    for (outcome, share) in LocalWildEvolution.distribution(entry.dexNumber, level: level, badges: tier, johtoBadges: johtoTier, acceptance: acceptance, johto: johto) {
                         guard case .species(let dex) = outcome else {
                             let others = group.filter { $0.dexNumber != entry.dexNumber }
                             let othersTotal = Double(others.reduce(0) { $0 + $1.weight })
                             for other in others {
                                 let otherShare = entryShare * share * Double(other.weight) / othersTotal
                                 let otherLevel = max(other.minimumLevel, level)
-                                for (redrawn, part) in LocalWildEvolution.distribution(other.dexNumber, level: otherLevel, badges: tier, acceptance: acceptance, johto: johto) {
+                                for (redrawn, part) in LocalWildEvolution.distribution(other.dexNumber, level: otherLevel, badges: tier, johtoBadges: johtoTier, acceptance: acceptance, johto: johto) {
                                     guard case .species(let final) = redrawn else { add(other.dexNumber, otherShare * part, evolved: false); continue }
                                     add(final, otherShare * part, evolved: final != other.dexNumber)
                                 }

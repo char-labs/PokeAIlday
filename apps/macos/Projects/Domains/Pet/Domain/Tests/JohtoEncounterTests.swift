@@ -30,12 +30,16 @@ struct JohtoEncounterTests {
             ("R", 5, [214, 225, 226, 227, 235, 241, 246, 237, 106, 107]),
             ("E", 5, [169, 242]), ("E", 8, [154, 157, 160, 248]),
         ]
-        for badges in 0...8 {
-            let open = Dictionary(uniqueKeysWithValues: JohtoEncounterRates.unlocked(badges: badges, johto: true).map { ($0.dexNumber, $0.category) })
+        for (badges, johtoBadges) in JohtoEncounterRates.states {
+            let open = Dictionary(uniqueKeysWithValues: JohtoEncounterRates.unlocked(badges: badges, johtoBadges: johtoBadges, johto: true)
+                .map { ($0.dexNumber, $0.category) })
             let kanto = Set(JohtoEncounterRates.unlocked(badges: badges, johto: false).map(\.dexNumber))
             for row in table {
                 for dex in row.dex {
-                    #expect(open[dex] == (badges >= row.badges ? row.category : nil), "badges \(badges) #\(dex)")
+                    // Spec 2026-12-20: Johto rare and extra-rare rows count Johto badges after the eighth Kanto badge.
+                    let johtoGated = dex > 151 && (row.category == "R" || row.category == "E")
+                    let reached = johtoGated ? badges == 8 && johtoBadges >= row.badges : badges >= row.badges
+                    #expect(open[dex] == (reached ? row.category : nil), "badges \(badges)+\(johtoBadges) #\(dex)")
                     if dex > 151 { #expect(!kanto.contains(dex)) }
                 }
             }
@@ -48,12 +52,15 @@ struct JohtoEncounterTests {
         }
     }
 
-    @Test func babiesComeFromTheThirdBadgeAtTheBottomOfTheWindow() throws {
+    /// Spec 2026-12-20: the babies are Johto rares, so they come with the third Johto badge after all eight Kanto badges.
+    @Test func babiesComeFromTheThirdJohtoBadgeAtTheBottomOfTheWindow() throws {
         var game = try JohtoEncounterFingerprint.readyGame(levels: [40, 40, 40])
-        for badge in GymBadge.allCases.prefix(2) { game.applyGymBattleResult(.init(badge: badge, outcome: .victory)) }
-        #expect(JohtoEncounterRates.unlocked(badges: 2, johto: true).allSatisfy { !LocalWildEncounterPolicy.babies.contains($0.dexNumber) })
-        game.applyGymBattleResult(.init(badge: GymBadge.allCases[2], outcome: .victory))
-        // Badge 3, window Lv.37-40 opens every rare: rare 4% × babies' weight 40 of 105 = 1.52%, about 46 of 3,000.
+        for badge in GymBadge.allCases { game.applyGymBattleResult(.init(badge: badge, outcome: .victory)) }
+        game.earnedJohtoBadges = JohtoGymBadge.allCases.prefix(2).map { .init(badge: $0, earnedAt: .distantPast) }
+        #expect(JohtoEncounterRates.unlocked(badges: 8, johtoBadges: 2, johto: true).allSatisfy { !LocalWildEncounterPolicy.babies.contains($0.dexNumber) })
+        game.earnedJohtoBadges = JohtoGymBadge.allCases.prefix(3).map { .init(badge: $0, earnedAt: .distantPast) }
+        // Window Lv.37-40: the babies' modelled share of 3,000 draws.
+        let expected = game.localDrawShares(johto: true).filter { LocalWildEncounterPolicy.babies.contains($0.key) }.values.reduce(0, +) * 3_000
         var babies: [Int: Int] = [:]
         for johto in [true, false] {
             for seed in UInt64(0)..<3_000 {
@@ -69,8 +76,8 @@ struct JohtoEncounterTests {
                 #expect(wild.progression.profile.level == game.localWildLevelRange.lowerBound)
             }
         }
-        // About three standard deviations (6.7) either side of 46, and every baby seen.
-        #expect((26...66).contains(babies.values.reduce(0, +)), "\(babies)")
+        // Within four standard deviations, and every baby seen.
+        #expect(abs(Double(babies.values.reduce(0, +)) - expected) <= 4 * expected.squareRoot(), "\(babies) vs \(expected)")
         #expect(babies.count == LocalWildEncounterPolicy.babies.count)
     }
 
@@ -80,11 +87,11 @@ struct JohtoEncounterTests {
     @Test(arguments: [false, true]) func extraRareCapHoldsInEveryLevelWindow(johto: Bool) {
         var worst: (margin: Double, badges: Int, level: Int, extra: Double, other: Double)?
         for maximumLevel in 2...100 {
-            for badges in 0...8 {
+            for (badges, johtoBadges) in JohtoEncounterRates.states {
                 for favoredType in ["", "electric", "steel"] {
-                    guard let (extra, other) = JohtoEncounterRates.extremes(badges: badges, johto: johto, maximumLevel: maximumLevel,
-                                                                           favoredType: favoredType) else { continue }
-                    #expect(extra <= other + 1e-12, "badges \(badges) Lv.\(maximumLevel) \(favoredType): \(extra) > \(other)")
+                    guard let (extra, other) = JohtoEncounterRates.extremes(badges: badges, johtoBadges: johtoBadges, johto: johto,
+                                                                           maximumLevel: maximumLevel, favoredType: favoredType) else { continue }
+                    #expect(extra <= other + 1e-12, "badges \(badges)+\(johtoBadges) Lv.\(maximumLevel) \(favoredType): \(extra) > \(other)")
                     if favoredType == "", worst.map({ other - extra < $0.margin }) ?? true {
                         worst = (other - extra, badges, maximumLevel, extra, other)
                     }
@@ -107,13 +114,17 @@ struct JohtoEncounterTests {
                 game.applyGymBattleResult(.init(badge: GymBadge.allCases[badges - 1], outcome: .victory))
                 #expect(game.localWildLevelRange.upperBound == top)
                 guard badges >= 5 else { continue } // no extra-rare tier before the fifth badge
-                let draws = game.localDrawShares(johto: johto)
-                let final = game.localWildShares(acceptance: game.localExtraRareAcceptance(johto: johto), johto: johto, draws: draws).all
-                let others = final.filter { ["C", "U", "R"].contains(LocalWildEvolution.category(of: $0.key) ?? "") }.values
-                guard let floor = others.min() else { continue }
-                for (dex, share) in final where LocalWildEvolution.category(of: dex) == "E" && share > max(floor, draws[dex] ?? 0) + 1e-12 {
-                    failures.append("badges \(badges) top \(top) \(lead ?? "none") #\(dex): \(share) > \(max(floor, draws[dex] ?? 0))")
+                for johtoBadges in badges == 8 ? Array(0...8) : [0] {
+                    game.earnedJohtoBadges = JohtoGymBadge.allCases.prefix(johtoBadges).map { .init(badge: $0, earnedAt: .distantPast) }
+                    let draws = game.localDrawShares(johto: johto)
+                    let final = game.localWildShares(acceptance: game.localExtraRareAcceptance(johto: johto), johto: johto, draws: draws).all
+                    let others = final.filter { ["C", "U", "R"].contains(LocalWildEvolution.category(of: $0.key) ?? "") }.values
+                    guard let floor = others.min() else { continue }
+                    for (dex, share) in final where LocalWildEvolution.category(of: dex) == "E" && share > max(floor, draws[dex] ?? 0) + 1e-12 {
+                        failures.append("badges \(badges)+\(johtoBadges) top \(top) \(lead ?? "none") #\(dex): \(share) > \(max(floor, draws[dex] ?? 0))")
+                    }
                 }
+                game.earnedJohtoBadges = []
             }
         }
         #expect(failures.isEmpty, "\(failures.count): \(failures.prefix(20))")
@@ -150,28 +161,58 @@ struct JohtoEncounterTests {
 
     /// `docs/domain/local-single-player.md`: no extra-rare species is more likely than a species of a more common tier.
     @Test(arguments: [false, true]) func noExtraRareOutnumbersAMoreCommonSpecies(johto: Bool) {
-        for badges in 0...8 {
-            let rates = JohtoEncounterRates.table(badges: badges, johto: johto)
-            let extra = rates.filter { $0.category == "E" }.map(\.share).max() ?? 0
+        for (badges, johtoBadges) in JohtoEncounterRates.states {
+            let rates = JohtoEncounterRates.table(badges: badges, johtoBadges: johtoBadges, johto: johto)
+            let bias = LocalBattleCatalog.fieldEncounterBias(johto: johto, maximumLevel: 100, badges: badges, johtoBadges: johtoBadges)[""]
+            let scale = Double(LocalBattleCatalog.acceptanceScale)
+            let extra = rates.filter { $0.category == "E" }
+                .map { $0.share * Double(bias?.extraRareAcceptance[$0.dex] ?? LocalBattleCatalog.acceptanceScale) / scale }.max() ?? 0
             let lowest = rates.filter { ["C", "U", "R"].contains($0.category) }.map(\.share).min() ?? 1
-            #expect(extra <= lowest, "badges \(badges)")
-            let bias = LocalBattleCatalog.fieldEncounterBias(johto: johto, maximumLevel: 100)[badges]?[""]
-            #expect(bias?.extraRareAcceptance.isEmpty ?? true, "badges \(badges)")
+            #expect(extra <= lowest + 1e-12, "badges \(badges)+\(johtoBadges)")
+            // The table alone holds the cap except at Kanto 8 + Johto 5, where ten Johto rares open with only two Johto
+            // extra-rares: the field cut trims each Kanto extra-rare to the rarest rare (spec 2026-12-20).
+            let cut = !(bias?.extraRareAcceptance.isEmpty ?? true)
+            #expect(cut == (johto && badges == 8 && johtoBadges == 5), "badges \(badges)+\(johtoBadges)")
         }
-        // User answer 2026-12-18: two Johto extra-rares open with Chansey and Kangaskhan, 0.12% each.
+        // Kanto badge 5 keeps Chansey and Kangaskhan alone; spec 2026-12-20 moves Crobat and Blissey to Johto badge 5.
         let five = JohtoEncounterRates.table(badges: 5, johto: johto).filter { $0.category == "E" }
-        #expect(five.map(\.dex) == (johto ? [113, 115, 169, 242] : [113, 115]))
-        #expect(five.allSatisfy { abs($0.share - (johto ? 0.0012 : 0.0024)) < 1e-12 })
+        #expect(five.map(\.dex) == [113, 115])
+        #expect(five.allSatisfy { abs($0.share - 0.0024) < 1e-12 })
     }
 
     /// Same rule as today (stone evolutions at Lv.40), now reaching Bellossom once it is open.
     @Test func wildOddishAtFortyCanBecomeVileplumeOrBellossom() {
-        let on = LocalWildEvolution.distribution(43, level: 40, badges: 6, johto: true)
+        let on = LocalWildEvolution.distribution(43, level: 40, badges: 8, johtoBadges: 6, johto: true)
         #expect((on[.species(45)] ?? 0) > 0 && (on[.species(182)] ?? 0) > 0)
         #expect(abs((on[.species(45)] ?? 0) - (on[.species(182)] ?? 0)) < 1e-12)
         let off = LocalWildEvolution.distribution(43, level: 40, badges: 6, johto: false)
         #expect((off[.species(45)] ?? 0) > 0 && off[.species(182)] == nil)
-        #expect(LocalWildEvolution.distribution(43, level: 39, badges: 6, johto: true)[.species(182)] == nil)
+        #expect(LocalWildEvolution.distribution(43, level: 39, badges: 8, johtoBadges: 6, johto: true)[.species(182)] == nil)
+    }
+
+    /// Spec 2026-12-20-johto-rare-by-johto-badges: Johto rare and extra-rare rows wait for all eight Kanto badges and then
+    /// open at their `minimumBadges` in Johto badges; Johto common and uncommon rows still follow Kanto badges.
+    @Test func johtoRaresOpenWithJohtoBadgesAfterTheEighthKantoBadge() throws {
+        var game = try JohtoEncounterRates.game(windowTop: 60, lead: nil)
+        func johtoOpen(_ category: String) -> Set<Int> {
+            Set(game.localDrawShares(johto: true).keys.filter { $0 > 151 && LocalWildEvolution.category(of: $0) == category })
+        }
+        for badge in GymBadge.allCases.prefix(7) { game.applyGymBattleResult(.init(badge: badge, outcome: .victory)) }
+        #expect(johtoOpen("R").isEmpty && johtoOpen("E").isEmpty)
+        #expect(johtoOpen("C").contains(177) && johtoOpen("U").contains(215))
+        game.applyGymBattleResult(.init(badge: .earth, outcome: .victory))
+        game.earnedJohtoBadges = JohtoGymBadge.allCases.prefix(2).map { .init(badge: $0, earnedAt: .distantPast) }
+        #expect(johtoOpen("R").isEmpty && johtoOpen("E").isEmpty)
+        game.earnedJohtoBadges = JohtoGymBadge.allCases.prefix(3).map { .init(badge: $0, earnedAt: .distantPast) }
+        #expect(johtoOpen("R").isSuperset(of: [152, 155, 158]) && !johtoOpen("R").contains(246) && johtoOpen("E").isEmpty)
+        game.earnedJohtoBadges = JohtoGymBadge.allCases.prefix(5).map { .init(badge: $0, earnedAt: .distantPast) }
+        #expect(johtoOpen("R").contains(246) && johtoOpen("E") == [169, 242])
+    }
+
+    @Test func wildOddishBecomesBellossomOnlyWithTheSixthJohtoBadge() {
+        #expect(LocalWildEvolution.distribution(43, level: 40, badges: 7, johtoBadges: 8, johto: true)[.species(182)] == nil)
+        #expect(LocalWildEvolution.distribution(43, level: 40, badges: 8, johtoBadges: 5, johto: true)[.species(182)] == nil)
+        #expect((LocalWildEvolution.distribution(43, level: 40, badges: 8, johtoBadges: 6, johto: true)[.species(182)] ?? 0) > 0)
     }
 
     /// Writes the per-badge rate table for docs/qa when `TEST_RUNNER_JOHTO_RATE_TABLE` names a file.
@@ -197,15 +238,20 @@ enum JohtoEncounterRates {
 
     struct Row { let dex: Int; let category: String; let weight: Int; let share: Double }
 
-    static func unlocked(badges: Int, johto: Bool) -> [LocalBattleCatalog.Encounter] {
-        LocalBattleCatalog.encounterSpecies(johto: johto).filter { $0.minimumBadges <= badges && $0.category != "L" }
+    /// Kanto badges 0-8 with no Johto badge, then Johto badges 1-8 after the eighth Kanto badge.
+    static let states: [(badges: Int, johtoBadges: Int)] = (0...8).map { ($0, 0) } + (1...8).map { (8, $0) }
+
+    static func unlocked(badges: Int, johtoBadges: Int = 0, johto: Bool) -> [LocalBattleCatalog.Encounter] {
+        LocalBattleCatalog.encounterSpecies(johto: johto).filter {
+            LocalBattleCatalog.isOpen($0, badges: badges, johtoBadges: johtoBadges) && $0.category != "L"
+        }
     }
 
     /// Each species' share of the tier table: tier points × weight ÷ the tier's open weight, before the level window,
     /// evolved forms and the lead's ability. An empty tier's points go to the common tier, as the draw does.
-    static func table(badges: Int, johto: Bool) -> [Row] {
+    static func table(badges: Int, johtoBadges: Int = 0, johto: Bool) -> [Row] {
         guard let basis = LocalBattleCatalog.encounters.tiers.first(where: { $0.badgeCount == badges })?.basisPoints else { return [] }
-        let open = unlocked(badges: badges, johto: johto)
+        let open = unlocked(badges: badges, johtoBadges: johtoBadges, johto: johto)
         var points = basis
         for category in ["U", "R", "E"] where !open.contains(where: { $0.category == category }) {
             points["C", default: 0] += points[category] ?? 0
@@ -223,16 +269,16 @@ enum JohtoEncounterRates {
     /// Highest extra-rare and lowest common/uncommon/rare odds for one tier and window, the way the draw sees them:
     /// rows above `maximumLevel` drop out, an empty tier's points go to common, the lead's type preference applies,
     /// and an extra-rare's share is cut by its acceptance (the rejected part is drawn from common).
-    static func extremes(badges: Int, johto: Bool, maximumLevel: Int, favoredType: String) -> (extra: Double, other: Double)? {
+    static func extremes(badges: Int, johtoBadges: Int = 0, johto: Bool, maximumLevel: Int, favoredType: String) -> (extra: Double, other: Double)? {
         guard let tier = LocalBattleCatalog.encounters.tiers.first(where: { $0.badgeCount == badges }) else { return nil }
         let types = Dictionary(uniqueKeysWithValues: LocalBattleCatalog.battle.species.map { ($0.dexNumber, $0.types) })
-        let open = unlocked(badges: badges, johto: johto).filter { $0.minimumLevel <= maximumLevel }
+        let open = unlocked(badges: badges, johtoBadges: johtoBadges, johto: johto).filter { $0.minimumLevel <= maximumLevel }
         var points = tier.basisPoints
         for category in ["U", "R", "E"] where !open.contains(where: { $0.category == category }) {
             points["C", default: 0] += points[category] ?? 0
             points[category] = 0
         }
-        let policy = LocalBattleCatalog.fieldEncounterBias(johto: johto, maximumLevel: maximumLevel)[badges]?[favoredType]
+        let policy = LocalBattleCatalog.fieldEncounterBias(johto: johto, maximumLevel: maximumLevel, badges: badges, johtoBadges: johtoBadges)[favoredType]
         var extra = 0.0, other = Double.infinity
         for category in ["C", "U", "R", "E"] {
             let group = open.filter { $0.category == category }

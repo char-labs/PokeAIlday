@@ -144,7 +144,7 @@ extension TrainerGame {
 
     private func localEncounterSpecies(random: inout LocalBattleRandom, seed: UInt64, johto: Bool, night: Bool?) -> LocalBattleCatalog.Encounter? {
         let policy = LocalBattleCatalog.encounters
-        let species = LocalBattleCatalog.encounterSpecies(johto: johto, night: night)
+        let species = localOpenEncounters(johto: johto, night: night)
         let tier = gymBadgeTier
         guard let groups = policy.tiers.first(where: { $0.badgeCount == tier })?.basisPoints else { return nil }
         var roll = random.next(10_000)
@@ -158,10 +158,10 @@ extension TrainerGame {
         }
         let favoredType = localFavoredType
         let maximumLevel = localWildLevelRange.upperBound
-        let bias = LocalBattleCatalog.fieldEncounterBias(johto: johto, maximumLevel: maximumLevel, night: night)[tier]?[favoredType ?? ""] ?? .init()
+        let bias = localFieldEncounterBias(johto: johto, maximumLevel: maximumLevel, night: night)[favoredType ?? ""] ?? .init()
         func select(from category: String, random: inout LocalBattleRandom) -> LocalBattleCatalog.Encounter? {
             // A species whose floor is above the window would appear over-levelled; it waits until the party catches up.
-            var candidates = species.filter { $0.minimumBadges <= tier && $0.category == category && $0.minimumLevel <= maximumLevel }
+            var candidates = species.filter { $0.category == category && $0.minimumLevel <= maximumLevel }
             if candidates.isEmpty, category != "C" { return select(from: "C", random: &random) }
             if let favoredType, bias.prefersType(in: category, random: &random) {
                 let favored = candidates.filter { candidate in
@@ -181,6 +181,17 @@ extension TrainerGame {
         return selected
     }
 
+    /// The rows a tier draw can pick now (`LocalBattleCatalog.isOpen`).
+    func localOpenEncounters(johto: Bool, night: Bool?) -> [LocalBattleCatalog.Encounter] {
+        LocalBattleCatalog.encounterSpecies(johto: johto, night: night).filter {
+            LocalBattleCatalog.isOpen($0, badges: gymBadgeTier, johtoBadges: johtoBadgeTier)
+        }
+    }
+
+    func localFieldEncounterBias(johto: Bool, maximumLevel: Int, night: Bool?) -> [String: LocalBattleCatalog.FieldEncounterBias] {
+        LocalBattleCatalog.fieldEncounterBias(johto: johto, maximumLevel: maximumLevel, night: night, badges: gymBadgeTier, johtoBadges: johtoBadgeTier)
+    }
+
     /// The type the lead's field ability prefers in wild draws (Static: electric, Magnet Pull: steel).
     var localFavoredType: String? {
         switch pokemon.first?.ability?.identifier {
@@ -196,11 +207,9 @@ extension TrainerGame {
     func localDrawShares(johto: Bool = JohtoRelease.isEnabled, night: Bool? = nil) -> [Int: Double] {
         let tier = gymBadgeTier, top = localWildLevelRange.upperBound, scale = Double(LocalBattleCatalog.acceptanceScale)
         guard let basis = LocalBattleCatalog.encounters.tiers.first(where: { $0.badgeCount == tier })?.basisPoints else { return [:] }
-        let open = LocalBattleCatalog.encounterSpecies(johto: johto, night: night).filter {
-            $0.minimumBadges <= tier && $0.minimumLevel <= top && $0.category != "L"
-        }
+        let open = localOpenEncounters(johto: johto, night: night).filter { $0.minimumLevel <= top && $0.category != "L" }
         let favoredType = localFavoredType
-        let bias = LocalBattleCatalog.fieldEncounterBias(johto: johto, maximumLevel: top, night: night)[tier]?[favoredType ?? ""] ?? .init()
+        let bias = localFieldEncounterBias(johto: johto, maximumLevel: top, night: night)[favoredType ?? ""] ?? .init()
         func pick(_ category: String) -> [(dex: Int, share: Double)] {
             let group = open.filter { $0.category == category }
             let total = Double(group.reduce(0) { $0 + $1.weight })
@@ -235,19 +244,19 @@ extension TrainerGame {
         var random = LocalBattleRandom(state: seed ^ 0x4556_4F4C_5645_5749)
         let tier = gymBadgeTier
         let acceptance = localExtraRareAcceptance(johto: johto, night: night)
-        switch LocalWildEvolution.evolve(selected.dexNumber, level: level, badges: tier, acceptance: acceptance, johto: johto, random: &random) {
+        switch LocalWildEvolution.evolve(selected.dexNumber, level: level, badges: tier, johtoBadges: johtoBadgeTier, acceptance: acceptance,
+                                         johto: johto, random: &random) {
         case .species(let dex): return dex
         case .drawAgain:
             let maximumLevel = localWildLevelRange.upperBound
-            let others = LocalBattleCatalog.encounterSpecies(johto: johto, night: night).filter {
-                $0.category == selected.category && $0.minimumBadges <= tier && $0.minimumLevel <= maximumLevel
-                    && $0.dexNumber != selected.dexNumber
+            let others = localOpenEncounters(johto: johto, night: night).filter {
+                $0.category == selected.category && $0.minimumLevel <= maximumLevel && $0.dexNumber != selected.dexNumber
             }
             var choice = random.next(max(1, others.reduce(0) { $0 + $1.weight }))
             guard let other = others.first(where: { choice -= $0.weight; return choice < 0 }) else { return selected.dexNumber }
             level = max(other.minimumLevel, level)
-            if case .species(let dex) = LocalWildEvolution.evolve(other.dexNumber, level: level, badges: tier, acceptance: acceptance,
-                                                                  johto: johto, random: &random) { return dex }
+            if case .species(let dex) = LocalWildEvolution.evolve(other.dexNumber, level: level, badges: tier, johtoBadges: johtoBadgeTier,
+                                                                  acceptance: acceptance, johto: johto, random: &random) { return dex }
             return other.dexNumber
         }
     }
@@ -380,26 +389,19 @@ extension LocalBattleCatalog {
     /// Rows above the window's top level drop out of their tier, so the cap is worked out per window top (Lv.2-100):
     /// a smaller extra-rare pool would otherwise raise one species above a more common one (task 1c, user decision
     /// 2026-12-18: with Johto off this changes only Static leads at badges 5-8 in windows below Lv.55).
-    private static let kantoFieldEncounterBias = windowedFieldEncounterBias(encounters.species)
-    private static let johtoFieldEncounterBias = windowedFieldEncounterBias(johtoEncounterSpecies)
-    private static let johtoNightFieldEncounterBias = windowedFieldEncounterBias(encounterSpecies(johto: true, night: true))
-    private static let johtoDayFieldEncounterBias = windowedFieldEncounterBias(encounterSpecies(johto: true, night: false))
-
-    private static func windowedFieldEncounterBias(_ species: [Encounter]) -> [Int: [Int: [String: FieldEncounterBias]]] {
-        Dictionary(uniqueKeysWithValues: (2...100).map { level in (level, makeFieldEncounterBias(species: species.filter { $0.minimumLevel <= level })) })
+    /// Worked out from the open rows on each call, since Johto badges also change them (spec 2026-12-20).
+    static func fieldEncounterBias(johto: Bool, maximumLevel: Int, night: Bool? = nil, badges: Int, johtoBadges: Int) -> [String: FieldEncounterBias] {
+        let level = min(100, max(2, maximumLevel))
+        let open = encounterSpecies(johto: johto, night: night).filter { $0.minimumLevel <= level && isOpen($0, badges: badges, johtoBadges: johtoBadges) }
+        guard let tier = encounters.tiers.first(where: { $0.badgeCount == badges }) else { return [:] }
+        return makeFieldEncounterBias(open: open, tier: tier)
     }
 
-    static func fieldEncounterBias(johto: Bool, maximumLevel: Int, night: Bool? = nil) -> [Int: [String: FieldEncounterBias]] {
-        let table = !johto ? kantoFieldEncounterBias
-            : night == true ? johtoNightFieldEncounterBias : night == false ? johtoDayFieldEncounterBias : johtoFieldEncounterBias
-        return table[min(100, max(2, maximumLevel))] ?? [:]
-    }
-
-    private static func makeFieldEncounterBias(species: [Encounter]) -> [Int: [String: FieldEncounterBias]] {
+    private static func makeFieldEncounterBias(open species: [Encounter], tier: Tier) -> [String: FieldEncounterBias] {
         let types = Dictionary(uniqueKeysWithValues: battle.species.map { ($0.dexNumber, $0.types) })
-        var result: [Int: [String: FieldEncounterBias]] = [:]
-        for tier in encounters.tiers where tier.basisPoints["E", default: 0] > 0 {
-            let groups = Dictionary(grouping: species.filter { $0.minimumBadges <= tier.badgeCount }, by: \.category)
+        var result: [String: FieldEncounterBias] = [:]
+        if tier.basisPoints["E", default: 0] > 0 {
+            let groups = Dictionary(grouping: species, by: \.category)
             // A tier with nothing open is drawn from common, as `localEncounterSpecies` does.
             var basisPoints = tier.basisPoints
             for category in ["U", "R", "E"] where groups[category, default: []].isEmpty {
@@ -453,7 +455,7 @@ extension LocalBattleCatalog {
                     let points = entry.at(strength(for: "E"))
                     if points > ceiling { bias.extraRareAcceptance[entry.dex] = Int(Double(acceptanceScale) * ceiling / points) }
                 }
-                result[tier.badgeCount, default: [:]][favoredType] = bias
+                result[favoredType] = bias
             }
         }
         return result
