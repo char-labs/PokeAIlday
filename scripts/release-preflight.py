@@ -87,6 +87,14 @@ def feed_notes_too_long(root: Path) -> List[str]:
             for language, text in notes.items() if len(text) > FEED_NOTES_LIMIT]
 
 
+def web_version_stale(root: Path) -> List[str]:
+    """The landing page's version note is hand-written; 0.4.0 and 0.4.1 shipped while it still said v0.3.17."""
+    version = marketing_version(root)
+    path = "apps/web/src/app/messages.ts"
+    notes = re.findall(r'downloadAvailableNote: "v([^ "]+)', (root / path).read_text())
+    return [f"{path}: downloadAvailableNote says v{note}, not v{version}" for note in notes if note != version]
+
+
 def notary_profile_missing(profile: str, run=subprocess.run) -> List[str]:
     """build-dmg.sh notarizes with this keychain profile; a deleted profile otherwise fails only after the build."""
     result = run(["xcrun", "notarytool", "history", "--keychain-profile", profile], capture_output=True, text=True)
@@ -111,6 +119,7 @@ def check(root: Path) -> List[str]:
     problems += version_notice_missing(root)
     problems += version_news_missing(root)
     problems += feed_notes_too_long(root)
+    problems += web_version_stale(root)
     problems += notary_profile_missing(os.environ.get("POKEAILDAY_NOTARY_PROFILE", "pokeailday"))
     if git(root, "status", "--porcelain"):
         problems.append("working tree has uncommitted changes")

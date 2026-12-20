@@ -99,6 +99,13 @@ class PreflightTests(unittest.TestCase):
         self.assertEqual(len(problems), 1)
         self.assertIn("number", problems[0])
 
+    def test_flags_stale_web_version_note(self):
+        # 2026-12-20: 0.4.0 and 0.4.1 shipped while the landing page still said v0.3.17.
+        note = 'downloadAvailableNote: "v{} · macOS 14",\n'
+        self.write("apps/web/src/app/messages.ts", note.format("0.1.17") + note.format("0.1.16"))
+        self.assertEqual(preflight.web_version_stale(self.root),
+                         ["apps/web/src/app/messages.ts: downloadAvailableNote says v0.1.16, not v0.1.17"])
+
     def test_flags_feed_notes_the_app_rejects(self):
         # 2026-12-20: 0.4.0's English notes were 502 characters and every app refused the whole feed.
         self.write(preflight.FEED, json.dumps({"notes": {"ko": "가" * 500, "en": "a" * 501}}))
