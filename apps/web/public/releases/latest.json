@@ -1,18 +1,18 @@
 {
-  "version": "0.4.1",
-  "build": 56,
+  "version": "0.4.2",
+  "build": 57,
   "downloadPage": {
     "ko": "https://pokeailday.vercel.app/#download",
     "en": "https://pokeailday.vercel.app/en/#download"
   },
   "notes": {
-    "ko": "성도 지방이 열렸어요. 이제 총 251마리의 포켓몬을 만나고, 성도 체육관 8곳과 사천왕·목호에게 도전할 수 있어요. 새 모험은 관동과 성도 중에서 첫 포켓몬을 골라요. 라운지에서 받은 알은 AI 작업을 하는 동안 자라서 부화해요. 성도 포켓몬을 교환하려면 서로의 PC 모두 업데이트해 주세요. 게임 화면과 펫의 도트가 더 선명해졌어요. 앱 다운로드 크기가 약 3분의 1 줄었고, 게임 화면 가장자리를 끌어 바꾼 크기가 그대로 유지돼요. 배틀에서 졌을 때 잃는 돈이 절반으로 줄었어요.",
-    "en": "Johto is open: meet all 251 Pokémon and challenge the Johto Gyms, the Elite Four and Lance. A new adventure starts with a partner from Kanto or Johto. An Egg from the Lounge hatches while you work with AI. To trade Johto Pokémon, both players need to update. The game screen and your pet look sharper. The download is about a third smaller, and the game screen keeps the size you drag it to. Losing a battle now costs half as much money."
+    "ko": "성도 지방이 열렸어요. 이제 총 251마리의 포켓몬을 만나고, 성도 체육관 8곳과 사천왕·목호에게 도전할 수 있어요. 새 모험은 관동과 성도 중에서 첫 포켓몬을 골라요. 라운지에서 받은 알은 AI 작업을 하는 동안 자라서 부화해요. 성도 포켓몬을 교환하려면 서로의 PC 모두 업데이트해 주세요. 게임 화면과 펫의 도트가 더 선명해졌어요. 앱 다운로드 크기가 약 3분의 1 줄었고, 게임 화면 가장자리를 끌어 바꾼 크기가 그대로 유지돼요. 배틀에서 졌을 때 잃는 돈이 절반으로 줄었어요. 배지 6개부터 프렌들리숍에서 회복약을 살 수 있어요.",
+    "en": "Johto is open: meet all 251 Pokémon and challenge the Johto Gyms, the Elite Four and Lance. A new adventure starts with a partner from Kanto or Johto. An Egg from the Lounge hatches while you work with AI. To trade Johto Pokémon, both players need to update. The game screen and your pet look sharper. The download is about a third smaller, and the game screen keeps the size you drag it to. Losing a battle now costs half as much money. Full Restores are on sale at the Poké Mart from six Badges."
   },
   "artifact": {
-    "url": "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.4.1/pokeAIlday.dmg",
-    "bytes": 32026426,
-    "sha256": "6ffa6756219e2e7472db1afec00456c05fe157e075290671d72e0ad0457f5709",
-    "edSignature": "rQcoetoP/52BVBSasoYVMy6zL1xPFD11VsfVVvSXSTCwvcVZrtXHE7JhyOttYL8/UN/GjXdAh/8eZO5iRSX9Dw=="
+    "url": "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.4.2/pokeAIlday.dmg",
+    "bytes": 32021835,
+    "sha256": "6f0dc5541aa8c7a2a330289a707b4968c0981b63f1c6ed4532e7479e9f1c624a",
+    "edSignature": "ASDsDqW/Kq5PsxGx2ouJCa+2SF/m6M/eHv/LPdCz5EqT68ZNPelrMK3aNBHXwf+FT+82zAgboaRYQp4bC22rBQ=="
   }
 }
