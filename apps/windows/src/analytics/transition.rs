@@ -4,6 +4,7 @@
 
 use super::{Event, State, Value};
 use crate::battle::gym::GymBadge;
+use crate::battle::johto::SpecialTrainer;
 use crate::save::GameSave;
 
 /// `localEncounterAnalyticsRulesVersion`.
@@ -33,6 +34,8 @@ pub struct Snapshot {
     encounter: Option<Wild>,
     battle: Option<(&'static str, Wild)>,
     badges: u32,
+    /// Green and Red, once beaten (`defeatedSpecialTrainers`).
+    bosses: Vec<&'static str>,
     /// The encounter gauge in units and the desktop's share of it (`encounterDesktopUnits`).
     gauge: (i64, Option<i64>),
 }
@@ -73,6 +76,7 @@ impl Snapshot {
             encounter: e.pending.as_ref().map(wild),
             battle: e.battle.as_ref().map(|b| (battle_kind(b), wild(&b.wild))),
             badges: e.badges.clamp(0, 8) as u32,
+            bosses: cleared_bosses(game),
             gauge: (e.gauge_units(), e.desktop_units),
         }
     }
@@ -199,6 +203,7 @@ pub fn events(before: &Snapshot, game: &mut GameSave, cause: Cause, now: i64) ->
         ));
     }
     events.extend(badge_events(state, after.badges, Some(before.badges)));
+    events.extend(boss_events(state, &after.bosses, Some(&before.bosses)));
     let in_storage = |id: &str| game.encounter.storage.find_ref(id).is_some();
     let state = &mut game.analytics;
     for old in &before.members {
@@ -414,6 +419,48 @@ pub fn badge_events(state: &mut State, badges: u32, previous: Option<u32>) -> Ve
             vec![
                 ("badge", raw.into()),
                 ("backfilled", previous.is_none_or(|p| (i as u32) < p).into()),
+            ],
+        ));
+    }
+    events
+}
+
+/// `SpecialTrainer.allCases.filter(game.hasDefeated)`: Green and Red only, as on macOS; the Johto bosses are not
+/// reported there either.
+pub fn cleared_bosses(game: &GameSave) -> Vec<&'static str> {
+    SpecialTrainer::ALL
+        .into_iter()
+        .map(SpecialTrainer::raw)
+        .filter(|raw| {
+            game.encounter
+                .defeated_special_trainers
+                .iter()
+                .any(|d| d == raw)
+        })
+        .collect()
+}
+
+/// `boss_cleared` (spec 2026-12-07-boss-clear-analytics): each boss of the save once; `previous` is the bosses
+/// beaten before the change, None at launch (everything already there is a backfill).
+pub fn boss_events(
+    state: &mut State,
+    bosses: &[&'static str],
+    previous: Option<&[&'static str]>,
+) -> Vec<Event> {
+    let mut events = Vec::new();
+    for &boss in bosses {
+        if state.reported_bosses.iter().any(|b| b == boss) {
+            continue;
+        }
+        state.reported_bosses.push(boss.to_owned());
+        events.push(Event::new(
+            "boss_cleared",
+            vec![
+                ("boss", boss.into()),
+                (
+                    "backfilled",
+                    previous.is_none_or(|p| p.contains(&boss)).into(),
+                ),
             ],
         ));
     }

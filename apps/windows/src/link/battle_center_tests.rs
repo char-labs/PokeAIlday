@@ -14,6 +14,8 @@ struct Player {
     version: String,
     connected: bool,
     attention: Vec<String>,
+    invitations: Invitations,
+    other_busy: bool,
 }
 
 struct World {
@@ -54,6 +56,8 @@ fn player(name: &str, n: u32, party: &[GamePokemon]) -> Player {
         version: "0.3.11 (48)".into(),
         connected: false,
         attention: Vec::new(),
+        invitations: Invitations::default(),
+        other_busy: false,
     }
 }
 
@@ -83,6 +87,8 @@ impl World {
             language: Language::Korean,
             now: 100,
             version: &p.version,
+            other_busy: p.other_busy,
+            invitations: &mut p.invitations,
         };
         step(&mut p.center, &mut cx);
         self.pump();
@@ -102,7 +108,7 @@ impl World {
                             self.players[1 - who].connected = true;
                         }
                         Effect::Disconnect => {}
-                        Effect::Send(line) => {
+                        Effect::Send(line) | Effect::SendFinal(line) => {
                             let other = &mut self.players[1 - who];
                             let mut cx = Cx {
                                 save: &mut other.save,
@@ -110,11 +116,13 @@ impl World {
                                 language: Language::Korean,
                                 now: 100,
                                 version: &other.version,
+                                other_busy: other.other_busy,
+                                invitations: &mut other.invitations,
                             };
                             other.center.receive(&mut cx, line);
                         }
                         Effect::Attention(_, text) => self.players[who].attention.push(text),
-                        Effect::Wait(..) | Effect::Save => {}
+                        Effect::Wait(..) | Effect::Save | Effect::Browse(_) => {}
                     }
                 }
             }
@@ -335,4 +343,123 @@ fn an_unconfirmed_result_is_taken_back() {
     assert_eq!(w.players[GOLD].save.battle_points, 0);
     assert_eq!(rules::totals(&w.players[GOLD].save), (0, 0, 0));
     assert!(w.players[GOLD].center.notice.is_some());
+}
+
+/// macOS 0.4.2: a listening app hears a battle request outside the lobby, it lapses unanswered, a repeat inside
+/// 30 s is told to retry later, and a trainer blocked from the list is told requests are unavailable.
+#[test]
+fn a_background_request_lapses_repeats_wait_and_blocks_are_unavailable() {
+    let mut w = World::pair();
+    let (gold, lyra) = (w.card(GOLD), w.card(LYRA));
+    w.run(LYRA, |c, cx| c.close(cx));
+    w.run(LYRA, |c, cx| c.listen(cx));
+    assert!(!w.players[LYRA].center.is_open && w.players[LYRA].started.is_some());
+    w.run(GOLD, |c, cx| {
+        c.request(cx, &lyra, Rule::Single, Size::Three)
+    });
+    assert_eq!(w.phase(LYRA), Some(Phase::Incoming));
+    assert_eq!(w.players[LYRA].attention, ["Gold가 대전을 신청했어요."]);
+    w.run(LYRA, |c, cx| c.fire(cx, Slot::Main));
+    assert!(w.phase(LYRA).is_none());
+    assert_eq!(
+        w.players[LYRA].center.notice.as_deref(),
+        Some("신청 시간이 지났어요.")
+    );
+    assert!(matches!(w.phase(GOLD), Some(Phase::Ended(_))));
+    let reason = |w: &World| {
+        w.players[GOLD]
+            .center
+            .session
+            .as_ref()
+            .and_then(|s| s.decline_reason)
+    };
+    w.run(GOLD, |c, cx| c.dismiss_ending(cx));
+    w.run(GOLD, |c, cx| {
+        c.request(cx, &lyra, Rule::Single, Size::Three)
+    });
+    assert_eq!(reason(&w), Some(Decline::RetryLater));
+    assert_eq!(w.players[LYRA].attention.len(), 1);
+    w.run(GOLD, |c, cx| c.dismiss_ending(cx));
+    let mut done = false;
+    w.run(LYRA, |c, cx| done = c.set_blocked(cx, &gold.id, true));
+    assert!(done);
+    w.players[LYRA].invitations = Invitations::default();
+    w.run(GOLD, |c, cx| {
+        c.request(cx, &lyra, Rule::Single, Size::Three)
+    });
+    assert_eq!(reason(&w), Some(Decline::Unavailable));
+    assert!(w.phase(LYRA).is_none());
+}
+
+/// Blocking an incoming request refuses it as unavailable; a busy trade side refuses new requests.
+#[test]
+fn blocking_or_a_busy_trade_refuses_a_request() {
+    let mut w = World::pair();
+    let (gold, lyra) = (w.card(GOLD), w.card(LYRA));
+    w.run(GOLD, |c, cx| {
+        c.request(cx, &lyra, Rule::Single, Size::Three)
+    });
+    let mut done = false;
+    w.run(LYRA, |c, cx| done = c.set_blocked(cx, &gold.id, true));
+    assert!(done && w.phase(LYRA).is_none());
+    let decline = w.players[GOLD]
+        .center
+        .session
+        .as_ref()
+        .and_then(|s| s.decline_reason);
+    assert_eq!(decline, Some(Decline::Unavailable));
+    assert_eq!(
+        w.players[LYRA]
+            .save
+            .blocked_trainer_names
+            .get(&gold.id)
+            .map(String::as_str),
+        Some("Gold")
+    );
+    w.run(LYRA, |c, cx| done = c.set_blocked(cx, &gold.id, false));
+    w.run(GOLD, |c, cx| c.dismiss_ending(cx));
+    w.players[LYRA].other_busy = true;
+    w.run(GOLD, |c, cx| {
+        c.request(cx, &lyra, Rule::Single, Size::Three)
+    });
+    let decline = w.players[GOLD]
+        .center
+        .session
+        .as_ref()
+        .and_then(|s| s.decline_reason);
+    assert_eq!(decline, Some(Decline::Busy));
+}
+
+/// `NearbyPreferences`: with battle requests off or the card hidden a request is declined as unavailable, and
+/// turning them off while one waits for an answer ends it the same way (`refreshAdvertising`).
+#[test]
+fn nearby_settings_decline_battle_requests() {
+    let mut w = World::pair();
+    let lyra = w.card(LYRA);
+    let decline = |w: &World| {
+        w.players[GOLD]
+            .center
+            .session
+            .as_ref()
+            .and_then(|s| s.decline_reason)
+    };
+    for (hidden, off) in [(false, true), (true, false)] {
+        let display = &mut w.players[LYRA].save.display;
+        (display.nearby_hidden, display.battle_requests_off) = (hidden, off);
+        w.run(GOLD, |c, cx| {
+            c.request(cx, &lyra, Rule::Single, Size::Three)
+        });
+        assert!(w.phase(LYRA).is_none(), "hidden {hidden}");
+        assert_eq!(decline(&w), Some(Decline::Unavailable), "hidden {hidden}");
+        w.run(GOLD, |c, cx| c.dismiss_ending(cx));
+    }
+    w.players[LYRA].save.display.nearby_hidden = false;
+    w.run(GOLD, |c, cx| {
+        c.request(cx, &lyra, Rule::Single, Size::Three)
+    });
+    assert_eq!(w.phase(LYRA), Some(Phase::Incoming));
+    w.players[LYRA].save.display.battle_requests_off = true;
+    w.run(LYRA, |c, cx| c.refresh(cx));
+    assert!(w.phase(LYRA).is_none());
+    assert_eq!(decline(&w), Some(Decline::Unavailable));
 }

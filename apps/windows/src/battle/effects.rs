@@ -252,7 +252,8 @@ pub fn pp_cost(cx: &Cx, mv: &BMove, target: &Fighter) -> i64 {
         "hail",
         "reset-stages",
     ];
-    if self_or_field.contains(&rule.handler.as_str()) {
+    // Heal Bell targets the user's side (RANGE_USER_SIDE in ov12_0224B1FC).
+    if self_or_field.contains(&rule.handler.as_str()) || rule.id == 215 {
         1
     } else {
         2
@@ -290,13 +291,24 @@ pub fn speed_multiplier(user: &Fighter, weather: Option<&str>) -> f64 {
     }
 }
 
+/// Paralysis quarters Speed, but Quick Feet raises a Pokémon with any status by half instead (ov12_0224E4FC.c:1056).
+pub fn status_speed_multiplier(pet: &Fighter) -> f64 {
+    if pet.ability_id() == Some("quick-feet") && pet.status.is_some() {
+        1.5
+    } else if pet.status == Some(Status::Paralysis) {
+        0.25
+    } else {
+        1.0
+    }
+}
+
 pub fn prevents(status: Status, ability: Option<&str>) -> bool {
     match status {
         Status::Paralysis => ability == Some("limber"),
         Status::Sleep => matches!(ability, Some("insomnia" | "vital-spirit")),
         Status::Poison => ability == Some("immunity"),
         Status::Burn => ability == Some("water-veil"),
-        Status::Freeze => false,
+        Status::Freeze => ability == Some("magma-armor"),
     }
 }
 
@@ -484,6 +496,7 @@ pub fn entries(
     oc: &mut Conds,
     ps: &mut Conds,
     os: &mut Conds,
+    weather: &mut Option<Weather>,
     logs: &mut Vec<String>,
     stat_changes: &mut BTreeMap<usize, StatChange>,
 ) {
@@ -536,6 +549,28 @@ pub fn entries(
                 ("target", &name(!side)),
                 ("other", &other_name),
             ],
+        ));
+    }
+    // Case 2: Sand Stream sets a sandstorm that does not end, unless such a sandstorm is already up
+    // (FIELD_CONDITION_SANDSTORM_PERMANENT); a sandstorm from the move becomes the lasting one.
+    for &side in &entering {
+        if ability(side, pc, oc).as_deref() != Some("sand-stream") || pokemon(side).hp <= 0 {
+            continue;
+        }
+        if weather
+            .as_ref()
+            .is_some_and(|w| w.kind == "sandstorm" && w.permanent)
+        {
+            continue;
+        }
+        *weather = Some(Weather {
+            kind: "sandstorm".into(),
+            remaining_turns: 5,
+            permanent: true,
+        });
+        logs.push(cx.t(
+            "{pokemon}의 모래날림으로\n모래바람이 불기 시작했다!",
+            &[("pokemon", &name(side))],
         ));
     }
     for &side in &entering {
@@ -636,6 +671,21 @@ pub fn entries(
         ));
     }
     for &side in &entering {
+        if ability(side, pc, oc).as_deref() != Some("frisk") || pokemon(!side).hp <= 0 {
+            continue;
+        }
+        let Some(item) = pokemon(!side).held_item.as_deref() else {
+            continue;
+        };
+        logs.push(cx.t(
+            "{pokemon|은/는} 상대를 통찰해서\n{item|을/를} 찾아냈다!",
+            &[
+                ("pokemon", &name(side)),
+                ("item", &super::held::name(cx, item)),
+            ],
+        ));
+    }
+    for &side in &entering {
         if ability(side, pc, oc).as_deref() == Some("mold-breaker") {
             logs.push(cx.t("{pokemon|은/는} 틀깨기다!", &[("pokemon", &name(side))]));
         }
@@ -717,19 +767,48 @@ pub fn ability_after_hit(
 }
 
 /// `LocalAbilityLifecycle.endTurn`.
+/// Set at the end of each turn and dropped on a switch: the Pokémon has been out for a whole turn.
+pub const SETTLED_KEY: &str = "settled";
+
+/// "{pokemon}'s {ability} raised its {stat}!" for Speed Boost and Steadfast.
+pub fn ability_raised(cx: &Cx, pet: &Fighter, ability: &str, stat: &str) -> String {
+    cx.t(
+        "{pokemon}의 {ability|으로/로}\n{stat|이/가} 올라갔다!",
+        &[
+            ("pokemon", &cx.name(pet)),
+            ("ability", &cx.d.ability_name(ability, cx.lang)),
+            ("stat", &StatChange::name(cx, stat)),
+        ],
+    )
+}
+
+/// ov12_02253068: Speed Boost skips the turn its Pokémon came in; Shed Skin may cure a status.
+/// Returns the log index of a Speed Boost raise.
 pub fn ability_end_turn(
     cx: &Cx,
     pet: &mut Fighter,
     conditions: &mut Conds,
+    stages: &mut Conds,
     weather: Option<&str>,
     random: &mut Random,
     logs: &mut Vec<String>,
-) {
-    if pet.hp <= 0 || pet.status.is_none() {
-        return;
+) -> Option<usize> {
+    if pet.hp <= 0 {
+        return None;
     }
     let ability = effective_ability(cx, pet, conditions);
     let ability = ability.as_deref();
+    let settled = conditions.has(SETTLED_KEY);
+    conditions.set(SETTLED_KEY, 1);
+    let mut boosted = None;
+    if ability == Some("speed-boost") && settled && stages.d("speed") < 6 {
+        stages.set("speed", stages.d("speed") + 1);
+        boosted = Some(logs.len());
+        logs.push(ability_raised(cx, pet, "speed-boost", "speed"));
+    }
+    if pet.status.is_none() {
+        return boosted;
+    }
     if ability == Some("hydration") && weather == Some("rain")
         || ability == Some("shed-skin") && rnd(random, 10) < 3
     {
@@ -741,6 +820,7 @@ pub fn ability_end_turn(
             &[("pokemon", &cx.name(pet))],
         ));
     }
+    boosted
 }
 
 pub fn trapped(cx: &Cx, user: &Fighter, target: &Fighter) -> bool {
@@ -778,6 +858,7 @@ pub fn prepare(conditions: &mut Conds) {
 }
 
 /// `LocalMoveEffects.canAct`. `on_confusion` gets the log index of the confusion page.
+#[allow(clippy::too_many_arguments)]
 pub fn can_act(
     cx: &Cx,
     pet: &mut Fighter,
@@ -785,6 +866,7 @@ pub fn can_act(
     random: &mut Random,
     logs: &mut Vec<String>,
     sleeping_move: bool,
+    thawing_move: Option<&BMove>,
     on_confusion: &mut dyn FnMut(usize),
 ) -> bool {
     let name = cx.name(pet);
@@ -821,13 +903,19 @@ pub fn can_act(
     } else {
         conditions.remove("sleep");
     }
+    // ov12_0224B528 case 2: THAW_AND_BURN_HIT and RECOIL_BURN_HIT moves are never stopped by the freeze;
+    // case 15 then defrosts the user (subscript_0030_DefrostedByMove) once the later checks pass.
+    let mut defrosts_by_move = false;
     if pet.status == Some(Status::Freeze) {
-        if rnd(random, 5) != 0 {
+        if rnd(random, 5) == 0 {
+            pet.status = None;
+            logs.push(cx.t("{name}의 얼음이 녹았다!", &n));
+        } else if thawing_move.is_some() {
+            defrosts_by_move = true;
+        } else {
             logs.push(cx.t("{name|은/는} 얼어붙어 있다!", &n));
             return false;
         }
-        pet.status = None;
-        logs.push(cx.t("{name}의 얼음이 녹았다!", &n));
     }
     if pet.status == Some(Status::Paralysis)
         && pet.ability_id() != Some("magic-guard")
@@ -861,6 +949,13 @@ pub fn can_act(
                 return false;
             }
         }
+    }
+    if defrosts_by_move && let Some(m) = thawing_move {
+        pet.status = None;
+        logs.push(cx.t(
+            "{name}의 얼음이 {move|으로/로} 녹았다!",
+            &[("name", &name), ("move", &cx.move_name(m))],
+        ));
     }
     true
 }
@@ -1234,6 +1329,11 @@ fn weather_effect(cx: &Cx, pet: &mut Fighter, kind: &str) -> Option<String> {
     }
     let name = cx.name(pet);
     if kind == "rain" || kind == "sun" {
+        // battle_command.c:3409: Solar Power costs 1/8 of max HP in sun, like Dry Skin.
+        if kind == "sun" && pet.ability_id() == Some("solar-power") {
+            pet.hp = 0.max(pet.hp - 1.max(pet.max_hp() / 8));
+            return Some(cx.t("{name|은/는} 선파워로 상처를 입었다!", &[("name", &name)]));
+        }
         if pet.ability_id() != Some("dry-skin") {
             return None;
         }
@@ -1255,6 +1355,7 @@ fn weather_effect(cx: &Cx, pet: &mut Fighter, kind: &str) -> Option<String> {
     if cx.types(pet).iter().any(|t| immune.contains(&t.as_str()))
         || pet.ability_id() == Some("magic-guard")
         || (kind == "sandstorm" && pet.ability_id() == Some("sand-veil"))
+        || (kind == "hail" && pet.ability_id() == Some("snow-cloak"))
     {
         return None;
     }

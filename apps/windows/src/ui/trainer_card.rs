@@ -21,7 +21,10 @@ pub struct CardData {
     pub male: bool,
     pub money: u32,
     pub dex_count: usize,
+    /// Kanto badges earned (in order).
     pub badges: usize,
+    /// Johto badges earned once the Johto Gyms are open (after the eighth Kanto badge), else None.
+    pub johto: Option<usize>,
     /// The local date the adventure started, as year, month and day.
     pub started: Option<(i32, u32, u32)>,
     /// `linkBattleTotals`: nearby battle wins and losses.
@@ -87,6 +90,14 @@ pub struct TrainerCard {
     art: Vec<(&'static str, Option<Rc<Image>>)>,
     /// `gym-badge-<id>` in `GymBadge` order.
     badges: Vec<Option<Rc<Image>>>,
+    /// The same in `JohtoGymBadge` order.
+    johto: Vec<Option<Rc<Image>>>,
+}
+
+fn johto_ids() -> impl Iterator<Item = &'static str> {
+    crate::battle::johto::JohtoGymBadge::ALL
+        .into_iter()
+        .map(|b| b.raw())
 }
 
 const ART: [&str; 6] = [
@@ -103,6 +114,7 @@ pub fn files() -> Vec<String> {
     ART.iter()
         .map(|n| art_file(n))
         .chain(super::badges::IDS.iter().map(|id| badge_file(id)))
+        .chain(johto_ids().map(badge_file))
         .collect()
 }
 
@@ -144,6 +156,9 @@ impl TrainerCard {
                 .collect(),
             badges: super::badges::IDS
                 .iter()
+                .map(|id| assets.image(&badge_file(id)))
+                .collect(),
+            johto: johto_ids()
                 .map(|id| assets.image(&badge_file(id)))
                 .collect(),
         }
@@ -221,7 +236,7 @@ impl TrainerCard {
     ) {
         self.picture(canvas, "lower-background", k);
         if self.shows_badges {
-            self.badge_case(canvas, data.badges, k);
+            self.badge_case(canvas, data.badges, data.johto, k);
         } else {
             let mut card = Canvas::new(canvas.width, canvas.height, 0);
             self.card(&mut card, fonts, language, data, k);
@@ -362,7 +377,7 @@ impl TrainerCard {
                 canvas,
                 fonts,
                 &language.s("배지"),
-                &data.badges.to_string(),
+                &(data.badges + data.johto.unwrap_or(0)).to_string(),
                 (14.0, 105.0, 154.0),
                 k,
             );
@@ -378,8 +393,9 @@ impl TrainerCard {
         }
     }
 
-    /// The title rows (DS 0…16) and the Kanto strip (DS 104…192) moved up under it; no Johto badges here.
-    fn badge_case(&self, canvas: &mut Canvas, earned: usize, k: f64) {
+    /// The title rows (DS 0…16) and the Kanto strip (DS 104…192) moved up under it; once the Johto Gyms open, the
+    /// Johto strip (DS 16…104) and the Kanto strip stack from the top instead, the title making way.
+    fn badge_case(&self, canvas: &mut Canvas, earned: usize, johto: Option<usize>, k: f64) {
         let Some((_, Some(case))) = self
             .art
             .iter()
@@ -387,19 +403,32 @@ impl TrainerCard {
         else {
             return;
         };
-        let title = case.crop(0, 0, case.width, 16);
-        canvas.draw_picture(&title, (0.0, 0.0), (512.0 * k, 32.0 * k), 1.0);
-        let strip = case.crop(0, 104, case.width, 88);
-        canvas.draw_picture(&strip, (0.0, 32.0 * k), (512.0 * k, 176.0 * k), 1.0);
-        // Screen 52 face cells, 40 × 36 at (56 + 48·column, 110 + 40·row) moved up 88: an earned badge sits 48 × 48
-        // on the lower right of its leader's 80 × 72 cell. Badges are earned in order, so the first `earned` are.
-        for (i, badge) in self.badges.iter().enumerate().take(earned) {
-            let Some(badge) = badge else { continue };
-            let at = (
-                112.0 + 96.0 * (i % 4) as f64 + 32.0,
-                44.0 + 80.0 * (i / 4) as f64 + 24.0,
-            );
-            canvas.draw_picture(badge, (at.0 * k, at.1 * k), (48.0 * k, 48.0 * k), 1.0);
+        // Screen 52 face cells, 40 × 36 at (56 + 48·column, top + 40·row): an earned badge sits 48 × 48 on the lower
+        // right of its leader's 80 × 72 cell. Badges are earned in order, so the first `earned` are.
+        let cells = |canvas: &mut Canvas, badges: &[Option<Rc<Image>>], earned: usize, top: f64| {
+            for (i, badge) in badges.iter().enumerate().take(earned) {
+                let Some(badge) = badge else { continue };
+                let at = (
+                    112.0 + 96.0 * (i % 4) as f64 + 32.0,
+                    2.0 * top + 80.0 * (i / 4) as f64 + 24.0,
+                );
+                canvas.draw_picture(badge, (at.0 * k, at.1 * k), (48.0 * k, 48.0 * k), 1.0);
+            }
+        };
+        match johto {
+            Some(johto) => {
+                let strips = case.crop(0, 16, case.width, 176);
+                canvas.draw_picture(&strips, (0.0, 0.0), (512.0 * k, 352.0 * k), 1.0);
+                cells(canvas, &self.johto, johto, 6.0);
+                cells(canvas, &self.badges, earned, 94.0);
+            }
+            None => {
+                let title = case.crop(0, 0, case.width, 16);
+                canvas.draw_picture(&title, (0.0, 0.0), (512.0 * k, 32.0 * k), 1.0);
+                let strip = case.crop(0, 104, case.width, 88);
+                canvas.draw_picture(&strip, (0.0, 32.0 * k), (512.0 * k, 176.0 * k), 1.0);
+                cells(canvas, &self.badges, earned, 22.0);
+            }
         }
     }
 }

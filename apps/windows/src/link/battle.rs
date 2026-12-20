@@ -43,7 +43,7 @@ fn wire<T: serde::Serialize>(value: &T) -> String {
 /// The battle version both apps advertise and compare: the macOS build whose engine `link-battles.json` was made
 /// from (`CFBundleShortVersionString (CFBundleVersion)`). Regenerate the fixture and change this together; a Mac on
 /// another build is listed as "버전 다름", and a desync voids the battle anyway.
-pub const VERSION: &str = "0.3.14 (51)";
+pub const VERSION: &str = "0.4.2 (57)";
 
 /// `LinkBattleParty.flatLevel` (battle_setup.c): only Pokémon above it are lowered.
 const FLAT_LEVEL: i64 = 50;
@@ -655,6 +655,8 @@ pub fn ending_text(ending: Ending, s: &Session, l: Language) -> String {
                 l.t("{name}의 포켓몬 수가 이 규칙에 맞지 않아요.", &v)
             }
             Some(Decline::Busy) => l.t("{name|은/는} 지금 대전할 수 없어요.", &v),
+            Some(Decline::Unavailable) => l.s("지금은 신청할 수 없어요."),
+            Some(Decline::RetryLater) => l.s("잠시 후 다시 신청해 주세요."),
             _ => l.t("{name}에게 거절당했습니다...", &v),
         },
         Ending::Cancelled => l.s("대전을 그만두었어요."),

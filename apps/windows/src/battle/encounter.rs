@@ -13,10 +13,23 @@ use crate::pokemon::Random;
 use std::collections::{BTreeMap, HashMap};
 
 const ACCEPTANCE_SCALE: i64 = 1_000_000;
-const EVOLVE_SHARE: f64 = 0.8;
 const STONE_OR_TRADE_LEVEL: i64 = 40;
 const KEPT_RARE: [u32; 2] = [59, 130];
 const ROLL_SCALE: usize = 1_000_000;
+/// `LocalWildEncounterPolicy.babies`: Johto rares from the third badge, drawn at the bottom of the window.
+const BABIES: [u32; 8] = [172, 173, 174, 175, 236, 238, 239, 240];
+/// `localWildRedraws` and `recentWildSpeciesLimit` (spec 2026-12-15-wild-first-stage-variety item 2).
+const WILD_REDRAWS: u64 = 20;
+const RECENT_WILD_SPECIES_LIMIT: usize = 5;
+/// `roamingLegendMinimumLevel`, and the chances out of 10,000 before and after the first meeting.
+const ROAMING_MINIMUM_LEVEL: i64 = 40;
+const ROAMING_CHANCE_UNMET: i64 = 100;
+const ROAMING_CHANCE_MET: i64 = 200;
+
+/// `LocalWildEvolution.evolveShare(badges:)`.
+fn evolve_share(badges: i64) -> f64 {
+    0.8 + 0.02 * badges.clamp(0, 8) as f64
+}
 
 #[derive(Default)]
 struct Bias {
@@ -45,9 +58,10 @@ impl Odds {
     }
 }
 
-/// `LocalBattleCatalog.fieldEncounterBias[tier][favoredType]`.
-fn field_bias(cx: &Cx, tier: i64, favored: &str) -> Bias {
-    let Some(basis) =
+/// `LocalBattleCatalog.fieldEncounterBias(johto: true, maximumLevel:, night:)[tier][favoredType]`: rows above the
+/// window's top level drop out, and a tier with nothing open is drawn from common.
+fn field_bias(cx: &Cx, tier: i64, favored: &str, maximum: i64, night: Option<bool>) -> Bias {
+    let Some(tier_basis) =
         cx.d.tiers
             .iter()
             .find(|t| i64::from(t.0) == tier)
@@ -55,17 +69,28 @@ fn field_bias(cx: &Cx, tier: i64, favored: &str) -> Bias {
     else {
         return Bias::default();
     };
-    let b = |c: &str| basis.get(c).copied().unwrap_or(0);
-    if b("E") <= 0 {
+    if tier_basis.get("E").copied().unwrap_or(0) <= 0 {
         return Bias::default();
     }
+    let top = maximum.clamp(2, 100);
+    let species: Vec<EncounterEntry> =
+        cx.d.encounter_species(night)
+            .into_iter()
+            .filter(|e| e.minimum_level <= top && i64::from(e.minimum_badges) <= tier)
+            .collect();
+    let mut basis = tier_basis.clone();
+    for c in ["U", "R", "E"] {
+        if !species.iter().any(|e| e.category == c) {
+            let v = basis.get(c).copied().unwrap_or(0);
+            *basis.entry("C".into()).or_insert(0) += v;
+            basis.insert(c.into(), 0);
+        }
+    }
+    let b = |c: &str| basis.get(c).copied().unwrap_or(0);
     let has_type = |dex: u32| cx.d.species_types(dex).iter().any(|t| t == favored);
     let odds = |category: &str| -> Vec<Odds> {
         let group: Vec<&EncounterEntry> =
-            cx.d.encounters
-                .iter()
-                .filter(|e| i64::from(e.minimum_badges) <= tier && e.category == category)
-                .collect();
+            species.iter().filter(|e| e.category == category).collect();
         let total: i64 = group.iter().map(|e| e.weight).sum();
         let favored_total: i64 = group
             .iter()
@@ -150,10 +175,10 @@ fn outcome_order(o: Outcome) -> u64 {
 }
 
 /// `LocalWildEvolution.nextForms[dex]`.
+/// With Johto, friendship and held-item trade evolutions join the stone and trade ones at Lv.40.
 fn next_forms(cx: &Cx, dex: u32) -> Vec<(u32, i64)> {
     let floor = |d: u32| {
-        cx.d.encounters
-            .iter()
+        cx.d.all_encounters()
             .find(|e| e.dex == d)
             .map_or(0, |e| e.minimum_level)
     };
@@ -161,7 +186,7 @@ fn next_forms(cx: &Cx, dex: u32) -> Vec<(u32, i64)> {
     if let Some((target, level)) = cx.d.extra(dex).and_then(|e| e.evolution) {
         steps.push((target, level));
     }
-    for &(source, target) in &cx.d.other_evolutions {
+    for (source, target) in other_evolutions(cx) {
         if source == dex {
             steps.push((target, STONE_OR_TRADE_LEVEL));
         }
@@ -174,16 +199,37 @@ fn next_forms(cx: &Cx, dex: u32) -> Vec<(u32, i64)> {
     steps
 }
 
-fn is_unlocked(cx: &Cx, dex: u32, badges: i64) -> bool {
-    cx.d.encounters
+/// Stone, trade, held-item trade and friendship evolutions: (source, target).
+fn other_evolutions<'a>(cx: &'a Cx) -> impl Iterator<Item = (u32, u32)> + 'a {
+    cx.d.other_evolutions
         .iter()
+        .copied()
+        .chain(
+            crate::pokemon::HELD_ITEM_TRADE_EVOLUTIONS
+                .iter()
+                .map(|e| (e.0, e.2)),
+        )
+        .chain(crate::pokemon::FRIENDSHIP_EVOLUTIONS)
+}
+
+/// `LocalWildEvolution.restsAfterAppearing`: a common or uncommon first stage that evolves.
+fn rests_after_appearing(cx: &Cx, dex: u32) -> bool {
+    let evolved =
+        cx.d.species
+            .iter()
+            .any(|s| s.evolution.is_some_and(|e| e.0 == dex))
+            || other_evolutions(cx).any(|e| e.1 == dex);
+    matches!(category_of(cx, dex), Some("C" | "U")) && !next_forms(cx, dex).is_empty() && !evolved
+}
+
+fn is_unlocked(cx: &Cx, dex: u32, badges: i64) -> bool {
+    cx.d.all_encounters()
         .find(|e| e.dex == dex)
         .is_some_and(|e| i64::from(e.minimum_badges) <= badges)
 }
 
 fn category_of<'a>(cx: &Cx<'a>, dex: u32) -> Option<&'a str> {
-    cx.d.encounters
-        .iter()
+    cx.d.all_encounters()
         .find(|e| e.dex == dex)
         .map(|e| e.category.as_str())
 }
@@ -200,6 +246,7 @@ fn distribution(
     let mut add = |o: Outcome, v: f64| {
         result.entry(outcome_order(o)).or_insert((o, 0.0)).1 += v;
     };
+    let rate = evolve_share(badges);
     let mut pending: Vec<(u32, f64)> = vec![(dex, 1.0)];
     while let Some((current, share)) = pending.pop() {
         let reached: Vec<(u32, i64)> = next_forms(cx, current)
@@ -212,16 +259,16 @@ fn distribution(
             .collect();
         if open.is_empty() {
             if current == dex && reached.iter().any(|s| KEPT_RARE.contains(&s.0)) {
-                add(None, share * EVOLVE_SHARE);
-                add(Some(current), share * (1.0 - EVOLVE_SHARE));
+                add(None, share * rate);
+                add(Some(current), share * (1.0 - rate));
             } else {
                 add(Some(current), share);
             }
             continue;
         }
-        add(Some(current), share * (1.0 - EVOLVE_SHARE));
+        add(Some(current), share * (1.0 - rate));
         for step in &open {
-            let each = share * EVOLVE_SHARE / open.len() as f64;
+            let each = share * rate / open.len() as f64;
             let kept = acceptance.get(&step.0).copied().unwrap_or(1.0);
             add(Some(current), each * (1.0 - kept));
             pending.push((step.0, each * kept));
@@ -330,9 +377,15 @@ impl Trainer {
         })
     }
 
-    fn unique_encounter<'a>(&self, cx: &'a Cx, roll: i64) -> Option<&'a EncounterEntry> {
+    /// `localUniqueEncounter(for:in:)`: each legend owns fixed slots at the top of the 10,000-point roll.
+    fn unique_encounter<'a>(
+        &self,
+        cx: &Cx,
+        roll: i64,
+        entries: &'a [EncounterEntry],
+    ) -> Option<&'a EncounterEntry> {
         let mut lower = 10_000;
-        for entry in cx.d.encounters.iter().filter(|e| e.category == "L") {
+        for entry in entries.iter().filter(|e| e.category == "L") {
             lower -= entry.weight;
             if roll < lower {
                 continue;
@@ -343,9 +396,12 @@ impl Trainer {
                 .iter()
                 .chain(self.storage.all())
                 .any(|p| p.species == name);
+            let special_victories = super::johto::SpecialTrainer::ALL
+                .iter()
+                .all(|t| self.has_defeated(t.raw()));
             if i64::from(entry.minimum_badges) > self.badges
                 || entry.minimum_level > self.wild_level_range().1
-                || entry.requires_special_victories
+                || (entry.requires_special_victories && !special_victories)
                 || self.wild_caught_unique.contains(&entry.dex)
                 || held
             {
@@ -356,16 +412,38 @@ impl Trainer {
         None
     }
 
-    /// `localEncounterSpecies`.
-    fn encounter_species<'a>(&self, cx: &'a Cx, random: &mut Random) -> Option<&'a EncounterEntry> {
+    /// `localFavoredType`: the type the lead's field ability prefers in wild draws.
+    fn favored_type(&self) -> Option<&'static str> {
+        match self.party.first().and_then(|p| p.ability_id()) {
+            Some("static") => Some("electric"),
+            Some("magnet-pull") => Some("steel"),
+            _ => None,
+        }
+    }
+
+    /// `localEncounterSpecies(random:seed:johto:night:)`.
+    fn encounter_species(
+        &self,
+        cx: &Cx,
+        random: &mut Random,
+        seed: u64,
+        night: Option<bool>,
+    ) -> Option<EncounterEntry> {
         let tier = self.badges;
         let groups = &cx.d.tiers.iter().find(|t| i64::from(t.0) == tier)?.1;
         let g = |k: &str| groups.get(k).copied().unwrap_or(0);
         let mut roll = random.next(10_000) as i64;
         if roll >= 10_000 - g("L")
-            && let Some(unique) = self.unique_encounter(cx, roll)
+            && let Some(unique) = self.unique_encounter(cx, roll, &cx.d.encounters)
         {
-            return Some(unique);
+            return Some(unique.clone());
+        }
+        // Lugia, Ho-Oh and Celebi: the same slots on a stream of their own, checked only when no Kanto legend came.
+        let mut johto = Random(seed ^ 0x4A4F_4854_4F4C_4547);
+        if let Some(unique) =
+            self.unique_encounter(cx, johto.next(10_000) as i64, &cx.d.johto_encounters)
+        {
+            return Some(unique.clone());
         }
         let mut category = "C";
         for key in ["C", "U", "R", "E"] {
@@ -375,33 +453,26 @@ impl Trainer {
                 break;
             }
         }
-        let favored = match self.party.first().and_then(|p| p.ability_id()) {
-            Some("static") => Some("electric"),
-            Some("magnet-pull") => Some("steel"),
-            _ => None,
-        };
-        let bias = field_bias(cx, tier, favored.unwrap_or(""));
+        let favored = self.favored_type();
         let maximum = self.wild_level_range().1;
-        fn select<'a>(
-            cx: &'a Cx,
-            tier: i64,
-            maximum: i64,
-            category: &str,
-            favored: Option<&str>,
-            bias: &Bias,
-            random: &mut Random,
-        ) -> Option<&'a EncounterEntry> {
-            let mut candidates: Vec<&EncounterEntry> =
-                cx.d.encounters
+        let bias = field_bias(cx, tier, favored.unwrap_or(""), maximum, night);
+        let species = cx.d.encounter_species(night);
+        let select = |category: &str, random: &mut Random| -> Option<EncounterEntry> {
+            let pick = |category: &str| -> Vec<&EncounterEntry> {
+                species
                     .iter()
                     .filter(|e| {
                         i64::from(e.minimum_badges) <= tier
                             && e.category == category
                             && e.minimum_level <= maximum
                     })
-                    .collect();
+                    .collect()
+            };
+            let mut category = category;
+            let mut candidates = pick(category);
             if candidates.is_empty() && category != "C" {
-                return select(cx, tier, maximum, "C", favored, bias, random);
+                category = "C";
+                candidates = pick(category);
             }
             if let Some(favored) = favored
                 && bias.prefers_type(category, random)
@@ -417,42 +488,140 @@ impl Trainer {
             }
             let total: i64 = candidates.iter().map(|e| e.weight).sum();
             let mut choice = random.next(total.max(0) as usize) as i64;
-            candidates.into_iter().find(|e| {
-                choice -= e.weight;
-                choice < 0
-            })
-        }
-        let selected = select(cx, tier, maximum, category, favored, &bias, random);
+            candidates
+                .into_iter()
+                .find(|e| {
+                    choice -= e.weight;
+                    choice < 0
+                })
+                .cloned()
+        };
+        let selected = select(category, random);
         if category == "E"
-            && let Some(s) = selected
+            && let Some(s) = &selected
             && let Some(&keep) = bias.extra_rare_acceptance.get(&s.dex)
             && random.next(ACCEPTANCE_SCALE as usize) as i64 >= keep
         {
-            return select(cx, tier, maximum, "C", favored, &bias, random);
+            return select("C", random);
         }
         selected
     }
 
-    /// `localWildShares`: (all shares, evolved extra-rare shares).
-    fn wild_shares(
-        &self,
-        cx: &Cx,
-        acceptance: &HashMap<u32, f64>,
-    ) -> (HashMap<u32, f64>, HashMap<u32, f64>) {
+    /// `localDrawShares`: each open row's chance to be drawn, the way `encounter_species` draws it (legends left out).
+    fn draw_shares(&self, cx: &Cx, night: Option<bool>) -> HashMap<u32, f64> {
         let tier = self.badges;
-        let (low, high) = self.wild_level_range();
-        let mut all: HashMap<u32, f64> = HashMap::new();
-        let mut evolved_extra: HashMap<u32, f64> = HashMap::new();
+        let top = self.wild_level_range().1;
+        let scale = ACCEPTANCE_SCALE as f64;
         let Some(basis) =
             cx.d.tiers
                 .iter()
                 .find(|t| i64::from(t.0) == tier)
                 .map(|t| &t.1)
         else {
-            return (all, evolved_extra);
+            return HashMap::new();
         };
+        let open: Vec<EncounterEntry> = cx
+            .d
+            .encounter_species(night)
+            .into_iter()
+            .filter(|e| {
+                i64::from(e.minimum_badges) <= tier && e.minimum_level <= top && e.category != "L"
+            })
+            .collect();
+        let favored = self.favored_type();
+        let bias = field_bias(cx, tier, favored.unwrap_or(""), top, night);
+        let pick = |category: &str| -> Vec<(u32, f64)> {
+            let group: Vec<&EncounterEntry> =
+                open.iter().filter(|e| e.category == category).collect();
+            let total = group.iter().map(|e| e.weight).sum::<i64>() as f64;
+            let matches = |e: &EncounterEntry| {
+                favored.is_some_and(|t| cx.d.species_types(e.dex).iter().any(|x| x == t))
+            };
+            let favored_total = group
+                .iter()
+                .filter(|e| matches(e))
+                .map(|e| e.weight)
+                .sum::<i64>() as f64;
+            let strength = if group.iter().any(|e| matches(e)) {
+                *bias
+                    .preference
+                    .get(category)
+                    .unwrap_or(&(ACCEPTANCE_SCALE / 2)) as f64
+                    / scale
+            } else {
+                0.0
+            };
+            group
+                .iter()
+                .map(|e| {
+                    let preferred = if matches(e) {
+                        e.weight as f64 / favored_total
+                    } else {
+                        0.0
+                    };
+                    (
+                        e.dex,
+                        (1.0 - strength) * e.weight as f64 / total + strength * preferred,
+                    )
+                })
+                .collect()
+        };
+        fn draw(
+            category: &str,
+            mass: f64,
+            open: &[EncounterEntry],
+            pick: &dyn Fn(&str) -> Vec<(u32, f64)>,
+            bias: &Bias,
+            shares: &mut HashMap<u32, f64>,
+        ) {
+            let drawn = if open.iter().any(|e| e.category == category) {
+                category
+            } else {
+                "C"
+            };
+            for (dex, share) in pick(drawn) {
+                let kept = if drawn == "E" {
+                    *bias
+                        .extra_rare_acceptance
+                        .get(&dex)
+                        .unwrap_or(&ACCEPTANCE_SCALE) as f64
+                        / ACCEPTANCE_SCALE as f64
+                } else {
+                    1.0
+                };
+                *shares.entry(dex).or_insert(0.0) += mass * share * kept;
+                if kept < 1.0 {
+                    draw("C", mass * share * (1.0 - kept), open, pick, bias, shares);
+                }
+            }
+        }
+        let mut shares = HashMap::new();
+        for category in ["C", "U", "R", "E"] {
+            let mass = basis.get(category).copied().unwrap_or(0) as f64 / 10_000.0;
+            draw(category, mass, &open, &pick, &bias, &mut shares);
+        }
+        shares
+    }
+
+    /// `localWildShares`: (all shares, evolved extra-rare shares).
+    /// `draws`: each row's chance to be drawn (`draw_shares`).
+    fn wild_shares(
+        &self,
+        cx: &Cx,
+        acceptance: &HashMap<u32, f64>,
+        draws: &HashMap<u32, f64>,
+        night: Option<bool>,
+    ) -> (HashMap<u32, f64>, HashMap<u32, f64>) {
+        let tier = self.badges;
+        let (low, high) = self.wild_level_range();
+        let mut all: HashMap<u32, f64> = HashMap::new();
+        let mut evolved_extra: HashMap<u32, f64> = HashMap::new();
+        if !cx.d.tiers.iter().any(|t| i64::from(t.0) == tier) {
+            return (all, evolved_extra);
+        }
+        let species = cx.d.encounter_species(night);
         let candidates = |c: &str| -> Vec<&EncounterEntry> {
-            cx.d.encounters
+            species
                 .iter()
                 .filter(|e| {
                     i64::from(e.minimum_badges) <= tier
@@ -467,22 +636,11 @@ impl Trainer {
                 *evolved_extra.entry(dex).or_insert(0.0) += share;
             }
         };
-        let mut points: HashMap<&str, f64> = ["C", "U", "R", "E"]
-            .into_iter()
-            .map(|c| (c, basis.get(c).copied().unwrap_or(0) as f64 / 10_000.0))
-            .collect();
-        for c in ["U", "R", "E"] {
-            if candidates(c).is_empty() {
-                let v = points[c];
-                *points.entry("C").or_insert(0.0) += v;
-            }
-        }
         let count = (high - low + 1) as f64;
         for category in ["C", "U", "R", "E"] {
             let group = candidates(category);
-            let total: i64 = group.iter().map(|e| e.weight).sum();
             for entry in &group {
-                let entry_share = points[category] * entry.weight as f64 / total as f64 / count;
+                let entry_share = draws.get(&entry.dex).copied().unwrap_or(0.0) / count;
                 for drawn in low..=high {
                     let level = entry.minimum_level.max(drawn);
                     if category != "C" && category != "U" {
@@ -519,12 +677,14 @@ impl Trainer {
         (all, evolved_extra)
     }
 
-    /// `localExtraRareAcceptance`.
-    fn extra_rare_acceptance(&self, cx: &Cx) -> HashMap<u32, f64> {
-        let (all, evolved) = self.wild_shares(cx, &HashMap::new());
+    /// `localExtraRareAcceptance(johto: true, night:)`: the ceiling is the rarest common, uncommon or rare species
+    /// as actually drawn.
+    fn extra_rare_acceptance(&self, cx: &Cx, night: Option<bool>) -> HashMap<u32, f64> {
+        let draws = self.draw_shares(cx, night);
+        let (all, evolved) = self.wild_shares(cx, &HashMap::new(), &draws, night);
         let Some(ceiling) = all
             .iter()
-            .filter(|(d, _)| category_of(cx, **d) == Some("C"))
+            .filter(|(d, _)| matches!(category_of(cx, **d), Some("C" | "U" | "R")))
             .map(|(_, v)| *v)
             .reduce(f64::min)
         else {
@@ -548,27 +708,28 @@ impl Trainer {
         selected: &EncounterEntry,
         level: &mut i64,
         seed: u64,
+        night: Option<bool>,
     ) -> u32 {
         if selected.category != "C" && selected.category != "U" {
             return selected.dex;
         }
         let mut random = Random(seed ^ 0x4556_4F4C_5645_5749);
         let tier = self.badges;
-        let acceptance = self.extra_rare_acceptance(cx);
+        let acceptance = self.extra_rare_acceptance(cx, night);
         match evolve(cx, selected.dex, *level, tier, &acceptance, &mut random) {
             Some(dex) => dex,
             None => {
                 let maximum = self.wild_level_range().1;
-                let others: Vec<&EncounterEntry> =
-                    cx.d.encounters
-                        .iter()
-                        .filter(|e| {
-                            e.category == selected.category
-                                && i64::from(e.minimum_badges) <= tier
-                                && e.minimum_level <= maximum
-                                && e.dex != selected.dex
-                        })
-                        .collect();
+                let species = cx.d.encounter_species(night);
+                let others: Vec<&EncounterEntry> = species
+                    .iter()
+                    .filter(|e| {
+                        e.category == selected.category
+                            && i64::from(e.minimum_badges) <= tier
+                            && e.minimum_level <= maximum
+                            && e.dex != selected.dex
+                    })
+                    .collect();
                 let total: i64 = others.iter().map(|e| e.weight).sum();
                 let mut choice = random.next(total.max(1) as usize) as i64;
                 let Some(other) = others.into_iter().find(|e| {
@@ -675,8 +836,94 @@ impl Trainer {
         gauge.min(cooldown)
     }
 
-    /// `createLocalEncounter`.
+    /// `createLocalEncounter`, at the local hour.
     pub fn create_encounter(&mut self, cx: &Cx, now: i64, seed: u64) -> bool {
+        let night = crate::ui::transition::is_night(crate::pokemon::local_hour());
+        self.create_encounter_at(cx, now, seed, night)
+    }
+
+    /// `roamingLegendChance(of:)`: out of 10,000, 0 while it cannot appear.
+    fn roaming_chance(&self, cx: &Cx, dex: u32) -> i64 {
+        let Some(name) = cx.d.species_name(dex) else {
+            return 0;
+        };
+        if self.badges < 8
+            || self.wild_caught_unique.contains(&dex)
+            || self
+                .party
+                .iter()
+                .chain(self.storage.all())
+                .any(|p| p.species == name)
+        {
+            return 0;
+        }
+        if self.roaming_legends.iter().any(|r| r.species == name) {
+            return ROAMING_CHANCE_MET;
+        }
+        // Like the Kanto legends, an unmet roamer waits until the party's window reaches its level.
+        if self.wild_level_range().1 >= ROAMING_MINIMUM_LEVEL {
+            ROAMING_CHANCE_UNMET
+        } else {
+            0
+        }
+    }
+
+    /// `drawRoamingLegend`: on its own stream, before the tier roll. A first meeting creates it and saves it as met.
+    fn draw_roaming_legend(&mut self, cx: &Cx, seed: u64) -> Option<Fighter> {
+        let mut random = Random(seed ^ 0x524F_414D_4552_5331);
+        let mut roll = random.next(10_000) as i64;
+        for dex in super::data::ROAMING_LEGEND_DEX {
+            roll -= self.roaming_chance(cx, dex);
+            if roll >= 0 {
+                continue;
+            }
+            let name = cx.d.species_name(dex)?;
+            if let Some(met) = self.roaming_legends.iter().find(|r| r.species == name) {
+                return Some(met.clone());
+            }
+            let (low, high) = self.wild_level_range();
+            let level =
+                ROAMING_MINIMUM_LEVEL.max(low + random.next((high - low + 1) as usize) as i64);
+            let mut roamer = Fighter::new(cx.d, name, level, id_from_seed(seed ^ dex as u64));
+            let ivs = self.wild_ivs(&mut random);
+            roamer.refresh_stats(cx.d, &mut random, Some(ivs), None);
+            if Random(seed ^ 0xD953_924D_746C_A979).next(8_192) == 0 {
+                roamer.shiny = true;
+            }
+            self.roaming_legends.push(roamer.clone());
+            return Some(roamer);
+        }
+        None
+    }
+
+    /// `settleRoamingLegend(after:)`: a caught or fainted roamer is gone (an unmet one can come again); otherwise
+    /// it keeps the HP and status it left with.
+    pub(super) fn settle_roaming_legend(&mut self, ended: &super::BattleState) {
+        if ended.gym.is_some() {
+            return;
+        }
+        let Some(index) = self
+            .roaming_legends
+            .iter()
+            .position(|r| r.id == ended.wild.id)
+        else {
+            return;
+        };
+        let caught = ended
+            .wild
+            .stats
+            .as_ref()
+            .is_some_and(|s| self.wild_caught_unique.contains(&s.dex));
+        if caught || ended.wild.hp == 0 {
+            self.roaming_legends.remove(index);
+            return;
+        }
+        self.roaming_legends[index].hp = ended.wild.hp;
+        self.roaming_legends[index].status = ended.wild.status;
+    }
+
+    /// `createLocalEncounter(now:seed:)` with Johto on; `night` weighs the hour's species.
+    pub fn create_encounter_at(&mut self, cx: &Cx, now: i64, seed: u64, night: bool) -> bool {
         if self.encounter_xp < ENCOUNTER_CREDITS
             || self.encounter_busy()
             || self
@@ -691,15 +938,40 @@ impl Trainer {
         {
             return true;
         }
+        let night = Some(night);
+        if let Some(roamer) = self.draw_roaming_legend(cx, seed) {
+            self.announce(cx, roamer);
+            return true;
+        }
+        // A first stage seen in the last five wilds is drawn again; the first attempt uses the seed as before.
         let mut random = Random(seed);
-        let Some(selected) = self.encounter_species(cx, &mut random) else {
-            return false;
-        };
-        let (low, high) = self.wild_level_range();
-        let mut level = selected
-            .minimum_level
-            .max(low + random.next((high - low + 1) as usize) as i64);
-        let dex = self.wild_evolution(cx, selected, &mut level, seed);
+        let (mut level, mut dex) = (0, 0);
+        for attempt in 0..=WILD_REDRAWS {
+            let attempt_seed = seed.wrapping_add(attempt.wrapping_mul(0x9E37_79B9_7F4A_7C15));
+            random = Random(attempt_seed);
+            let Some(selected) = self.encounter_species(cx, &mut random, attempt_seed, night)
+            else {
+                return false;
+            };
+            let (low, high) = self.wild_level_range();
+            level = selected
+                .minimum_level
+                .max(low + random.next((high - low + 1) as usize) as i64);
+            // A baby comes at the bottom of the window.
+            if BABIES.contains(&selected.dex) {
+                level = selected.minimum_level.max(low);
+            }
+            dex = self.wild_evolution(cx, &selected, &mut level, attempt_seed, night);
+            if !self.recent_wild_species.contains(&dex) || !rests_after_appearing(cx, dex) {
+                break;
+            }
+        }
+        self.recent_wild_species.push(dex);
+        let excess = self
+            .recent_wild_species
+            .len()
+            .saturating_sub(RECENT_WILD_SPECIES_LIMIT);
+        self.recent_wild_species.drain(..excess);
         let Some(species) = cx.d.species_name(dex).map(str::to_owned) else {
             return false;
         };
@@ -719,6 +991,9 @@ impl Trainer {
         if Random(seed ^ 0xD953_924D_746C_A979).next(8_192) == 0 {
             wild.shiny = true;
         }
+        if dex == super::unown::DEX {
+            wild.unown_form = Some(self.draw_unown_form(seed));
+        }
         if dex == 25 && wild.level >= 20 && !wild.moves.is_empty() {
             let mut volt = Random(seed ^ 0x564F_4C54_5441_434B);
             if volt.next(100) == 0
@@ -728,6 +1003,11 @@ impl Trainer {
                 wild.moves[slot] = m;
             }
         }
+        self.announce(cx, wild);
+        true
+    }
+
+    fn announce(&mut self, cx: &Cx, wild: Fighter) {
         self.message = cx.t(
             "야생 {pokemon|이/가} 나타났다!",
             &[("pokemon", &cx.name(&wild))],
@@ -735,7 +1015,6 @@ impl Trainer {
         self.pending = Some(wild);
         self.reset_gauge();
         self.wild_since_trainer += 1;
-        true
     }
 
     /// Spec 2026-12-04-local-trainer-battles item 1: the whole party is drawn now so the saved encounter stays.

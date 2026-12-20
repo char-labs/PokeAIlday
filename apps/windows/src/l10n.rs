@@ -22,6 +22,7 @@ fn english() -> &'static HashMap<String, String> {
 
 /// Lines only the Windows app has (its settings, notifications and update check), with their English.
 const WINDOWS_ENGLISH: &[(&str, &str)] = &[
+    ("진화 취소  Ctrl+C", "Stop Evolution  Ctrl+C"),
     (
         "먼 곳에서 반가운 소식이 왔습니다!\n창문 너머에도 포켓몬이 찾아왔대요!",
         "Good news from far away!\nPokémon have come through the window too!",
@@ -68,6 +69,18 @@ const WINDOWS_ENGLISH: &[(&str, &str)] = &[
     (
         "{name}의 기기에서 대전을 이어 갈 수 없어 이번 대전은 기록하지 않았어요.",
         "{name}'s device couldn't continue the battle, so it wasn't recorded.",
+    ),
+    (
+        "{name}에게 {given|을/를} 보내고\n{received|을/를} 받았어요!",
+        "You sent {given} to {name}\nand received {received}!",
+    ),
+    (
+        "교환할 상대를 골라 주세요. (외 {count}명)",
+        "Choose a Trainer to trade with. ({count} more)",
+    ),
+    (
+        "대전할 트레이너를 골라 주세요. (외 {count}명)",
+        "Choose a Trainer to battle. ({count} more)",
     ),
 ];
 

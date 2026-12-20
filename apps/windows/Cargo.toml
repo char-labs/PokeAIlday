@@ -11,6 +11,7 @@ ttf-parser = "0.25"
 png = "0.18.1"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
+image-webp = "0.2.5"
 
 [target."cfg(windows)".dependencies]
 windows-sys = { version = "0.101.0", features = [
@@ -51,3 +52,9 @@ opt-level = "s"
 lto = true
 codegen-units = 1
 strip = true
+
+# The dev download (`make windows-dev-dist`): release code with debug assertions on, so analytics uses the debug
+# Mixpanel token and `environment: development`. No game code reads `debug_assertions`.
+[profile.dev-dist]
+inherits = "release"
+debug-assertions = true

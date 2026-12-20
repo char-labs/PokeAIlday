@@ -115,7 +115,21 @@ pub struct Activity {
     confirmed: u64,
     sessions: HashMap<PathBuf, Session>,
     claude_usage: HashMap<PathBuf, HashMap<String, i64>>,
-    cumulative: HashMap<PathBuf, i64>,
+    /// Codex: the running input + output total and the last call's whole prompt (`input_tokens`).
+    cumulative: HashMap<PathBuf, (i64, i64)>,
+    /// `TokenRateDamper`: raw earned tokens per minute of the rows' own timestamps, Claude and Codex together.
+    minutes: HashMap<i64, i64>,
+}
+
+/// `TokenRateDamper.fullRate`: the tokens of a minute that count in full; the rest count half.
+pub const FULL_RATE: i64 = 6_000;
+
+fn damped(raw: i64) -> i64 {
+    if raw <= FULL_RATE {
+        raw
+    } else {
+        FULL_RATE + (raw - FULL_RATE) / 2
+    }
 }
 
 impl Activity {
@@ -127,7 +141,27 @@ impl Activity {
             sessions: HashMap::new(),
             claude_usage: HashMap::new(),
             cumulative: HashMap::new(),
+            minutes: HashMap::new(),
         }
+    }
+
+    /// `TokenRateDamper.credit`: adds `tokens` earned at `date` to its minute and confirms the damped growth, so the
+    /// credit does not depend on how rows are batched into reads (spec 2026-12-16-parallel-token-damping).
+    fn credit(&mut self, tokens: i64, date: f64) {
+        if tokens <= 0 {
+            return;
+        }
+        let minute = (date / 60.0).floor() as i64;
+        let before = self.minutes.get(&minute).copied().unwrap_or(0);
+        let after = before.saturating_add(tokens);
+        self.minutes.insert(minute, after);
+        // Usage only earns within minutes of its turn, so older minutes never grow again.
+        if self.minutes.len() > 64 {
+            self.minutes.retain(|&m, _| m > minute - 30);
+        }
+        self.confirmed = self
+            .confirmed
+            .saturating_add((damped(after) - damped(before)) as u64);
     }
 
     /// Tokens confirmed since the last call.
@@ -307,27 +341,30 @@ impl Activity {
         }
 
         if kind == "token_count"
-            && let Some(total) = effective(&payload["info"]["total_token_usage"])
+            && let Some(total) = usage_tokens(&payload["info"]["total_token_usage"])
+            && let Some(call) = usage_tokens(&payload["info"]["last_token_usage"])
         {
+            let total = total.0.saturating_add(total.1);
             let previous = self.cumulative.get(path).copied();
-            self.cumulative
-                .insert(path.to_path_buf(), previous.unwrap_or(0).max(total));
-            if let Some(date) = date
+            // A repeated usage row (the same running total) is not a new call.
+            let new_call = previous.is_none_or(|(p, _)| total > p);
+            let prompt = match previous {
+                Some((_, prompt)) if !new_call => prompt,
+                _ => call.0,
+            };
+            self.cumulative.insert(
+                path.to_path_buf(),
+                (previous.map_or(total, |(p, _)| p.max(total)), prompt),
+            );
+            if new_call
+                && let Some(date) = date
                 && date >= self.started
                 && date - now <= 2.0
                 && self.is_eligible(date, id.as_deref(), s, Provider::Codex)
             {
-                // If the previous cumulative count is outside the read tail, only the reported last
-                // increment can belong to this turn.
-                let last = effective(&payload["info"]["last_token_usage"]);
-                let earned = match previous {
-                    None => last.unwrap_or(0).min(total),
-                    Some(p) => {
-                        let delta = (total - p).max(0);
-                        delta.min(last.unwrap_or(delta))
-                    }
-                };
-                self.confirmed = self.confirmed.saturating_add(earned.max(0) as u64);
+                // What the call added to the conversation; unknown for the first call seen.
+                let growth = previous.map_or(0, |(_, p)| (call.0 - p).max(0));
+                self.credit(call.1.saturating_add(growth / CODEX_GROWTH_DIVISOR), date);
             }
         }
 
@@ -504,9 +541,12 @@ impl Activity {
         // require explicit prompt-origin metadata. A background subagent (its own sidechain transcript)
         // and the turn its report starts are delegated work: they dance and earn like the prompt.
         let delegated = row["isSidechain"] == true || row["origin"]["handback"] == true;
+        // `/loop`, scheduled wake-ups and a message from another session start a turn with a meta, system-sourced
+        // prompt: work like a notification.
+        let scheduled = matches!(row["turnOrigin"].as_str(), Some("scheduled" | "peer"));
         let prompt = row["promptId"].as_str().is_some_and(|p| !p.is_empty());
         if kind == "user"
-            && (row["isMeta"] != true || delegated)
+            && (row["isMeta"] != true || delegated || scheduled)
             && row.get("toolUseResult").is_none()
             && row.get("sourceToolAssistantUUID").is_none()
             && prompt
@@ -522,6 +562,7 @@ impl Activity {
             let notified = origin == Some("task_notification");
             if delegated
                 || notified
+                || scheduled
                 || (source != Some("system")
                     && (matches!(origin, Some("human" | "sdk"))
                         || matches!(source, Some("typed" | "sdk"))))
@@ -572,16 +613,13 @@ impl Activity {
         if let Some(id) = message["id"].as_str().filter(|i| !i.is_empty())
             && message["usage"].is_object()
         {
-            let input = count(&message["usage"]["input_tokens"]);
-            let output = count(&message["usage"]["output_tokens"]);
-            let total = input.saturating_add(output);
+            // Output only: with the cache off, `input_tokens` holds the whole prompt on every call.
+            let total = count(&message["usage"]["output_tokens"]);
             let usage = self.claude_usage.entry(path.to_path_buf()).or_default();
             let previous = usage.get(id).copied().unwrap_or(0);
             usage.insert(id.to_owned(), previous.max(total));
             if self.is_eligible(date, Some(FOREGROUND), s, Provider::Claude) {
-                self.confirmed = self
-                    .confirmed
-                    .saturating_add((total - previous).max(0) as u64);
+                self.credit(total - previous, date);
             }
             if matches!(
                 message["stop_reason"].as_str(),
@@ -693,12 +731,16 @@ fn count(value: &Value) -> i64 {
     value.as_f64().map_or(0, |v| v.max(0.0) as i64)
 }
 
-/// Codex: input without the cached part, plus output. Both counts must be present.
-fn effective(usage: &Value) -> Option<i64> {
+/// `AgentActivityReader.codexGrowthDivisor`: earning must not depend on the user's cache settings, which only move
+/// input between fields. Claude earns its output, Codex its output plus a third of what each call added to the
+/// conversation, measured from the whole prompt (`input_tokens`, cached or not) (spec 2026-12-15).
+const CODEX_GROWTH_DIVISOR: i64 = 3;
+
+/// Codex usage as (input, output). Both counts must be present.
+fn usage_tokens(usage: &Value) -> Option<(i64, i64)> {
     let input = usage["input_tokens"].as_f64().filter(|v| *v >= 0.0)? as i64;
     let output = usage["output_tokens"].as_f64().filter(|v| *v >= 0.0)? as i64;
-    let cached = count(&usage["cached_input_tokens"]);
-    Some((input - cached).max(0).saturating_add(output))
+    Some((input, output))
 }
 
 fn content_blocks(row: &Value) -> &[Value] {

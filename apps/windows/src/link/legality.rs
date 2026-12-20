@@ -14,6 +14,9 @@ const HISTORY_LIMIT: usize = 512;
 const NICKNAME_LIMIT: usize = 10;
 const VOLT_TACKLE: i64 = 344;
 const PIKACHU: u32 = 25;
+/// The last species apps before the Johto species know.
+pub const KANTO_APPS_LAST_DEX: u32 = 151;
+const SMEARGLE: u32 = 235;
 
 /// `LocalAbilityEffects.supported`.
 const SUPPORTED_ABILITIES: &[&str] = &[
@@ -92,6 +95,21 @@ const SUPPORTED_ABILITIES: &[&str] = &[
     "forewarn",
     "scrappy",
     "reckless",
+    // Johto species (plan 2026-12-17-johto-stage2-foundation Task 6).
+    "speed-boost",
+    "suction-cups",
+    "shadow-tag",
+    "huge-power",
+    "magma-armor",
+    "sand-stream",
+    "hustle",
+    "steadfast",
+    "snow-cloak",
+    "gluttony",
+    "solar-power",
+    "quick-feet",
+    "super-luck",
+    "frisk",
 ];
 
 /// Battle-only keys a Pokémon in a battle can carry; any of them makes it refused, or dropped.
@@ -153,6 +171,9 @@ fn is_legal(pet: &GamePokemon, catalog: &Catalog) -> bool {
         && pet.hp >= 0
         && pet.hp <= max_hp(pet)
         && pet.moves.len() <= 4
+        && pet.unown_form.as_deref().is_none_or(|f| {
+            profile.species_name == "Unown" && crate::battle::unown::FORMS.contains(&f)
+        })
         && pet
             .moves
             .iter()
@@ -165,27 +186,22 @@ fn is_legal(pet: &GamePokemon, catalog: &Catalog) -> bool {
         })
 }
 
-/// The species and every earlier stage it can have evolved from (level, trade and stone evolutions).
-pub fn lineage(dex: u32, catalog: &Catalog, data: &Data) -> HashSet<u32> {
+/// The species and every earlier stage it can have evolved from in this game, without stages above `last_dex`.
+/// Follows the catalogue's `evolves_from` only, so baby Pokémon (Pichu before Pikachu) count as earlier stages.
+pub fn lineage(dex: u32, last_dex: u32, catalog: &Catalog) -> HashSet<u32> {
     let mut result = HashSet::from([dex]);
     let mut current = dex;
-    loop {
-        let earlier = catalog
-            .species
-            .iter()
-            .find(|s| s.evolution.is_some_and(|e| e.0 == current))
-            .map(|s| s.dex)
-            .or_else(|| {
-                data.other_evolutions
-                    .iter()
-                    .find(|e| e.1 == current)
-                    .map(|e| e.0)
-            });
-        match earlier {
-            Some(e) if result.insert(e) => current = e,
-            _ => return result,
-        }
+    while let Some(earlier) = catalog
+        .species
+        .iter()
+        .find(|s| s.dex == current)
+        .and_then(|s| s.evolves_from)
+        && earlier <= last_dex
+        && result.insert(earlier)
+    {
+        current = earlier;
     }
+    result
 }
 
 /// Level-up moves of the species or an earlier stage, up to `level`.
@@ -298,8 +314,25 @@ fn ability(catalog: &Catalog, dex: u32, slot: u8, id: u16) -> Option<GameAbility
 
 /// `PokemonLegality.verified`: the Pokémon as this app rebuilds it, or None.
 pub fn verified(pet: &GamePokemon, catalog: &Catalog, data: &Data) -> Option<GamePokemon> {
+    verified_through(pet, 251, catalog, data)
+}
+
+/// Whether an app from before the Johto species would accept it: #1-151 and what they learn there.
+pub fn readable_by_kanto_apps(pet: &GamePokemon, catalog: &Catalog, data: &Data) -> bool {
+    verified_through(pet, KANTO_APPS_LAST_DEX, catalog, data).is_some()
+}
+
+/// `last_dex` checks the Pokémon as an app that knows only species up to it would (151: apps before the Johto species).
+pub fn verified_through(
+    pet: &GamePokemon,
+    last_dex: u32,
+    catalog: &Catalog,
+    data: &Data,
+) -> Option<GamePokemon> {
     let profile = &pet.progression.profile;
-    let species = catalog.species(&profile.species_name)?;
+    let species = catalog
+        .species(&profile.species_name)
+        .filter(|s| s.dex <= last_dex)?;
     let items = data
         .item_names
         .contains_key(pet.held_item.as_deref().unwrap_or(""));
@@ -358,6 +391,11 @@ pub fn verified(pet: &GamePokemon, catalog: &Catalog, data: &Data) -> Option<Gam
         let mut random = Random(id_seed(&pet.id));
         let ivs: Vec<i64> = (0..6).map(|_| random.next(32) as i64).collect();
         let nature = &catalog.natures[random.next(catalog.natures.len())];
+        result.progression.evolution_stats = Some(super::pokemon::EvolutionStats {
+            ivs: ivs.clone(),
+            nature: nature.0.clone(),
+            effort_values: pet.effort_values.clone(),
+        });
         result.server_stats = Some(ServerStats {
             catalog_version: "local-v1".into(),
             dex_number: i64::from(species.dex),
@@ -381,7 +419,7 @@ pub fn verified(pet: &GamePokemon, catalog: &Catalog, data: &Data) -> Option<Gam
         result.hp = if pet.hp == 0 { 0 } else { max_hp(&result) };
     }
 
-    let lineage = lineage(species.dex, catalog, data);
+    let lineage = lineage(species.dex, last_dex, catalog);
     let level_up = level_up_moves(&lineage, profile.level, catalog);
     let mut teachable: HashSet<i64> = level_up
         .union(&machine_moves(&lineage, data))
@@ -389,6 +427,15 @@ pub fn verified(pet: &GamePokemon, catalog: &Catalog, data: &Data) -> Option<Gam
         .collect();
     if lineage.contains(&PIKACHU) && profile.level >= 20 {
         teachable.insert(VOLT_TACKLE);
+    }
+    // What Smeargle can learn by Sketch: every move but Struggle, Sketch and Chatter (`BtlCmd_TrySketch`).
+    if lineage.contains(&SMEARGLE) {
+        teachable.extend(
+            data.callable
+                .iter()
+                .filter_map(|m| m.id)
+                .filter(|id| ![165, 166, 448].contains(id)),
+        );
     }
     if !(1..=4).contains(&pet.moves.len()) {
         return None;

@@ -70,6 +70,12 @@ pub enum TradeMessage {
         previews_focus: Option<bool>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         accepts_volt_tackle: Option<bool>,
+        /// It reads #152-251 and their moves. Older apps neither send nor read it.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        accepts_johto: Option<bool>,
+        /// macOS 0.4.x: the asker reads `unavailable` replies; older apps only read `decline`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        detailed_replies: Option<bool>,
     },
     #[serde(rename_all = "camelCase")]
     Accept {
@@ -79,8 +85,16 @@ pub enum TradeMessage {
         previews_focus: Option<bool>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         accepts_volt_tackle: Option<bool>,
+        /// It reads #152-251 and their moves. Older apps neither send nor read it.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        accepts_johto: Option<bool>,
     },
     Decline {},
+    /// Why a request was not put to the player (macOS 0.4.x), sent only to an asker with `detailed_replies`.
+    Unavailable {
+        #[serde(rename = "_0")]
+        reason: RequestFailure,
+    },
     #[serde(rename_all = "camelCase")]
     Focus {
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -109,6 +123,15 @@ pub enum TradeMessage {
     OfferRefused {},
 }
 
+/// `TradeRequestFailure`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum RequestFailure {
+    Busy,
+    Unavailable,
+    RetryLater,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Rule {
@@ -130,6 +153,9 @@ pub enum Decline {
     Refused,
     NotEnoughPokemon,
     Busy,
+    /// macOS 0.4.x: the asked trainer cannot take requests now, or asked to retry later.
+    Unavailable,
+    RetryLater,
 }
 
 /// `BattleLinkAction`: the engine's own type is the wire's.
@@ -212,6 +238,38 @@ mod tests {
     fn macos_lines_round_trip() {
         assert_eq!(round_trip::<TradeMessage>("trade-messages.json"), 13);
         assert_eq!(round_trip::<BattleMessage>("battle-messages.json"), 14);
+    }
+
+    /// macOS 0.4.2's request coordination lines, as Swift's `Codable` writes them.
+    #[test]
+    fn request_coordination_lines_match_macos() {
+        let unavailable: TradeMessage =
+            serde_json::from_str(r#"{"unavailable":{"_0":"retryLater"}}"#).expect("reads");
+        assert_eq!(
+            unavailable,
+            TradeMessage::Unavailable {
+                reason: RequestFailure::RetryLater
+            }
+        );
+        let request: TradeMessage = serde_json::from_value(serde_json::json!({"request": {
+            "_0": {"id": "0A1B2C3D-0000-4000-8000-00000000ABCD", "name": "Gold", "appearance": "male"},
+            "session": "S", "detailedReplies": true}}))
+        .expect("reads");
+        assert!(matches!(
+            request,
+            TradeMessage::Request {
+                detailed_replies: Some(true),
+                ..
+            }
+        ));
+        for (line, reason) in [
+            (r#"{"decline":{"_0":"unavailable"}}"#, Decline::Unavailable),
+            (r#"{"decline":{"_0":"retryLater"}}"#, Decline::RetryLater),
+        ] {
+            let read: BattleMessage = serde_json::from_str(line).expect("reads");
+            assert_eq!(read, BattleMessage::Decline { reason });
+            assert_eq!(serde_json::to_string(&read).expect("writes"), line);
+        }
     }
 
     /// `TradeTrainer(from:)`: a card that macOS would not decode is not read here either.

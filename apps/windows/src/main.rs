@@ -68,6 +68,7 @@ fn probe(out: &str) {
     let mut nearby = Vec::new();
     let mut wait: Option<Instant> = None;
     let started = Instant::now();
+    let mut invitations = pokeailday::link::center::Invitations::default();
     macro_rules! step {
         ($f:expr) => {{
             let mut cx = Cx {
@@ -76,6 +77,8 @@ fn probe(out: &str) {
                 data: &data,
                 language: pokeailday::l10n::Language::Korean,
                 now: 0,
+                other_busy: false,
+                invitations: &mut invitations,
             };
             #[allow(clippy::redundant_closure_call)]
             ($f)(&mut center, &mut cx);
@@ -105,6 +108,8 @@ fn probe(out: &str) {
                     Effect::Connect(addr) => link.connect(addr),
                     Effect::Disconnect => link.disconnect(),
                     Effect::Send(m) => link.send(&m),
+                    Effect::SendFinal(m) => link.send_final(&m),
+                    Effect::Browse(_) => {}
                     Effect::Wait(d) => wait = d.map(|d| Instant::now() + d),
                     Effect::Attention(..) | Effect::Save => {}
                 }

@@ -1321,7 +1321,7 @@ fn focus_frame(canvas: &mut Canvas, rect: Rect, k: f64) {
 }
 
 /// `HGSSPageArrow`: a half-blue triangle with a white edge, dimmed to 30% when it cannot turn.
-fn page_arrow(canvas: &mut Canvas, rect: Rect, right: bool, enabled: bool, k: f64) {
+pub(crate) fn page_arrow(canvas: &mut Canvas, rect: Rect, right: bool, enabled: bool, k: f64) {
     let x = |dx: f64| {
         if right {
             rect.x + dx

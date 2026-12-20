@@ -77,6 +77,15 @@ impl Recovery {
         self.is_pp() || recovery::can_use(&self.item, &target.pokemon, target.max_hp, None)
     }
 
+    /// The card the cursor opens on: the lead, or the first Pokémon the item can be used on when the lead cannot take
+    /// it, since an unusable card is dimmed together with its cursor (macOS dd714ab2).
+    pub fn first_choice(&self, targets: &[Target]) -> usize {
+        if targets.first().is_some_and(|t| self.can_choose(t)) {
+            return 0;
+        }
+        targets.iter().position(|t| self.can_choose(t)).unwrap_or(0)
+    }
+
     /// Lays the prompt, the list and the result over `party` for drawing.
     pub fn overlay(&self, party: &mut Party, targets: &[Target], language: Language) {
         let target = targets.get(party.selected);
@@ -381,6 +390,18 @@ mod tests {
             r.key(Key::Confirm, &mut party, &targets),
             Some(Action::Back)
         );
+    }
+
+    /// macOS dd714ab2: with a Revive the cursor opens on the fainted Pokémon, not on the healthy lead.
+    #[test]
+    fn the_cursor_opens_on_a_pokemon_the_item_can_be_used_on() {
+        let targets = [target(20), target(0), target(0)];
+        assert_eq!(Recovery::new(item("revive")).first_choice(&targets), 1);
+        assert_eq!(
+            Recovery::new(item("potion")).first_choice(&[target(9), target(1)]),
+            0
+        );
+        assert_eq!(Recovery::new(item("revive")).first_choice(&[target(20)]), 0);
     }
 
     #[test]

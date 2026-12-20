@@ -16,12 +16,17 @@ struct Player {
     drops: Box<dyn Fn(&TradeMessage) -> bool>,
     wait: Option<Duration>,
     notices: Vec<String>,
+    invitations: Invitations,
+    other_busy: bool,
+    /// The lobby looks for trainers (`Effect::Browse`).
+    browsing: bool,
 }
 
 struct World {
     players: [Player; 2],
     catalog: Catalog,
     data: Data,
+    now: i64,
 }
 
 const GOLD: usize = 0;
@@ -56,6 +61,9 @@ fn player(name: &str, n: u32, starter: &GamePokemon) -> Player {
         drops: Box::new(|_| false),
         wait: None,
         notices: Vec::new(),
+        invitations: Invitations::default(),
+        other_busy: false,
+        browsing: false,
     }
 }
 
@@ -67,6 +75,7 @@ impl World {
             players: [player("Gold", 1, &s[0]), player("Lyra", 2, &s[2])],
             catalog: Catalog::load(),
             data: Data::load(),
+            now: 0,
         };
         w.open(GOLD);
         w.open(LYRA);
@@ -80,7 +89,9 @@ impl World {
             catalog: &self.catalog,
             data: &self.data,
             language: Language::Korean,
-            now: 0,
+            now: self.now,
+            other_busy: p.other_busy,
+            invitations: &mut p.invitations,
         };
         step(&mut p.center, &mut cx);
         self.pump();
@@ -141,7 +152,9 @@ impl World {
             catalog: &self.catalog,
             data: &self.data,
             language: Language::Korean,
-            now: 0,
+            now: self.now,
+            other_busy: p.other_busy,
+            invitations: &mut p.invitations,
         };
         step(&mut p.center, &mut cx);
     }
@@ -191,6 +204,12 @@ impl World {
                     self.run_quiet(other, |c, cx| c.receive(cx, message));
                 }
             }
+            // The line goes out, then the connection is let go: the other side sees it end.
+            Effect::SendFinal(message) => {
+                self.carry(who, Effect::Send(message));
+                self.carry(who, Effect::Disconnect);
+            }
+            Effect::Browse(on) => self.players[who].browsing = on,
             Effect::Wait(wait) => self.players[who].wait = wait,
             Effect::Attention(_, text) => self.players[who].notices.push(text),
             Effect::Save => {}
@@ -281,7 +300,10 @@ fn a_battling_trainer_cannot_start_or_receive_a_trade() {
     w.request(LYRA);
     assert_eq!(
         (w.phase(GOLD), w.phase(LYRA)),
-        (None, Some(Phase::Ended(Ending::Declined)))
+        (
+            None,
+            Some(Phase::Ended(Ending::Unavailable(RequestFailure::Busy)))
+        )
     );
 }
 
@@ -314,6 +336,8 @@ fn discovery_skips_my_id_but_keeps_a_namesake() {
                 session: "S".into(),
                 previews_focus: None,
                 accepts_volt_tackle: None,
+                accepts_johto: None,
+                detailed_replies: None,
             },
         )
     });
@@ -433,15 +457,21 @@ fn an_illegal_offer_ends_the_session_and_blocks_the_sender_until_lifted() {
     w.request(LYRA);
     assert_eq!(
         (w.phase(GOLD), w.phase(LYRA)),
-        (None, Some(Phase::Ended(Ending::Declined)))
+        (
+            None,
+            Some(Phase::Ended(Ending::Unavailable(
+                RequestFailure::Unavailable
+            )))
+        )
     );
     w.run(LYRA, |c, _| c.dismiss_ending());
     assert!(w.players[LYRA].save.blocked_traders.is_empty());
 
-    w.run(GOLD, |c, cx| c.unblock(cx, &lyra_card));
-    assert!(
-        w.players[GOLD].save.blocked_traders.is_empty() && w.players[GOLD].center.notice.is_some()
-    );
+    let mut lifted = false;
+    w.run(GOLD, |c, cx| {
+        lifted = c.set_blocked(cx, &lyra_card.id, false)
+    });
+    assert!(lifted && w.players[GOLD].save.blocked_traders.is_empty());
     w.run(LYRA, |c, cx| c.request(cx, &gold_card));
     assert_eq!(w.phase(GOLD), Some(Phase::Incoming));
 }
@@ -651,7 +681,10 @@ fn a_pending_recovery_prevents_new_trades() {
     w.request(LYRA);
     assert_eq!(
         (w.phase(GOLD), w.phase(LYRA)),
-        (None, Some(Phase::Ended(Ending::Declined)))
+        (
+            None,
+            Some(Phase::Ended(Ending::Unavailable(RequestFailure::Busy)))
+        )
     );
     w.run(LYRA, |c, _| c.dismiss_ending());
     rules::settle(&mut w.players[GOLD].save, "OLD");
@@ -673,4 +706,185 @@ fn closing_ends_the_other_side_and_no_card_stays_closed() {
     w.players[GOLD].save.trainer = None;
     w.open(GOLD);
     assert!(!w.players[GOLD].center.is_open && w.players[GOLD].started.is_none());
+}
+
+/// `invitationCooldownAppliesAcrossPeersAndExpires`.
+#[test]
+fn invitation_cooldown_applies_across_peers_and_expires() {
+    let mut limit = Invitations::default();
+    assert!(limit.admit("A", 100));
+    assert!(!limit.admit("B", 104));
+    assert!(limit.admit("B", 105));
+    assert!(!limit.admit("A", 129));
+    assert!(limit.admit("A", 130));
+}
+
+/// `backgroundTradeOpensForDecisionAndRejectsRepeat`: a listening app hears a request outside the lobby once,
+/// a repeat inside 30 s is told to retry later, and a declined request leaves nothing behind.
+#[test]
+fn a_background_request_opens_for_a_decision_and_a_repeat_waits() {
+    let mut w = World::pair();
+    w.run(LYRA, |c, _| c.close());
+    w.run(LYRA, |c, cx| c.listen(cx));
+    assert!(!w.players[LYRA].center.is_open && !w.players[LYRA].browsing);
+    assert!(w.players[LYRA].started.is_some());
+    w.request(GOLD);
+    assert_eq!(w.phase(LYRA), Some(Phase::Incoming));
+    assert_eq!(w.players[LYRA].notices, ["Gold가 교환을 신청했어요."]);
+    assert_eq!(w.players[LYRA].wait, Some(ANSWER));
+    w.open(LYRA);
+    assert!(w.players[LYRA].center.is_open && w.players[LYRA].browsing);
+    assert_eq!(w.phase(LYRA), Some(Phase::Incoming));
+    w.run(LYRA, |c, _| c.decline());
+    assert!(w.session(LYRA).is_none());
+    assert_eq!(w.phase(GOLD), Some(Phase::Ended(Ending::Declined)));
+    w.run(LYRA, |c, _| c.close());
+    assert!(w.players[LYRA].started.is_some() && !w.players[LYRA].browsing);
+    w.run(GOLD, |c, _| c.dismiss_ending());
+    w.now += 10;
+    w.request(GOLD);
+    assert_eq!(
+        w.phase(GOLD),
+        Some(Phase::Ended(Ending::Unavailable(
+            RequestFailure::RetryLater
+        )))
+    );
+    assert!(w.session(LYRA).is_none() && w.players[LYRA].notices.len() == 1);
+    w.run(GOLD, |c, _| c.dismiss_ending());
+    w.now += 30;
+    w.request(GOLD);
+    assert_eq!(w.phase(LYRA), Some(Phase::Incoming));
+    assert_eq!(w.players[LYRA].notices.len(), 2);
+    assert!(w.players[LYRA].save.blocked_traders.is_empty());
+}
+
+/// `unansweredBackgroundTradeExpiresEvenIfSenderStaysSilent`, and what happens to a request afterwards is not
+/// announced.
+#[test]
+fn an_unanswered_background_request_lapses() {
+    let mut w = World::pair();
+    w.run(LYRA, |c, _| c.close());
+    w.run(LYRA, |c, cx| c.listen(cx));
+    w.request(GOLD);
+    w.players[GOLD].drops = Box::new(|_| true);
+    w.fire(LYRA);
+    assert!(w.session(LYRA).is_none());
+    assert_eq!(
+        w.players[LYRA].center.notice.as_deref(),
+        Some("신청 시간이 지났어요.")
+    );
+    assert_eq!(w.phase(GOLD), Some(Phase::Ended(Ending::PeerCancelled)));
+    assert_eq!(w.players[LYRA].notices.len(), 1);
+}
+
+/// `manualBlockSurvivesReloadAndCanBeRemovedOffline` and `manualBlockNeverEvictsAnExistingCard`.
+#[test]
+fn a_manual_block_refuses_the_request_keeps_the_name_and_lifts_offline() {
+    let mut w = World::pair();
+    let gold = w.card(GOLD);
+    w.request(GOLD);
+    let mut done = false;
+    w.run(LYRA, |c, cx| done = c.set_blocked(cx, &gold.id, true));
+    assert!(done && w.session(LYRA).is_none());
+    assert_eq!(
+        w.phase(GOLD),
+        Some(Phase::Ended(Ending::Unavailable(
+            RequestFailure::Unavailable
+        )))
+    );
+    let save = &w.players[LYRA].save;
+    assert_eq!(
+        save.blocked_trainer_names.get(&gold.id).map(String::as_str),
+        Some("Gold")
+    );
+    // Gone from the list, the card is still named and can be lifted.
+    w.run(GOLD, |c, _| c.close());
+    assert!(w.players[LYRA].center.nearby.is_empty());
+    w.run(LYRA, |c, cx| done = c.set_blocked(cx, &gold.id, false));
+    let save = &w.players[LYRA].save;
+    assert!(done && save.blocked_traders.is_empty() && save.blocked_trainer_names.is_empty());
+    // A full list never drops a card to make room.
+    for i in 0..rules::BLOCKED_LIMIT {
+        rules::block_trader(&mut w.players[LYRA].save, &format!("P{i}"), None);
+    }
+    w.run(LYRA, |c, cx| done = c.set_blocked(cx, &gold.id, true));
+    assert!(!done && w.players[LYRA].save.blocked_traders[0] == "P0");
+}
+
+/// `pendingTradeAndBattleExcludeEachOtherForBothDirections` (the battle side as `other_busy`), and a locked PC.
+#[test]
+fn a_busy_other_service_refuses_both_directions() {
+    let mut w = World::pair();
+    w.players[GOLD].other_busy = true;
+    w.request(GOLD);
+    assert!(w.session(GOLD).is_none() && w.session(LYRA).is_none());
+    assert_eq!(
+        w.players[GOLD].center.notice.as_deref(),
+        Some("진행 중인 통신을 먼저 마쳐 주세요.")
+    );
+    w.request(LYRA);
+    assert_eq!(
+        w.phase(LYRA),
+        Some(Phase::Ended(Ending::Unavailable(RequestFailure::Busy)))
+    );
+    w.run(LYRA, |c, _| c.dismiss_ending());
+    w.players[GOLD].other_busy = false;
+    w.request(LYRA);
+    assert_eq!(w.phase(GOLD), Some(Phase::Incoming));
+    // A second request on the live line does not replace the session.
+    let lyra = w.card(LYRA);
+    w.run(GOLD, |c, cx| {
+        c.receive(
+            cx,
+            TradeMessage::Request {
+                trainer: lyra,
+                session: "OTHER".into(),
+                previews_focus: None,
+                accepts_volt_tackle: None,
+                accepts_johto: None,
+                detailed_replies: Some(true),
+            },
+        )
+    });
+    assert_eq!(w.session(GOLD).map(|s| s.phase), Some(Phase::Incoming));
+    assert_ne!(w.session(GOLD).map(|s| s.id.as_str()), Some("OTHER"));
+}
+
+/// A request that disappears from the list is not sent to whoever is there now.
+#[test]
+fn a_trainer_who_left_the_list_cannot_be_asked() {
+    let mut w = World::pair();
+    let lyra = w.card(LYRA);
+    w.run(GOLD, |c, cx| c.peers_changed(cx, Vec::new()));
+    w.run(GOLD, |c, cx| c.request(cx, &lyra));
+    assert!(w.session(GOLD).is_none());
+    assert_eq!(
+        w.players[GOLD].center.notice.as_deref(),
+        Some("상대가 목록에서 사라졌어요.")
+    );
+}
+
+/// `NearbyPreferences`: with trade requests off or the card hidden a request ends as unavailable for the asker,
+/// and turning them off while one waits for an answer ends it the same way (`refreshAdvertising`).
+#[test]
+fn nearby_settings_refuse_trade_requests() {
+    let mut w = World::pair();
+    let unavailable = Some(Phase::Ended(Ending::Unavailable(
+        RequestFailure::Unavailable,
+    )));
+    for (hidden, off) in [(false, true), (true, false)] {
+        let display = &mut w.players[GOLD].save.display;
+        (display.nearby_hidden, display.trade_requests_off) = (hidden, off);
+        w.request(LYRA);
+        assert!(w.session(GOLD).is_none(), "hidden {hidden}");
+        assert_eq!(w.phase(LYRA), unavailable, "hidden {hidden}");
+        w.run(LYRA, |c, _| c.dismiss_ending());
+    }
+    w.players[GOLD].save.display.nearby_hidden = false;
+    w.request(LYRA);
+    assert_eq!(w.phase(GOLD), Some(Phase::Incoming));
+    w.players[GOLD].save.display.trade_requests_off = true;
+    w.run(GOLD, |c, cx| c.refresh(cx));
+    assert!(w.session(GOLD).is_none());
+    assert_eq!(w.phase(LYRA), unavailable);
 }

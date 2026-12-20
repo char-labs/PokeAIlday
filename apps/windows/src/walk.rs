@@ -164,6 +164,12 @@ fn drop_range(bounds: Rect, supported: (f64, f64), body: Rect, area: Rect) -> (f
 const CROUCH: f64 = 0.08;
 const HOP_AIR: f64 = 0.4;
 
+/// `FloatingPetPanel.leapSpeed`: take-off speed (points a second) of a leap off a window edge, rising a Dock jump's
+/// 18 points above the edge at the fall's 900 points/s² gravity.
+const LEAP_SPEED: f64 = 180.0;
+/// `DockJump.takeOffAngle`, in degrees.
+const TAKE_OFF_ANGLE: f64 = 60.0;
+
 fn hop_lift(t: f64, k: f64) -> f64 {
     let air = ((t - CROUCH) / HOP_AIR).clamp(0.0, 1.0);
     // Level ground: the peak is halfway, 28 points up.
@@ -208,6 +214,9 @@ pub struct Walker {
     jumped: Option<f64>,
     /// The edge the pet stood on when its size changed, which it may still land on.
     foothold: Option<f64>,
+    /// Sideways speed (pixels a second) of a leap off a window edge, and when it leaves the ground after its crouch.
+    drift: f64,
+    take_off: Option<f64>,
     random: Random,
 }
 
@@ -220,6 +229,8 @@ impl Walker {
             next_hop: None,
             jumped: None,
             foothold: None,
+            drift: 0.0,
+            take_off: None,
             random: Random(seed),
         }
     }
@@ -228,6 +239,20 @@ impl Walker {
     pub fn fall(&mut self, foothold: Option<f64>) {
         self.foothold = foothold.or(self.foothold);
         self.motion = Motion::Fall(0.0);
+        self.hop = None;
+        self.drift = 0.0;
+        self.take_off = None;
+    }
+
+    /// 2026-12-14 request (spec 2026-12-14-window-edge-leap): a pet walking off a window's edge leaps outward along a
+    /// parabola instead of dropping straight down. It crouches, takes off at `TAKE_OFF_ANGLE`, and keeps moving
+    /// outward until it lands on a window, the taskbar's edge or the floor.
+    fn leap(&mut self, right: bool, now: f64, k: f64) {
+        self.motion = Motion::Fall(-LEAP_SPEED * k);
+        self.drift =
+            if right { 1.0 } else { -1.0 } * LEAP_SPEED * k / TAKE_OFF_ANGLE.to_radians().tan();
+        self.take_off = Some(now + CROUCH);
+        self.jumped = Some(now);
         self.hop = None;
     }
 
@@ -335,8 +360,7 @@ impl Walker {
                         let y = top - self.lift(&roam, now, k);
                         let off = !(range.0..=range.1).contains(&x) && (x <= fall.0 || x >= fall.1);
                         if off {
-                            self.motion = Motion::Fall(0.0);
-                            self.hop = None;
+                            self.leap(x >= fall.1, now, k);
                         } else {
                             self.motion = Motion::Edge(id, roam);
                         }
@@ -349,6 +373,19 @@ impl Walker {
                 (x, y)
             }
             Motion::Fall(fall_speed) => {
+                if let Some(take_off) = self.take_off {
+                    if now < take_off {
+                        self.motion = Motion::Fall(fall_speed);
+                        return (x, y);
+                    }
+                    self.take_off = None;
+                }
+                let x = if self.drift == 0.0 {
+                    x
+                } else {
+                    let left = area.left - body.left;
+                    (x + self.drift * elapsed).clamp(left, left.max(area.right - body.right))
+                };
                 let next_speed = (fall_speed + 900.0 * k * elapsed).min(1_000.0 * k);
                 let next_y = floor.min(y + (fall_speed + next_speed) * elapsed / 2.0);
                 let feet = y + body.bottom;
@@ -378,12 +415,14 @@ impl Walker {
                 if let Some(target) = landing {
                     self.motion = Motion::Edge(target.id, Roam::new(x - target.bounds.left));
                     self.foothold = None;
+                    self.drift = 0.0;
                     return (x, target.bounds.top - body.bottom);
                 }
                 if next_y < floor {
                     self.motion = Motion::Fall(next_speed);
                 } else {
                     self.foothold = None;
+                    self.drift = 0.0;
                     self.motion = Motion::Floor(Roam::new(x));
                 }
                 (x, next_y)
@@ -432,6 +471,78 @@ mod tests {
             );
         }
         origin
+    }
+
+    /// macOS `walkingOffAWindowEdgeLeapsAlongAnArc` (spec 2026-12-14-window-edge-leap): a pet walking past a
+    /// window's edge rises above the edge first, keeps moving outward, and lands on the window below, clear of the
+    /// one it left. Normal and mini bodies alike.
+    #[test]
+    fn walking_off_a_window_edge_leaps_along_an_arc() {
+        for body in [rect(12.0, 12.0, 92.0, 78.0), rect(30.0, 39.0, 58.0, 69.0)] {
+            let upper = Target {
+                id: 1,
+                bounds: rect(850.0, 660.0, 1070.0, 740.0),
+            };
+            let lower = Target {
+                id: 2,
+                bounds: rect(550.0, 910.0, 1370.0, 990.0),
+            };
+            let windows = [upper, lower];
+            let scene = |origin| Scene {
+                area: rect(0.0, 0.0, 1920.0, 1040.0),
+                body,
+                origin,
+                windows: &windows,
+                k: 1.0,
+                roaming: true,
+            };
+            let mut walker = Walker::new(5);
+            let mut origin = (960.0 - (body.left + body.right) / 2.0, 500.0);
+            let feet = |o: (f64, f64)| o.1 + body.bottom;
+            let centre = |o: (f64, f64)| o.0 + (body.left + body.right) / 2.0;
+            let mut tick = 1;
+            while tick < 3_000 && walker.standing_on() != Some(1) {
+                origin = walker.step(f64::from(tick) / 30.0, 1.0 / 30.0, &scene(origin));
+                tick += 1;
+            }
+            assert_eq!(walker.standing_on(), Some(1));
+            let (mut left_at, mut highest, mut outward) = (None, f64::INFINITY, true);
+            let mut previous = centre(origin);
+            while tick < 60_000 {
+                origin = walker.step(f64::from(tick) / 30.0, 1.0 / 30.0, &scene(origin));
+                tick += 1;
+                let c = centre(origin);
+                if left_at.is_none() && (c < upper.bounds.left || c > upper.bounds.right) {
+                    left_at = Some(c);
+                }
+                let Some(start) = left_at else {
+                    previous = c;
+                    continue;
+                };
+                highest = highest.min(feet(origin));
+                if (start > upper.bounds.mid_x()) != (c >= previous) && c != previous {
+                    outward = false;
+                }
+                previous = c;
+                if walker.standing_on() == Some(2) {
+                    break;
+                }
+            }
+            let start = left_at.expect("walked off the upper window");
+            assert!(
+                highest <= upper.bounds.top - 10.0,
+                "rose above the edge: {highest}"
+            );
+            assert!(outward);
+            assert_eq!(feet(origin), lower.bounds.top);
+            let edge = if start > upper.bounds.mid_x() {
+                upper.bounds.right
+            } else {
+                upper.bounds.left
+            };
+            // Came down clear of the window it left.
+            assert!((centre(origin) - edge).abs() >= (body.right - body.left) / 2.0);
+        }
     }
 
     #[test]

@@ -2,14 +2,14 @@
 //! result, and settling a result only one side saved. No I/O: each step leaves `Effect`s the app carries out.
 //!
 //! The battle belongs to the battle screens, not to the panel: hiding the panel keeps the link and the session
-//! (`set_hidden`), and only leaving them ends them (`close`).
+//! (`set_hidden`). Leaving them ends the session; a listening app (macOS 0.4.2) keeps taking requests.
 
 use std::collections::HashSet;
 use std::net::SocketAddr;
 use std::time::Duration;
 
 use super::battle::{self as rules, Ending, Phase, Session};
-use super::center::{ANSWER, HIDDEN_IDLE, Status};
+use super::center::{ANSWER, HIDDEN_IDLE, Invitations, Status, change_block};
 use super::mdns::Peer;
 use super::message::{BattleMessage, Decline, Rule, Size, Trainer};
 use super::pokemon::GamePokemon;
@@ -34,12 +34,16 @@ pub enum Slot {
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Effect {
-    /// Advertise as this card (with the app version) and look for trainers.
+    /// Take connections and advertise as this card (with the app version).
     Start(Trainer),
     Stop,
+    /// Look for trainers (an open, shown lobby) or stop looking.
+    Browse(bool),
     Connect(SocketAddr),
     Disconnect,
     Send(BattleMessage),
+    /// `sendFinal`: the line goes out and the connection is let go.
+    SendFinal(BattleMessage),
     Wait(Slot, Option<Duration>),
     /// A toast while the panel is hidden.
     Attention(Trainer, String),
@@ -69,6 +73,9 @@ pub struct Cx<'a> {
     pub now: i64,
     /// This app's battle version, compared with the other side's advertised one.
     pub version: &'a str,
+    /// The other nearby service has a session, or this PC is locked (`otherBusy`).
+    pub other_busy: bool,
+    pub invitations: &'a mut Invitations,
 }
 
 impl Cx<'_> {
@@ -114,6 +121,8 @@ pub struct Center {
     waited: HashSet<String>,
     saved_here: Option<String>,
     confirmed: Option<String>,
+    /// The app keeps the listener beyond the lobby (macOS `admit != nil`).
+    listening: bool,
     seed: u64,
     effects: Vec<Effect>,
 }
@@ -191,18 +200,69 @@ impl Center {
         )
     }
 
-    /// Starts advertising and looking for trainers. Does nothing without a Trainer Card.
+    /// `blocksNewRequest`: any session but a declined request.
+    pub fn blocks_new_request(&self) -> bool {
+        !matches!(
+            self.session.as_ref().map(|s| s.phase),
+            None | Some(Phase::Ended(Ending::Declined))
+        )
+    }
+
+    /// `listenForInvitations`: keep the card advertised and take requests outside the lobby.
+    pub fn listen(&mut self, cx: &mut Cx) {
+        let (reopen, hidden) = (self.is_open, self.is_hidden);
+        self.listening = false;
+        self.close(cx);
+        self.listening = true;
+        let Some(me) = cx.me() else { return };
+        self.is_hidden = hidden || !reopen;
+        self.is_open = reopen;
+        self.effects.push(Effect::Browse(!self.is_hidden));
+        self.start(me);
+    }
+
+    /// Opens the lobby: looks for trainers. Does nothing without a Trainer Card.
     pub fn open(&mut self, cx: &mut Cx) {
-        self.set_hidden(cx, false);
         let Some(me) = cx.me() else { return };
         if self.is_open {
-            return;
+            return self.set_hidden(cx, false);
         }
-        self.status = Some(Status::Searching);
         self.is_open = true;
-        self.asked.clear();
-        self.waited.clear();
+        self.is_hidden = false;
+        if !self.listening {
+            self.start(me);
+        }
+        self.effects.push(Effect::Browse(true));
+    }
+
+    fn start(&mut self, me: Trainer) {
+        self.status = Some(Status::Searching);
         self.effects.push(Effect::Start(me));
+    }
+
+    /// `setBlocked`, as on the trade list: the same block list, and a blocked incoming request is refused.
+    pub fn set_blocked(&mut self, cx: &mut Cx, id: &str, blocked: bool) -> bool {
+        let incoming = self
+            .session
+            .as_ref()
+            .filter(|s| s.phase == Phase::Incoming && s.peer.id.eq_ignore_ascii_case(id));
+        if self.session.is_some() && incoming.is_none() {
+            return false;
+        }
+        let name = incoming.map(|s| s.peer.name.clone()).or_else(|| {
+            self.nearby
+                .iter()
+                .find(|p| p.trainer.id.eq_ignore_ascii_case(id))
+                .map(|p| p.trainer.name.clone())
+        });
+        if !change_block(cx.save, id, name.as_deref(), blocked) {
+            return false;
+        }
+        self.effects.push(Effect::Save);
+        if blocked {
+            self.answer(cx, false);
+        }
+        true
     }
 
     /// The network could not advertise or browse.
@@ -224,21 +284,36 @@ impl Center {
         if let Some(lines) = self.session.as_mut().map(Session::cancel) {
             self.send(lines);
         }
-        self.effects.push(Effect::Stop);
-        let (seed, effects) = (self.seed, std::mem::take(&mut self.effects));
+        if self.listening {
+            self.effects.push(Effect::Disconnect);
+            self.effects.push(Effect::Browse(false));
+        } else {
+            self.effects.push(Effect::Stop);
+        }
+        let (seed, effects, listening) =
+            (self.seed, std::mem::take(&mut self.effects), self.listening);
         *self = Center {
             seed,
             effects,
+            listening,
+            is_hidden: listening,
+            status: if listening { self.status } else { None },
             ..Default::default()
         };
     }
 
-    /// Hidden, the battle goes on; without a session advertising stops after `HIDDEN_IDLE`.
+    /// Hidden, the battle goes on; without a session the lobby closes after `HIDDEN_IDLE`.
     pub fn set_hidden(&mut self, cx: &mut Cx, hidden: bool) {
         if !self.is_open || self.is_hidden == hidden {
             return;
         }
         self.is_hidden = hidden;
+        if self.listening {
+            self.effects.push(Effect::Browse(!hidden));
+            if hidden {
+                self.nearby.clear();
+            }
+        }
         if !self.has_live_session() {
             self.set_main(hidden.then_some(Main::Idle));
         }
@@ -248,7 +323,7 @@ impl Center {
     }
 
     pub fn peers_changed(&mut self, cx: &mut Cx, nearby: Vec<Peer>) {
-        if !self.is_open {
+        if !self.is_open || self.is_hidden {
             return;
         }
         let me = cx.me().map(|m| m.id);
@@ -264,12 +339,17 @@ impl Center {
 
     pub fn request(&mut self, cx: &mut Cx, peer: &Trainer, rule: Rule, size: Size) {
         let Some(me) = cx.me() else { return };
+        if cx.other_busy {
+            self.notice = Some(cx.language.s("진행 중인 통신을 먼저 마쳐 주세요."));
+            return;
+        }
         let Some(found) = self
             .nearby
             .iter()
-            .find(|p| p.trainer.id == peer.id)
+            .find(|p| p.trainer.id == peer.id && !super::rules::is_blocked(cx.save, &p.trainer.id))
             .cloned()
         else {
+            self.notice = Some(cx.language.s("상대가 목록에서 사라졌어요."));
             return;
         };
         if !self.is_open
@@ -304,6 +384,14 @@ impl Center {
         self.set_main(Some(Main::Answer));
     }
 
+    /// `refreshAdvertising`'s request half: a request still unanswered ends as unavailable once the card is
+    /// hidden or battle requests are turned off.
+    pub fn refresh(&mut self, cx: &mut Cx) {
+        if !cx.save.display.takes_battle_requests() {
+            self.answer(cx, false);
+        }
+    }
+
     /// Answers an incoming request. A save that cannot battle now, or a party too small, says no for the player.
     pub fn answer(&mut self, cx: &mut Cx, accept: bool) {
         let Some(current) = self.session.as_ref().filter(|s| s.phase == Phase::Incoming) else {
@@ -312,7 +400,11 @@ impl Center {
         let before = self.snapshot();
         let (peer, size) = (current.peer.clone(), current.size);
         self.set_main(None);
-        let reason = if !accept {
+        let reason = if super::rules::is_blocked(cx.save, &peer.id)
+            || !cx.save.display.takes_battle_requests()
+        {
+            Some(Decline::Unavailable)
+        } else if !accept {
             Some(Decline::Refused)
         } else if rules::blocker(cx.save).is_some() {
             Some(Decline::Busy)
@@ -322,18 +414,15 @@ impl Center {
             None
         };
         if let Some(reason) = reason {
-            let lines = self
-                .session
-                .as_mut()
-                .map(|s| s.decline(reason))
-                .unwrap_or_default();
-            self.send(lines);
+            // Saying no goes straight back to the list; the line closes once the answer is out.
             self.session = None;
+            self.effects
+                .push(Effect::SendFinal(BattleMessage::Decline { reason }));
             if reason == Decline::NotEnoughPokemon {
                 self.notice = Some(Self::cannot_take(&peer, size, cx.language));
             }
             if self.is_hidden {
-                self.set_main(Some(Main::Idle));
+                self.idle();
             }
             return;
         }
@@ -392,29 +481,44 @@ impl Center {
         self.saved_first_record = false;
         self.saved_battle_points = 0;
         if self.is_hidden {
-            self.set_main(Some(Main::Idle));
+            self.idle();
         }
         self.ask_about_unconfirmed(cx);
+    }
+
+    /// `setIdleTimer`: only an open lobby closes by itself.
+    fn idle(&mut self) {
+        if self.is_open {
+            self.set_main(Some(Main::Idle));
+        }
     }
 
     /// A wait ended.
     pub fn fire(&mut self, cx: &mut Cx, slot: Slot) {
         match slot {
             Slot::Main => match self.main.take() {
-                Some(Main::Answer) => {
-                    if self
-                        .session
-                        .as_ref()
-                        .is_some_and(|s| s.phase == Phase::Requesting)
-                    {
+                Some(Main::Answer) => match self.session.as_ref().map(|s| s.phase) {
+                    Some(Phase::Requesting) => {
                         let before = self.snapshot();
                         if let Some(s) = self.session.as_mut() {
                             s.time_out();
                         }
-                        self.send(vec![BattleMessage::Cancel {}]);
+                        self.effects
+                            .push(Effect::SendFinal(BattleMessage::Cancel {}));
                         self.settle(cx, before);
                     }
-                }
+                    // A request nobody answered lapses (listening only).
+                    Some(Phase::Incoming) => {
+                        self.session = None;
+                        self.effects
+                            .push(Effect::SendFinal(BattleMessage::Cancel {}));
+                        self.notice = Some(cx.language.s("신청 시간이 지났어요."));
+                        if self.is_hidden {
+                            self.idle();
+                        }
+                    }
+                    _ => {}
+                },
                 Some(Main::Idle) => self.close(cx),
                 None => {}
             },
@@ -492,50 +596,73 @@ impl Center {
                 self.ask_about_unconfirmed(cx);
             }
             BattleMessage::Request { trainer, .. } => {
-                let mine = cx.save.trainer.as_ref().map(|t| t.id.clone());
-                let blocked = super::rules::is_blocked(cx.save, &trainer.id);
-                let incoming =
-                    (self.session.is_none() && Some(&trainer.id) != mine.as_ref() && !blocked)
-                        .then(|| Session::incoming(&message, cx.version))
-                        .flatten();
-                let Some(mut incoming) = incoming else {
-                    let reason = if blocked {
-                        Decline::Refused
-                    } else {
-                        Decline::Busy
-                    };
-                    self.send(vec![BattleMessage::Decline { reason }]);
+                let decline = |center: &mut Center, reason| {
+                    center
+                        .effects
+                        .push(Effect::SendFinal(BattleMessage::Decline { reason }))
+                };
+                // A second request on a live line cannot replace its session.
+                if self.blocks_new_request() {
+                    if matches!(
+                        self.session.as_ref().map(|s| s.phase),
+                        Some(Phase::Ended(_) | Phase::Finished(Some(_)))
+                    ) {
+                        decline(self, Decline::Busy);
+                    }
                     return;
+                }
+                self.session = None;
+                if super::rules::is_blocked(cx.save, &trainer.id)
+                    || !cx.save.display.takes_battle_requests()
+                {
+                    return decline(self, Decline::Unavailable);
+                }
+                let mine = cx
+                    .save
+                    .trainer
+                    .as_ref()
+                    .is_some_and(|t| t.id.eq_ignore_ascii_case(&trainer.id));
+                let incoming = (!cx.other_busy && !mine)
+                    .then(|| Session::incoming(&message, cx.version))
+                    .flatten();
+                let Some(mut incoming) = incoming else {
+                    return decline(self, Decline::Busy);
                 };
                 self.asking = None;
                 self.set_main(None);
                 if rules::blocker(cx.save).is_some() {
-                    let lines = incoming.decline(Decline::Busy);
-                    self.send(lines);
-                    return;
+                    return decline(self, Decline::Busy);
                 }
                 // Another version: accepting only tells the asking app so; both end without asking the player.
                 if !incoming.peer_version_matches()
                     && let Some(me) = cx.me()
                 {
                     let half = self.draw();
-                    let lines = incoming.accept(me, half);
-                    self.send(lines);
+                    if let Some(line) = incoming.accept(me, half).into_iter().next() {
+                        self.effects.push(Effect::SendFinal(line));
+                    }
                     return;
                 }
                 if !incoming.size.allows_party(cx.save.party.len()) {
-                    let lines = incoming.decline(Decline::NotEnoughPokemon);
-                    self.send(lines);
+                    decline(self, Decline::NotEnoughPokemon);
                     let notice = Self::cannot_take(trainer, incoming.size, cx.language);
-                    if self.is_hidden {
+                    if self.is_hidden && !self.listening {
                         self.effects
                             .push(Effect::Attention(trainer.clone(), notice.clone()));
                     }
                     self.notice = Some(notice);
                     return;
                 }
+                if self.listening && !cx.invitations.admit(&trainer.id, cx.now) {
+                    return decline(self, Decline::RetryLater);
+                }
                 let before = self.snapshot();
+                self.notice = None;
                 self.session = Some(incoming);
+                // Outside the lobby nobody may be looking: the request lapses after the answer wait.
+                if self.listening {
+                    self.set_main(Some(Main::Answer));
+                }
                 self.settle(cx, before);
             }
             _ => {
@@ -620,15 +747,18 @@ impl Center {
             self.effects.push(Effect::Save);
         }
         if phase == Phase::Ended(Ending::RefusedParty) && before_phase != Some(phase) {
-            super::rules::block_trader(cx.save, &peer.id);
+            super::rules::block_trader(cx.save, &peer.id, Some(&peer.name));
             self.effects.push(Effect::Save);
         }
+        // A request always announces itself to a listening app; what happens to it afterwards does not.
+        if (self.is_hidden || (self.listening && phase == Phase::Incoming))
+            && (before_phase != Some(Phase::Incoming) || !self.listening)
+            && Some(phase) != before_phase
+            && let Some(text) = self.attention(cx, before_phase)
+        {
+            self.effects.push(Effect::Attention(peer.clone(), text));
+        }
         if self.is_hidden {
-            if Some(phase) != before_phase
-                && let Some(text) = self.attention(cx, before_phase)
-            {
-                self.effects.push(Effect::Attention(peer.clone(), text));
-            }
             if let Some(text) = self.turn_attention(cx, before.as_ref()) {
                 self.effects.push(Effect::Attention(peer, text));
             }
@@ -637,7 +767,7 @@ impl Center {
                 if matches!(phase, Phase::Ended(_)) && before_phase == Some(Phase::Incoming) {
                     self.dismiss_ending(cx);
                 } else {
-                    self.set_main(Some(Main::Idle));
+                    self.idle();
                 }
             }
         }

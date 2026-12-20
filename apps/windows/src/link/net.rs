@@ -25,7 +25,7 @@ pub enum Event<M> {
     Disconnected,
 }
 
-type Busy<M> = Arc<dyn Fn(M) -> Option<M> + Send + Sync>;
+pub type Busy<M> = Arc<dyn Fn(M) -> Option<M> + Send + Sync>;
 type Notify = Arc<dyn Fn() + Send + Sync>;
 
 struct Held {
@@ -163,6 +163,20 @@ impl<M: Serialize + DeserializeOwned + Send + 'static> Link<M> {
         }
     }
 
+    /// `sendFinal`: the line goes out on the held connection, which is then let go (closed once written) without
+    /// a `Disconnected` event, so the next request finds the link free.
+    pub fn send_final(&mut self, message: &M) {
+        let Some(held) = self.shared.held.lock().ok().and_then(|mut h| h.take()) else {
+            return;
+        };
+        if let Some(frame) = frame(message) {
+            let _ = held.out.send(frame);
+        }
+        // Dropping the queue's sender ends the writer after this line; it then closes the socket. A line still
+        // opening is dropped with it.
+        drop(held);
+    }
+
     /// Closes the held connection without a `Disconnected` event.
     pub fn disconnect(&mut self) {
         if let Some(held) = self.shared.held.lock().ok().and_then(|mut h| h.take()) {
@@ -180,6 +194,11 @@ impl<M> Link<M> {
         if let Some(held) = self.shared.held.lock().ok().and_then(|mut h| h.take()) {
             held.close();
         }
+        self.stop_listening();
+    }
+
+    /// Stops taking new connections (`setDiscoverable(false)`); the held one goes on. `listen` opens a new port.
+    pub fn stop_listening(&mut self) {
         if let Some((port, stop)) = self.listener.take() {
             stop.store(true, Ordering::Release);
             // Wakes the blocked accept so the thread sees the flag.
@@ -240,6 +259,8 @@ fn adopt_or_answer_busy<M: Serialize + DeserializeOwned + Send + 'static>(
     });
     let shared = shared.clone();
     if adopted.is_some() {
+        // A caller that says nothing in time is let go (`awaitingFirstMessage`): it would hold the only line.
+        let _ = stream.set_read_timeout(Some(CONNECT_TIMEOUT));
         let _ = thread::Builder::new()
             .name("link-held".into())
             .spawn(move || run(&shared, id, stream, queue));
@@ -280,14 +301,16 @@ fn run<M: DeserializeOwned + Send + 'static>(
             .spawn(move || {
                 for line in queue {
                     if writer.write_all(&line).is_err() {
-                        let _ = writer.shutdown(Shutdown::Both);
                         break;
                     }
                 }
+                // The queue ended: a disconnect, or the last line of `send_final` is out.
+                let _ = writer.shutdown(Shutdown::Both);
             });
     }
     let mut reader = stream;
     while let Some(message) = read_line(&mut reader) {
+        let _ = reader.set_read_timeout(None);
         shared.emit(id, Event::Message(message));
     }
     drop_connection(shared, id);
@@ -399,8 +422,31 @@ mod tests {
         guest.disconnect();
         assert_eq!(wait(&host), Some(Event::Disconnected));
         assert!(started.elapsed() < Duration::from_secs(5) && !host.is_connected());
+        // `sendFinal`: the reply arrives, then the line closes without a disconnect event on this side.
+        guest.connect(to);
+        guest.send(&TradeMessage::Committed {});
+        assert_eq!(
+            wait(&host),
+            Some(Event::Message(TradeMessage::Committed {}))
+        );
+        host.send_final(&TradeMessage::Decline {});
+        assert!(!host.is_connected());
+        assert_eq!(wait(&guest), Some(Event::Message(TradeMessage::Decline {})));
+        assert_eq!(wait(&guest), Some(Event::Disconnected));
+        assert!(host.events.try_recv().is_err());
+        // A listener stopped and opened again takes callers on a new port.
+        host.stop_listening();
+        let port = host.listen().expect("listens again");
+        let mut silent = TcpStream::connect(("127.0.0.1", port)).expect("connects");
+        // A caller that never speaks is let go after the timeout, so it cannot hold the line.
+        let started = Instant::now();
+        let mut byte = [0u8; 1];
+        assert_eq!(silent.read(&mut byte).ok(), Some(0));
+        assert!(started.elapsed() >= CONNECT_TIMEOUT - Duration::from_secs(1));
+        assert_eq!(wait(&host), Some(Event::Disconnected));
         // A refused connection ends as a disconnect, not a hang.
         host.stop();
+        let to = SocketAddr::from(([127, 0, 0, 1], port));
         guest.connect(to);
         assert_eq!(wait(&guest), Some(Event::Disconnected));
     }

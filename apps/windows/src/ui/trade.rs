@@ -2,12 +2,14 @@
 //! each, and settle once both confirm the pair. The screen draws what `link::center` holds and turns keys and
 //! clicks into `Action`s; the app carries them out.
 
+use crate::battle::unown::icon_file;
 use std::rc::Rc;
 
 use super::Assets;
 use super::field::{DIALOGUE_LINE, dialogue_frame, dialogue_text};
 use super::hgss::{self, ButtonState, INK, Rect, WHITE};
 use super::keys::Key;
+use super::nearby_blocks::{BlockPanel, Card, Outcome};
 use super::text::{self, Face, Fonts, Style};
 use super::trainer_card::id_text;
 use crate::canvas::{Canvas, Image};
@@ -31,6 +33,8 @@ const VISIBLE_PEERS: usize = 3;
 pub struct Member {
     pub id: String,
     pub dex: u32,
+    /// Unown's form (`unown::file_key`).
+    pub form: Option<String>,
     pub name: String,
     pub level: u32,
     /// Fainted, edited or a Volt Tackle the other app cannot take: drawn dimmed, still pressable for the reason.
@@ -46,6 +50,9 @@ pub struct Snapshot {
     pub status: Option<Status>,
     /// Trainers to ask, then blocked ones (true).
     pub rows: Vec<(Trainer, bool)>,
+    /// 차단 관리: blocked cards, then trainers nearby (`nearby_blocks::cards`), and how many are blocked.
+    pub blocks: Vec<Card>,
+    pub blocked_count: usize,
     pub notice: Option<String>,
     pub session: Option<Session>,
     pub completed: Option<Completed>,
@@ -57,7 +64,8 @@ pub struct Snapshot {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Action {
     Request(Trainer),
-    Unblock(Trainer),
+    /// Block (true) or lift a trainer by ID, after the 차단 관리 question.
+    Block(String, bool),
     Accept,
     Decline,
     Cancel,
@@ -68,6 +76,14 @@ pub enum Action {
     Dismiss,
     Finish,
     Close,
+}
+
+/// What a target does: an `Action` for the app, or the screen's own 차단 관리.
+#[derive(Clone, Debug, PartialEq)]
+enum Pick {
+    Act(Action),
+    Blocks,
+    Ask(Card),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -84,8 +100,9 @@ pub struct TradeScreen {
     phase: Option<Phase>,
     lower: Option<Rc<Image>>,
     cards: [Option<Rc<Image>>; 2],
-    icons: std::cell::RefCell<std::collections::HashMap<u32, Option<Rc<Image>>>>,
+    icons: std::cell::RefCell<std::collections::HashMap<String, Option<Rc<Image>>>>,
     assets: Rc<Assets>,
+    blocks: Option<BlockPanel>,
 }
 
 /// The pictures the screen reads, for a worker to read ahead.
@@ -147,17 +164,16 @@ impl TradeScreen {
             cards: [read("card-trainer-male"), read("card-trainer-female")],
             icons: Default::default(),
             assets,
+            blocks: None,
         }
     }
 
-    fn icon(&self, dex: u32) -> Option<Rc<Image>> {
+    /// A menu icon by its file (`unown::icon_file`).
+    fn icon(&self, file: &str) -> Option<Rc<Image>> {
         self.icons
             .borrow_mut()
-            .entry(dex)
-            .or_insert_with(|| {
-                self.assets
-                    .image(&format!("PokemonMenuIcons/menu-{dex}.png"))
-            })
+            .entry(file.to_owned())
+            .or_insert_with(|| self.assets.image(file))
             .clone()
     }
 
@@ -166,9 +182,11 @@ impl TradeScreen {
         let phase = snap.session.as_ref().map(|s| s.phase);
         if phase != self.phase {
             self.phase = phase;
-            self.cursor = 0;
+            // An incoming request starts on 아니요 so a key already pressed does not accept it.
+            self.cursor = usize::from(phase == Some(Phase::Incoming));
             self.input = None;
             self.notice = None;
+            self.blocks = None;
         }
     }
 
@@ -196,6 +214,9 @@ impl TradeScreen {
     ) {
         if let Some(lower) = &self.lower {
             canvas.draw_picture(lower, (0.0, 0.0), (512.0 * k, 384.0 * k), 1.0);
+        }
+        if let Some(blocks) = &self.blocks {
+            return blocks.draw(canvas, fonts, &snap.blocks, snap.blocked_count, language, k);
         }
         if let Some(done) = &snap.completed {
             // The panel plays `ui::trade_sequence` over this; the line shows while its pictures load and when
@@ -248,7 +269,7 @@ impl TradeScreen {
                 fonts,
                 &language.t("{name|이/가} 교환을 신청했어요.\n교환할까요?", &name),
                 Some(&session.peer),
-                &[language.s("예"), language.s("아니요")],
+                &[language.s("예"), language.s("아니요"), language.s("차단")],
                 language,
                 k,
             ),
@@ -502,7 +523,7 @@ impl TradeScreen {
         label(canvas, fonts, &heading, (12.0, 104.0), 18.0, k);
         let shown = Self::rows(snap);
         for (i, (trainer, blocked)) in shown.iter().enumerate() {
-            let caption = blocked.then(|| language.s("차단함 · 누르면 해제"));
+            let caption = blocked.then(|| language.s("차단한 트레이너"));
             let opacity = if *blocked { 0.6 } else { 1.0 };
             let y = 126.0 + 68.0 * i as f64;
             self.row(
@@ -556,7 +577,7 @@ impl TradeScreen {
             canvas,
             fonts,
             &line,
-            &[language.s("돌아가기")],
+            &[language.s("차단 관리"), language.s("돌아가기")],
             shown.len(),
             false,
             k,
@@ -590,7 +611,7 @@ impl TradeScreen {
                 (WHITE, 0.92)
             };
             hgss::fill_frame(canvas, rect, 4.0, 0.0, fill.0, fill.1 * opacity, k);
-            if let Some(icon) = self.icon(m.dex) {
+            if let Some(icon) = self.icon(&icon_file(m.dex, m.form.as_deref())) {
                 canvas.draw_picture(
                     &icon,
                     ((rect.x + 8.0) * k, (rect.y + 2.0) * k),
@@ -629,7 +650,8 @@ impl TradeScreen {
         }
         let shown = |p: &GamePokemon| {
             let (dex, name) = species(snap, p);
-            (dex, name, p.progression.profile.level.clamp(0, 100) as u32)
+            let icon = icon_file(dex, p.unown_form.as_deref());
+            (icon, name, p.progression.profile.level.clamp(0, 100) as u32)
         };
         self.offer_box(
             canvas,
@@ -664,7 +686,7 @@ impl TradeScreen {
             session.they_confirmed,
             focus.map(|d| {
                 (
-                    d,
+                    icon_file(d, None),
                     snap.names
                         .iter()
                         .find(|n| n.0 == d)
@@ -704,9 +726,9 @@ impl TradeScreen {
         canvas: &mut Canvas,
         fonts: &Fonts,
         title: &str,
-        pokemon: Option<(u32, String, u32)>,
+        pokemon: Option<(String, String, u32)>,
         confirmed: bool,
-        focus: Option<(u32, String)>,
+        focus: Option<(String, String)>,
         status: Option<String>,
         icon_size: f64,
         (x, y): (f64, f64),
@@ -727,7 +749,7 @@ impl TradeScreen {
             status.map(|s| (s, CARD_EDGE))
         };
         let mut right_w = right.as_ref().map_or(0.0, |(s, _)| fonts.width(small, s));
-        if let (false, Some((dex, name))) = (confirmed, &focus) {
+        if let (false, Some((file, name))) = (confirmed, &focus) {
             // "보는 중" over the species, with its 16-point icon.
             let tiny = Style::new(Face::Regular, 12.0, CARD_EDGE);
             let nw = fonts
@@ -741,7 +763,7 @@ impl TradeScreen {
                 .max(fonts.width(tiny, &language.s("보는 중")));
             right_w = 16.0 + 4.0 + nw;
             let left = inner.0 + inner.2 - right_w;
-            if let Some(icon) = self.icon(*dex) {
+            if let Some(icon) = self.icon(file) {
                 canvas.draw_picture(
                     &icon,
                     (left * k, (inner.1 + 2.0) * k),
@@ -797,7 +819,7 @@ impl TradeScreen {
         let body_top = inner.1 + sh + 4.0;
         let body_h = y + 136.0 - body_top;
         match pokemon {
-            Some((dex, name, level)) => {
+            Some((file, name, level)) => {
                 let name_style = fit(fonts, Style::new(Face::Regular, 20.0, INK), &name, inner.2);
                 let level_style = Style::new(Face::Regular, 18.0, INK);
                 let (nh, lh) = (
@@ -806,7 +828,7 @@ impl TradeScreen {
                 );
                 let total = icon_size + 4.0 + nh + 4.0 + lh;
                 let mut top = body_top + (body_h - total) / 2.0;
-                if let Some(icon) = self.icon(dex) {
+                if let Some(icon) = self.icon(&file) {
                     let left = x + (248.0 - icon_size) / 2.0;
                     canvas.draw_picture(
                         &icon,
@@ -861,43 +883,90 @@ impl TradeScreen {
     // MARK: Input
 
     /// Every step is one column of choices followed by its buttons; arrows walk it and Enter picks.
-    fn actions(&self, snap: &Snapshot) -> Vec<Option<Action>> {
+    fn actions(&self, snap: &Snapshot) -> Vec<Option<Pick>> {
+        let act = |a: Action| Some(Pick::Act(a));
         if snap.completed.is_some() {
-            return vec![Some(Action::Finish)];
+            return vec![act(Action::Finish)];
         }
         if snap.block.is_some() {
-            return vec![Some(Action::Close)];
+            return vec![act(Action::Close)];
         }
         let Some(session) = &snap.session else {
             let rows = Self::rows(snap).iter().map(|(t, blocked)| {
-                let pressable = *blocked || !snap.unsettled;
-                pressable.then(|| {
-                    if *blocked {
-                        Action::Unblock(t.clone())
-                    } else {
-                        Action::Request(t.clone())
-                    }
-                })
+                if *blocked {
+                    Some(Pick::Ask(Card {
+                        id: t.id.clone(),
+                        name: Some(t.name.clone()),
+                        blocked: true,
+                    }))
+                } else {
+                    (!snap.unsettled).then(|| Pick::Act(Action::Request(t.clone())))
+                }
             });
-            return rows.chain([Some(Action::Close)]).collect();
+            return rows
+                .chain([Some(Pick::Blocks), act(Action::Close)])
+                .collect();
         };
         match session.phase {
-            Phase::Requesting => vec![Some(Action::Cancel)],
-            Phase::Incoming => vec![Some(Action::Accept), Some(Action::Decline)],
-            Phase::Ended(_) => vec![Some(Action::Dismiss)],
+            Phase::Requesting => vec![act(Action::Cancel)],
+            Phase::Incoming => vec![
+                act(Action::Accept),
+                act(Action::Decline),
+                Some(Pick::Ask(Card {
+                    id: session.peer.id.clone(),
+                    name: Some(session.peer.name.clone()),
+                    blocked: false,
+                })),
+            ],
+            Phase::Ended(_) => vec![act(Action::Dismiss)],
             Phase::Settled => vec![None],
             Phase::Choosing => {
-                let offers = snap
-                    .party
-                    .iter()
-                    .map(|m| session.can_offer().then(|| Action::Offer(m.id.clone())));
-                let confirm = session.can_confirm().then_some(Action::Confirm);
-                offers.chain([confirm, Some(Action::Cancel)]).collect()
+                let offers = snap.party.iter().map(|m| {
+                    session
+                        .can_offer()
+                        .then(|| Pick::Act(Action::Offer(m.id.clone())))
+                });
+                let confirm = session.can_confirm().then_some(Pick::Act(Action::Confirm));
+                offers.chain([confirm, act(Action::Cancel)]).collect()
+            }
+        }
+    }
+
+    /// Carries out a pick: 차단 관리 opens here, everything else goes to the app.
+    fn pick(&mut self, pick: Option<Pick>) -> Option<Action> {
+        match pick? {
+            Pick::Act(action) => Some(action),
+            Pick::Blocks => {
+                self.blocks = Some(BlockPanel::new());
+                None
+            }
+            Pick::Ask(card) => {
+                self.blocks = Some(BlockPanel::ask(card));
+                None
+            }
+        }
+    }
+
+    fn blocks_outcome(&mut self, outcome: Option<Outcome>) -> Option<Action> {
+        match outcome? {
+            Outcome::Change { id, blocked, leave } => {
+                if leave {
+                    self.blocks = None;
+                }
+                Some(Action::Block(id, blocked))
+            }
+            Outcome::Back => {
+                self.blocks = None;
+                None
             }
         }
     }
 
     pub fn key(&mut self, key: Key, snap: &Snapshot) -> Option<Action> {
+        if let Some(blocks) = &mut self.blocks {
+            let outcome = blocks.key(key, &snap.blocks, snap.blocked_count);
+            return self.blocks_outcome(outcome);
+        }
         let actions = self.actions(snap);
         let count = actions.len().max(1);
         let cursor = self.cursor.min(count - 1);
@@ -912,7 +981,7 @@ impl TradeScreen {
                 self.input = Some(Input::Keyboard);
                 None
             }
-            Key::Confirm => actions.get(cursor).cloned().flatten(),
+            Key::Confirm => self.pick(actions.get(cursor).cloned().flatten()),
             Key::Cancel | Key::Back => {
                 if snap.completed.is_some() {
                     Some(Action::Finish)
@@ -920,6 +989,7 @@ impl TradeScreen {
                     match session.phase {
                         Phase::Settled => None,
                         Phase::Ended(_) => Some(Action::Dismiss),
+                        Phase::Incoming => Some(Action::Decline),
                         _ => Some(Action::Cancel),
                     }
                 } else {
@@ -938,13 +1008,12 @@ impl TradeScreen {
         let Some(session) = &snap.session else {
             let rows = (0..Self::rows(snap).len())
                 .map(|i| Rect::new(8.0, 126.0 + 68.0 * i as f64, 496.0, 60.0));
-            return rows
-                .chain(Self::strip_buttons(fonts, &[language.s("돌아가기")]))
-                .collect();
+            let strip = [language.s("차단 관리"), language.s("돌아가기")];
+            return rows.chain(Self::strip_buttons(fonts, &strip)).collect();
         };
         match session.phase {
             Phase::Requesting | Phase::Ended(_) => Self::dialogue_buttons(1),
-            Phase::Incoming => Self::dialogue_buttons(2),
+            Phase::Incoming => Self::dialogue_buttons(3),
             Phase::Settled => vec![],
             Phase::Choosing => {
                 let rows = (0..snap.party.len())
@@ -964,6 +1033,12 @@ impl TradeScreen {
         snap: &Snapshot,
         language: Language,
     ) -> bool {
+        if let Some(blocks) = &mut self.blocks {
+            let blocked = snap.blocked_count;
+            return blocks
+                .pointer(point, false, fonts, &snap.blocks, blocked, language)
+                .0;
+        }
         let hit = self
             .targets(fonts, snap, language)
             .iter()
@@ -987,12 +1062,20 @@ impl TradeScreen {
         snap: &Snapshot,
         language: Language,
     ) -> Option<Action> {
+        if let Some(blocks) = &mut self.blocks {
+            let blocked = snap.blocked_count;
+            let outcome = blocks
+                .pointer(point, true, fonts, &snap.blocks, blocked, language)
+                .1;
+            return self.blocks_outcome(outcome);
+        }
         let hit = self
             .targets(fonts, snap, language)
             .iter()
             .position(|r| r.contains(point))?;
         self.cursor = hit;
-        self.actions(snap).get(hit).cloned().flatten()
+        let pick = self.actions(snap).get(hit).cloned().flatten();
+        self.pick(pick)
     }
 }
 
@@ -1015,7 +1098,7 @@ pub fn species(snap: &Snapshot, p: &GamePokemon) -> (u32, String) {
 pub fn empty_text(status: Option<Status>, language: Language) -> String {
     match status {
         Some(Status::Unavailable) => language.s("네트워크에 연결할 수 없어요.\nWi‑Fi 연결을 확인해 주세요."),
-        _ => language.s("근처에 교환할 수 있는 트레이너가 없어요.\n같은 Wi‑Fi에서 상대도 교환 화면을 열어야 해요."),
+        _ => language.s("근처에 교환할 수 있는 트레이너가 없어요.\n같은 Wi‑Fi에서 상대가 앱을 켰는지 확인해 주세요."),
     }
 }
 
@@ -1079,6 +1162,7 @@ mod tests {
                 Member {
                     id: "A".into(),
                     dex: 1,
+                    form: None,
                     name: "이상해씨".into(),
                     level: 5,
                     dimmed: false,
@@ -1086,6 +1170,7 @@ mod tests {
                 Member {
                     id: "B".into(),
                     dex: 25,
+                    form: None,
                     name: "번개쥐대장".into(),
                     level: 22,
                     dimmed: true,
@@ -1116,7 +1201,7 @@ mod tests {
         let lobby = render(&screen, &snap, "trade-lobby");
         assert!(lobby.pixels.iter().any(|&p| p != 0xFF00_0000));
         let lyra = card("Lyra", 2, "female");
-        let mut session = Session::incoming(lyra.clone(), "S".into(), true, true);
+        let mut session = Session::incoming(lyra.clone(), "S".into(), true, true, true);
         snap.session = Some(session.clone());
         render(&screen, &snap, "trade-incoming");
         session.accept(&card("골드", 1, "male"));
@@ -1148,5 +1233,65 @@ mod tests {
                     .all(|r| r.x >= 0.0 && r.x + r.w <= 512.0 && r.y + r.h <= 384.0)
             );
         }
+    }
+
+    /// macOS 517a75cc: an incoming request starts on 아니요, Esc declines, and 차단 asks once then blocks.
+    #[test]
+    fn an_incoming_request_can_be_blocked_after_one_question() {
+        let mut screen = TradeScreen::new(Rc::new(reference::assets()));
+        let mut snap = snapshot();
+        let lyra = card("Lyra", 2, "female");
+        snap.session = Some(Session::incoming(
+            lyra.clone(),
+            "S".into(),
+            true,
+            true,
+            true,
+        ));
+        screen.sync(&snap);
+        assert_eq!(screen.key(Key::Confirm, &snap), Some(Action::Decline));
+        assert_eq!(screen.key(Key::Cancel, &snap), Some(Action::Decline));
+        screen.key(Key::Down, &snap);
+        assert_eq!(screen.key(Key::Confirm, &snap), None);
+        render(&screen, &snap, "trade-block-question");
+        assert_eq!(
+            screen.key(Key::Confirm, &snap),
+            None,
+            "아니요 is the default"
+        );
+        assert!(screen.blocks.is_none());
+        assert_eq!(screen.key(Key::Confirm, &snap), None);
+        screen.key(Key::Up, &snap);
+        assert_eq!(
+            screen.key(Key::Confirm, &snap),
+            Some(Action::Block(lyra.id.clone(), true))
+        );
+        assert!(screen.blocks.is_none());
+    }
+
+    /// The lobby's 차단 관리 opens the list; a blocked row asks to lift the block.
+    #[test]
+    fn the_lobby_opens_block_management() {
+        let mut screen = TradeScreen::new(Rc::new(reference::assets()));
+        let mut snap = snapshot();
+        snap.blocks = crate::ui::nearby_blocks::cards(
+            &[snap.rows[1].0.id.clone()],
+            &Default::default(),
+            &snap.rows.iter().map(|r| r.0.clone()).collect::<Vec<_>>(),
+        );
+        snap.blocked_count = 1;
+        screen.key(Key::Down, &snap);
+        assert_eq!(screen.key(Key::Confirm, &snap), None);
+        screen.key(Key::Left, &snap);
+        assert_eq!(
+            screen.key(Key::Confirm, &snap),
+            Some(Action::Block(snap.rows[1].0.id.clone(), false))
+        );
+        screen.key(Key::Down, &snap);
+        assert_eq!(screen.key(Key::Confirm, &snap), None);
+        render(&screen, &snap, "trade-block-list");
+        assert!(screen.blocks.is_some());
+        assert_eq!(screen.key(Key::Cancel, &snap), None);
+        assert!(screen.blocks.is_none());
     }
 }

@@ -90,6 +90,18 @@
             }
           ],
           "progression" : {
+            "evolutionStats" : {
+              "ivs" : [
+                1,
+                7,
+                30,
+                11,
+                25,
+                0
+              ],
+              "nature" : "brave"
+            },
+            "friendship" : 70,
             "learnedMoves" : [
 
             ],
@@ -213,6 +225,18 @@
           ],
           "nickname" : "피카",
           "progression" : {
+            "evolutionStats" : {
+              "ivs" : [
+                14,
+                2,
+                15,
+                4,
+                9,
+                19
+              ],
+              "nature" : "bashful"
+            },
+            "friendship" : 70,
             "learnedMoves" : [
 
             ],

@@ -206,6 +206,7 @@ pub fn pokemon_json(d: &Data, f: &Fighter) -> Value {
     put("effortValues", f.effort_values.map(|e| json!(e)));
     put("shiny", f.shiny.then_some(json!(true)));
     put("captureBall", f.capture_ball.as_ref().map(|b| json!(b)));
+    put("unownForm", f.unown_form.as_ref().map(|u| json!(u)));
     put(
         "learning",
         f.learning.as_ref().map(|(processed, pending)| {
@@ -273,6 +274,7 @@ pub fn pokemon_from(d: &Data, v: &Value) -> Option<Fighter> {
     });
     f.shiny = v["shiny"].as_bool().unwrap_or(false);
     f.capture_ball = v["captureBall"].as_str().map(str::to_owned);
+    f.unown_form = v["unownForm"].as_str().map(str::to_owned);
     f.learning = v["learning"].as_object().map(|l| {
         let ids = |key: &str, moves: bool| -> Vec<i64> {
             l.get(key)

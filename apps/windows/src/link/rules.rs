@@ -3,7 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::legality::verified;
+use super::legality::{readable_by_kanto_apps, verified};
 use super::pokemon::{GamePokemon, from_game, to_game};
 use super::trade::Rejection;
 use crate::battle::data::Data;
@@ -88,11 +88,7 @@ pub fn for_trade(save: &GameSave, id: &str, catalog: &Catalog, data: &Data) -> O
 
 /// `holdsUniqueSpecies`: a legendary already in the party, a box or an unsettled trade.
 fn holds_unique(save: &GameSave, name: &str, excluding: Option<&str>, data: &Data) -> bool {
-    let unique = data.dex(name).is_some_and(|dex| {
-        data.encounters
-            .iter()
-            .any(|e| e.dex == dex && e.category == "L")
-    });
+    let unique = data.dex(name).is_some_and(|dex| data.is_unique(dex));
     unique
         && ((0..save.party.len()).any(|i| {
             species_of(save, i).as_deref() == Some(name)
@@ -138,12 +134,12 @@ pub fn rejection_receiving(
     owned.then_some(Rejection::AlreadyOwned)
 }
 
-/// `tradeRejection(giving:receiving:peerAcceptsVoltTackle:)`.
+/// `tradeRejection(giving:receiving:peerAcceptsVoltTackle:peerAcceptsJohto:)`; `peer_accepts` is (Volt Tackle, Johto).
 pub fn rejection_giving(
     save: &GameSave,
     id: &str,
     received: Option<&GamePokemon>,
-    peer_accepts_volt_tackle: bool,
+    (peer_accepts_volt_tackle, peer_accepts_johto): (bool, bool),
     catalog: &Catalog,
     data: &Data,
 ) -> Option<Rejection> {
@@ -163,7 +159,10 @@ pub fn rejection_giving(
     if verified(&mine, catalog, data).is_none() {
         return Some(Rejection::TamperedPokemon);
     }
-    if !peer_accepts_volt_tackle && mine.moves.iter().any(|m| m.move_id == Some(344)) {
+    // An older app would refuse it as edited and block this trainer, so it is not offered there.
+    if !peer_accepts_volt_tackle && mine.moves.iter().any(|m| m.move_id == Some(344))
+        || !peer_accepts_johto && !readable_by_kanto_apps(&mine, catalog, data)
+    {
         return Some(Rejection::PeerNeedsUpdate);
     }
     let healthy_after = save
@@ -189,7 +188,7 @@ pub fn trade(
     catalog: &Catalog,
     data: &Data,
 ) -> Result<(), Rejection> {
-    if let Some(r) = rejection_giving(save, giving, Some(received), true, catalog, data) {
+    if let Some(r) = rejection_giving(save, giving, Some(received), (true, true), catalog, data) {
         return Err(r);
     }
     let index = index_of(save, giving).ok_or(Rejection::NotInParty)?;
@@ -206,12 +205,22 @@ pub fn trade(
     let dex = catalog
         .species(&received.progression.profile.species_name)
         .map(|s| s.dex);
+    // Onix, Scyther, Seadra, Slowpoke, Poliwhirl and Porygon evolve only while holding their item.
+    let held = arrived.held_item.clone();
     arrived.pending_evolution = TRADE_EVOLUTIONS
         .iter()
         .find(|e| Some(e.0) == dex)
-        .and_then(|e| catalog.species.iter().find(|s| s.dex == e.1))
+        .map(|e| e.1)
+        .or_else(|| {
+            crate::pokemon::HELD_ITEM_TRADE_EVOLUTIONS
+                .iter()
+                .find(|e| Some(e.0) == dex && held.as_deref() == Some(e.1))
+                .map(|e| e.2)
+        })
+        .and_then(|target| catalog.species.iter().find(|s| s.dex == target))
         .map(|s| s.name.clone());
     arrived.evolution_stopped_at = None;
+    arrived.friendship = dex.map(crate::pokemon::base_friendship);
     if save
         .encounter
         .active
@@ -219,6 +228,16 @@ pub fn trade(
         .is_some_and(|a| a.eq_ignore_ascii_case(giving))
     {
         save.encounter.active = None;
+    }
+    if arrived
+        .growth
+        .as_ref()
+        .is_some_and(|g| g.species == "Unown")
+    {
+        let form = arrived.unown_form.clone().unwrap_or_else(|| "a".into());
+        if !save.encounter.unown_forms.contains(&form) {
+            save.encounter.unown_forms.push(form);
+        }
     }
     set_member(save, index, arrived);
     if let Some(dex) = dex
@@ -269,7 +288,7 @@ pub fn undo(save: &mut GameSave, id: &str, now: i64, data: &Data) -> bool {
     if let Some(slot) = slot {
         set_member(&mut next, slot, record.given.clone());
     } else if owned {
-    } else if next.party.len() < MAXIMUM_PARTY {
+    } else if next.party.len() < MAXIMUM_PARTY - usize::from(next.encounter.egg.is_some()) {
         let end = next.party.len();
         set_member(&mut next, end, record.given.clone());
     } else if let Some((b, s)) = next
@@ -296,7 +315,8 @@ pub fn is_blocked(save: &GameSave, trainer: &str) -> bool {
 }
 
 /// Stops trading with a trainer; the list keeps the most recent 64 and never the player.
-pub fn block_trader(save: &mut GameSave, trainer: &str) {
+/// `blockTrader(_:name:)`: `name` is kept (normalised) so the block list can show a trainer who is not around.
+pub fn block_trader(save: &mut GameSave, trainer: &str, name: Option<&str>) {
     let me = save
         .trainer
         .as_ref()
@@ -307,11 +327,19 @@ pub fn block_trader(save: &mut GameSave, trainer: &str) {
     save.blocked_traders.push(trainer.into());
     let extra = save.blocked_traders.len().saturating_sub(BLOCKED_LIMIT);
     save.blocked_traders.drain(..extra);
+    let kept = &save.blocked_traders;
+    save.blocked_trainer_names
+        .retain(|id, _| kept.iter().any(|t| t.eq_ignore_ascii_case(id)));
+    if let Some(name) = name.and_then(super::message::normalized_name) {
+        save.blocked_trainer_names.insert(trainer.into(), name);
+    }
 }
 
 pub fn unblock_trader(save: &mut GameSave, trainer: &str) {
     save.blocked_traders
         .retain(|t| !t.eq_ignore_ascii_case(trainer));
+    save.blocked_trainer_names
+        .retain(|id, _| !id.eq_ignore_ascii_case(trainer));
 }
 
 #[cfg(test)]
@@ -403,15 +431,15 @@ mod tests {
         let mut fainted = fresh(1, "FAINTED");
         fainted.hp = 0;
         assert_eq!(
-            rejection_giving(&s, &lead, Some(&fainted), true, &c, &d),
+            rejection_giving(&s, &lead, Some(&fainted), (true, true), &c, &d),
             Some(Rejection::LastHealthy)
         );
         assert_eq!(
-            rejection_giving(&s, &lead, Some(&fresh(1, "OK")), true, &c, &d),
+            rejection_giving(&s, &lead, Some(&fresh(1, "OK")), (true, true), &c, &d),
             None
         );
         assert_eq!(
-            rejection_giving(&s, "NOBODY", None, true, &c, &d),
+            rejection_giving(&s, "NOBODY", None, (true, true), &c, &d),
             Some(Rejection::NotInParty)
         );
         s.encounter.nickname_offer = Some(lead.clone());
@@ -523,18 +551,26 @@ mod tests {
     #[test]
     fn the_block_list_is_capped_and_never_holds_the_player() {
         let mut s = save(&[0]);
-        block_trader(&mut s, "T-GOLD");
-        assert!(!is_blocked(&s, "T-GOLD"));
+        block_trader(&mut s, "T-GOLD", Some("Gold"));
+        assert!(!is_blocked(&s, "T-GOLD") && s.blocked_trainer_names.is_empty());
         for i in 0..70 {
-            block_trader(&mut s, &format!("P{i}"));
+            block_trader(&mut s, &format!("P{i}"), Some(&format!("  Name{i} ")));
         }
         assert_eq!(s.blocked_traders.len(), BLOCKED_LIMIT);
         assert!(!is_blocked(&s, "P0") && is_blocked(&s, "P69"));
+        // macOS fcd3adb2: names go with their blocks, trimmed, and leave with them.
+        assert_eq!(s.blocked_trainer_names.len(), BLOCKED_LIMIT);
+        assert_eq!(
+            s.blocked_trainer_names.get("P69").map(String::as_str),
+            Some("Name69")
+        );
+        assert!(!s.blocked_trainer_names.contains_key("P0"));
         unblock_trader(&mut s, "P69");
-        assert!(!is_blocked(&s, "P69"));
+        assert!(!is_blocked(&s, "P69") && !s.blocked_trainer_names.contains_key("P69"));
         let back: GameSave =
             serde_json::from_str(&serde_json::to_string(&s).expect("writes")).expect("reads");
         assert_eq!(back.blocked_traders, s.blocked_traders);
+        assert_eq!(back.blocked_trainer_names, s.blocked_trainer_names);
     }
 
     /// A Pokémon that gained effort values on Windows (battles) keeps the stats macOS gives it: the save's stats

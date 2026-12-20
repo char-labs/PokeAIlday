@@ -128,7 +128,7 @@ fn a_prompt_dances_and_earns_until_its_turn_ends() {
     let mut rig = Rig::new();
     rig.write("s.jsonl", CLAUDE, &tool_call(2.0), 2.0);
     assert!(rig.active(30.0));
-    assert_eq!(rig.tokens(), 30);
+    assert_eq!(rig.tokens(), 20);
     rig.write(
         "s.jsonl",
         CLAUDE,
@@ -139,7 +139,7 @@ fn a_prompt_dances_and_earns_until_its_turn_ends() {
         41.0,
     );
     assert!(!rig.active(42.0));
-    assert_eq!(rig.tokens(), 10);
+    assert_eq!(rig.tokens(), 6);
 }
 
 /// Rows without a prompt or a timestamp (tool results, metadata) start nothing and earn nothing.
@@ -175,7 +175,7 @@ fn a_long_tool_call_keeps_the_turn_active_and_earning_after_it_returns() {
         301.0,
     );
     assert!(rig.active(302.0));
-    assert_eq!(rig.tokens(), 40);
+    assert_eq!(rig.tokens(), 25);
 }
 
 #[test]
@@ -296,7 +296,7 @@ fn a_claude_question_rests_until_it_is_answered() {
         301.0,
     );
     assert!(rig.active(302.0));
-    assert_eq!(rig.tokens(), 40);
+    assert_eq!(rig.tokens(), 25);
 }
 
 #[test]
@@ -420,12 +420,12 @@ fn a_background_subagent_keeps_the_pet_dancing_and_earning() {
         40.0,
     );
     assert!(rig.active(80.0));
-    assert_eq!(rig.tokens(), 330);
+    assert_eq!(rig.tokens(), 220);
     assert!(!rig.active(101.0));
 }
 
 #[test]
-fn a_subagent_hand_back_turn_dances_and_earns_but_other_peer_messages_do_not() {
+fn a_subagent_hand_back_turn_and_other_peer_messages_dance_and_earn() {
     let mut rig = Rig::new();
     rig.write(
         "session.jsonl",
@@ -439,7 +439,7 @@ fn a_subagent_hand_back_turn_dances_and_earns_but_other_peer_messages_do_not() {
         12.0,
     );
     assert!(rig.active(200.0));
-    assert_eq!(rig.tokens(), 40);
+    assert_eq!(rig.tokens(), 25);
 
     let mut peer = Rig::new();
     peer.write(
@@ -453,7 +453,49 @@ fn a_subagent_hand_back_turn_dances_and_earns_but_other_peer_messages_do_not() {
         ],
         12.0,
     );
-    assert!(!peer.active(20.0));
+    // A message from another session is work too (2026-12-13 decision; until then only hand-backs counted).
+    assert!(peer.active(20.0));
+}
+
+/// `aSystemStartedTurnDancesAndEarnsLikeAPrompt`: `/loop`, scheduled wake-ups and a message from another session
+/// start a turn with a meta, system-sourced prompt (Claude Code 2.1.337 rows), after the user's own turn has ended.
+#[test]
+fn a_system_started_turn_dances_and_earns_like_a_prompt() {
+    for prompt in [
+        r#""turnOrigin":"scheduled","promptSource":"system","message":{"role":"user","content":"남은 거 계속 진행"}"#,
+        r#""turnOrigin":"peer","promptSource":"system","message":{"role":"user","content":"Another Claude session sent a message:\n<cross-session-message from=\"uds:/tmp/cc-socks/1.sock\">x</cross-session-message>"}"#,
+    ] {
+        let mut rig = Rig::new();
+        rig.write(
+            "s.jsonl",
+            CLAUDE,
+            &[
+                row(r#""type":"user","promptId":"p1","turnOrigin":"human","promptSource":"typed""#, 1.0),
+                row(r#""type":"assistant","message":{"id":"m1","stop_reason":"end_turn","content":[{"type":"text","text":"x"}],"usage":{"input_tokens":1,"output_tokens":1}}"#, 3.0),
+            ],
+            3.0,
+        );
+        assert!(!rig.active(5.0));
+        rig.tokens();
+        rig.write(
+            "s.jsonl",
+            CLAUDE,
+            &[
+                row(&format!(r#""type":"user","isMeta":true,"promptId":"p3",{prompt}"#), 10.0),
+                row(r#""type":"assistant","message":{"id":"m5","stop_reason":"tool_use","content":[{"type":"tool_use","id":"t5","name":"Bash"}],"usage":{"input_tokens":100,"output_tokens":200}}"#, 12.0),
+            ],
+            12.0,
+        );
+        assert!(rig.active(15.0), "{prompt}");
+        assert_eq!(rig.tokens(), 200, "{prompt}");
+        rig.write(
+            "s.jsonl",
+            CLAUDE,
+            &[row(r#""type":"assistant","message":{"id":"m6","stop_reason":"end_turn","content":[{"type":"text","text":"x"}],"usage":{"input_tokens":1,"output_tokens":1}}"#, 20.0)],
+            20.0,
+        );
+        assert!(!rig.active(25.0), "{prompt}");
+    }
 }
 
 /// A Codex subagent (Codex CLI or the ChatGPT app) has its own rollout, opened with a copy of the parent's turns.
@@ -474,7 +516,7 @@ fn a_codex_subagent_rollout_dances_and_earns_its_own_turn() {
         22.0,
     );
     assert!(rig.active(40.0));
-    assert_eq!(rig.tokens(), 50);
+    assert_eq!(rig.tokens(), 30); // a session's first call earns only its output
 }
 
 /// Codex Chat: a quiet turn without tools earns, including usage written just after it completes.
@@ -508,7 +550,7 @@ fn a_codex_chat_credits_a_quiet_turn_and_its_final_usage() {
         101.0,
     );
     assert!(!rig.active(102.0));
-    assert_eq!(rig.tokens(), 50);
+    assert_eq!(rig.tokens(), 30); // a session's first call earns only its output
 }
 
 /// Codex Computer Use keeps working in the background until its call returns, at most 11 minutes.
@@ -544,7 +586,7 @@ fn claude_and_codex_working_together_dance_until_the_last_one_ends() {
         4.0,
     );
     assert!(rig.active(10.0));
-    assert_eq!(rig.tokens(), 30 + 700);
+    assert_eq!(rig.tokens(), 20 + 100); // Claude earns output only; a Codex session's first call earns its output
     rig.write(
         "claude.jsonl",
         CLAUDE,
@@ -565,7 +607,7 @@ fn claude_and_codex_working_together_dance_until_the_last_one_ends() {
         30.0,
     );
     assert!(!rig.active(31.0));
-    assert_eq!(rig.tokens(), 2);
+    assert_eq!(rig.tokens(), 1);
 }
 
 /// Codex code-mode `exec` output: a session id without an exit code is still running.
@@ -707,7 +749,7 @@ fn the_notification_turn_ends_the_command_and_dances_and_earns() {
     );
     assert_eq!(rig.activity.commands().count(), 0);
     assert!(rig.active(603.0));
-    assert_eq!(rig.tokens(), 300);
+    assert_eq!(rig.tokens(), 200);
     rig.write(
         "s.jsonl",
         CLAUDE,
@@ -926,4 +968,145 @@ fn desktop_seconds_ignore_idle_gaps_switching_and_cli_overlap() {
     assert!(!tracker.active);
     tracker.reset();
     assert_eq!(tracker.consume_seconds(), 0);
+}
+
+/// `parallelWorkEarnsHalfPastSixThousandTokensAMinute`: Claude and Codex share 6,000 full tokens a minute by the
+/// rows' own minute; the rest of that minute counts half, however the rows are batched into reads.
+#[test]
+fn parallel_work_earns_half_past_six_thousand_tokens_a_minute() {
+    // START sits 40 s into a minute: the next whole minute begins at START + 20.
+    let m = 20.0;
+    let mut rig = Rig::new();
+    let claude_prompt = |id: &str, at: f64| {
+        row(
+            &format!(
+                r#""type":"user","promptId":"{id}","turnOrigin":"human","promptSource":"typed""#
+            ),
+            at,
+        )
+    };
+    let reply = |id: &str, output: i64, at: f64| {
+        row(
+            &format!(
+                r#""type":"assistant","message":{{"id":"{id}","stop_reason":"end_turn","usage":{{"output_tokens":{output}}}}}"#
+            ),
+            at,
+        )
+    };
+    rig.write(
+        "claude.jsonl",
+        CLAUDE,
+        &[claude_prompt("one", m + 1.0), reply("a", 5_000, m + 5.0)],
+        m + 5.0,
+    );
+    let usage = r#"{"input_tokens":0,"output_tokens":5000}"#;
+    rig.write(
+        "codex.jsonl",
+        CODEX,
+        &[
+            row(r#""type":"event_msg","payload":{"type":"task_started","turn_id":"turn"}"#, m + 2.0),
+            row(&format!(r#""type":"event_msg","payload":{{"type":"token_count","turn_id":"turn","info":{{"total_token_usage":{usage},"last_token_usage":{usage}}}}}"#), m + 6.0),
+        ],
+        m + 6.0,
+    );
+    // First minute: 5,000 + 5,000 between the two tools → 6,000 + 4,000 / 2.
+    assert_eq!(rig.tokens(), 5_000 + 3_000);
+    rig.write(
+        "claude.jsonl",
+        CLAUDE,
+        &[claude_prompt("two", m + 62.0), reply("b", 3_000, m + 65.0)],
+        m + 65.0,
+    );
+    // The next minute's 3,000 counts in full: 11,000 in all.
+    assert_eq!(rig.tokens(), 3_000);
+}
+
+#[test]
+fn the_damper_keeps_only_recent_minutes() {
+    let mut a = Activity::new(START);
+    for k in 0..200 {
+        a.credit(10, START + f64::from(k) * 60.0);
+    }
+    assert!(a.minutes.len() <= 65, "{}", a.minutes.len());
+    assert_eq!(a.take_tokens(), 2_000);
+}
+
+/// `codexEarnsOutputAndAThirdOfConversationGrowthWhateverTheCache`: Codex earns its output plus a third of what each
+/// call added to the conversation, whatever the cache did: cache hits reported, a cache that expired mid-session, or
+/// a provider that reports no cache (spec 2026-12-15).
+#[test]
+fn codex_earns_output_and_a_third_of_conversation_growth_whatever_the_cache() {
+    for cached in [
+        [
+            r#""cached_input_tokens":0,"#,
+            r#""cached_input_tokens":25000,"#,
+            r#""cached_input_tokens":31000,"#,
+        ],
+        [
+            r#""cached_input_tokens":0,"#,
+            r#""cached_input_tokens":25000,"#,
+            r#""cached_input_tokens":0,"#,
+        ],
+        ["", "", ""],
+    ] {
+        let mut rig = Rig::new();
+        let usage = |total: i64,
+                     total_output: i64,
+                     prompt: i64,
+                     cached: &str,
+                     output: i64,
+                     at: f64| {
+            row(
+                &format!(
+                    r#""type":"event_msg","payload":{{"type":"token_count","info":{{"total_token_usage":{{"input_tokens":{total},"output_tokens":{total_output}}},"last_token_usage":{{"input_tokens":{prompt},{cached}"output_tokens":{output}}}}}}}"#
+                ),
+                at,
+            )
+        };
+        // Prompts of 25,000, 31,000 and 34,000: the first call has nothing before it, then 6,000 and 3,000 are added.
+        rig.write(
+            "rollout.jsonl",
+            CODEX,
+            &[
+                row(
+                    r#""type":"event_msg","payload":{"type":"task_started","turn_id":"turn"}"#,
+                    25.0,
+                ),
+                usage(25_000, 150, 25_000, cached[0], 150, 26.0),
+                usage(56_000, 250, 31_000, cached[1], 100, 27.0),
+                usage(90_000, 310, 34_000, cached[2], 60, 28.0),
+                // A repeated usage row (the same running total) is not a new call.
+                usage(90_000, 310, 34_000, cached[2], 60, 29.0),
+            ],
+            30.0,
+        );
+        assert_eq!(rig.tokens(), 3_310, "{cached:?}"); // 150 + (100 + 2,000) + (60 + 1,000)
+    }
+}
+
+/// `claudeEarnsOnlyOutputWithOrWithoutItsCache`: input moves between `input_tokens` and the cache fields with the
+/// cache setting.
+#[test]
+fn claude_earns_only_output_with_or_without_its_cache() {
+    for input in [
+        r#""input_tokens":2,"cache_creation_input_tokens":50000,"cache_read_input_tokens":0"#,
+        r#""input_tokens":50000"#,
+    ] {
+        let mut rig = Rig::new();
+        rig.write(
+            "s.jsonl",
+            CLAUDE,
+            &[
+                prompt(25.0),
+                row(
+                    &format!(
+                        r#""type":"assistant","message":{{"id":"reply","stop_reason":"end_turn","usage":{{{input},"output_tokens":300}}}}"#
+                    ),
+                    26.0,
+                ),
+            ],
+            30.0,
+        );
+        assert_eq!(rig.tokens(), 300, "{input}");
+    }
 }

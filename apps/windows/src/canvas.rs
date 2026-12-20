@@ -411,9 +411,9 @@ impl Image {
         crate::sprite::load_png(path).map(Image::from_bitmap)
     }
 
-    /// A pet sprite's first frame (`PokemonSprites/<dex>.png` with its sheet).
-    pub fn first_frame(folder: &std::path::Path, dex: u32) -> Option<Image> {
-        crate::sprite::load(folder, dex).map(Image::from_bitmap)
+    /// A pet sprite's first frame (`PokemonSprites/<key>.png` with its sheet; the key a dex or `unown::file_key`).
+    pub fn first_frame(folder: &std::path::Path, key: impl std::fmt::Display) -> Option<Image> {
+        crate::sprite::load(folder, key).map(Image::from_bitmap)
     }
 
     pub fn from_bitmap(bitmap: crate::sprite::Bitmap) -> Image {

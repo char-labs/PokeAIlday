@@ -6,6 +6,7 @@ fn mon(id: &str, fainted: bool) -> Mon {
     Mon {
         id: id.into(),
         dex: 1,
+        form: None,
         name: "이상해씨".into(),
         species_name: "이상해씨".into(),
         gender: Gender::Male,
@@ -238,6 +239,7 @@ fn renders_the_pc_for_review() {
     }
     snapshot.party.push(Mon {
         dex: 16,
+        form: None,
         id: "second".into(),
         ..lead
     });

@@ -41,6 +41,8 @@ enum Then {
     HandBack,
     /// Opens the vending machine's menu again.
     Vending,
+    /// YES takes the egg keeper's egg.
+    Egg,
 }
 
 /// Pages of one conversation; the last may ask YES/NO (`LoungeDialogue`).
@@ -90,6 +92,10 @@ pub enum Action {
     Heal,
     /// A drink was chosen: buy it and answer with `vended`.
     Vend(&'static str),
+    /// The egg keeper was talked to: answer with `egg_dialogue` and what he offers now.
+    EggKeeper,
+    /// YES to the egg: take it and answer with `egg_received`.
+    ReceiveEgg,
 }
 
 pub struct View {
@@ -446,19 +452,39 @@ impl View {
         let target = feet(wx, wz, w.height(layout));
         let camera = Camera::CENTER;
         let screen = |x: f32, z: f32, y: f32| camera.project([x * 16.0, y, z * 16.0], target);
-        // A card covers its 32 × 32 sprite above the feet.
+        // A card stands its 32 × 32 sprite above the feet and takes the clicks on the pixels it draws: the empty rest
+        // of the cell would cover what stands behind it (the TV behind its watcher).
         let cards = SPOTS
             .iter()
-            .filter(|s| s.sheet.is_some())
-            .map(|s| (s.target, s.target.x as f32, s.target.z as f32))
-            .chain(
-                w.guides
-                    .iter()
-                    .map(|g| (g.tile, g.position().0, g.position().1)),
-            );
-        for (tile, x, z) in cards {
+            .filter_map(|s| {
+                let sheet = s.sheet?;
+                Some((
+                    s.target,
+                    s.target.x as f32,
+                    s.target.z as f32,
+                    sheet,
+                    s.staff_facing as usize,
+                    0,
+                ))
+            })
+            .chain(w.guides.iter().map(|g| {
+                let (x, z) = g.position();
+                (
+                    g.tile,
+                    x,
+                    z,
+                    g.guide.sheet(),
+                    g.facing() as usize,
+                    g.frame_column() as usize,
+                )
+            }));
+        for (tile, x, z, sheet, row, column) in cards {
             let f = screen(x + 0.5, z + 0.5 + SPRITE_SOUTH, layout.height(tile));
-            if px >= f[0] - 16.0 && px < f[0] + 16.0 && py >= f[1] - 32.0 && py < f[1] {
+            let (cx, cy) = (
+                (px - (f[0] - 16.0)).floor() as i64,
+                (py - (f[1] - 32.0)).floor() as i64,
+            );
+            if self.assets.scene.draws(sheet, row, column, cx, cy) {
                 return Some(tile);
             }
         }
@@ -527,6 +553,11 @@ impl View {
         let language = self.language;
         let pages = |v: &[&str]| v.iter().map(|p| language.s(p)).collect::<Vec<_>>();
         let dialogue = match spot.service {
+            Service::Guide(super::field::Guide::EggKeeper) => {
+                self.walker.turn_guide(spot);
+                self.redraw();
+                return Some(Action::EggKeeper);
+            }
             Service::Guide(guide) => {
                 self.walker.turn_guide(spot);
                 Dialogue::new(pages(guide.pages()), false, Then::Close)
@@ -596,6 +627,55 @@ impl View {
         None
     }
 
+    /// `eggDialogue`: the egg keeper's own lines for what he offers (the original Day-Care Man asks YES/NO).
+    pub fn egg_dialogue(&mut self, offer: crate::battle::egg::Offer) {
+        use crate::battle::egg::Offer;
+        let greeting = "나는 포켓몬 알을 맡아 두고 있단다.";
+        let (lines, asks): (Vec<&str>, bool) = match offer {
+            Offer::Ready => (
+                vec![
+                    greeting,
+                    "일하는 동안 품어 주면 태어나는 알이야.\n하나 데려가 주겠니?",
+                ],
+                true,
+            ),
+            Offer::Holding => (
+                vec![
+                    "알은 잘 품고 있니?",
+                    "AI 작업을 하는 동안\n알도 조금씩 자란단다.",
+                ],
+                false,
+            ),
+            Offer::PartyFull => (
+                vec![
+                    greeting,
+                    "데리고 다니는 포켓몬이 가득하구나.\nPC에 한 마리를 맡기고 다시 오렴.",
+                ],
+                false,
+            ),
+            Offer::NeedsBadges => (super::field::Guide::EggKeeper.pages().to_vec(), false),
+        };
+        let pages = lines.iter().map(|l| self.t(l)).collect();
+        let then = if asks { Then::Egg } else { Then::Close };
+        self.dialogue = Some(Dialogue::new(pages, asks, then));
+        self.redraw();
+    }
+
+    /// The save's answer to `ReceiveEgg`.
+    pub fn egg_received(&mut self, received: bool) {
+        let pages = if received {
+            vec![
+                self.language
+                    .t("{name|은/는} 알을 받았다!", &[("name", &self.trainer)]),
+                self.t("소중히 품어 주렴."),
+            ]
+        } else {
+            vec![self.t("알을 받지 못했다.\n파티와 가방은 그대로다.")]
+        };
+        self.dialogue = Some(Dialogue::new(pages, false, Then::Close));
+        self.redraw();
+    }
+
     /// HGSS scr_seq_0794_T07R0106 script 3: the line, the drinks with their prices and the money box.
     fn vending_menu(&self) -> Dialogue {
         let catalog = crate::items::catalog();
@@ -608,7 +688,7 @@ impl View {
                     .map_or(id.to_owned(), |i| i.name(self.language).to_owned());
                 let price = self
                     .language
-                    .t("¥{price}", &[("price", &price.to_string())]);
+                    .t("{money}원", &[("money", &price.to_string())]);
                 (name, price)
             })
             .collect();
@@ -761,6 +841,13 @@ impl View {
     }
 
     fn answer(&mut self, yes: bool, current: &Dialogue) -> Option<Action> {
+        if current.then == Then::Egg && current.asking() {
+            if yes {
+                return Some(Action::ReceiveEgg);
+            }
+            self.say("그래, 마음이 바뀌면 다시 오렴.", Then::Close);
+            return None;
+        }
         if current.asking() && matches!(current.then, Then::Open(Service::Trade | Service::Battle))
         {
             self.dialogue = Some(if yes {
@@ -847,7 +934,7 @@ impl View {
             );
             let amount = self
                 .language
-                .t("¥{price}", &[("price", &money.to_string())]);
+                .t("{money}원", &[("money", &money.to_string())]);
             let ax = 304.0 + 160.0 - fonts.width(style, &amount);
             text::draw(fonts, canvas, style, &amount, (ax, 48.0 + ty), k, 1.0);
         }
@@ -872,5 +959,11 @@ impl View {
 
     pub fn talking(&self) -> bool {
         self.dialogue.is_some()
+    }
+
+    /// The conversation's page on screen.
+    pub fn line(&self) -> Option<&str> {
+        let d = self.dialogue.as_ref()?;
+        d.pages.get(d.page).map(String::as_str)
     }
 }

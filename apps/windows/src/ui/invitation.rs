@@ -4,7 +4,7 @@
 
 use super::text::{self, Face, Fonts, Style};
 use crate::briefcase::{Place, draw_artwork};
-use crate::canvas::{Canvas, over};
+use crate::canvas::{Canvas, Image, over};
 use crate::l10n::Language;
 
 pub const SIZE: (f64, f64) = (180.0, 136.0);
@@ -93,6 +93,19 @@ pub fn draw(
     reduced_motion: bool,
     k: f64,
 ) -> Canvas {
+    draw_with(fonts, language, None, elapsed, reduced_motion, k)
+}
+
+/// `draw` with Johto on: `cases` (the 640×360 two-case picture) fits the 160×89 frame in place of the
+/// briefcase; without it (no private-assets) the briefcase stays.
+pub fn draw_with(
+    fonts: &Fonts,
+    language: Language,
+    cases: Option<&Image>,
+    elapsed: f64,
+    reduced_motion: bool,
+    k: f64,
+) -> Canvas {
     let (width, height) = ((SIZE.0 * k).round() as u32, (SIZE.1 * k).round() as u32);
     let label = language.s("첫 포켓몬 고르기");
     let style = Style::new(Face::Regular, 14.0, super::hgss::WHITE);
@@ -111,7 +124,18 @@ pub fn draw(
         x: snap(10.0 * k),
         y: snap((top + 0.125 - lift) * k),
     };
-    draw_artwork(&mut art, place, 0, elapsed, reduced_motion, false);
+    match cases {
+        Some(image) if image.width > 0 && image.height > 0 => {
+            let fit = (160.0 / f64::from(image.width)).min(89.0 / f64::from(image.height));
+            let (w, h) = (f64::from(image.width) * fit, f64::from(image.height) * fit);
+            let at = (
+                (10.0 + (160.0 - w) / 2.0) * k,
+                (top - lift + (89.0 - h) / 2.0) * k,
+            );
+            art.draw_picture(image, at, (w * k, h * k), 1.0);
+        }
+        _ => draw_artwork(&mut art, place, 0, elapsed, reduced_motion, false),
+    }
     let art = with_shadow(
         &art,
         0.28 - lift * 0.02,

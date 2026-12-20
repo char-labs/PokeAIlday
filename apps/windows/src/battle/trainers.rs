@@ -29,8 +29,11 @@ pub struct TrainerClass {
     pub prize_factor: i64,
     /// The first original trainer's English `TRMSG_LOSE` pages; the Korean line is the app's translation.
     lose_pages: Vec<String>,
-    /// Every original single-battle party of the class, Kanto species only, in party order.
+    /// Every original single-battle party of the class, #1-251 without legendaries, in party order.
     parties: Vec<Vec<u32>>,
+    /// Johto stage 5: Swimmers, Juggler, Scientist and Boarder. The Johto release is on, so every class is met.
+    #[serde(default)]
+    pub johto: bool,
 }
 
 #[derive(Deserialize)]
@@ -78,7 +81,7 @@ impl TrainerClass {
 
     /// `gym_id` for the screens, which keep the artwork id as a static name.
     pub fn art_id(&self) -> Option<&'static str> {
-        const IDS: [&str; 14] = [
+        const IDS: [&str; 19] = [
             "trainer-youngster",
             "trainer-lass",
             "trainer-camper",
@@ -93,6 +96,11 @@ impl TrainerClass {
             "trainer-bird-keeper",
             "trainer-ace-trainer-m",
             "trainer-ace-trainer-f",
+            "trainer-swimmer-m",
+            "trainer-swimmer-f",
+            "trainer-juggler",
+            "trainer-scientist",
+            "trainer-boarder",
         ];
         IDS.into_iter()
             .find(|id| id.strip_prefix("trainer-") == Some(self.id.as_str()))
@@ -117,6 +125,11 @@ impl TrainerClass {
             "firebreather" => "불놀이꾼",
             "biker" => "폭주족",
             "ace-trainer-m" | "ace-trainer-f" => "엘리트트레이너",
+            "swimmer-m" => "수영팬티 소년",
+            "swimmer-f" => "비키니 아가씨",
+            "juggler" => "저글러",
+            "scientist" => "연구원",
+            "boarder" => "보더",
             _ => "새 조련사",
         })
     }
@@ -141,6 +154,11 @@ impl TrainerClass {
                 "biker" => "미, 미안!",
                 "ace-trainer-m" => "이럴 수가!",
                 "ace-trainer-f" => "말도 안 돼! 믿을 수 없어!",
+                "swimmer-m" => "알았어! 내가 졌어!",
+                "swimmer-f" => "져 버렸네!",
+                "juggler" => "휴우! 짜릿했어!",
+                "scientist" => "사소한 전술 실수 하나로…",
+                "boarder" => "너무 강해서 무서울 정도야!",
                 _ => "끄아악!",
             }
             .to_string(),
@@ -160,8 +178,7 @@ impl TrainerClass {
     /// The wild floor, raised to the lowest level the species has in any original trainer party.
     pub fn minimum_level(cx: &Cx, dex: u32) -> i64 {
         let wild =
-            cx.d.encounters
-                .iter()
+            cx.d.all_encounters()
                 .find(|e| e.dex == dex)
                 .map_or(1, |e| e.minimum_level);
         wild.max(
@@ -172,10 +189,11 @@ impl TrainerClass {
         )
     }
 
-    /// Spec item 8: back to a pre-evolution while under the minimum level, then along level evolutions.
+    /// Spec item 8: back to a pre-evolution while under the minimum level, then along level evolutions. Johto
+    /// stage 5 also leads back through held-item trades and friendship (Steelix → Onix, Pikachu → Pichu).
     pub fn stage(cx: &Cx, dex: u32, level: i64) -> Option<u32> {
         let previous = |target: u32| {
-            (1..=151u32)
+            (1..=251u32)
                 .find(|&d| {
                     cx.d.extra(d)
                         .and_then(|e| e.evolution)
@@ -187,6 +205,18 @@ impl TrainerClass {
                         .iter()
                         .flat_map(|(_, table)| table.iter())
                         .find(|e| e.1 == target)
+                        .map(|e| e.0)
+                })
+                .or_else(|| {
+                    crate::pokemon::FRIENDSHIP_EVOLUTIONS
+                        .iter()
+                        .find(|e| e.1 == target)
+                        .map(|e| e.0)
+                })
+                .or_else(|| {
+                    crate::pokemon::HELD_ITEM_TRADE_EVOLUTIONS
+                        .iter()
+                        .find(|e| e.2 == target)
                         .map(|e| e.0)
                 })
         };
@@ -254,6 +284,8 @@ impl Trainer {
                     let species = cx.d.species_name(stage)?.to_owned();
                     let id = super::encounter::id_from_seed(random.0 ^ (index as u64 + 1));
                     let mut pet = Fighter::new(cx.d, &species, level, id);
+                    // HGSS TrMon_FrustrationCheckAndSetFriendship.
+                    pet.set_friendship(Some(255));
                     let ivs = self.wild_ivs(random);
                     pet.refresh_stats(cx.d, random, Some(ivs), None);
                     pet.moves = super::gym::level_up_moves(cx, &pet);

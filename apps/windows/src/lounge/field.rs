@@ -317,6 +317,11 @@ pub enum Guide {
     BattleRecord,
     TvWatcher,
     PcHelper,
+    /// The girl on a front-row seat who shows the pet's right-click menu, every visit
+    /// (docs/specs/2026-12-17-pet-menu-discoverability.md).
+    PetMenuHelper,
+    /// The egg keeper by the entrance (Johto stage 6): his lines come from `View::egg_dialogue`.
+    EggKeeper,
 }
 
 impl Guide {
@@ -391,9 +396,18 @@ impl Guide {
                 "TV에서 포켓몬 뉴스를 하고 있어!",
                 "새로 바뀐 게 생기면\n여기서 제일 먼저 알려 준대!",
             ],
+            Guide::EggKeeper => &[
+                "나는 포켓몬 알을 맡아 두고 있단다.",
+                "배지를 3개 모으면\n알을 하나 맡기마.",
+            ],
             Guide::PcHelper => &[
                 "포켓몬을 맡기거나 찾을 때는\n간호사 옆 PC를 쓰면 된다네.",
                 "회복을 마치고 그 자리에서\n파티를 바꿀 수 있어 편하지!",
+            ],
+            Guide::PetMenuHelper => &[
+                "바탕화면에 있는 펫을\n우클릭해 본 적 있어?",
+                "「펫 고정」으로 한자리에 앉히고\n「미니 펫」으로 작게 만들 수도 있어!",
+                "크기나 이름 표시도 거기서 바꿔.\n메뉴의 「펫」에서도 똑같이 되더라!",
             ],
         }
     }
@@ -402,7 +416,8 @@ impl Guide {
         match self {
             Guide::CenterStroll => "lounge-actor-gsmiddleman1",
             Guide::CenterLead => "lounge-actor-gswoman1",
-            Guide::CenterBox => "lounge-actor-gsoldman1",
+            // The old man went to the egg keeper, the Day-Care Man's look; this guest is the plaza's unused fisherman.
+            Guide::CenterBox => "lounge-actor-fishing-2",
             Guide::MartSleep => "lounge-actor-gsboy1",
             Guide::MartHeartScale => "lounge-actor-gsoldwoman1",
             Guide::FrontierSash => "lounge-actor-cowgirl",
@@ -413,6 +428,8 @@ impl Guide {
             Guide::BattleRecord => "lounge-actor-gsbigman",
             Guide::TvWatcher => "lounge-actor-gsbabyboy1",
             Guide::PcHelper => "lounge-actor-gsgentleman",
+            Guide::PetMenuHelper => "lounge-actor-gsbabygirl1",
+            Guide::EggKeeper => "lounge-actor-gsoldman1",
         }
     }
 }
@@ -448,6 +465,9 @@ impl Wanderer {
     ];
     /// The fifth guest sits on the front row's seats facing up and stays there.
     pub const SEAT: Tile = Tile::new(9, 11);
+    /// Front-row seats no guest's range reaches (`LoungeWanderer.helperSeats`): (6, 10)'s range ends at x 7 and
+    /// (9, 9)'s at z 10; the seated guest keeps (9, 11).
+    pub const HELPER_SEATS: [Tile; 3] = [Tile::new(8, 11), Tile::new(10, 11), Tile::new(11, 11)];
 
     fn new(guide: Guide, home: Tile) -> Wanderer {
         Wanderer {
@@ -491,12 +511,28 @@ impl Wanderer {
             .collect()
     }
 
-    /// The boy at the TV, still, and the gentleman by the PC.
+    /// The boy at the TV, still, the gentleman by the PC, and the egg keeper two tiles right of the entrance,
+    /// facing it and staying there (`LoungeWanderer.eggKeeper`).
     pub fn residents() -> Vec<Wanderer> {
         let mut boy = Wanderer::new(Guide::TvWatcher, Tile::new(2, 4));
         boy.facing = Facing::Up;
         boy.wanders = false;
-        vec![boy, Wanderer::new(Guide::PcHelper, Tile::new(17, 7))]
+        let mut keeper = Wanderer::new(Guide::EggKeeper, Tile::new(17, 11));
+        keeper.facing = Facing::Left;
+        keeper.wanders = false;
+        vec![
+            boy,
+            Wanderer::new(Guide::PcHelper, Tile::new(17, 7)),
+            keeper,
+        ]
+    }
+
+    /// The pet menu girl on `seat`, facing up and staying there like the seated guest.
+    pub fn pet_menu_helper(seat: Tile) -> Wanderer {
+        let mut girl = Wanderer::new(Guide::PetMenuHelper, seat);
+        girl.facing = Facing::Up;
+        girl.wanders = false;
+        girl
     }
 
     pub fn facing(&self) -> Facing {
@@ -650,10 +686,14 @@ impl Walker {
         walker
     }
 
-    /// Opening the Lounge: on the entrance mat while the field fades in; each visit brings the next five guests.
+    /// Opening the Lounge: on the entrance mat while the field fades in; each visit brings the next five guests,
+    /// the residents and the pet menu girl on a seat drawn from `seed`.
     pub fn entry(round: i64, seed: u32) -> Walker {
         let mut guides = Wanderer::visitors(round);
         guides.extend(Wanderer::residents());
+        let mut draw = seed;
+        let seat = Wanderer::HELPER_SEATS[roll(&mut draw) % Wanderer::HELPER_SEATS.len()];
+        guides.push(Wanderer::pet_menu_helper(seat));
         let mut walker = Walker::new(Place::ENTRANCE, seed, guides);
         walker.arriving = Some(0);
         walker

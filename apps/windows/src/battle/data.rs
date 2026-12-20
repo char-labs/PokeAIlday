@@ -72,6 +72,25 @@ pub struct EncounterEntry {
 #[derive(Deserialize)]
 struct RawEncounter(u32, u32, String, i64, i64, bool);
 
+impl RawEncounter {
+    fn entry(self) -> EncounterEntry {
+        EncounterEntry {
+            dex: self.0,
+            minimum_badges: self.1,
+            category: self.2,
+            weight: self.3,
+            minimum_level: self.4,
+            requires_special_victories: self.5,
+        }
+    }
+}
+
+/// `TrainerGame.roamingLegendDex`: Raikou, Entei and Suicune.
+pub const ROAMING_LEGEND_DEX: [u32; 3] = [243, 244, 245];
+/// `nightOwls` (Hoothoot, Sneasel) weigh ×2 at night and ×½ by day; `dayBugs` (Ledyba) the reverse.
+const NIGHT_OWLS: [u32; 2] = [163, 215];
+const DAY_BUGS: [u32; 1] = [165];
+
 #[derive(Deserialize)]
 struct Raw {
     species: Vec<SpeciesExtra>,
@@ -82,6 +101,8 @@ struct Raw {
     types: HashMap<String, Vec<String>>,
     matchups: Vec<(String, String, i64)>,
     encounters: Vec<RawEncounter>,
+    #[serde(default)]
+    johto_encounters: Vec<RawEncounter>,
     tiers: Vec<(u32, HashMap<String, i64>)>,
     sound_moves: Vec<i64>,
     contact_moves: Vec<i64>,
@@ -103,6 +124,8 @@ pub struct Data {
     types: HashMap<u32, Vec<String>>,
     matchups: HashMap<(String, String), i64>,
     pub encounters: Vec<EncounterEntry>,
+    /// `encounters.johtoSpecies`: #152+ rows, drawn with the Kanto ones.
+    pub johto_encounters: Vec<EncounterEntry>,
     pub tiers: Vec<(u32, HashMap<String, i64>)>,
     pub sound_moves: Vec<i64>,
     pub contact_moves: Vec<i64>,
@@ -195,14 +218,12 @@ impl Data {
             encounters: raw
                 .encounters
                 .into_iter()
-                .map(|e| EncounterEntry {
-                    dex: e.0,
-                    minimum_badges: e.1,
-                    category: e.2,
-                    weight: e.3,
-                    minimum_level: e.4,
-                    requires_special_victories: e.5,
-                })
+                .map(RawEncounter::entry)
+                .collect(),
+            johto_encounters: raw
+                .johto_encounters
+                .into_iter()
+                .map(RawEncounter::entry)
                 .collect(),
             tiers: raw.tiers,
             sound_moves: raw.sound_moves,
@@ -218,6 +239,41 @@ impl Data {
                 .filter_map(|(k, v)| Some((k.parse().ok()?, v)))
                 .collect(),
         }
+    }
+
+    /// `johtoEncounterSpecies`: the Kanto rows, then the Johto ones.
+    pub fn all_encounters(&self) -> impl Iterator<Item = &EncounterEntry> {
+        self.encounters.iter().chain(&self.johto_encounters)
+    }
+
+    /// `encounterSpecies(johto: true, night:)`: only the shares inside a tier move with the hour.
+    pub fn encounter_species(&self, night: Option<bool>) -> Vec<EncounterEntry> {
+        self.all_encounters()
+            .map(|e| {
+                let mut e = e.clone();
+                if let Some(night) = night {
+                    let (up, down): (&[u32], &[u32]) = if night {
+                        (&NIGHT_OWLS, &DAY_BUGS)
+                    } else {
+                        (&DAY_BUGS, &NIGHT_OWLS)
+                    };
+                    if up.contains(&e.dex) {
+                        e.weight *= 2;
+                    } else if down.contains(&e.dex) {
+                        e.weight /= 2;
+                    }
+                }
+                e
+            })
+            .collect()
+    }
+
+    /// `uniqueSpeciesNames(johto: true)`: the legends (Kanto five, the roamers, Lugia, Ho-Oh, Celebi), one each.
+    pub fn is_unique(&self, dex: u32) -> bool {
+        ROAMING_LEGEND_DEX.contains(&dex)
+            || self
+                .all_encounters()
+                .any(|e| e.dex == dex && e.category == "L")
     }
 
     pub fn rule(&self, id: Option<i64>) -> Option<&Rule> {

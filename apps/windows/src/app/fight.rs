@@ -3,6 +3,7 @@
 
 use super::starter::resource_root;
 use pokeailday::adventure::{Page, Side};
+use pokeailday::battle::TrainerAppearance;
 use pokeailday::canvas::{Canvas, Image};
 use pokeailday::l10n::Language;
 use pokeailday::ui::battle::{self, Commands, Fighter, Mode, MoveButton, Numbers, Picture, Scene};
@@ -58,6 +59,8 @@ pub struct View {
     pub roster: Vec<(String, Side)>,
     pub active: String,
     pub forced: bool,
+    /// The active Pokémon is held in (`playerSwitchTrapped`): 교체한다 shows line 78 on a voluntary switch.
+    pub trapped: bool,
     /// `battleMenu = "party"`: the picker, and the select screen for the chosen slot.
     pub party: Option<PartyScreen>,
     /// `MoveLearningPanel(inBattle: true)` for roster slot `.0`, over the page that offered the move.
@@ -68,13 +71,21 @@ pub struct View {
     pub trainer: Option<String>,
     /// When the page on screen started, for its `Motion`.
     started: std::time::Instant,
-    /// `HGSSGymCutInOverlay` before a gym battle: the gym, its leader, when it started and reduced motion.
-    pub cut_in: Option<(usize, String, std::time::Instant, bool)>,
+    /// The named opponent (a Gym Leader, Green, Red or a Johto boss): the gym id and the name.
+    pub named: Option<(&'static str, String)>,
+    /// `HGSSGymCutInOverlay` before the battle: the leader, when it started and reduced motion.
+    pub cut_in: Option<(gym_cut_in::Leader, std::time::Instant, bool)>,
     /// The gym battle ended: the gym, its leader and whether the player won, shown with the ending line.
     pub result: Option<(usize, String, bool)>,
     result_shown: bool,
     /// The party member whose level-up page just went up (`.pokemon([recipient], surface: .battle)`).
     pub grown: Option<String>,
+    /// `BattleShownHPCheck`: the player's HP the HUD last drew, noted while drawing.
+    shown: std::cell::RefCell<Option<Shown>>,
+    /// Opponents (dex, name) already reported, once each.
+    reported: Vec<(u32, String)>,
+    /// `battle_hp_display_mismatch` for the panel to record.
+    pub mismatch: Option<pokeailday::analytics::Event>,
     language: Language,
     /// `BattleEntranceTimeline` before the first command.
     pub entrance: Option<Entrance>,
@@ -110,6 +121,15 @@ pub struct PartyScreen {
     pub select: Option<(usize, Select)>,
 }
 
+/// The player's Pokémon and HP the battle HUD drew, and on which screen (`BattleShownHPCheck.Shown`).
+#[derive(Clone)]
+struct Shown {
+    dex: u32,
+    name: String,
+    hp: u32,
+    source: &'static str,
+}
+
 /// What the panel should do after a key or a beat.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Action {
@@ -142,15 +162,20 @@ impl View {
             roster: Vec::new(),
             active: String::new(),
             forced: false,
+            trapped: false,
             party: None,
             learn: None,
             gym: false,
             trainer: None,
             started: std::time::Instant::now(),
+            named: None,
             cut_in: None,
             result: None,
             result_shown: false,
             grown: None,
+            shown: std::cell::RefCell::new(None),
+            reported: Vec::new(),
+            mismatch: None,
             language,
             entrance: None,
             reduced: false,
@@ -288,11 +313,7 @@ impl View {
         let Some(tick) = self.cut_in_tick() else {
             return std::time::Duration::ZERO;
         };
-        let total = if self.cut_in.as_ref().is_some_and(|c| c.3) {
-            60
-        } else {
-            gym_cut_in::TOTAL_TICKS
-        };
+        let total = self.cut_in_total();
         std::time::Duration::from_secs_f64(f64::from(total - tick) / 60.0)
     }
 
@@ -321,19 +342,47 @@ impl View {
         let experience = page.experience.map_or(0, |(from, to)| {
             pokeailday::adventure::experience_ticks(from, to)
         });
+        // `LocalTrainerVictoryPresentation.slideFrames` at 60 Hz, in this clock's 30 Hz ticks.
+        let slide = page
+            .trainer
+            .as_ref()
+            .filter(|(a, _)| !self.reduced && battle::trainer_slides(*a))
+            .map_or(0, |_| (battle::TRAINER_SLIDE_FRAMES as u32).div_ceil(2));
         motion
             .max(page.stage.map_or(0, pokeailday::adventure::defeat_ticks))
             .max(experience)
+            .max(slide)
+    }
+
+    /// `LocalTrainerVictoryPresentation.frame`: the page's trainer, the battle-start frame that stages them and
+    /// whether the message is still blank. None during the battle start and on the recovery screens.
+    fn trainer_stage(&self) -> Option<(&str, entrance::Frame, bool)> {
+        if self.entrance_tick().is_some() {
+            return None;
+        }
+        let page = self.page.as_ref().filter(|p| !p.defeat)?;
+        let (appearance, gym) = page.trainer.as_ref()?;
+        let tick = if self.reduced {
+            battle::TRAINER_SLIDE_FRAMES
+        } else {
+            (self.started.elapsed().as_secs_f64() * 60.0) as i64
+        };
+        let (frame, blank) =
+            battle::trainer_stage(*appearance, (self.player.hp, self.opponent.hp), tick);
+        Some((gym.as_str(), frame, blank))
+    }
+
+    /// The cut-in's length in 60 Hz ticks (Red's wipe is shorter).
+    fn cut_in_total(&self) -> u32 {
+        self.cut_in.as_ref().map_or(0, |(leader, _, reduced)| {
+            gym_cut_in::total_ticks(*leader, *reduced)
+        })
     }
 
     /// The cut-in's 60 Hz tick while it plays.
     fn cut_in_tick(&self) -> Option<u32> {
-        let (_, _, start, reduced) = self.cut_in.as_ref()?;
-        let total = if *reduced {
-            60
-        } else {
-            gym_cut_in::TOTAL_TICKS
-        };
+        let start = self.cut_in.as_ref()?.1;
+        let total = self.cut_in_total();
         let tick = (start.elapsed().as_secs_f64() * 60.0) as u32;
         (tick < total).then_some(tick)
     }
@@ -359,11 +408,7 @@ impl View {
     pub fn page_ms(&self) -> u32 {
         if let Some(tick) = self.cut_in_tick() {
             // The first page waits under the cut-in.
-            let total = if self.cut_in.as_ref().is_some_and(|c| c.3) {
-                60
-            } else {
-                gym_cut_in::TOTAL_TICKS
-            };
+            let total = self.cut_in_total();
             return f64::from(total - tick).mul_add(1000.0 / 60.0, f64::from(PAGE_MS)) as u32;
         }
         match self.ticks() {
@@ -377,6 +422,7 @@ impl View {
         self.roster = outcome.party.clone();
         self.active = outcome.active.clone();
         self.forced = outcome.forced;
+        self.trapped = outcome.trapped;
     }
 
     fn open_party(&mut self, forced: bool) {
@@ -426,6 +472,7 @@ impl View {
             motion: None,
             stage: None,
             experience: None,
+            trainer: None,
             message,
             player,
             opponent,
@@ -472,6 +519,49 @@ impl View {
         }
     }
 
+    /// `BattleShownHPCheck.takeMismatch` (spec 2026-12-16-battle-hp-display-mismatch-analytics): a page where the
+    /// player is hit starts from other HP than the HUD last drew; once per opponent, never in a nearby battle.
+    fn check_shown_hp(&mut self, page: &Page) {
+        let Some(start) = page.motion.as_ref().map(|m| m.player_hp) else {
+            return;
+        };
+        let opponent = (page.opponent.dex, page.opponent.name.clone());
+        if self.link
+            || page.experience.is_some()
+            || page.stage.is_some()
+            || self.reported.contains(&opponent)
+        {
+            return;
+        }
+        let shown = self.shown.borrow().clone();
+        let Some(shown) = shown.filter(|s| {
+            (s.dex, s.name.as_str()) == (page.player.dex, page.player.name.as_str())
+                && s.hp != start
+        }) else {
+            return;
+        };
+        self.reported.push(opponent);
+        let mut properties = vec![
+            ("shownHP", shown.hp.into()),
+            ("startHP", start.into()),
+            ("maxHP", page.player.max_hp.into()),
+            ("shownFrom", shown.source.to_owned().into()),
+        ];
+        // Left out once the battle has ended, as macOS reads `game.battle`.
+        if !self.leaves() {
+            let kind = match (&self.trainer, self.gym) {
+                (Some(_), _) => "trainer",
+                (None, true) => "gym",
+                (None, false) => "wild",
+            };
+            properties.push(("battleKind", kind.to_owned().into()));
+        }
+        self.mismatch = Some(pokeailday::analytics::Event::new(
+            "battle_hp_display_mismatch",
+            properties,
+        ));
+    }
+
     /// The next page, or the rest state once the queue is empty. Returns a leave when the ending line was up.
     pub fn advance(&mut self) -> Option<Action> {
         if let Some(to_menu) = self.leaving.take() {
@@ -479,6 +569,7 @@ impl View {
         }
         self.holding = false;
         if let Some(page) = self.pages.pop_front() {
+            self.check_shown_hp(&page);
             self.player = page.player.clone();
             self.opponent = page.opponent.clone();
             let offer = page.learning.clone();
@@ -489,7 +580,13 @@ impl View {
             self.started = std::time::Instant::now();
             return offer.map(|(id, m)| Action::Offer(id, m));
         }
-        self.page = None;
+        // The ending line keeps a trainer who has already slid in where they stand.
+        let trainer = self
+            .page
+            .take()
+            .filter(|p| !p.defeat)
+            .and_then(|p| p.trainer)
+            .map(|(appearance, gym)| (settled(appearance), gym));
         match self.after.clone() {
             After::Command => {
                 self.mode = Mode::Main;
@@ -509,6 +606,7 @@ impl View {
                     motion: None,
                     stage: None,
                     experience: None,
+                    trainer,
                     message: line,
                     player: self.player.clone(),
                     opponent: self.opponent.clone(),
@@ -528,6 +626,7 @@ impl View {
                     motion: None,
                     stage: None,
                     experience: None,
+                    trainer,
                     message: line,
                     player: self.player.clone(),
                     opponent: self.opponent.clone(),
@@ -584,10 +683,15 @@ impl View {
                 SelectAction::Back => screen.select = None,
                 SelectAction::Shift => {
                     let (id, side) = self.roster.get(slot)?;
-                    let refusal = battle_party::refusal(
+                    // CheckCanSwitchPokemon: 77, 76, then 78 naming the active Pokémon held in.
+                    let held = (self.trapped && !self.forced)
+                        .then(|| self.roster.iter().find(|(i, _)| *i == self.active))
+                        .flatten();
+                    let refusal = battle_party::shift_refusal(
                         &side.name,
                         side.hp,
                         *id == self.active,
+                        held.map(|(_, a)| a.name.as_str()),
                         self.language,
                     );
                     match refusal {
@@ -694,9 +798,16 @@ impl View {
         names.push("PartyUI/party-number-level.png".into());
         names.push("PartyUI/party-number-slash.png".into());
         names.extend(battle_party::files());
-        if let Some((gym, ..)) = &self.cut_in {
-            names.extend(gym_cut_in::files(*gym));
-            names.push(leader_sprite(*gym));
+        if let Some((leader, ..)) = &self.cut_in {
+            names.extend(gym_cut_in::files(*leader));
+        }
+        // A Kanto leader's picture for `HGSSGymLeaderOverlay`'s result.
+        if let Some(gym) = self
+            .named
+            .as_ref()
+            .and_then(|n| pokeailday::ui::badges::IDS.iter().position(|id| *id == n.0))
+        {
+            names.push(leader_sprite(gym));
         }
         for (side, back) in [(&self.player, true), (&self.opponent, false)] {
             names.extend(sheet_names(side, back));
@@ -704,6 +815,24 @@ impl View {
         if let Some(e) = &self.entrance {
             names.extend(entrance_files(e, art, self.player.ball.as_deref()));
         }
+        // The front cells of a trainer who appears on a page.
+        if let Some(manifest) = &art.manifest {
+            for (_, gym) in self
+                .page
+                .iter()
+                .chain(&self.pages)
+                .filter_map(|p| p.trainer.as_ref())
+            {
+                let cells = manifest.leader(gym).map_or(&[][..], |(cells, _)| cells);
+                names.extend(
+                    cells
+                        .iter()
+                        .map(|c| format!("HGSSGymLeaderArtwork/{}.png", c.image)),
+                );
+            }
+        }
+        names.sort();
+        names.dedup();
         names.retain(|n| !art.images.contains_key(n));
         names
     }
@@ -946,6 +1075,25 @@ impl View {
             }
             _ => (self.player.hp, self.opponent.hp, 0.0, 0.0, None),
         };
+        // `BattleShownHPCheck.note`: the HP the HUD settles on (a skipped scroll is not a mismatch), skipped while
+        // the HUD slides in.
+        if entrance_frame
+            .as_ref()
+            .is_none_or(|f| f.player_hud_x == 0.0)
+        {
+            *self.shown.borrow_mut() = Some(Shown {
+                dex: self.player.dex,
+                name: self.player.name.clone(),
+                hp: self.player.hp,
+                source: if entrance_frame.is_some() {
+                    "entrance"
+                } else if self.page.is_some() {
+                    "page"
+                } else {
+                    "idle"
+                },
+            });
+        }
         // `LocalBattleExperiencePresentation`: the rail fills and the level counts up.
         let (experience, levels_left) = match self.page.as_ref().and_then(|p| p.experience) {
             Some((from, to)) => {
@@ -1020,8 +1168,28 @@ impl View {
             ball: self.player.ball.as_deref().unwrap_or("pokeBall"),
             sparkle: sparkle.as_ref(),
         });
+        // A trainer who appears on a page reuses the battle start's leader drawing.
+        let staged = self.trainer_stage();
+        let staged_cells = match (&art.manifest, &staged) {
+            (Some(m), Some((gym, ..))) => m.leader(gym).map_or(&[][..], |(cells, _)| cells),
+            _ => &[][..],
+        };
+        let intro = intro.or_else(|| {
+            staged.as_ref().map(|(_, frame, _)| battle::Intro {
+                frame,
+                art: &art_image,
+                female: false,
+                leader: staged_cells,
+                gauge: &[],
+                ball: "pokeBall",
+                sparkle: None,
+            })
+        });
         let intro_message = entrance_frame.as_ref().map(|f| {
-            let leader = self.cut_in.as_ref().map_or("", |c| c.1.as_str());
+            let (id, leader) = self
+                .named
+                .as_ref()
+                .map_or(("", ""), |n| (n.0, n.1.as_str()));
             let (player, opponent) = (self.player.name.as_str(), self.opponent.name.as_str());
             let language = self.language;
             match f.message {
@@ -1032,20 +1200,14 @@ impl View {
                 // A gauge trainer is named by class alone (`challengeMessage`).
                 entrance::Message::Challenge => match &self.trainer {
                     Some(name) => language.t("{name|이/가} 승부를 걸어왔다!", &[("name", name)]),
-                    None => language.t(
-                        "체육관 관장 {leaderName|이/가} 승부를 걸어왔다!",
-                        &[("leaderName", leader)],
-                    ),
+                    None => gym_cut_in::challenge_line(id, leader, language),
                 },
                 entrance::Message::SentOut => match &self.trainer {
                     Some(name) => language.t(
                         "{name|이/가} {pokemon|을/를} 내보냈다!",
                         &[("name", name), ("pokemon", opponent)],
                     ),
-                    None => language.t(
-                        "체육관 관장 {leaderName|은/는}\n{pokemon|을/를} 내보냈다!",
-                        &[("leaderName", leader), ("pokemon", opponent)],
-                    ),
+                    None => gym_cut_in::sent_out_line(id, leader, opponent, language),
                 },
                 entrance::Message::Go => language.t("가랏! {pokemon}!", &[("pokemon", player)]),
             }
@@ -1086,12 +1248,15 @@ impl View {
                 .and_then(|(key, frame)| Some(self.effects.as_ref()?.brightness(key, frame)))
                 .unwrap_or((0.0, 0)),
             background: tasks.2,
-            message: intro_message.unwrap_or_else(|| {
-                self.page
-                    .as_ref()
-                    .map(|p| p.message.clone())
-                    .unwrap_or_default()
-            }),
+            // `LocalTrainerVictoryPresentation`: no line while the trainer slides in.
+            message: intro_message
+                .or_else(|| staged.as_ref().filter(|s| s.2).map(|_| " ".to_owned()))
+                .unwrap_or_else(|| {
+                    self.page
+                        .as_ref()
+                        .map(|p| p.message.clone())
+                        .unwrap_or_default()
+                }),
             experience,
             backdrop: image(BACKDROP),
             shadow: image(SHADOW),
@@ -1131,13 +1296,19 @@ impl View {
             };
             gym_cut_in::draw_result(content, fonts, image(&leader_sprite(*gym)), &line, k);
         }
-        if let (Some(tick), Some((gym, leader, _, reduced))) = (self.cut_in_tick(), &self.cut_in) {
-            let images: Vec<Option<&Image>> = gym_cut_in::files(*gym)
+        if let (Some(tick), Some((cut_in, _, reduced))) = (self.cut_in_tick(), &self.cut_in) {
+            let leader = self.named.as_ref().map_or("", |n| n.1.as_str());
+            let images: Vec<Option<&Image>> = gym_cut_in::files(*cut_in)
                 .iter()
                 .map(|n| art.images.get(n).and_then(|i| i.as_deref()))
                 .collect();
-            let frame = gym_cut_in::frame(tick, *reduced);
-            gym_cut_in::draw(content, fonts, &frame, *gym, leader, &images, k);
+            if let Some(seed) = cut_in.red {
+                let frame = gym_cut_in::red_frame(tick, *reduced, seed);
+                gym_cut_in::draw_red(content, &frame, &images, k);
+            } else {
+                let frame = gym_cut_in::frame(tick, *reduced);
+                gym_cut_in::draw(content, fonts, &frame, *cut_in, leader, &images, k);
+            }
         }
         if let Some((values, totals)) = self.page.as_ref().and_then(|p| p.level_up) {
             battle::level_up_window(content, fonts, language, &values, totals, k);
@@ -1271,23 +1442,13 @@ pub fn draw_party(
 
 /// `HGSSPokemonEntry` sheets in the order macOS falls back: the female sheet, then the male one.
 fn sheet_names(side: &Side, back: bool) -> Vec<String> {
-    if side.dex == 0 {
-        return Vec::new();
-    }
-    let face = if back { "back" } else { "front" };
-    let shiny = if side.shiny { "-shiny" } else { "" };
-    let mut names = Vec::new();
-    if side.female == Some(true) {
-        names.push(format!(
-            "HGSSPokemonEntry/{:03}-{face}-female{shiny}.png",
-            side.dex
-        ));
-    }
-    names.push(format!(
-        "HGSSPokemonEntry/{:03}-{face}-male{shiny}.png",
-        side.dex
-    ));
-    names
+    pokeailday::entry::sheet_names(
+        side.dex,
+        side.unown_form.as_deref(),
+        side.female == Some(true),
+        side.shiny,
+        back,
+    )
 }
 
 /// Pictures read for the battle, kept while the panel is open.
@@ -1423,6 +1584,15 @@ pub fn fetch(
     });
 }
 
+/// A trainer who slid in stays where they stand.
+fn settled(appearance: TrainerAppearance) -> TrainerAppearance {
+    match appearance {
+        TrainerAppearance::Entering => TrainerAppearance::Standing,
+        TrainerAppearance::WonBattle => TrainerAppearance::WonStanding,
+        other => other,
+    }
+}
+
 /// The battle start's pictures: the intro field and platforms, the player's back cells, the ball cells, and
 /// for a gym the leader's front cells and the party gauge (once the manifest names them).
 fn entrance_files(e: &Entrance, art: &Art, player_ball: Option<&str>) -> Vec<String> {
@@ -1471,6 +1641,7 @@ mod tests {
             female: Some(false),
             status: None,
             dex: 4,
+            unown_form: None,
             shiny: false,
             ball: None,
             experience: 0.0,
@@ -1485,6 +1656,21 @@ mod tests {
     }
 
     #[test]
+    fn unown_uses_its_form_sheets() {
+        let mut unown = side(20);
+        unown.dex = 201;
+        unown.unown_form = Some("k".into());
+        assert_eq!(
+            sheet_names(&unown, false),
+            ["HGSSPokemonEntry/201-k-front-male.png"]
+        );
+        assert_eq!(
+            sheet_names(&side(20), true),
+            ["HGSSPokemonEntry/004-back-male.png"]
+        );
+    }
+
+    #[test]
     fn an_offered_move_gives_way_to_its_receipt() {
         let mut v = View::new(side(20), side(20), Language::Korean);
         let page = |m: &str, learning: Option<(String, u16)>| Page {
@@ -1495,6 +1681,7 @@ mod tests {
             motion: None,
             stage: None,
             experience: None,
+            trainer: None,
             message: m.into(),
             player: side(20),
             opponent: side(0),
@@ -1523,6 +1710,7 @@ mod tests {
             motion: None,
             stage: None,
             experience: None,
+            trainer: None,
             message: m.into(),
             player: side(20),
             opponent: side(10),
@@ -1555,6 +1743,65 @@ mod tests {
         assert_eq!(v.key(Key::Confirm), Some(Action::Leave(true)));
     }
 
+    /// A trainer page slides for 23 VBlanks (12 ticks here) with a blank line, then the ending line keeps them
+    /// standing; the recovery screens never stage them.
+    #[test]
+    fn a_trainer_page_slides_then_stays_through_the_ending_line() {
+        let mut v = View::new(side(20), side(20), Language::Korean);
+        let page = |m: &str, trainer: Option<TrainerAppearance>, defeat: bool| Page {
+            learning: None,
+            level_up: None,
+            level_up_of: None,
+            defeat,
+            motion: None,
+            stage: None,
+            experience: None,
+            trainer: trainer.map(|a| (a, "zephyr".to_owned())),
+            message: m.into(),
+            player: side(0),
+            opponent: side(20),
+        };
+        v.play(
+            vec![page("won", Some(TrainerAppearance::WonBattle), false)],
+            After::Leave("bye".into(), false),
+        );
+        assert_eq!(v.ticks(), 12);
+        assert!(
+            v.motion_tick().is_some(),
+            "the slide keeps the motion timer"
+        );
+        assert!(v.page_ms() >= PAGE_MS);
+        let (gym, frame, blank) = v.trainer_stage().expect("staged");
+        assert_eq!(
+            (gym, frame.leader, blank),
+            ("zephyr", Some((0, 336.0, 50.0)), true)
+        );
+        assert_eq!((frame.player_hud_x, frame.opponent_hud_x), (256.0, -256.0));
+        v.key(Key::Confirm);
+        assert_eq!(
+            v.page.as_ref().and_then(|p| p.trainer.clone()),
+            Some((TrainerAppearance::WonStanding, "zephyr".to_owned()))
+        );
+        assert_eq!(v.ticks(), 0, "standing does not slide again");
+        let mut reduced = View::new(side(20), side(20), Language::Korean);
+        reduced.reduced = true;
+        reduced.play(
+            vec![page("won", Some(TrainerAppearance::WonBattle), false)],
+            After::Command,
+        );
+        assert_eq!(reduced.ticks(), 0);
+        let (_, frame, blank) = reduced.trainer_stage().expect("staged");
+        assert_eq!((frame.leader, blank), (Some((0, 224.0, 50.0)), false));
+        let mut rescue = View::new(side(20), side(20), Language::Korean);
+        rescue.play(
+            vec![page("rescue", Some(TrainerAppearance::WonStanding), true)],
+            After::Leave("bye".into(), false),
+        );
+        assert!(rescue.trainer_stage().is_none());
+        rescue.key(Key::Confirm);
+        assert_eq!(rescue.page.as_ref().and_then(|p| p.trainer.clone()), None);
+    }
+
     /// A move page holds its first frame while the worker simulates it; without a catalog it plays the generic
     /// effect, and the turn is asked for once.
     #[test]
@@ -1579,6 +1826,7 @@ mod tests {
             motion: Some(motion),
             stage: None,
             experience: None,
+            trainer: None,
             message: "파이리의 불꽃세례!".into(),
             player: side(20),
             opponent: side(10),
@@ -1591,5 +1839,101 @@ mod tests {
         let m = v.page.as_ref().and_then(|p| p.motion.as_ref()).unwrap();
         assert_eq!((m.move_id, m.duration()), (None, 48), "the generic effect");
         assert_eq!(v.move_request(), None);
+    }
+
+    /// `cantSwitchMessage`: 77 and 76 first, then 78 naming the held-in active Pokémon; a forced switch goes through.
+    #[test]
+    fn shift_refuses_a_trapped_active_pokemon() {
+        let mut v = View::new(side(20), side(20), Language::Korean);
+        let mut active = side(20);
+        active.name = "코뿌리".into();
+        v.roster = vec![
+            ("lead".into(), active),
+            ("bench".into(), side(20)),
+            ("down".into(), side(0)),
+        ];
+        v.active = "lead".into();
+        v.trapped = true;
+        let shift = |v: &mut View, slot: usize| {
+            v.open_party(v.forced);
+            v.party.as_mut().unwrap().select = Some((slot, Select::new()));
+            let action = v.key(Key::Confirm);
+            let message = v
+                .party
+                .as_ref()
+                .and_then(|p| p.select.as_ref())
+                .and_then(|(_, s)| s.message.clone());
+            (action, message)
+        };
+        assert_eq!(
+            shift(&mut v, 1),
+            (None, Some("코뿌리를 돌아오게 할 수 없습니다!".into()))
+        );
+        assert_eq!(
+            shift(&mut v, 2).1,
+            Some("파이리는 싸우기 위한 기력이 남아있지 않습니다!".into())
+        );
+        v.forced = true;
+        assert_eq!(
+            shift(&mut v, 1).0,
+            Some(Action::Command(pokeailday::adventure::Command::Switch(
+                "bench".into()
+            )))
+        );
+    }
+
+    /// `BattleShownHPCheckTests`: a hit page that starts from other HP than the HUD showed is reported once per
+    /// opponent with numbers only; the same HP or a nearby battle is not.
+    #[test]
+    fn a_hit_from_other_hp_than_shown_is_reported_once() {
+        let hit = |start: u32, end: u32| Page {
+            learning: None,
+            level_up: None,
+            level_up_of: None,
+            defeat: false,
+            motion: Some(pokeailday::adventure::Motion {
+                player_hp: start,
+                opponent_hp: 20,
+                effect: None,
+                player_acts: false,
+                targets_player: true,
+                lunges: true,
+                move_id: None,
+                variant: 0,
+                original: None,
+            }),
+            stage: None,
+            experience: None,
+            trainer: None,
+            message: "hit".into(),
+            player: side(end),
+            opponent: side(20),
+        };
+        let mut v = View::new(side(20), side(20), Language::Korean);
+        *v.shown.borrow_mut() = Some(Shown {
+            dex: 4,
+            name: "파이리".into(),
+            hp: 20,
+            source: "idle",
+        });
+        v.play(vec![hit(20, 15)], After::Command);
+        assert!(v.mismatch.take().is_none(), "the same HP");
+        v.pages.push_back(hit(10, 5));
+        v.advance();
+        let event = v.mismatch.take().expect("reported");
+        assert_eq!(event.name, "battle_hp_display_mismatch");
+        assert_eq!(event.property("shownHP"), Some(&20u32.into()));
+        assert_eq!(event.property("startHP"), Some(&10u32.into()));
+        assert_eq!(
+            event.property("battleKind"),
+            Some(&"wild".to_owned().into())
+        );
+        v.pages.push_back(hit(1, 0));
+        v.advance();
+        assert!(v.mismatch.is_none(), "once per opponent");
+        let mut link = View::new(side(20), side(20), Language::Korean);
+        link.link = true;
+        link.play(vec![hit(3, 1)], After::Command);
+        assert!(link.mismatch.is_none(), "not in a nearby battle");
     }
 }

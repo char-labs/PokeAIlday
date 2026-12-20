@@ -195,9 +195,86 @@ pub fn whole_pixels(k: f64, low: f64, high: f64, nearest: bool) -> f64 {
     n.clamp(lo, hi) / 2.0
 }
 
+/// `PetDisplayPreferences.panelZoomRange`: menu 0.5–1.5×, battle 0.4–1.2× of the default scale.
+pub const ZOOM_RANGE: (f64, f64) = (0.8, 2.4);
+
+/// `PetDisplayPreferences.zoomLimits` for a panel `panel` device pixels big at zoom 1 in a work area `area`:
+/// `ZOOM_RANGE` narrowed so the panel is at most 90% of the area each way and at least 20% of the area's shorter
+/// side tall (997f5ee1: a portrait display's height does not push the minimum up).
+pub fn zoom_range((w, h): (f64, f64), (aw, ah): (f64, f64)) -> (f64, f64) {
+    let upper = ZOOM_RANGE.1.min(0.9 * (aw / w).min(ah / h));
+    let lower = ZOOM_RANGE.0.max(0.2 * aw.min(ah) / h).min(upper);
+    (lower, upper)
+}
+
+/// `PetDisplayPreferences.steppedZoom`: Ctrl+ and Ctrl− (`steps`) move one screen pixel per DS pixel from the
+/// whole step nearest `k`, inside `low..=high` as `whole_pixels` keeps them.
+pub fn stepped(k: f64, steps: i8, low: f64, high: f64) -> f64 {
+    let lo = (2.0 * low - 1e-6).ceil().max(1.0);
+    let hi = (2.0 * high + 1e-6).floor().max(lo);
+    ((2.0 * k).round().clamp(lo, hi) + f64::from(steps)).clamp(lo, hi) / 2.0
+}
+
+/// `PetDisplayPreferences.edgeResizeFrame`'s slide (dca31b20) for a Windows `WMSZ_*` `edge`: the axis a side
+/// edge (1, 2) or the top or bottom (3, 6) does not move slides back inside `area` (left, top, right, bottom)
+/// instead of leaving it, so a panel resting on the taskbar grows upward when its side is dragged.
+pub fn slide_inside(edge: u32, rect: &mut [i32; 4], area: [i32; 4]) {
+    let axis = match edge {
+        1 | 2 => 1,
+        3 | 6 => 0,
+        _ => return,
+    };
+    let (lo, hi) = (area[axis], area[axis + 2]);
+    let len = rect[axis + 2] - rect[axis];
+    let start = rect[axis].min(hi - len).max(lo);
+    rect[axis] = start;
+    rect[axis + 2] = start + len;
+}
+
 #[cfg(test)]
 mod tests {
-    use super::whole_pixels;
+    use super::{slide_inside, stepped, whole_pixels, zoom_range};
+
+    /// dca31b20: dragging the right edge of a panel on the taskbar slides it up as its height grows; the top or
+    /// bottom slides it sideways; corners and a frame inside the area stay where they are.
+    #[test]
+    fn an_edge_drag_slides_the_other_axis_inside() {
+        let area = [0, 0, 1920, 1040];
+        let mut rect = [100, 700, 700, 1100];
+        slide_inside(2, &mut rect, area);
+        assert_eq!(rect, [100, 640, 700, 1040]);
+        let mut rect = [1500, 100, 2000, 500];
+        slide_inside(6, &mut rect, area);
+        assert_eq!(rect, [1420, 100, 1920, 500]);
+        let mut rect = [100, 700, 700, 1100];
+        slide_inside(8, &mut rect, area);
+        assert_eq!(rect, [100, 700, 700, 1100]);
+    }
+
+    /// 997f5ee1: a 1440×2535 portrait area takes its 20% minimum from the width, so the menu (0.625 × 532×432 at
+    /// zoom 1) can shrink to 288 points tall instead of 507; landscape keeps the height's 20%.
+    #[test]
+    fn a_portrait_display_lets_the_panel_shrink() {
+        let menu = (532.0 * 0.625, 432.0 * 0.625);
+        let (lower, _) = zoom_range(menu, (1440.0, 2535.0));
+        assert!((menu.1 * lower - 288.0).abs() < 1e-9);
+        let (lower, _) = zoom_range(menu, (2560.0, 1400.0));
+        assert!((menu.1 * lower - 280.0).abs() < 1e-9);
+        // A small display lowers the maximum to 90% of the area.
+        let (_, upper) = zoom_range((532.0 * 0.5, 816.0 * 0.5), (1280.0, 700.0));
+        assert!((816.0 * 0.5 * upper - 630.0).abs() < 1e-9);
+    }
+
+    /// Ctrl+ and Ctrl− step one screen pixel per DS pixel and stop at the limits; a dragged size starts from
+    /// its nearest step.
+    #[test]
+    fn zoom_keys_step_whole_pixels() {
+        assert_eq!(stepped(1.0, 1, 0.5, 1.5), 1.5);
+        assert_eq!(stepped(1.0, -1, 0.5, 1.5), 0.5);
+        assert_eq!(stepped(1.5, 1, 0.5, 1.5), 1.5);
+        assert_eq!(stepped(0.5, -1, 0.5, 1.5), 0.5);
+        assert_eq!(stepped(1.2, 1, 0.5, 2.0), 1.5);
+    }
 
     #[test]
     fn the_panel_scale_covers_whole_screen_pixels() {

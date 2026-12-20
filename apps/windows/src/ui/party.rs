@@ -30,6 +30,8 @@ const FEMALE_RED: u32 = 0xFF3B30;
 pub struct Member {
     pub name: String,
     pub dex: u32,
+    /// Unown's form (`unown::file_key`).
+    pub form: Option<String>,
     pub level: u32,
     pub hp: u32,
     pub max_hp: u32,
@@ -55,6 +57,7 @@ impl Member {
                 .clone()
                 .unwrap_or_else(|| super::starter::species_name(language, species)),
             dex: catalog.species(species).map_or(0, |s| s.dex),
+            form: pokemon.unown_form.clone(),
             level,
             hp: pokemon.hp,
             max_hp: pokemon.stats(catalog, species, level).map_or(1, |s| s[0]),
@@ -96,12 +99,15 @@ pub fn files(members: &[Member]) -> Vec<String> {
     .map(art_file)
     .to_vec();
     names.extend((0..10).map(|d| art_file(&format!("party-number-{d}"))));
-    names.extend(members.iter().map(|m| icon_file(m.dex)));
+    names.extend(members.iter().map(Member::icon_file));
+    names.push(EGG_ICON.into());
     names
 }
 
-fn icon_file(dex: u32) -> String {
-    format!("PokemonMenuIcons/menu-{dex}.png")
+impl Member {
+    pub fn icon_file(&self) -> String {
+        crate::battle::unown::icon_file(self.dex, self.form.as_deref())
+    }
 }
 
 /// `HGSSPartyContextMenu.options(inBattle: false, isLocalOnly: true, canLead:)`.
@@ -154,7 +160,12 @@ pub enum Action {
     Choose(usize, MenuOption),
     /// `selectPartySlot` with a swap source: the two slots to swap.
     Swap(usize, usize),
+    /// The egg's slot (Johto stage 6): its memo opens; it cannot be switched.
+    Egg,
 }
+
+/// `HGSSEggArtwork/egg-icon.png`: two 32 × 32 frames stacked; the slot shows the first.
+pub const EGG_ICON: &str = "HGSSEggArtwork/egg-icon.png";
 
 pub struct Party {
     pub members: Vec<Member>,
@@ -173,6 +184,8 @@ pub struct Party {
     pub recovery: Option<Overlay>,
     /// `partySwapSourceID`: 순서 바꾸기 waits for the slot to swap with.
     pub swap_source: Option<usize>,
+    /// The Lounge egg's slot after the Pokémon (`HGSSPartyEggCard`), on the plain party screen only.
+    pub egg: bool,
     art: Art,
 }
 
@@ -215,6 +228,7 @@ struct Art {
     level: Option<Rc<Image>>,
     slash: Option<Rc<Image>>,
     icons: Vec<Option<Rc<Image>>>,
+    egg_icon: Option<Rc<Image>>,
 }
 
 /// The art files under the resource folder that the party screen reads.
@@ -227,7 +241,7 @@ impl Party {
         let art = |name: &str| assets.image(&art_file(name));
         let icons = members
             .iter()
-            .map(|m| assets.image(&icon_file(m.dex)))
+            .map(|m| assets.image(&m.icon_file()))
             .collect();
         Party {
             members,
@@ -239,6 +253,7 @@ impl Party {
             bounce_up: true,
             recovery: None,
             swap_source: None,
+            egg: false,
             art: Art {
                 background: art("party-background"),
                 cards: [
@@ -260,8 +275,22 @@ impl Party {
                 level: art("party-number-level"),
                 slash: art("party-number-slash"),
                 icons,
+                egg_icon: assets
+                    .image(EGG_ICON)
+                    .map(|i| Rc::new(i.crop(0, 0, i.width, i.width))),
             },
         }
+    }
+
+    /// The egg's slot index, when it shows.
+    fn egg_slot(&self) -> Option<usize> {
+        (self.egg && self.recovery.is_none() && self.members.len() < SLOTS)
+            .then_some(self.members.len())
+    }
+
+    /// Cards the cursor walks: the Pokémon, then the egg.
+    fn slots(&self) -> usize {
+        self.members.len() + usize::from(self.egg_slot().is_some())
     }
 
     /// `swapPokemon` on the screen: the cards and their icons.
@@ -343,13 +372,17 @@ impl Party {
         }
         match key {
             Key::Confirm if self.back_selected => return Some(Action::Back),
+            Key::Confirm if Some(self.selected) == self.egg_slot() => {
+                self.swap_source = None;
+                return Some(Action::Egg);
+            }
             Key::Confirm if self.selected < self.members.len() => {
                 return self.select(self.selected);
             }
             Key::Cancel | Key::Back if self.swap_source.take().is_some() => {}
             Key::Cancel | Key::Back => return Some(Action::Back),
             Key::Up | Key::Down | Key::Left | Key::Right | Key::Number(_) => {
-                let count = self.members.len();
+                let count = self.slots();
                 let index = if self.back_selected {
                     count
                 } else {
@@ -391,9 +424,13 @@ impl Party {
         if back_rect(fonts, language, None).contains(point) {
             return Some(Action::Back);
         }
-        let slot = (0..self.members.len()).find(|&i| card_rect(i).contains(point))?;
+        let slot = (0..self.slots()).find(|&i| card_rect(i).contains(point))?;
         self.selected = slot;
         self.back_selected = false;
+        if Some(slot) == self.egg_slot() {
+            self.swap_source = None;
+            return Some(Action::Egg);
+        }
         self.select(slot)
     }
 
@@ -479,6 +516,10 @@ impl Party {
                             k,
                         );
                     }
+                }
+                None if Some(slot) == self.egg_slot() => {
+                    let selected = !self.back_selected && self.selected == slot;
+                    self.egg_card(canvas, fonts, language, rect, selected, k);
                 }
                 // `RecoveryItemPanel` leaves empty slots clear.
                 None if self.recovery.is_some() => {}
@@ -571,6 +612,35 @@ impl Party {
         if let Some((line, waits)) = self.recovery.as_ref().and_then(|o| o.result.as_ref()) {
             super::field::continue_window(canvas, fonts, line, *waits, k);
         }
+    }
+
+    /// `HGSSPartyEggCard`: only the egg icon and "알" (`PartyMenu_DrawMonsList`, no level, HP or gender).
+    fn egg_card(
+        &self,
+        canvas: &mut Canvas,
+        fonts: &Fonts,
+        language: Language,
+        rect: Rect,
+        selected: bool,
+        k: f64,
+    ) {
+        let at = |x: f64, y: f64| (rect.x + x, rect.y + y);
+        let card = &self.art.compat_cards[2 + usize::from(selected)];
+        picture(canvas, card, at(0.0, 0.0), (256.0, 96.0), k);
+        picture(canvas, &self.art.ball, at(0.0, -4.0), (64.0, 64.0), k);
+        picture(canvas, &self.art.egg_icon, at(32.0, 0.0), (64.0, 64.0), k);
+        let name = Style::new(Face::Regular, 22.0, WHITE);
+        let label = language.s("알");
+        text::draw(
+            fonts,
+            canvas,
+            Style { color: 0, ..name },
+            &label,
+            at(94.0, 22.0),
+            k,
+            0.65,
+        );
+        text::draw(fonts, canvas, name, &label, at(92.0, 20.0), k, 1.0);
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -898,6 +968,7 @@ mod tests {
         Member {
             name: name.into(),
             dex: 4,
+            form: None,
             level: 5,
             hp,
             max_hp: 20,

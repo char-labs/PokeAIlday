@@ -36,10 +36,16 @@ pub struct Display {
     pub notifications_off: bool,
     /// `LanguagePreference`: the system's, or a fixed language.
     pub language: LanguageChoice,
-    /// `EncounterWaitingTheme.classic`; the meadow (들판) is the default.
-    pub classic_waiting: bool,
     /// `LoungeSetting` off: the menu opens the shop, PC and communication itself.
     pub lounge_off: bool,
+    /// `pet-page-seen`: the main menu's 펫 page was opened, so its 새로 badge is gone.
+    pub pet_page_seen: bool,
+    /// `NearbyPreferences.visible` off: the card is not advertised and no request is taken.
+    pub nearby_hidden: bool,
+    /// `NearbyPreferences.trades` off: trade requests are refused as unavailable.
+    pub trade_requests_off: bool,
+    /// `NearbyPreferences.battles` off: battle requests are refused as unavailable.
+    pub battle_requests_off: bool,
 }
 
 /// `LanguagePreference`: follow Windows, or a fixed language.
@@ -64,37 +70,39 @@ impl LanguageChoice {
 }
 
 impl Display {
+    /// `preferences.visible && preferences.trades`: an incoming trade request may be asked of the player.
+    pub fn takes_trade_requests(&self) -> bool {
+        !self.nearby_hidden && !self.trade_requests_off
+    }
+
+    /// `preferences.visible && preferences.battles`.
+    pub fn takes_battle_requests(&self) -> bool {
+        !self.nearby_hidden && !self.battle_requests_off
+    }
+
     pub const SCALE_QUARTERS: std::ops::RangeInclusive<u8> = 2..=12;
 
     pub fn scale(&self) -> f64 {
         f64::from(self.scale_quarters.clamp(2, 12)) / 4.0
     }
 
-    /// macOS `stepPetScale`: moves on to the next scale whose picture (screen pixels per art pixel) differs,
-    /// and stays put if none in the range does.
-    pub fn step_scale(&mut self, steps: i8, picture: impl Fn(f64) -> f64) {
-        let current = self.scale_quarters.clamp(2, 12);
-        let mut next = current;
-        loop {
-            let Some(candidate) = next.checked_add_signed(steps) else {
-                return;
-            };
-            if !Self::SCALE_QUARTERS.contains(&candidate) {
-                return;
-            }
-            next = candidate;
-            if picture(f64::from(next) / 4.0) != picture(f64::from(current) / 4.0) {
-                self.scale_quarters = next;
-                return;
-            }
+    /// macOS `stepPetScale`: one 25% step inside the range; every step draws its own size
+    /// (`pet_layout::sprite_pixels`).
+    pub fn step_scale(&mut self, steps: i8) {
+        if self.can_step(steps) {
+            self.scale_quarters = self
+                .scale_quarters
+                .clamp(2, 12)
+                .saturating_add_signed(steps);
         }
     }
 
-    /// Whether "크게"/"작게" can change the picture at all, for greying the menu item.
-    pub fn can_step(&self, steps: i8, picture: impl Fn(f64) -> f64) -> bool {
-        let mut probe = *self;
-        probe.step_scale(steps, picture);
-        probe.scale_quarters != self.scale_quarters.clamp(2, 12)
+    /// Whether "크게"/"작게" stays inside the range, for greying the menu item.
+    pub fn can_step(&self, steps: i8) -> bool {
+        self.scale_quarters
+            .clamp(2, 12)
+            .checked_add_signed(steps)
+            .is_some_and(|next| Self::SCALE_QUARTERS.contains(&next))
     }
 }
 
@@ -109,8 +117,11 @@ impl Default for Display {
             lounge_intro_seen: false,
             notifications_off: false,
             language: LanguageChoice::System,
-            classic_waiting: false,
             lounge_off: false,
+            pet_page_seen: false,
+            nearby_hidden: false,
+            trade_requests_off: false,
+            battle_requests_off: false,
         }
     }
 }
@@ -151,6 +162,9 @@ pub struct GameSave {
     /// `blockedTraders`, the last 64 trainer IDs.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub blocked_traders: Vec<String>,
+    /// `blockedTrainerNames`: the names seen when blocking, so the block list names trainers who are not around.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub blocked_trainer_names: std::collections::BTreeMap<String, String>,
     /// `linkBattleRecords`: the running score against each nearby trainer, by trainer ID.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub link_battle_records: std::collections::BTreeMap<String, crate::link::battle::Record>,
@@ -191,6 +205,7 @@ impl Default for GameSave {
             unsettled_trade: None,
             recent_trade_ids: Vec::new(),
             blocked_traders: Vec::new(),
+            blocked_trainer_names: Default::default(),
             link_battle_records: Default::default(),
             unconfirmed_link_battles: Vec::new(),
             recent_link_battle_ids: Vec::new(),
@@ -348,22 +363,22 @@ mod tests {
     use super::*;
 
     #[test]
-    fn pet_scale_skips_steps_that_draw_the_same_picture() {
-        // 96 DPI: twice the art pixels at scale 1, rounded.
-        let picture = |scale: f64| (2.0 * scale).round().max(1.0);
+    /// macOS e25fc1a1: 크게/작게 visit every 25% step, 100% to 75% included, and stop at the range's ends.
+    fn pet_scale_steps_through_every_quarter() {
         let mut display = Display::default();
-        display.step_scale(1, picture); // 1.25 -> 2.5 rounds to 3
+        display.step_scale(-1);
+        assert_eq!(display.scale_quarters, 3);
+        display.step_scale(1);
+        display.step_scale(1);
         assert_eq!(display.scale_quarters, 5);
-        display.step_scale(1, picture); // 1.5 is also 3: skipped to 1.75 (4)
-        assert_eq!(display.scale_quarters, 7);
         display.scale_quarters = 12;
-        assert!(!display.can_step(1, picture));
-        display.step_scale(1, picture);
+        assert!(!display.can_step(1));
+        display.step_scale(1);
         assert_eq!(display.scale_quarters, 12);
-        display.scale_quarters = 3; // 0.75 -> 1.5 rounds to 2; 0.5 -> 1
-        display.step_scale(-1, picture);
+        display.scale_quarters = 2;
+        assert!(!display.can_step(-1) && display.can_step(1));
+        display.step_scale(-1);
         assert_eq!(display.scale_quarters, 2);
-        assert!(!display.can_step(-1, picture));
     }
 
     #[test]
@@ -372,6 +387,18 @@ mod tests {
             serde_json::from_str(r#"{"version":1,"pet":null,"window_x":0,"window_y":0}"#).unwrap();
         assert_eq!(old.display, Display::default());
         assert!(old.display.pinned && old.display.shows_name && old.display.shows_experience);
+    }
+
+    /// macOS c092492d: every battle waits on the meadow; a saved 기존 choice is read, ignored and dropped.
+    #[test]
+    fn a_saved_classic_waiting_choice_is_dropped() {
+        let old: GameSave = serde_json::from_str(
+            r#"{"version":1,"pet":null,"window_x":0,"window_y":0,"display":{"classic_waiting":true,"mini":true}}"#,
+        )
+        .unwrap();
+        assert!(old.display.mini);
+        let again = serde_json::to_string(&old).unwrap();
+        assert!(!again.contains("classic_waiting"));
     }
 
     fn store(name: &str) -> (SaveStore, PathBuf) {

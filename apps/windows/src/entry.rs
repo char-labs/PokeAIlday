@@ -92,7 +92,7 @@ impl Catalog {
     pub fn parse(bytes: &[u8]) -> Option<Catalog> {
         serde_json::from_slice::<Catalog>(bytes)
             .ok()
-            .filter(|c| c.records.len() == 151)
+            .filter(|c| c.records.len() == 251)
     }
 
     pub fn animation(&self, dex: u32, back: bool) -> Option<&Animation> {
@@ -110,9 +110,127 @@ impl Catalog {
     }
 }
 
+/// The sheets to try for one side, in the order macOS falls back: the female sheet (when `female`), then the male
+/// one; a shiny Pokémon's carry `-shiny`. Unown's form has its own sheets (`201-k-front-male.png`); the zero padding
+/// leaves `201-k` alone.
+pub fn sheet_names(
+    dex: u32,
+    unown_form: Option<&str>,
+    female: bool,
+    shiny: bool,
+    back: bool,
+) -> Vec<String> {
+    if dex == 0 {
+        return Vec::new();
+    }
+    let face = if back { "back" } else { "front" };
+    let shiny = if shiny { "-shiny" } else { "" };
+    let key = format!("{:0>3}", crate::battle::unown::file_key(dex, unown_form));
+    let mut names = Vec::new();
+    if female {
+        names.push(format!("HGSSPokemonEntry/{key}-{face}-female{shiny}.png"));
+    }
+    names.push(format!("HGSSPokemonEntry/{key}-{face}-male{shiny}.png"));
+    names
+}
+
+/// The front sprite a game panel screen draws in place of the desktop pet's frame (macOS `PetView.frontSprite`,
+/// 219d5df6): the shiny sheet for a shiny Pokémon (79778d13), then the regular one as `HGSSBattleSpriteStore`
+/// falls back.
+pub fn front_sheets(dex: u32, unown_form: Option<&str>, shiny: bool) -> Vec<String> {
+    let mut names = sheet_names(dex, unown_form, false, shiny, false);
+    if shiny {
+        names.extend(sheet_names(dex, unown_form, false, false, false));
+    }
+    names
+}
+
+/// A sheet's first 80 × 80 pose, the still front sprite (`HGSSBattleSpriteStore`).
+pub fn first_pose(sheet: &crate::canvas::Image) -> crate::canvas::Image {
+    sheet.crop(0, 0, sheet.width.min(80), sheet.height.min(80))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 219d5df6 and 79778d13: panel screens read the HGSS front sheet, shiny first for a shiny Pokémon and Unown by
+    /// its form; battle's female sheet comes first only when asked.
+    #[test]
+    fn panel_screens_read_the_hgss_front_sheet() {
+        assert_eq!(
+            front_sheets(6, None, false),
+            ["HGSSPokemonEntry/006-front-male.png"]
+        );
+        assert_eq!(
+            front_sheets(6, None, true),
+            [
+                "HGSSPokemonEntry/006-front-male-shiny.png",
+                "HGSSPokemonEntry/006-front-male.png"
+            ]
+        );
+        assert_eq!(
+            front_sheets(201, Some("k"), true)[0],
+            "HGSSPokemonEntry/201-k-front-male-shiny.png"
+        );
+        assert_eq!(
+            sheet_names(6, None, true, false, true),
+            [
+                "HGSSPokemonEntry/006-back-female.png",
+                "HGSSPokemonEntry/006-back-male.png"
+            ]
+        );
+        assert!(front_sheets(0, None, true).is_empty());
+    }
+
+    /// Draw smoke: the nickname question draws Charizard's first front pose at 2× DS pixels (160 × 160) around
+    /// (256, 144), nothing above it, and the shiny sheet in other colours.
+    #[test]
+    fn the_nickname_question_draws_the_front_pose_at_twice_ds_size() {
+        use crate::canvas::Canvas;
+        let (fonts, assets) = (
+            crate::ui::reference::fonts(),
+            crate::ui::reference::assets(),
+        );
+        let draw = |shiny| {
+            let sheet = front_sheets(6, None, shiny)
+                .iter()
+                .find_map(|name| assets.image(name))?;
+            let pose = first_pose(&sheet);
+            assert_eq!((pose.width, pose.height), (80, 80));
+            let mut canvas = Canvas::new(512, 768, 0);
+            crate::ui::battle::nickname_question(
+                &mut canvas,
+                &fonts,
+                crate::l10n::Language::Korean,
+                "리자몽",
+                None,
+                Some((&pose, 160.0, 160.0)),
+                None,
+                0,
+                1.0,
+            );
+            Some(canvas.pixels)
+        };
+        let (Some(plain), Some(shiny)) = (draw(false), draw(true)) else {
+            return;
+        };
+        let black = plain[0];
+        let at = |x: usize, y: usize| y * 512 + x;
+        let inside = |p: &[u32]| {
+            (64..224)
+                .flat_map(|y| (176..336).map(move |x| (x, y)))
+                .filter(|&(x, y)| p[at(x, y)] != black)
+                .count()
+        };
+        assert!(inside(&plain) > 2_000, "{}", inside(&plain));
+        assert!((0..60).all(|y| (0..512).all(|x| plain[at(x, y)] == black)));
+        let differs = (64..224)
+            .flat_map(|y| (176..336).map(move |x| at(x, y)))
+            .filter(|&i| plain[i] != shiny[i])
+            .count();
+        assert!(differs > 500, "{differs}");
+    }
 
     /// Charizard's front entry (`HGSSPokemonEntry.json`): 24 frames, pose 1 shifted 2 px, then at rest.
     #[test]

@@ -7,15 +7,19 @@
 
 pub mod combat;
 pub mod data;
+pub mod dialogue;
 pub mod effects;
+pub mod egg;
 pub mod encounter;
 pub mod fighter;
 pub mod game;
 pub mod gym;
 pub mod held;
+pub mod johto;
 pub mod link;
 pub mod support;
 pub mod trainers;
+pub mod unown;
 
 pub use data::Data;
 pub use fighter::{BMove, Fighter, Status};
@@ -276,6 +280,11 @@ pub struct Step {
 pub enum TrainerAppearance {
     Entering,
     Standing,
+    /// Field dialogue before or after a scripted battle.
+    FieldDialogue,
+    /// The trainer who won slides in (`wonBattle`), then stays (`wonStanding`).
+    WonBattle,
+    WonStanding,
 }
 
 impl Step {

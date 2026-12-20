@@ -14,8 +14,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value as Json, json};
 
 pub const METRIC_DEFINITION_VERSION: i64 = 1;
-/// macOS `MixpanelAnalyticsRecorder.eventSchemaVersion`.
-pub const EVENT_SCHEMA_VERSION: i64 = 4;
+/// macOS `MixpanelAnalyticsRecorder.eventSchemaVersion`: 5 adds the pet settings to every event.
+pub const EVENT_SCHEMA_VERSION: i64 = 5;
 /// What the device properties say this is; macOS's Mixpanel SDK sends `macOS` and `swift`.
 pub const OS: &str = "Windows";
 pub const LIB: &str = "pokeailday-windows";
@@ -157,6 +157,9 @@ pub struct State {
     /// Gym badges already reported as `gym_badge_earned` (macOS keeps them per install in UserDefaults).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub reported_badges: Vec<String>,
+    /// Bosses already reported as `boss_cleared` (macOS `analytics-reported-boss-clears`, per install there).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub reported_bosses: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub daily: Option<token_growth::Daily>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -293,6 +296,27 @@ pub fn korean(property: &str, value: &str) -> String {
             ("exchange", "BP 교환소"),
             ("guide", "손님"),
         ],
+        "item" => &[
+            ("open", "게임 열기"),
+            ("pin", "펫 고정"),
+            ("mini", "미니 펫"),
+            ("name", "이름 표시"),
+            ("experience", "경험치 표시"),
+            ("larger", "크게"),
+            ("smaller", "작게"),
+            ("quit", "종료"),
+        ],
+        // Windows sends `menuBar` for the tray icon's menu, macOS's menu bar icon's counterpart.
+        "from" => &[
+            ("pet", "펫 우클릭"),
+            ("page", "펫 메뉴"),
+            ("menuBar", "메뉴 막대"),
+        ],
+        "shownFrom" => &[
+            ("entrance", "배틀 등장"),
+            ("idle", "명령 대기"),
+            ("page", "앞 대사 페이지"),
+        ],
         "kind" => &[
             ("levelUp", "레벨업"),
             ("moveLearning", "기술 습득"),
@@ -368,6 +392,48 @@ pub fn korean(property: &str, value: &str) -> String {
         .map_or_else(|| value.to_owned(), |(_, label)| (*label).to_owned())
 }
 
+/// The pet settings in use now, sent with every event as super properties and kept on the profile
+/// (docs/specs/2026-12-17-pet-settings-analytics.md). Only these five values; never the place, size or species.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PetSettings {
+    pub scale_percent: i64,
+    pub pinned: bool,
+    pub mini: bool,
+    pub shows_name: bool,
+    pub shows_experience: bool,
+}
+
+impl PetSettings {
+    pub const KEYS: [&'static str; 5] = [
+        "petScalePercent",
+        "petPinned",
+        "petMini",
+        "petShowsName",
+        "petShowsExperience",
+    ];
+
+    /// `AnalyticsEvent.petSettings(in:)` from the saved display settings.
+    pub fn of(display: &crate::save::Display) -> PetSettings {
+        PetSettings {
+            scale_percent: (display.scale() * 100.0).round() as i64,
+            pinned: display.pinned,
+            mini: display.mini,
+            shows_name: display.shows_name,
+            shows_experience: display.shows_experience,
+        }
+    }
+
+    fn values(&self) -> [Json; 5] {
+        [
+            json!(self.scale_percent),
+            json!(self.pinned),
+            json!(self.mini),
+            json!(self.shows_name),
+            json!(self.shows_experience),
+        ]
+    }
+}
+
 /// What every event carries besides its own properties (the SDK's device properties and the super properties).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Context {
@@ -382,6 +448,8 @@ pub struct Context {
     pub os_version: String,
     pub app_version: String,
     pub profile_origin: Option<String>,
+    /// The pet settings as last registered; None until the app sends them.
+    pub pet: Option<PetSettings>,
 }
 
 impl Context {
@@ -431,10 +499,34 @@ impl Context {
                 json!(korean("profileOrigin", origin)),
             );
         }
+        // Growth summaries come for a past period whose settings are unknown, so they go out empty.
+        if !checks_clock(event.name) {
+            for key in PetSettings::KEYS {
+                p.insert(key.into(), Json::Null);
+            }
+        } else if let Some(pet) = &self.pet {
+            for (key, value) in PetSettings::KEYS.into_iter().zip(pet.values()) {
+                p.insert(key.into(), value);
+            }
+        }
         if clock_anomaly {
             p.insert("clockAnomaly".into(), json!(true));
         }
         json!({ "event": event.name, "properties": p })
+    }
+
+    /// `people.set` of the pet settings: the profile keeps the last ones used.
+    pub fn set_pet(&self, pet: &PetSettings) -> Json {
+        let values: Map<String, Json> = PetSettings::KEYS
+            .into_iter()
+            .map(String::from)
+            .zip(pet.values())
+            .collect();
+        json!({
+            "$token": self.token,
+            "$distinct_id": self.distinct(),
+            "$set": values,
+        })
     }
 
     /// `people.setOnce(["profileOrigin": …])` for the identified profile.

@@ -96,16 +96,23 @@ impl Pet<'_> {
             .round()
             .clamp(-room, room)
             / self.ppp;
-        Layout {
+        let mut layout = Layout {
             mini: self.mini,
             image,
-            // `PetPixelGrid.unit`: whole screen pixels per art pixel.
+            // `PetPixelGrid.spriteUnit`: screen pixels per art pixel.
             image_scale: self.pixels / self.ppp / fit_only,
             foot_row,
             nameplate_height,
             shift,
             body_x: Some(body),
-        }
+            nudge_y: 0.0,
+        };
+        // `centringBody`: the picture's top-left on a screen pixel, so its pixels stay even (macOS 2026-12-19).
+        let origin = layout.on_surface(pt(0.0, 0.0));
+        let snap = |v: f64| ((v * self.ppp).round() - v * self.ppp) / self.ppp;
+        layout.shift += snap(origin.x);
+        layout.nudge_y = snap(origin.y);
+        layout
     }
 
     pub fn draw(&self) -> Surface {
@@ -418,6 +425,56 @@ mod tests {
             fainted: None,
             alert: Alert::None,
             pose,
+        }
+    }
+
+    /// `theDesktopPetSpriteStartsOnAScreenPixel`: at 125% DPI each art pixel spans the same whole number of
+    /// screen pixels, across and down, so the picture's top-left sits on a pixel boundary.
+    #[test]
+    fn the_sprite_starts_on_a_screen_pixel() {
+        let (w, h) = (21, 19);
+        let mut art = block(w, h);
+        for y in 0..h {
+            for x in 0..w {
+                art.pixels[(y * w + x) as usize] = if (x + y) % 2 == 1 {
+                    0xFF22_33CC
+                } else {
+                    0xFFCC_3322
+                };
+            }
+        }
+        for ppp in [1.25, 1.5, 1.75] {
+            let surface = Pet {
+                pixels: 3.0,
+                ppp,
+                ..pet(&art, Pose::STILL)
+            }
+            .draw();
+            let b = &surface.bitmap;
+            let at = |x: u32, y: u32| {
+                let i = ((y * b.width + x) * 4) as usize;
+                (b.pixels[i + 3] > 0).then(|| b.pixels[i])
+            };
+            let runs = |cells: Vec<Option<u8>>| {
+                let mut runs: Vec<usize> = Vec::new();
+                let mut last = None;
+                for c in cells.into_iter().flatten() {
+                    if Some(c) == last {
+                        *runs.last_mut().unwrap() += 1;
+                    } else {
+                        runs.push(1);
+                        last = Some(c);
+                    }
+                }
+                runs
+            };
+            let (l, t, _, _) = surface.body.expect("a body");
+            let row = (t * ppp) as u32 + 4;
+            let column = (l * ppp) as u32 + 4;
+            let across = runs((0..b.width).map(|x| at(x, row)).collect());
+            let down = runs((0..b.height).map(|y| at(column, y)).collect());
+            assert!(across.iter().all(|&r| r == 3), "{ppp}: {across:?}");
+            assert!(down.iter().all(|&r| r == 3), "{ppp}: {down:?}");
         }
     }
 

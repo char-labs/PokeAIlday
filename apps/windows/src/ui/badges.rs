@@ -1,12 +1,17 @@
-//! macOS `HGSSGymChallengeView` in the popover: the 관동 배지 header, the velvet badge case, the next (or a
-//! beaten) leader's card with 도전, and the prompt bar with 돌아가기.
+//! macOS `HGSSGymChallengeView` in the popover: the Kanto badges, then the Johto badges, the Elite Four and the
+//! bosses as pages of their own (spec 2026-12-17-johto-generation §7), the selected opponent's card with 도전, and
+//! the prompt bar with 돌아가기. `Model::new` reads the save; the screen only moves between its slots.
 
 use super::Assets;
 use super::hgss::{self, ButtonState, CORAL, INK, PAPER, Rect, SLATE, WHITE};
 use super::keys::Key;
 use super::text::{self, Face, Fonts, Style};
+use crate::adventure::Command;
+use crate::battle::gym::{GymBadge, rematch};
+use crate::battle::johto::{self, JohtoBoss, JohtoGymBadge, SpecialTrainer};
 use crate::canvas::{Canvas, Image};
 use crate::l10n::Language;
+use std::collections::HashMap;
 use std::rc::Rc;
 
 /// `HGSS.badgeCase`.
@@ -17,8 +22,9 @@ const PROMPT_GOLD: u32 = 0xE8A308;
 pub const IDS: [&str; 8] = [
     "boulder", "cascade", "thunder", "rainbow", "soul", "marsh", "volcano", "earth",
 ];
-/// The first slot after the eight badges: the complete card.
-const COMPLETE: usize = 8;
+/// `HGSS.Metrics.badgePageArrow` and `leagueFigureWidth`.
+const ARROW: f64 = 18.0;
+const FIGURE: f64 = 44.0;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Focus {
@@ -28,40 +34,617 @@ pub enum Focus {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Page {
+    Kanto,
+    Johto,
+    League,
+    Bosses,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Boss {
+    Silver,
+    Kanto(SpecialTrainer),
+}
+
+#[derive(Clone, Debug, PartialEq)]
 pub enum Action {
     Close,
-    /// Start the gym at this badge index.
-    Challenge(usize),
+    /// Ask before starting this battle (`askToChallenge`).
+    Challenge(Challenge),
 }
 
-/// One leader as the card shows them.
-#[derive(Clone)]
-pub struct Leader {
+/// What 도전 starts and how the question names it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Challenge {
+    pub command: Command,
+    /// The opponent as the question names them ("???" while unknown).
     pub name: String,
-    pub city: String,
-    pub count: usize,
-    /// The representative: the highest level, the later one on a tie.
-    pub ace: String,
-    pub ace_level: u32,
-    pub prize: u32,
-    /// After the eighth badge: the rematch party's card, with "재대결 {weekday} {hours}".
-    pub schedule: Option<String>,
+    /// "재대결을 신청할까요?" rather than "도전할까요?".
+    pub rematch: bool,
 }
 
-pub struct Badges {
+/// `Opponent`: one slot's card, and the figure or badge it shows in the case.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Opponent {
+    /// The picture under the resources (trimmed when drawn).
+    pub portrait: String,
+    pub silhouette: bool,
+    /// The figure's name in the case.
+    pub name: String,
+    pub caption: String,
+    pub title: String,
+    pub count: usize,
+    /// The representative Pokémon and its level; a boss shows it once known.
+    pub ace: Option<(String, u32)>,
+    /// The card shows the stronger rematch party.
+    pub rematch_party: bool,
+    pub prize: Option<i64>,
+    /// The badge at stake (`MenuUIIcons/gym-badge-<id>.png`).
+    pub stake: Option<String>,
+    pub cleared: bool,
+    /// An opponent not open yet: no button, only what opens it.
+    pub lock: Option<String>,
+    /// Shown in place of the representative (Silver's week).
+    pub status: Option<String>,
+    /// The figure's note in the case: 승리, 이번 주.
+    pub note: Option<String>,
+    /// `challengeAction`.
+    pub challenge: Option<Challenge>,
+}
+
+/// The badge row of a badge page.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Item {
+    pub image: String,
+    pub short_name: String,
+}
+
+/// Everything the case shows, read from the save when it opens.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Model {
+    /// The visible pages in order with their slot counts; slots number on across them.
+    pub pages: Vec<(Page, usize)>,
+    pub selectable: Vec<usize>,
+    /// The slot the cursor follows without a selection (the current challenge).
+    pub current: usize,
+    /// One per slot across every page.
+    pub opponents: Vec<Opponent>,
+    pub kanto: Vec<Item>,
+    pub johto: Vec<Item>,
+    /// Earned badges on each badge page.
     pub tier: usize,
-    /// `GymBadge.shortName` in badge order.
-    pub short_names: Vec<String>,
-    pub leaders: Vec<Leader>,
+    pub johto_tier: usize,
+    /// Header progress of the league and boss pages: done, and the boss page's title.
+    pub league_done: usize,
+    pub bosses_done: usize,
+    pub bosses_title: String,
     pub lead_level: u32,
     /// `challengeHint` when the button is disabled; None can challenge.
     pub hint: Option<String>,
-    /// The beaten leader whose rematch slot is now (`canRematch(_:at:)` when the screen opened).
-    pub open: Option<usize>,
+}
+
+/// The local clock the case checks schedules against; the domain checks again when the battle starts.
+#[derive(Clone, Copy, Debug)]
+pub struct Clock {
+    /// Unix seconds.
+    pub now: i64,
+    /// 1 = Sunday.
+    pub weekday: u32,
+    pub hour: u32,
+    pub second_of_day: u32,
+    /// The local date.
+    pub date: (i32, u32, u32),
+}
+
+impl Clock {
+    pub fn week_start(&self) -> i64 {
+        johto::week_start(self.now, self.weekday, self.second_of_day)
+    }
+
+    /// `nextSilverBattleAt`: next Monday's month and day.
+    fn next_monday(&self) -> (u32, u32) {
+        let (y, m, d) = self.date;
+        let ahead = 7 - i64::from((self.weekday + 5) % 7);
+        let (_, month, day) = super::trainer_card::civil(days_from_civil(y, m, d) + ahead);
+        (month, day)
+    }
+}
+
+/// Days since 1970-01-01 of a proleptic Gregorian date (Howard Hinnant's `days_from_civil`).
+fn days_from_civil(y: i32, m: u32, d: u32) -> i64 {
+    let y = i64::from(y) - i64::from(m <= 2);
+    let era = y.div_euclid(400);
+    let yoe = y - era * 400;
+    let m = i64::from(m);
+    let doy = (153 * if m > 2 { m - 3 } else { m + 9 } + 2) / 5 + i64::from(d) - 1;
+    era * 146_097 + yoe * 365 + yoe / 4 - yoe / 100 + doy - 719_468
+}
+
+/// Calendar weekday 1 (Sunday) to 7.
+fn weekday_name(weekday: u32, language: Language) -> String {
+    let names = [
+        "일요일",
+        "월요일",
+        "화요일",
+        "수요일",
+        "목요일",
+        "금요일",
+        "토요일",
+    ];
+    language.s(names[(weekday.clamp(1, 7) - 1) as usize])
+}
+
+/// `scheduleArguments`: "재대결 토요일 18~24시".
+pub fn schedule_text((weekday, evening): (u32, bool), language: Language) -> String {
+    let hours = if evening { "18~24시" } else { "12~18시" };
+    language.t(
+        "재대결 {weekday} {hours}",
+        &[
+            ("weekday", &weekday_name(weekday, language)),
+            ("hours", &language.s(hours)),
+        ],
+    )
+}
+
+/// Silver from the first Kanto badge with Green and Red beside him (spec 2026-12-09-boss-page).
+pub fn bosses(t: &crate::battle::Trainer) -> Vec<Boss> {
+    let silver = t.silver_revealed();
+    let mut out = if silver {
+        vec![Boss::Silver]
+    } else {
+        Vec::new()
+    };
+    if silver || !t.revealed_special_trainers().is_empty() {
+        out.extend(SpecialTrainer::ALL.map(Boss::Kanto));
+    }
+    out
+}
+
+/// Whether the badge case has its boss page (`bosses` not empty), read from the save without building the trainer:
+/// Silver shows from the first Kanto badge, and Green only after all eight. Names the menu entry (2026-12-14 request).
+pub fn bosses_revealed(save: &crate::save::GameSave) -> bool {
+    save.encounter.badges >= 1
+}
+
+/// `pages(for:)`: Kanto, then Johto after the eighth Kanto badge, the league after the eighth Johto badge, the
+/// bosses once revealed. With Johto on the Kanto complete card never shows (the bosses are there by then).
+pub fn pages(t: &crate::battle::Trainer) -> Vec<(Page, usize)> {
+    let mut pages = vec![(Page::Kanto, GymBadge::ALL.len())];
+    if t.badges >= GymBadge::ALL.len() as i64 {
+        pages.push((Page::Johto, JohtoGymBadge::ALL.len()));
+        if t.johto_badge_tier() == JohtoGymBadge::ALL.len() {
+            pages.push((Page::League, JohtoBoss::LEAGUE.len()));
+        }
+    }
+    let bosses = bosses(t).len();
+    if bosses > 0 {
+        pages.push((Page::Bosses, bosses));
+    }
+    pages
+}
+
+fn base_of(pages: &[(Page, usize)], page: Page) -> Option<usize> {
+    let mut base = 0;
+    for &(p, count) in pages {
+        if p == page {
+            return Some(base);
+        }
+        base += count;
+    }
+    None
+}
+
+/// `locate`: the page and the index on it.
+pub fn locate(pages: &[(Page, usize)], slot: usize) -> (Page, usize) {
+    let mut base = 0;
+    for &(page, count) in pages {
+        if slot < base + count {
+            return (page, slot - base);
+        }
+        base += count;
+    }
+    (Page::Kanto, 0)
+}
+
+/// Beaten leaders and the next one can be selected, later ones stay locked; every league and boss figure can.
+pub fn selectable(t: &crate::battle::Trainer, pages: &[(Page, usize)]) -> Vec<usize> {
+    let (mut slots, mut base) = (Vec::new(), 0);
+    for &(page, count) in pages {
+        let open = match page {
+            Page::Kanto => (t.badges.max(0) as usize + 1).min(count),
+            Page::Johto => (t.johto_badge_tier() + 1).min(count),
+            Page::League | Page::Bosses => count,
+        };
+        slots.extend(base..base + open);
+        base += count;
+    }
+    slots
+}
+
+/// `slot(nil, …)`: the current challenge — Kanto, Johto, the league, then Green or Red.
+pub fn current(t: &crate::battle::Trainer, pages: &[(Page, usize)], slots: &[usize]) -> usize {
+    let tier = t.badges.max(0) as usize;
+    if tier < GymBadge::ALL.len() {
+        return tier;
+    }
+    if let (Some(next), Some(base)) = (t.next_johto_gym(), base_of(pages, Page::Johto)) {
+        return base + next.index();
+    }
+    if let (Some(boss), Some(base)) = (t.next_league_boss(), base_of(pages, Page::League))
+        && let Some(i) = JohtoBoss::LEAGUE.iter().position(|&b| b == boss)
+    {
+        return base + i;
+    }
+    if let (Some(trainer), Some(base)) = (t.next_special_trainer(), base_of(pages, Page::Bosses))
+        && let Some(i) = bosses(t).iter().position(|&b| b == Boss::Kanto(trainer))
+    {
+        return base + i;
+    }
+    slots.last().copied().unwrap_or(0)
+}
+
+fn known(t: &crate::battle::Trainer, raw: &str) -> bool {
+    t.met_special_trainers.iter().any(|m| m == raw) || t.has_defeated(raw)
+}
+
+/// The species and level with the highest level, the later one on a tie (the ace usually comes last).
+fn ace(members: &[(&str, i64)], name: &dyn Fn(&str) -> String) -> Option<(String, u32)> {
+    let top = members.iter().map(|m| m.1).max()?;
+    let (species, level) = members.iter().rev().find(|m| m.1 == top)?;
+    Some((name(species), *level as u32))
+}
+
+impl Model {
+    /// `HGSSGymChallengeView` for `save` at `clock`.
+    pub fn new(save: &crate::save::GameSave, language: Language, clock: Clock) -> Model {
+        let data = crate::battle::Data::load();
+        let t = crate::adventure::trainer(save, &data);
+        let cx = crate::battle::Cx {
+            d: &data,
+            lang: language,
+            link: false,
+            mirrored: false,
+            foe: None,
+        };
+        let name = |species: &str| match (language, data.catalog.species(species)) {
+            (Language::Korean, Some(s)) => s.korean.clone(),
+            _ => species.to_owned(),
+        };
+        let mut model = Model::of(&t, &cx, &name, clock);
+        model.lead_level = save.pet.as_ref().map_or(0, |p| p.level);
+        let busy = save.encounter.battle.is_some() || save.encounter.pending.is_some();
+        model.hint = if busy {
+            Some(language.s("진행 중인 조우를 먼저 마쳐 주세요."))
+        } else if save.party.is_empty() {
+            Some(language.s("대표 포켓몬을 선택해 주세요."))
+        } else if save.party.first().is_some_and(|p| p.hp == 0) {
+            Some(language.s("포켓몬을 먼저 회복해 주세요."))
+        } else {
+            None
+        };
+        model
+    }
+
+    /// The case for trainer `t`; `name` gives a species' display name.
+    pub fn of(
+        t: &crate::battle::Trainer,
+        cx: &crate::battle::Cx,
+        name: &dyn Fn(&str) -> String,
+        clock: Clock,
+    ) -> Model {
+        let language = cx.lang;
+        let pages = pages(t);
+        let selectable = selectable(t, &pages);
+        let current = current(t, &pages, &selectable);
+        let tier = t.badges.clamp(0, 8) as usize;
+        let johto_tier = t.johto_badge_tier();
+        let (weekday, hour) = (clock.weekday, clock.hour);
+        let week_start = clock.week_start();
+        let mut opponents = Vec::new();
+        for &(page, _) in &pages {
+            match page {
+                Page::Kanto => {
+                    let rematches = tier == GymBadge::ALL.len();
+                    for (i, badge) in GymBadge::ALL.into_iter().enumerate() {
+                        let cleared = i < tier;
+                        let rematch_party = cleared && rematches;
+                        let members: Vec<(&str, i64)> = if rematch_party {
+                            rematch::entries(badge).iter().map(|m| (m.0, m.1)).collect()
+                        } else {
+                            badge.party().iter().map(|m| (m.0, m.1)).collect()
+                        };
+                        let leader = badge.leader_name(language);
+                        let challenge = if cleared {
+                            (rematch_party && rematch::is_open(badge, weekday, hour)).then(|| {
+                                Challenge {
+                                    command: Command::RematchGym(badge, (weekday, hour)),
+                                    name: leader.clone(),
+                                    rematch: true,
+                                }
+                            })
+                        } else {
+                            (i == tier).then(|| Challenge {
+                                command: Command::StartGym(badge),
+                                name: leader.clone(),
+                                rematch: false,
+                            })
+                        };
+                        opponents.push(Opponent {
+                            portrait: format!("TrainerSprites/{}.png", badge.raw()),
+                            caption: leader_caption(
+                                cleared,
+                                rematch_party,
+                                challenge.is_some(),
+                                rematch::schedule(badge),
+                                language,
+                            ),
+                            title: format!("{leader} · {}", badge.city(language)),
+                            name: leader,
+                            count: members.len(),
+                            ace: ace(&members, name),
+                            rematch_party,
+                            prize: Some(if rematch_party {
+                                rematch::prize(badge)
+                            } else {
+                                badge.prize()
+                            }),
+                            stake: Some(badge_file(badge.raw())),
+                            cleared,
+                            challenge,
+                            ..Opponent::default()
+                        });
+                    }
+                }
+                Page::Johto => {
+                    let next = t.next_johto_gym();
+                    for (i, badge) in JohtoGymBadge::ALL.into_iter().enumerate() {
+                        let cleared = i < johto_tier;
+                        let rematch_party = cleared && t.johto_rematch_unlocked();
+                        let members: Vec<(&str, i64)> = if rematch_party {
+                            badge.rematch_entries().iter().map(|m| (m.0, m.1)).collect()
+                        } else {
+                            badge.first_members().iter().map(|m| (m.0, m.1)).collect()
+                        };
+                        let leader = badge.leader_name(language);
+                        let challenge = if cleared {
+                            (rematch_party && badge.is_open(weekday, hour)).then(|| Challenge {
+                                command: Command::RematchJohtoGym(badge, (weekday, hour)),
+                                name: leader.clone(),
+                                rematch: true,
+                            })
+                        } else {
+                            (next == Some(badge)).then(|| Challenge {
+                                command: Command::StartJohtoGym(badge),
+                                name: leader.clone(),
+                                rematch: false,
+                            })
+                        };
+                        opponents.push(Opponent {
+                            portrait: front_file(badge.raw()),
+                            caption: leader_caption(
+                                cleared,
+                                rematch_party,
+                                challenge.is_some(),
+                                badge.schedule(),
+                                language,
+                            ),
+                            title: format!("{leader} · {}", badge.city(language)),
+                            name: leader,
+                            count: members.len(),
+                            ace: ace(&members, name),
+                            rematch_party,
+                            prize: Some(if rematch_party {
+                                badge.rematch_prize()
+                            } else {
+                                badge.prize()
+                            }),
+                            stake: Some(badge_file(badge.raw())),
+                            cleared,
+                            challenge,
+                            ..Opponent::default()
+                        });
+                    }
+                }
+                Page::League => {
+                    let next = t.next_league_boss();
+                    for boss in JohtoBoss::LEAGUE {
+                        let shown = known(t, boss.raw());
+                        let label = if shown {
+                            boss.name(language)
+                        } else {
+                            "???".to_owned()
+                        };
+                        let beaten = t.has_defeated(boss.raw());
+                        let members = t.boss_members(cx, boss);
+                        opponents.push(Opponent {
+                            portrait: front_file(boss.raw()),
+                            silhouette: !shown,
+                            caption: boss.class_name(language),
+                            title: label.clone(),
+                            count: members.len(),
+                            ace: if shown { ace(&members, name) } else { None },
+                            prize: Some(t.boss_prize(cx, boss)),
+                            cleared: beaten,
+                            lock: (!beaten && next != Some(boss))
+                                .then(|| language.s("앞의 상대를 이기면 도전할 수 있어요.")),
+                            note: beaten.then(|| language.s("승리")),
+                            challenge: (next == Some(boss)).then(|| Challenge {
+                                command: Command::StartJohtoBoss(boss, week_start),
+                                name: label.clone(),
+                                rematch: false,
+                            }),
+                            name: label,
+                            ..Opponent::default()
+                        });
+                    }
+                }
+                Page::Bosses => {
+                    let list = bosses(t);
+                    let has_silver = list.contains(&Boss::Silver);
+                    for boss in list {
+                        opponents.push(match boss {
+                            Boss::Silver => {
+                                let silver = JohtoBoss::Silver;
+                                let shown = known(t, silver.raw());
+                                let label = if shown {
+                                    silver.name(language)
+                                } else {
+                                    "???".to_owned()
+                                };
+                                let open = t.can_battle_silver(week_start);
+                                let (month, day) = clock.next_monday();
+                                Opponent {
+                                    portrait: front_file(silver.raw()),
+                                    silhouette: !shown,
+                                    caption: language.s("라이벌 · 주 1회"),
+                                    title: label.clone(),
+                                    count: t.boss_members(cx, silver).len(),
+                                    prize: Some(t.boss_prize(cx, silver)),
+                                    status: Some(if open {
+                                        language.s("이번 주 도전할 수 있어요")
+                                    } else {
+                                        language.t(
+                                            "다음 도전 {month}월 {day}일 {weekday} 0시",
+                                            &[
+                                                ("month", &month.to_string()),
+                                                ("day", &day.to_string()),
+                                                ("weekday", &weekday_name(2, language)),
+                                            ],
+                                        )
+                                    }),
+                                    note: (shown && open).then(|| language.s("이번 주")),
+                                    challenge: open.then(|| Challenge {
+                                        command: Command::StartJohtoBoss(silver, week_start),
+                                        name: label.clone(),
+                                        rematch: false,
+                                    }),
+                                    name: label,
+                                    ..Opponent::default()
+                                }
+                            }
+                            Boss::Kanto(trainer) => {
+                                let shown = known(t, trainer.raw());
+                                let label = if shown {
+                                    trainer.name(language)
+                                } else {
+                                    "???".to_owned()
+                                };
+                                let beaten = t.has_defeated(trainer.raw());
+                                let next = t.next_special_trainer() == Some(trainer);
+                                let lock = if beaten || next {
+                                    None
+                                } else if t.revealed_special_trainers().contains(&trainer) {
+                                    Some(language.s("앞의 보스를 이기면 도전할 수 있어요."))
+                                } else {
+                                    Some(language.s("관동 배지 8개를 모으면 도전할 수 있어요."))
+                                };
+                                let (species, level) = trainer.ace();
+                                Opponent {
+                                    portrait: front_file(trainer.raw()),
+                                    silhouette: !shown,
+                                    caption: language.s(if beaten {
+                                        "이긴 보스"
+                                    } else {
+                                        "보스"
+                                    }),
+                                    title: label.clone(),
+                                    count: trainer.entries().len(),
+                                    ace: shown.then(|| (name(species), level as u32)),
+                                    cleared: beaten,
+                                    lock,
+                                    note: (beaten && has_silver).then(|| language.s("승리")),
+                                    challenge: next.then(|| Challenge {
+                                        command: Command::StartSpecialTrainer(trainer),
+                                        name: label.clone(),
+                                        rematch: false,
+                                    }),
+                                    name: label,
+                                    ..Opponent::default()
+                                }
+                            }
+                        });
+                    }
+                }
+            }
+        }
+        let list = bosses(t);
+        let bosses_done = list
+            .iter()
+            .filter(|b| match b {
+                Boss::Silver => t.has_defeated(JohtoBoss::Silver.raw()),
+                Boss::Kanto(trainer) => t.has_defeated(trainer.raw()),
+            })
+            .count();
+        let conquered = bosses_done == list.len() && !list.contains(&Boss::Silver);
+        Model {
+            selectable,
+            current,
+            opponents,
+            kanto: GymBadge::ALL
+                .iter()
+                .map(|b| Item {
+                    image: badge_file(b.raw()),
+                    short_name: b.short_name(language),
+                })
+                .collect(),
+            johto: JohtoGymBadge::ALL
+                .iter()
+                .map(|b| Item {
+                    image: badge_file(b.raw()),
+                    short_name: b.short_name(language),
+                })
+                .collect(),
+            tier,
+            johto_tier,
+            league_done: JohtoBoss::LEAGUE
+                .iter()
+                .filter(|b| t.has_defeated(b.raw()))
+                .count(),
+            bosses_done,
+            bosses_title: language.s(if conquered {
+                "관동 정복!"
+            } else {
+                "보스"
+            }),
+            lead_level: 0,
+            hint: None,
+            pages,
+        }
+    }
+}
+
+/// The Kanto and Johto cards' caption.
+fn leader_caption(
+    cleared: bool,
+    rematch_party: bool,
+    open: bool,
+    schedule: (u32, bool),
+    language: Language,
+) -> String {
+    match (cleared, rematch_party, open) {
+        (false, ..) => language.s("다음 관장"),
+        (true, false, _) => language.s("이긴 관장"),
+        (true, true, true) => language.s("지금 재대결할 수 있어요"),
+        (true, true, false) => schedule_text(schedule, language),
+    }
+}
+
+fn badge_file(id: &str) -> String {
+    format!("MenuUIIcons/gym-badge-{id}.png")
+}
+
+/// The HGSS front picture of a Johto leader or boss.
+fn front_file(id: &str) -> String {
+    format!("HGSSGymLeaderArtwork/gym-front-{id}-0.png")
+}
+
+pub struct Badges {
+    pub model: Model,
     pub selection: Option<usize>,
     pub focus: Focus,
-    images: Vec<Option<Rc<Image>>>,
-    portraits: Vec<Option<Rc<Image>>>,
+    /// Pictures by resource path, portraits trimmed to their opaque pixels.
+    images: HashMap<String, Option<Rc<Image>>>,
     icon: Option<Rc<Image>>,
     ball: Option<Rc<Image>>,
 }
@@ -70,45 +653,51 @@ pub struct Badges {
 pub fn files() -> Vec<String> {
     let mut files: Vec<String> = IDS
         .iter()
-        .flat_map(|id| {
-            [
-                format!("MenuUIIcons/gym-badge-{id}.png"),
-                format!("TrainerSprites/{id}.png"),
-            ]
-        })
+        .flat_map(|id| [badge_file(id), format!("TrainerSprites/{id}.png")])
         .collect();
+    files.extend(
+        JohtoGymBadge::ALL
+            .iter()
+            .flat_map(|b| [badge_file(b.raw()), front_file(b.raw())]),
+    );
+    files.extend(JohtoBoss::ALL.iter().map(|b| front_file(b.raw())));
+    files.extend(SpecialTrainer::ALL.iter().map(|t| front_file(t.raw())));
     files.push("MenuUIIcons/hgss-menu-badge-boulder.png".into());
     files
 }
 
 impl Badges {
     pub fn load(assets: &Assets) -> Badges {
-        let image = |f: String| assets.image(&f);
+        let images = files()
+            .into_iter()
+            .map(|f| {
+                let image = assets.image(&f);
+                let portrait = f.starts_with("TrainerSprites/") || f.contains("gym-front-");
+                let image = if portrait {
+                    image.map(|p| Rc::new(trimmed(&p)))
+                } else {
+                    image
+                };
+                (f, image)
+            })
+            .collect();
         Badges {
-            tier: 0,
-            short_names: Vec::new(),
-            leaders: Vec::new(),
-            lead_level: 0,
-            hint: None,
-            open: None,
+            model: Model::default(),
             selection: None,
             focus: Focus::Badges,
-            images: IDS
-                .iter()
-                .map(|id| image(format!("MenuUIIcons/gym-badge-{id}.png")))
-                .collect(),
-            portraits: IDS
-                .iter()
-                .map(|id| image(format!("TrainerSprites/{id}.png")).map(|p| Rc::new(trimmed(&p))))
-                .collect(),
-            icon: image("MenuUIIcons/hgss-menu-badge-boulder.png".into()),
-            ball: image("PartyUI/party-ball.png".into()),
+            images,
+            icon: assets.image("MenuUIIcons/hgss-menu-badge-boulder.png"),
+            ball: assets.image("PartyUI/party-ball.png"),
         }
     }
 
-    /// Badge `index`'s picture (`gym-badge-<id>.png`).
+    fn image(&self, path: &str) -> Option<&Rc<Image>> {
+        self.images.get(path)?.as_ref()
+    }
+
+    /// Kanto badge `index`'s picture (`gym-badge-<id>.png`).
     pub fn badge_image(&self, index: usize) -> Option<Rc<Image>> {
-        self.images.get(index).cloned().flatten()
+        self.image(&badge_file(IDS.get(index)?)).cloned()
     }
 
     /// Back to the badges with the cursor on the current challenge (`onDisappear`).
@@ -117,36 +706,70 @@ impl Badges {
         self.focus = Focus::Badges;
     }
 
-    fn selectable(&self) -> Vec<usize> {
-        (0..=self.tier.min(COMPLETE)).collect()
-    }
-
     /// `slot(_:game:)`: the selection when selectable, else the current challenge.
     pub fn slot(&self) -> usize {
-        let slots = self.selectable();
         match self.selection {
-            Some(s) if slots.contains(&s) => s,
-            _ => slots.last().copied().unwrap_or(0),
+            Some(s) if self.model.selectable.contains(&s) => s,
+            _ => self.model.current,
         }
     }
 
-    /// `challengeAction != nil`: the next leader's slot, or a beaten leader in their rematch slot.
-    fn challenge(&self) -> Option<usize> {
-        let slot = self.slot();
-        ((slot == self.tier && slot < COMPLETE) || self.open == Some(slot)).then_some(slot)
+    fn location(&self) -> (Page, usize) {
+        locate(&self.model.pages, self.slot())
     }
 
-    /// 재대결 on a beaten leader's card, otherwise 도전.
-    fn button_label(&self, language: Language) -> String {
-        language.s(if self.slot() < self.tier {
-            "재대결"
-        } else {
-            "도전"
-        })
+    fn opponent(&self) -> Option<&Opponent> {
+        self.model.opponents.get(self.slot())
+    }
+
+    /// `challengeAction`.
+    pub fn challenge(&self) -> Option<&Challenge> {
+        self.opponent()?.challenge.as_ref()
     }
 
     fn enabled(&self) -> bool {
-        self.hint.is_none() && self.challenge().is_some()
+        self.model.hint.is_none() && self.challenge().is_some()
+    }
+
+    fn start(&self) -> Option<Action> {
+        if self.model.hint.is_some() {
+            return None;
+        }
+        self.challenge().cloned().map(Action::Challenge)
+    }
+
+    /// `turn(to:)`: back lands on the page's last open slot, forward on its current challenge or first slot.
+    fn turn(&mut self, position: usize) {
+        let Some(&(page, count)) = self.model.pages.get(position) else {
+            return;
+        };
+        let base = base_of(&self.model.pages, page).unwrap_or(0);
+        let open: Vec<usize> = self
+            .model
+            .selectable
+            .iter()
+            .copied()
+            .filter(|s| (base..base + count).contains(s))
+            .collect();
+        let here = self.page_position();
+        if open.contains(&self.model.current) {
+            self.selection = Some(self.model.current);
+        } else if let Some(&target) = if position < here {
+            open.last()
+        } else {
+            open.first()
+        } {
+            self.selection = Some(target);
+        }
+    }
+
+    fn page_position(&self) -> usize {
+        let page = self.location().0;
+        self.model
+            .pages
+            .iter()
+            .position(|p| p.0 == page)
+            .unwrap_or(0)
     }
 
     /// `handle(_:)`.
@@ -157,23 +780,50 @@ impl Badges {
             Focus::Back
         };
         let slot = self.slot();
+        let (page, index) = self.location();
         match (self.focus, key) {
             (_, Key::Cancel | Key::Back) => return Some(Action::Close),
-            (Focus::Badges, Key::Down) if self.enabled() => self.focus = Focus::Challenge,
+            (Focus::Badges, Key::Down) if self.enabled() && page != Page::League => {
+                self.focus = Focus::Challenge
+            }
             (Focus::Badges, Key::Left) => {
-                if let Some(&t) = self.selectable().iter().rev().find(|&&s| s < slot) {
+                if let Some(&t) = self.model.selectable.iter().rev().find(|&&s| s < slot) {
                     self.selection = Some(t);
                 }
             }
             (Focus::Badges, Key::Right) => {
-                if let Some(&t) = self.selectable().iter().find(|&&s| s > slot) {
+                if let Some(&t) = self.model.selectable.iter().find(|&&s| s > slot) {
                     self.selection = Some(t);
                 }
             }
             (Focus::Badges, Key::Up | Key::Down) => {
-                let target = grid_move(key, slot, &self.selectable());
-                if target != slot {
-                    self.selection = Some(target);
+                // Each page is a grid of its own: ↓ from its last row goes to the buttons.
+                let base = slot - index;
+                let count = self
+                    .model
+                    .pages
+                    .iter()
+                    .find(|p| p.0 == page)
+                    .map_or(0, |p| p.1);
+                let local: Vec<usize> = self
+                    .model
+                    .selectable
+                    .iter()
+                    .filter(|s| (base..base + count).contains(s))
+                    .map(|s| s - base)
+                    .collect();
+                let lance = JohtoBoss::LEAGUE.len() - 1;
+                let target = match page {
+                    Page::Kanto | Page::Johto if local.contains(&index) => {
+                        grid_move(key, index, &local)
+                    }
+                    // Lance stands above the four.
+                    Page::League if key == Key::Up && index < lance => lance,
+                    Page::League if key == Key::Down && index == lance => 1,
+                    _ => index,
+                };
+                if target != index {
+                    self.selection = Some(base + target);
                 } else if key == Key::Down {
                     self.focus = action_focus;
                 }
@@ -181,11 +831,7 @@ impl Badges {
             (Focus::Badges, Key::Confirm) => self.focus = action_focus,
             (Focus::Challenge, Key::Up | Key::Left) => self.focus = Focus::Badges,
             (Focus::Challenge, Key::Down | Key::Right) => self.focus = Focus::Back,
-            (Focus::Challenge, Key::Confirm) => {
-                if self.hint.is_none() {
-                    return self.challenge().map(Action::Challenge);
-                }
-            }
+            (Focus::Challenge, Key::Confirm) => return self.start(),
             (Focus::Back, Key::Up | Key::Left) => {
                 self.focus = if action_focus == Focus::Challenge {
                     Focus::Challenge
@@ -199,7 +845,7 @@ impl Badges {
         None
     }
 
-    /// Hover follows nothing (macOS has no hover here); a click picks a badge, 도전 or 돌아가기.
+    /// A click picks a slot, turns the page, or presses 도전 or 돌아가기.
     pub fn click(
         &mut self,
         fonts: &Fonts,
@@ -213,17 +859,47 @@ impl Badges {
             && rect.contains(point)
             && self.enabled()
         {
-            return self.challenge().map(Action::Challenge);
+            return self.start();
         }
-        let i = (0..8).find(|&i| slot_rect(i).contains(point))?;
-        if i <= self.tier {
-            self.selection = Some(i);
+        let position = self.page_position();
+        let (left, right) = self.arrow_rects(fonts);
+        if left.is_some_and(|r| r.contains(point)) {
+            self.turn(position - 1);
+            return None;
+        }
+        if right.is_some_and(|r| r.contains(point)) {
+            self.turn(position + 1);
+            return None;
+        }
+        let slot = self.slot();
+        let (page, index) = self.location();
+        let base = slot - index;
+        let count = self.model.pages.get(position).map_or(0, |p| p.1);
+        let hit = (0..count).find(|&i| cell_rect(page, i, count).contains(point))?;
+        if self.model.selectable.contains(&(base + hit)) {
+            self.selection = Some(base + hit);
             self.focus = Focus::Badges;
         }
         None
     }
 
-    /// The card's 도전 button, or None when the card shows 승리 or the complete card.
+    /// The header's ◀ and ▶ when there is a page that way.
+    fn arrow_rects(&self, fonts: &Fonts) -> (Option<Rect>, Option<Rect>) {
+        let position = self.page_position();
+        let y = header_y(fonts) + (header_height(fonts) - ARROW) / 2.0;
+        (
+            (position > 0).then(|| Rect::new(4.0, y, ARROW, ARROW)),
+            (position + 1 < self.model.pages.len())
+                .then(|| Rect::new(508.0 - ARROW, y, ARROW, ARROW)),
+        )
+    }
+
+    fn button_label(&self, language: Language) -> String {
+        let cleared = self.opponent().is_some_and(|o| o.cleared);
+        language.s(if cleared { "재대결" } else { "도전" })
+    }
+
+    /// The card's 도전 button, or None when the card shows 승리 or nothing.
     fn button_rect(&self, fonts: &Fonts, language: Language) -> Option<Rect> {
         self.challenge()?;
         let w = hgss::button_width(fonts, &self.button_label(language));
@@ -260,13 +936,17 @@ impl Badges {
         );
 
         self.draw_header(canvas, fonts, language, k);
-        self.draw_case(canvas, fonts, k);
-        let slot = self.slot();
-        if slot < COMPLETE {
-            self.draw_leader(canvas, fonts, language, slot, k);
-        } else {
-            self.draw_complete(canvas, fonts, language, k);
+        hgss::fill_frame(canvas, CASE_RECT, hgss::RADIUS_PANEL, 1.0, CASE, 1.0, k);
+        hgss::stroke_frame(canvas, CASE_RECT, hgss::RADIUS_PANEL, 1.0, 2.0, INK, 1.0, k);
+        let (page, _) = self.location();
+        match page {
+            Page::Kanto => self.draw_badges(canvas, fonts, &self.model.kanto, self.model.tier, k),
+            Page::Johto => {
+                self.draw_badges(canvas, fonts, &self.model.johto, self.model.johto_tier, k)
+            }
+            Page::League | Page::Bosses => self.draw_figures(canvas, fonts, page, k),
         }
+        self.draw_card(canvas, fonts, language, k);
 
         // HGSSPromptBar with 돌아가기, under 4 points of padding.
         let back = back_rect();
@@ -303,31 +983,45 @@ impl Badges {
         hgss::stroke_frame(canvas, panel, hgss::RADIUS_PANEL, 1.0, 2.0, SLATE, 1.0, k);
     }
 
-    /// 관동 배지, eight progress bars and "n/8".
+    /// The page's title, its progress bars and "n/total", between ◀ and ▶.
     fn draw_header(&self, canvas: &mut Canvas, fonts: &Fonts, language: Language, k: f64) {
+        let (page, _) = self.location();
+        let m = &self.model;
+        let (label, done, total) = match page {
+            Page::Kanto => (language.s("관동 배지"), m.tier, GymBadge::ALL.len()),
+            Page::Johto => (
+                language.s("성도 배지"),
+                m.johto_tier,
+                JohtoGymBadge::ALL.len(),
+            ),
+            Page::League => (language.s("사천왕"), m.league_done, JohtoBoss::LEAGUE.len()),
+            Page::Bosses => (
+                m.bosses_title.clone(),
+                m.bosses_done,
+                m.pages.last().map_or(0, |p| p.1),
+            ),
+        };
         let title = Style::new(Face::Bold, 18.0, INK);
         let count = Style::new(Face::Bold, 16.0, INK);
-        let height = fonts
-            .line_height(title.face, title.size)
-            .max(fonts.line_height(count.face, count.size));
-        let y = CASE_RECT.y - 4.0 - height;
+        let (y, height) = (header_y(fonts), header_height(fonts));
         let centre = |s: Style| y + (height - fonts.line_height(s.face, s.size)) / 2.0;
-        text::draw(
-            fonts,
-            canvas,
-            title,
-            &language.s("관동 배지"),
-            (4.0, centre(title)),
-            k,
-            1.0,
-        );
-        let label = format!("{}/8", self.tier);
-        let x = 508.0 - fonts.width(count, &label);
+        let (left, right) = self.arrow_rects(fonts);
+        if let Some(r) = left {
+            super::bag::page_arrow(canvas, r, false, true, k);
+        }
+        if let Some(r) = right {
+            super::bag::page_arrow(canvas, r, true, true, k);
+        }
+        let x = left.map_or(4.0, |r| r.x + r.w + 8.0);
+        text::draw(fonts, canvas, title, &label, (x, centre(title)), k, 1.0);
+        let label = format!("{done}/{total}");
+        let end = right.map_or(508.0, |r| r.x - 8.0);
+        let x = end - fonts.width(count, &label);
         text::draw(fonts, canvas, count, &label, (x, centre(count)), k, 1.0);
-        let bars = x - 8.0 - (8.0 * 10.0 + 7.0 * 3.0);
-        for i in 0..8 {
+        let bars = x - 8.0 - (total as f64 * 10.0 + total.saturating_sub(1) as f64 * 3.0);
+        for i in 0..total {
             let r = Rect::new(bars + i as f64 * 13.0, y + (height - 6.0) / 2.0, 10.0, 6.0);
-            if i < self.tier {
+            if i < done {
                 hgss::fill_rect(canvas, r, GOLD, 1.0, k);
             } else {
                 hgss::fill_rect(canvas, r, SLATE, 0.35, k);
@@ -335,17 +1029,15 @@ impl Badges {
         }
     }
 
-    fn draw_case(&self, canvas: &mut Canvas, fonts: &Fonts, k: f64) {
-        hgss::fill_frame(canvas, CASE_RECT, hgss::RADIUS_PANEL, 1.0, CASE, 1.0, k);
-        hgss::stroke_frame(canvas, CASE_RECT, hgss::RADIUS_PANEL, 1.0, 2.0, INK, 1.0, k);
-        let slot = self.slot();
-        for i in 0..8 {
+    fn draw_badges(&self, canvas: &mut Canvas, fonts: &Fonts, items: &[Item], tier: usize, k: f64) {
+        let (_, selected) = self.location();
+        for (i, item) in items.iter().enumerate() {
             let cell = slot_rect(i);
-            let (earned, upcoming) = (i < self.tier, i == self.tier);
+            let (earned, upcoming) = (i < tier, i == tier);
             let zone = Rect::new(cell.x + (cell.w - 50.0) / 2.0, cell.y, 50.0, 38.0);
             let ellipse = Rect::new(zone.x + 5.0, zone.y + 2.0, 40.0, 34.0);
             fill_ellipse(canvas, ellipse, 0x000000, 0.28, k);
-            if let Some(Some(image)) = self.images.get(i) {
+            if let Some(image) = self.image(&item.image) {
                 let opacity = if earned {
                     1.0
                 } else if upcoming {
@@ -365,7 +1057,7 @@ impl Badges {
                     opacity,
                 );
             }
-            if self.focus == Focus::Badges && i == slot {
+            if self.focus == Focus::Badges && i == selected {
                 // ponytail: the 0.5 s blink is left out (no timer at rest); add a coalesced timer while the case shows if wanted.
                 stroke_rect(canvas, zone, 2.0, GOLD, k);
             }
@@ -375,24 +1067,105 @@ impl Badges {
                 12.0,
                 if bright { PAPER } else { SLATE },
             );
-            let name = self.short_names.get(i).map(String::as_str).unwrap_or("");
-            let x = cell.x + (cell.w - fonts.width(style, name)) / 2.0;
-            text::draw(fonts, canvas, style, name, (x, zone.y + 41.0), k, 1.0);
+            let x = cell.x + (cell.w - fonts.width(style, &item.short_name)) / 2.0;
+            text::draw(
+                fonts,
+                canvas,
+                style,
+                &item.short_name,
+                (x, zone.y + 41.0),
+                k,
+                1.0,
+            );
         }
     }
 
-    fn draw_leader(
-        &self,
-        canvas: &mut Canvas,
-        fonts: &Fonts,
-        language: Language,
-        slot: usize,
-        k: f64,
-    ) {
-        let Some(leader) = self.leaders.get(slot) else {
+    /// The league (Lance above the four) and the bosses in a row, each a figure with its name and note; an
+    /// unknown one is a slate silhouette ("???").
+    fn draw_figures(&self, canvas: &mut Canvas, fonts: &Fonts, page: Page, k: f64) {
+        let (_, selected) = self.location();
+        let base = self.slot() - selected;
+        let count = self
+            .model
+            .pages
+            .iter()
+            .find(|p| p.0 == page)
+            .map_or(0, |p| p.1);
+        let name_style = Style::new(Face::Bold, 12.0, WHITE);
+        let note_style = Style::new(Face::Bold, 11.0, GOLD);
+        let lh = |s: Style| fonts.line_height(s.face, s.size);
+        for i in 0..count {
+            let Some(o) = self.model.opponents.get(base + i) else {
+                continue;
+            };
+            let cell = cell_rect(page, i, count);
+            let picture = self.image(&o.portrait).map(|p| {
+                if o.silhouette {
+                    Rc::new(tinted(p, SLATE))
+                } else {
+                    p.clone()
+                }
+            });
+            let note = o.note.as_deref();
+            if page == Page::League {
+                // A square picture box, the name and the (always reserved) note line beside it.
+                let text_w = fonts
+                    .width(name_style, &o.name)
+                    .max(note.map_or(0.0, |n| fonts.width(note_style, n)));
+                let w = FIGURE + 4.0 + text_w;
+                let x = cell.x + (cell.w - w) / 2.0;
+                let y = cell.y + (cell.h - FIGURE) / 2.0;
+                if let Some(p) = &picture {
+                    fit(canvas, p, Rect::new(x, y, FIGURE, FIGURE), 1.0, k);
+                }
+                let th = lh(name_style) + 1.0 + lh(note_style);
+                let ty = cell.y + (cell.h - th) / 2.0;
+                let tx = x + FIGURE + 4.0;
+                text::draw(fonts, canvas, name_style, &o.name, (tx, ty), k, 1.0);
+                if let Some(n) = note {
+                    text::draw(
+                        fonts,
+                        canvas,
+                        note_style,
+                        n,
+                        (tx, ty + lh(name_style) + 1.0),
+                        k,
+                        1.0,
+                    );
+                }
+            } else {
+                let line = lh(name_style).max(note.map_or(0.0, |_| lh(note_style)));
+                let image = Rect::new(
+                    cell.x + 4.0,
+                    cell.y + 4.0,
+                    cell.w - 8.0,
+                    cell.h - 8.0 - 3.0 - line,
+                );
+                if let Some(p) = &picture {
+                    fit(canvas, p, image, 1.0, k);
+                }
+                let name_w = fonts.width(name_style, &o.name);
+                let note_w = note.map_or(0.0, |n| 4.0 + fonts.width(note_style, n));
+                let x = cell.x + (cell.w - name_w - note_w) / 2.0;
+                let y = image.y + image.h + 3.0;
+                text::draw(fonts, canvas, name_style, &o.name, (x, y), k, 1.0);
+                if let Some(n) = note {
+                    let ny = y + (line - lh(note_style)) / 2.0;
+                    text::draw(fonts, canvas, note_style, n, (x + name_w + 4.0, ny), k, 1.0);
+                }
+            }
+            if self.focus == Focus::Badges && i == selected {
+                hgss::stroke_frame(canvas, cell, hgss::RADIUS_CONTROL, 1.0, 2.0, GOLD, 1.0, k);
+            }
+        }
+    }
+
+    /// `opponentRow`: portrait, caption, title, closed balls and count, the lock text or the ace, the badge at
+    /// stake, and the prize over 도전 (or 승리).
+    fn draw_card(&self, canvas: &mut Canvas, fonts: &Fonts, language: Language, k: f64) {
+        let Some(o) = self.opponent() else {
             return;
         };
-        let cleared = slot < self.tier;
         hgss::fill_frame(canvas, CARD, hgss::RADIUS_PANEL, 1.0, PAPER, 1.0, k);
         hgss::stroke_frame(canvas, CARD, hgss::RADIUS_PANEL, 1.0, 2.0, SLATE, 1.0, k);
         let top = CARD.y + 6.0;
@@ -406,18 +1179,27 @@ impl Badges {
             0.45,
             k,
         );
-        if let Some(Some(image)) = self.portraits.get(slot) {
-            fit(canvas, image, portrait, 1.0, k);
+        if let Some(image) = self.image(&o.portrait) {
+            if o.silhouette {
+                fit(canvas, &multiplied(image, 0.0), portrait, 1.0, k);
+            } else {
+                fit(canvas, image, portrait, 1.0, k);
+            }
         }
 
         // The right column: the prize, then 도전 (or 승리) at the bottom.
         let small = Style::new(Face::Regular, 12.0, INK);
-        let prize = language.t("상금 ¥{prize}", &[("prize", &leader.prize.to_string())]);
-        let prize_w = fonts.width(small, &prize);
-        text::draw(fonts, canvas, small, &prize, (502.0 - prize_w, top), k, 1.0);
+        let prize = o
+            .prize
+            .map(|p| language.t("상금 {prize}원", &[("prize", &p.to_string())]));
+        let prize_w = prize.as_ref().map_or(0.0, |p| fonts.width(small, p));
+        if let Some(prize) = &prize {
+            text::draw(fonts, canvas, small, prize, (502.0 - prize_w, top), k, 1.0);
+        }
+        let challengeable = o.challenge.is_some();
         let button_w = match self.button_rect(fonts, language) {
-            Some(rect) => {
-                let state = match (self.focus == Focus::Challenge, self.hint.is_none()) {
+            Some(rect) if o.lock.is_none() => {
+                let state = match (self.focus == Focus::Challenge, self.model.hint.is_none()) {
                     (_, false) => ButtonState::Disabled,
                     (true, true) => ButtonState::Selected,
                     _ => ButtonState::Normal,
@@ -433,7 +1215,7 @@ impl Badges {
                 );
                 rect.w
             }
-            None => {
+            None if o.cleared && o.lock.is_none() => {
                 let won = Style::new(Face::Bold, 16.0, GOLD);
                 let label = language.s("승리");
                 let w = fonts.width(won, &label);
@@ -449,13 +1231,14 @@ impl Badges {
                 );
                 w
             }
+            _ => 0.0,
         };
         let column = 502.0 - prize_w.max(button_w);
 
         // The badge at stake, 72 points turned −14° in an 84×104 column; dark until won.
-        let stake = Rect::new(column - 10.0 - 84.0, top, 84.0, 104.0);
-        if let Some(Some(image)) = self.images.get(slot) {
-            let (image, opacity) = if cleared {
+        if let Some(image) = o.stake.as_deref().and_then(|s| self.image(s)) {
+            let stake = Rect::new(column - 10.0 - 84.0, top, 84.0, 104.0);
+            let (image, opacity) = if o.cleared {
                 (image.clone(), 0.9)
             } else {
                 (Rc::new(multiplied(image, 0.08)), 0.12)
@@ -471,105 +1254,122 @@ impl Badges {
             );
         }
 
-        // The text column: caption, title, the closed balls and count, then the ace between two spacers.
+        // The text column: caption, title, the closed balls and count, then a line between two spacers.
         let x = 98.0;
         let caption = Style::new(Face::Regular, 12.0, SLATE);
         let title = Style::new(Face::Bold, 18.0, INK);
         let lh = |s: Style| fonts.line_height(s.face, s.size);
-        let caption_text = match (&leader.schedule, cleared) {
-            (_, false) => language.s("다음 관장"),
-            (None, true) => language.s("이긴 관장"),
-            (Some(_), true) if self.open == Some(slot) => language.s("지금 재대결할 수 있어요"),
-            (Some(schedule), true) => schedule.clone(),
-        };
-        text::draw(fonts, canvas, caption, &caption_text, (x, top), k, 1.0);
+        text::draw(fonts, canvas, caption, &o.caption, (x, top), k, 1.0);
         let mut y = top + lh(caption) + 3.0;
-        let name = format!("{} · {}", leader.name, leader.city);
-        text::draw(fonts, canvas, title, &name, (x, y), k, 1.0);
+        text::draw(fonts, canvas, title, &o.title, (x, y), k, 1.0);
         y += lh(title) + 3.0;
-        for i in 0..leader.count {
+        for i in 0..o.count {
             if let Some(ball) = &self.ball {
                 let at = ((x + i as f64 * 16.0) * k, y * k);
                 canvas.draw_picture(ball, at, (16.0 * k, 16.0 * k), 1.0);
             }
         }
-        let count = language.t(
-            "포켓몬 {count}마리",
-            &[("count", &leader.count.to_string())],
-        );
+        let count = language.t("포켓몬 {count}마리", &[("count", &o.count.to_string())]);
         text::draw(fonts, canvas, small, &count, (x, y + 18.0), k, 1.0);
         y += 18.0 + lh(small) + 3.0;
-        // Two spacers share what is left; the ace line sits between them.
-        let challengeable = self.challenge().is_some();
-        let (ace, style) = if let (true, Some(hint)) = (challengeable, &self.hint) {
-            (hint.clone(), Style::new(Face::Regular, 12.0, CORAL))
-        } else {
-            let behind = challengeable && self.lead_level < leader.ace_level;
-            let line = language.t(
-                if leader.schedule.is_some() {
-                    "재대결 대표 {pokemon} Lv.{level}"
-                } else {
-                    "대표 {pokemon} Lv.{level}"
-                },
-                &[
-                    ("pokemon", &leader.ace),
-                    ("level", &leader.ace_level.to_string()),
-                ],
-            );
-            let style = if behind {
+        let line = if let Some(lock) = &o.lock {
+            Some((lock.clone(), small))
+        } else if let (true, Some(hint)) = (challengeable, &self.model.hint) {
+            Some((hint.clone(), Style::new(Face::Regular, 12.0, CORAL)))
+        } else if let Some(status) = &o.status {
+            let style = if challengeable {
                 Style::new(Face::Bold, 12.0, CORAL)
             } else {
                 small
             };
-            (line, style)
-        };
-        let free = (top + 104.0 - y - 3.0 - lh(style) - 3.0).max(0.0);
-        text::draw(
-            fonts,
-            canvas,
-            style,
-            &ace,
-            (x, y + free / 2.0 + 3.0),
-            k,
-            1.0,
-        );
-    }
-
-    /// `completeCard`: all eight leaders in a gold-edged card.
-    fn draw_complete(&self, canvas: &mut Canvas, fonts: &Fonts, language: Language, k: f64) {
-        let title = Style::new(Face::Bold, 18.0, INK);
-        let body = Style::new(Face::Regular, 14.0, INK);
-        let lh = |s: Style| fonts.line_height(s.face, s.size);
-        let h = 8.0 + lh(title) + 6.0 + lh(body) + 6.0 + 52.0 + 8.0;
-        let card = Rect::new(4.0, CARD.y, 504.0, h);
-        hgss::fill_frame(canvas, card, hgss::RADIUS_PANEL, 1.0, GOLD, 0.25, k);
-        hgss::stroke_frame(canvas, card, hgss::RADIUS_PANEL, 1.0, 2.0, GOLD, 1.0, k);
-        let mut y = card.y + 8.0;
-        text::draw(
-            fonts,
-            canvas,
-            title,
-            &language.s("관동 배지 완성!"),
-            (12.0, y),
-            k,
-            1.0,
-        );
-        y += lh(title) + 6.0;
-        let line = language.s("관동의 관장 8명을 모두 이겼어요.");
-        text::draw(fonts, canvas, body, &line, (12.0, y), k, 1.0);
-        y += lh(body) + 6.0;
-        let w = (card.w - 16.0) / 8.0;
-        for i in 0..8 {
-            if let Some(Some(image)) = self.portraits.get(i) {
-                fit(
-                    canvas,
-                    image,
-                    Rect::new(12.0 + i as f64 * w, y, w, 52.0),
-                    1.0,
-                    k,
+            Some((status.clone(), style))
+        } else {
+            o.ace.as_ref().map(|(species, level)| {
+                let behind = challengeable && self.model.lead_level < *level;
+                let text = language.t(
+                    if o.rematch_party {
+                        "재대결 대표 {pokemon} Lv.{level}"
+                    } else {
+                        "대표 {pokemon} Lv.{level}"
+                    },
+                    &[("pokemon", species), ("level", &level.to_string())],
                 );
+                let style = if behind {
+                    Style::new(Face::Bold, 12.0, CORAL)
+                } else {
+                    small
+                };
+                (text, style)
+            })
+        };
+        if let Some((line, style)) = line {
+            let free = (top + 104.0 - y - 3.0 - lh(style) - 3.0).max(0.0);
+            text::draw(
+                fonts,
+                canvas,
+                style,
+                &line,
+                (x, y + free / 2.0 + 3.0),
+                k,
+                1.0,
+            );
+        }
+    }
+}
+
+fn header_height(fonts: &Fonts) -> f64 {
+    fonts
+        .line_height(Face::Bold, 18.0)
+        .max(fonts.line_height(Face::Bold, 16.0))
+        .max(ARROW)
+}
+
+fn header_y(fonts: &Fonts) -> f64 {
+    CASE_RECT.y - 4.0 - header_height(fonts)
+}
+
+/// Slot `i` of `count` on `page`: a badge cell, or a league or boss figure.
+fn cell_rect(page: Page, i: usize, count: usize) -> Rect {
+    let inner = Rect::new(
+        CASE_RECT.x + 6.0,
+        CASE_RECT.y + 6.0,
+        CASE_RECT.w - 12.0,
+        CASE_RECT.h - 12.0,
+    );
+    match page {
+        Page::Kanto | Page::Johto => slot_rect(i),
+        Page::League => {
+            let w = (inner.w - 12.0) / 4.0;
+            let h = (inner.h - 4.0) / 2.0;
+            let lance = JohtoBoss::LEAGUE.len() - 1;
+            if i == lance {
+                Rect::new(inner.x + (inner.w - w) / 2.0, inner.y, w, h)
+            } else {
+                Rect::new(inner.x + i as f64 * (w + 4.0), inner.y + h + 4.0, w, h)
             }
         }
+        Page::Bosses => {
+            let n = count.max(1) as f64;
+            let w = (inner.w - 4.0 * (n - 1.0)) / n;
+            Rect::new(inner.x + i as f64 * (w + 4.0), inner.y, w, inner.h)
+        }
+    }
+}
+
+/// `renderingMode(.template)`: the picture's shape in one colour.
+fn tinted(image: &Image, color: u32) -> Image {
+    let channel = |a: u32, shift: u32| ((((color >> shift) & 255) * a + 127) / 255) << shift;
+    Image {
+        width: image.width,
+        height: image.height,
+        pixels: image
+            .pixels
+            .iter()
+            .map(|&p| {
+                let a = p >> 24;
+                (a << 24) | channel(a, 16) | channel(a, 8) | channel(a, 0)
+            })
+            .collect(),
     }
 }
 
@@ -761,19 +1561,81 @@ fn stroke_rect(canvas: &mut Canvas, r: Rect, line: f64, color: u32, k: f64) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::battle::Trainer;
 
-    fn case(tier: usize) -> Badges {
+    /// The menu's `bosses_revealed` reads the save the way `bosses` reads the trainer, Green beaten or not.
+    #[test]
+    fn the_menu_knows_the_boss_page_from_the_save() {
+        let data = crate::battle::Data::load();
+        for badges in 0..=8 {
+            for green in [false, true] {
+                let mut save = crate::save::GameSave::default();
+                save.encounter.badges = badges;
+                let mut t = crate::adventure::trainer(&save, &data);
+                if green {
+                    t.defeated_special_trainers
+                        .push(SpecialTrainer::Green.raw().into());
+                }
+                assert_eq!(
+                    bosses_revealed(&save),
+                    !bosses(&t).is_empty(),
+                    "{badges} {green}"
+                );
+            }
+        }
+    }
+
+    /// Saturday 2026-12-19 20:00 local.
+    const CLOCK: Clock = Clock {
+        now: 1_766_174_400,
+        weekday: 7,
+        hour: 20,
+        second_of_day: 72_000,
+        date: (2026, 12, 19),
+    };
+
+    fn trainer(kanto: i64, johto: usize) -> Trainer {
+        let mut t = Trainer::new(Vec::new());
+        t.badges = kanto;
+        t.earned_johto_badges = JohtoGymBadge::ALL[..johto]
+            .iter()
+            .map(|b| (b.raw().to_owned(), 0))
+            .collect();
+        t
+    }
+
+    fn model(t: &Trainer, clock: Clock) -> Model {
+        let data = crate::battle::Data::load();
+        let cx = crate::battle::Cx {
+            d: &data,
+            lang: Language::Korean,
+            link: false,
+            mirrored: false,
+            foe: None,
+        };
+        Model::of(t, &cx, &|s: &str| s.to_owned(), clock)
+    }
+
+    fn case(t: &Trainer) -> Badges {
         let mut b = Badges::load(&Assets::preloaded(Vec::new()));
-        b.tier = tier;
+        b.model = model(t, CLOCK);
         b
+    }
+
+    fn command(b: &Badges, slot: usize) -> Option<Command> {
+        b.model.opponents[slot]
+            .challenge
+            .as_ref()
+            .map(|c| c.command.clone())
     }
 
     #[test]
     fn keys_follow_the_macos_badge_case() {
-        let mut b = case(2);
+        let mut b = case(&trainer(2, 0));
         assert_eq!(b.slot(), 2, "the cursor starts on the next leader");
         b.key(Key::Right);
-        assert_eq!(b.slot(), 2, "later badges stay locked");
+        assert_eq!(b.slot(), 8, "→ skips the locked badges to the boss page");
+        b.key(Key::Left);
         b.key(Key::Left);
         assert_eq!(b.slot(), 1);
         b.key(Key::Down);
@@ -790,36 +1652,190 @@ mod tests {
             Focus::Challenge,
             "↓ from the next leader goes to 도전"
         );
-        assert_eq!(b.key(Key::Confirm), Some(Action::Challenge(2)));
+        assert!(matches!(
+            b.key(Key::Confirm),
+            Some(Action::Challenge(Challenge {
+                command: Command::StartGym(GymBadge::Thunder),
+                rematch: false,
+                ..
+            }))
+        ));
         b.key(Key::Down);
         assert_eq!(b.focus, Focus::Back);
         assert_eq!(b.key(Key::Confirm), Some(Action::Close));
 
-        let mut hurt = case(0);
-        hurt.hint = Some("포켓몬을 먼저 회복해 주세요.".into());
+        let mut hurt = case(&trainer(0, 0));
+        hurt.model.hint = Some("포켓몬을 먼저 회복해 주세요.".into());
         hurt.key(Key::Down);
         assert_eq!(hurt.focus, Focus::Back, "a disabled 도전 is skipped");
     }
 
-    /// After the eighth badge a beaten leader offers 재대결 only in their slot (`challengeAction`).
+    /// `pages(for:)`, `selectableSlots`, `slot(nil)`: slots number on across Kanto, Johto, the league and the bosses.
     #[test]
-    fn a_beaten_leader_offers_a_rematch_in_their_slot() {
-        let mut b = case(8);
-        b.open = Some(3);
-        b.selection = Some(2);
-        assert_eq!(b.challenge(), None, "Misty's slot is not now");
-        b.selection = Some(3);
-        assert_eq!(b.challenge(), Some(3));
-        b.focus = Focus::Challenge;
-        assert_eq!(b.key(Key::Confirm), Some(Action::Challenge(3)));
-        assert_eq!(b.button_label(Language::Korean), "재대결");
+    fn pages_and_slots_number_on_across_the_case() {
+        let t = trainer(0, 0);
+        assert_eq!(
+            pages(&t),
+            vec![(Page::Kanto, 8)],
+            "no bosses before the first badge"
+        );
+
+        let t = trainer(3, 0);
+        assert_eq!(pages(&t), vec![(Page::Kanto, 8), (Page::Bosses, 3)]);
+        let p = pages(&t);
+        assert_eq!(selectable(&t, &p), vec![0, 1, 2, 3, 8, 9, 10]);
+        assert_eq!(locate(&p, 9), (Page::Bosses, 1));
+
+        let mut t = trainer(8, 3);
+        let p = pages(&t);
+        assert_eq!(
+            p,
+            vec![(Page::Kanto, 8), (Page::Johto, 8), (Page::Bosses, 3)]
+        );
+        let s = selectable(&t, &p);
+        assert_eq!(current(&t, &p, &s), 8 + 3, "the next Johto leader");
+        assert!(s.contains(&11) && !s.contains(&12));
+
+        t = trainer(8, 8);
+        t.defeated_special_trainers = vec!["will".into(), "koga".into()];
+        let p = pages(&t);
+        assert_eq!(p[2], (Page::League, 5));
+        let s = selectable(&t, &p);
+        assert_eq!(current(&t, &p, &s), 16 + 2, "Bruno is next");
+        assert_eq!(
+            locate(&p, 21),
+            (Page::Bosses, 0),
+            "Silver opens the boss page"
+        );
+
+        t.defeated_special_trainers = ["will", "koga", "bruno", "karen", "lance"]
+            .map(String::from)
+            .to_vec();
+        let p = pages(&t);
+        let s = selectable(&t, &p);
+        assert_eq!(current(&t, &p, &s), 22, "Green after the league");
+    }
+
+    /// `challengeAction` per slot: start, rematch in its slot, the next boss, Silver once a week, Green then Red.
+    #[test]
+    fn each_slot_sends_its_command() {
+        let mut t = trainer(8, 8);
+        t.defeated_special_trainers = vec!["will".into(), "green".into()];
+        t.met_special_trainers = vec!["will".into(), "green".into(), "silver".into()];
+        let b = case(&t);
+        let week = CLOCK.week_start();
+        // Saturday 18–24: Brock's rematch (Kanto) and Falkner's (Johto) are open, Erika's is not.
+        assert_eq!(
+            command(&b, 0),
+            Some(Command::RematchGym(GymBadge::Boulder, (7, 20)))
+        );
+        assert_eq!(command(&b, 3), None);
+        assert_eq!(
+            command(&b, 8),
+            Some(Command::RematchJohtoGym(JohtoGymBadge::Zephyr, (7, 20)))
+        );
+        assert_eq!(command(&b, 9), None);
+        assert_eq!(command(&b, 16), None, "Will is beaten");
+        assert_eq!(
+            command(&b, 17),
+            Some(Command::StartJohtoBoss(JohtoBoss::Koga, week))
+        );
+        assert_eq!(command(&b, 18), None);
+        assert!(b.model.opponents[18].lock.is_some());
+        assert_eq!(
+            b.model.opponents[18].name, "???",
+            "Bruno is unknown until met"
+        );
+        assert_eq!(
+            command(&b, 21),
+            Some(Command::StartJohtoBoss(JohtoBoss::Silver, week))
+        );
+        assert_eq!(command(&b, 22), None, "Green has no rematch");
+        assert_eq!(
+            command(&b, 23),
+            Some(Command::StartSpecialTrainer(SpecialTrainer::Red))
+        );
+        assert_eq!(b.model.opponents[23].name, "???");
+        assert!(b.model.opponents[21].status.as_deref() == Some("이번 주 도전할 수 있어요"));
+
+        // Silver after this week's battle: the next Monday is 12월 21일.
+        t.last_silver_battle_at = Some(CLOCK.now - 60);
+        let b = case(&t);
+        assert_eq!(command(&b, 21), None);
+        assert_eq!(
+            b.model.opponents[21].status.as_deref(),
+            Some("다음 도전 12월 21일 월요일 0시")
+        );
+        let confirm = b.model.opponents[17].challenge.clone().map(|c| c.name);
+        assert_eq!(
+            confirm.as_deref(),
+            Some("???"),
+            "the question names an unmet boss as on its card"
+        );
+    }
+
+    #[test]
+    fn the_league_and_boss_pages_move_like_macos() {
+        let mut t = trainer(8, 8);
+        t.defeated_special_trainers = vec!["will".into()];
+        let mut b = case(&t);
+        assert_eq!(b.slot(), 17, "Koga");
+        b.key(Key::Up);
+        assert_eq!(b.slot(), 20, "↑ goes to Lance above");
+        b.key(Key::Down);
+        assert_eq!(b.slot(), 17, "↓ from Lance lands on the second of the four");
+        b.key(Key::Down);
+        assert_eq!(b.focus, Focus::Challenge);
+        b.focus = Focus::Badges;
+        b.turn(0);
+        assert_eq!(b.location().0, Page::Kanto, "◀ lands on Kanto");
+        b.turn(3);
+        assert_eq!(b.slot(), 21, "▶ to the bosses lands on their first slot");
+    }
+
+    #[test]
+    fn next_monday_crosses_the_month() {
+        let clock = Clock {
+            date: (2026, 12, 30),
+            weekday: 4,
+            ..CLOCK
+        };
+        assert_eq!(clock.next_monday(), (1, 4));
+        assert_eq!(days_from_civil(1970, 1, 1), 0);
+    }
+
+    /// Every page and card state draws (pictures may be missing outside the full checkout).
+    #[test]
+    fn every_page_draws() {
+        let fonts = crate::ui::reference::fonts();
+        let assets = crate::ui::reference::assets();
+        let mut t = trainer(8, 8);
+        t.defeated_special_trainers = vec!["will".into(), "green".into()];
+        t.met_special_trainers = vec!["will".into(), "green".into(), "silver".into()];
+        let mut b = Badges::load(&assets);
+        b.model = model(&t, CLOCK);
+        b.model.lead_level = 40;
+        for slot in [0, 3, 8, 12, 16, 17, 20, 21, 22, 23] {
+            b.selection = Some(slot);
+            for focus in [Focus::Badges, Focus::Challenge] {
+                b.focus = focus;
+                let mut canvas = Canvas::new(512, 384, 0xFF00_0000);
+                b.draw(
+                    &mut canvas,
+                    &fonts,
+                    Language::Korean,
+                    "배지를 모아 보세요.",
+                    1.0,
+                );
+                crate::ui::reference::save(&format!("badges-johto-{slot}"), &canvas);
+            }
+        }
     }
 
     #[test]
     fn grid_moves_by_rows_across_the_locked_badges() {
-        let all: Vec<usize> = (0..=8).collect();
+        let all: Vec<usize> = (0..8).collect();
         assert_eq!(grid_move(Key::Down, 1, &all), 5);
-        assert_eq!(grid_move(Key::Down, 5, &all), 8);
         assert_eq!(grid_move(Key::Down, 2, &[0, 1, 2]), 2);
     }
 }

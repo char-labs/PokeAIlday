@@ -74,7 +74,7 @@ const WM_APP_TRAY: u32 = WM_APP + 2;
 /// `NIN_BALLOONUSERCLICK` (WM_USER + 5): the tray's notice was clicked.
 const NIN_BALLOONUSERCLICK: u32 = 0x0405;
 const WM_APP_SHOW: u32 = WM_APP + 3;
-/// A Ctrl shortcut from the game panel: wparam is the scale step, 0 quits.
+/// Ctrl+Q from the game panel.
 pub(crate) const WM_APP_SHORTCUT: u32 = WM_APP + 4;
 /// A worker read the lead's new pictures (`Box<PetArt>`).
 const WM_APP_PET_ART: u32 = WM_APP + 5;
@@ -89,6 +89,8 @@ const TIMER_WALK: usize = 4;
 /// Samples the front desktop app's use every 2 s, only while a supported one is in front (macOS polls always).
 const TIMER_DESKTOP: usize = 5;
 const DESKTOP_SAMPLE_MS: u32 = 2_000;
+/// One shot at the end of the encounter cooldown, only while a full gauge waits for it.
+const TIMER_ENCOUNTER: usize = 9;
 /// macOS steps walking 30 times a second; on battery or energy saver only a fall finishes, at half that.
 const WALK_FRAME_MS: u32 = 33;
 const WALK_FRAME_SAVER_MS: u32 = 66;
@@ -111,16 +113,21 @@ const MENU_NAME: usize = 5;
 const MENU_EXPERIENCE: usize = 6;
 const MENU_LARGER: usize = 7;
 const MENU_SMALLER: usize = 8;
+/// "게임 열기" in the tray menu.
+const MENU_OPEN: usize = 9;
 /// A separator line in `show_menu`.
 const MENU_SEPARATOR: usize = 0;
 
 const CLASS_NAME: &str = "PokeAIldayPet";
 /// Energy saver on Windows 11 24H2 and later, which replaces `GUID_POWER_SAVING_STATUS` (not in windows-sys yet).
 const GUID_ENERGY_SAVER_STATUS: GUID = GUID::from_u128(0x550e8400_e29b_41d4_a716_446655440000);
-const STARTERS: [(&str, &str, u32); 3] = [
+const STARTERS: [(&str, &str, u32); 6] = [
     ("Bulbasaur", "이상해씨", 1),
     ("Charmander", "파이리", 4),
     ("Squirtle", "꼬부기", 7),
+    ("Chikorita", "치코리타", 152),
+    ("Cyndaquil", "브케인", 155),
+    ("Totodile", "리아코", 158),
 ];
 
 pub(crate) fn wide(text: impl AsRef<OsStr>) -> Vec<u16> {
@@ -146,7 +153,7 @@ struct App {
     /// What the tray already announced this run (`GameNotificationCoordinator`'s ledger).
     notices: pokeailday::notices::Ledger,
     /// The rematch toasts last handed to Windows: whether any, and in which language (None until the first).
-    rematch_toasts: Option<(bool, pokeailday::l10n::Language)>,
+    rematch_toasts: Option<(bool, bool, pokeailday::l10n::Language)>,
     /// Nearby trade: kept while the panel is hidden, ended when its screen closes.
     trade: trade::Runtime,
     /// Nearby battle: kept while the panel is hidden, ended when its screens close.
@@ -272,6 +279,8 @@ pub fn run() {
             return;
         };
         game.pet = Some(Pet::starter(&species));
+        game.encounter.starter_region =
+            pokeailday::adventure::starter_region(&species).map(str::to_owned);
         game.trainer = trainer;
         game.adventure_started_at = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -299,6 +308,7 @@ pub fn run() {
             dirty = true;
         }
     }
+    analytics.pet_settings(pokeailday::analytics::PetSettings::of(&game.display));
     if let Some(profile) = &game.analytics.profile {
         analytics.identify(profile);
     }
@@ -326,6 +336,12 @@ pub fn run() {
         badges,
         None,
     ));
+    let bosses = pokeailday::analytics::transition::cleared_bosses(&game);
+    launch.extend(pokeailday::analytics::transition::boss_events(
+        &mut game.analytics,
+        &bosses,
+        None,
+    ));
     launch.extend(game.analytics.take_completed_growth(now));
     dirty |= launch.len() > 1;
     for event in launch {
@@ -333,6 +349,7 @@ pub fn run() {
     }
     let nickname = game.party.first().and_then(|p| p.nickname.clone());
     let shiny = game.party.first().is_some_and(|p| p.shiny);
+    let form = game.party.first().and_then(|p| p.unown_form.clone());
     let PetArt {
         picture,
         design,
@@ -340,7 +357,7 @@ pub fn run() {
         name,
         label,
         alerts,
-    } = pet_art(&species, nickname, text.korean, shiny);
+    } = pet_art(&species, nickname, text.korean, shiny, form);
 
     // SAFETY: standard window creation; the window procedure only touches APP through try_borrow_mut.
     unsafe {
@@ -462,6 +479,8 @@ pub fn run() {
         } else {
             Language::English
         });
+        // macOS 0.4.2: the card is advertised while the app runs, so requests arrive outside the lobby.
+        app.nearby_presence(true);
         APP.with(|slot| *slot.borrow_mut() = Some(app));
 
         watch::spawn(window, watched_folders(), work_roots());
@@ -611,7 +630,13 @@ enum AlertKind {
     Encounter,
 }
 
-fn pet_art(species: &str, nickname: Option<String>, korean: bool, shiny: bool) -> PetArt {
+fn pet_art(
+    species: &str,
+    nickname: Option<String>,
+    korean: bool,
+    shiny: bool,
+    form: Option<String>,
+) -> PetArt {
     let catalog = Catalog::load();
     let entry = catalog.species(species);
     let label = nickname.unwrap_or_else(|| match (korean, entry) {
@@ -619,16 +644,18 @@ fn pet_art(species: &str, nickname: Option<String>, korean: bool, shiny: bool) -
         _ => species.to_owned(),
     });
     let dex = entry.map(|e| e.dex);
+    // `appearanceName`: Unown's form picks its own files (`201-k`).
+    let key = dex.map(|d| pokeailday::battle::unown::file_key(d, form.as_deref()));
     let folder = sprite_folder();
     // `ShinyPetSprite`: `PokemonSprites/<dex>-shiny.png` on the plain sheet's frames, and the recoloured menu icon.
-    let shiny_picture = |dex: u32, f: &std::path::Path| {
-        let png = std::fs::read(f.join(format!("{dex}-shiny.png"))).ok()?;
-        sprite::first_frame(&png, &std::fs::read(f.join(format!("{dex}.json"))).ok()?)
+    let shiny_picture = |key: &str, f: &std::path::Path| {
+        let png = std::fs::read(f.join(format!("{key}-shiny.png"))).ok()?;
+        sprite::first_frame(&png, &std::fs::read(f.join(format!("{key}.json"))).ok()?)
     };
-    let icon = |dex: u32, f: &std::path::Path, suffix: &str| {
+    let icon = |key: &str, f: &std::path::Path, suffix: &str| {
         sprite::load_png(
             &f.parent()?
-                .join(format!("PokemonMenuIcons/menu-{dex}{suffix}.png")),
+                .join(format!("PokemonMenuIcons/menu-{key}{suffix}.png")),
         )
     };
     let font = starter::font_folder().and_then(|f| std::fs::read(f.join("Galmuri9.ttf")).ok());
@@ -640,11 +667,11 @@ fn pet_art(species: &str, nickname: Option<String>, korean: bool, shiny: bool) -
     };
     const BLACK: [u8; 4] = [0, 0, 0, 255];
     const WHITE: [u8; 4] = [255; 4];
-    let picture = dex.zip(folder.as_ref()).and_then(|(dex, f)| {
+    let picture = key.as_deref().zip(folder.as_ref()).and_then(|(key, f)| {
         shiny
-            .then(|| shiny_picture(dex, f))
+            .then(|| shiny_picture(key, f))
             .flatten()
-            .or_else(|| sprite::load(f, dex))
+            .or_else(|| sprite::load(f, key))
     });
     // `EvolutionSpriteSizing` reads the plain pictures of the species and its level evolutions.
     let chain: Vec<(f64, f64, f64)> = dex
@@ -670,11 +697,11 @@ fn pet_art(species: &str, nickname: Option<String>, korean: bool, shiny: bool) -
         picture,
         design,
         // `PokemonMenuIcons` sits beside `PokemonSprites`, in the dist folder and in private-assets alike.
-        mini_icon: dex.zip(folder.as_ref()).and_then(|(dex, f)| {
+        mini_icon: key.as_deref().zip(folder.as_ref()).and_then(|(key, f)| {
             shiny
-                .then(|| icon(dex, f, "-shiny"))
+                .then(|| icon(key, f, "-shiny"))
                 .flatten()
-                .or_else(|| icon(dex, f, ""))
+                .or_else(|| icon(key, f, ""))
         }),
         name: font
             .as_ref()
@@ -713,13 +740,10 @@ fn choose_starter(text: &Text) -> Option<(String, Option<pokeailday::save::Train
 }
 
 impl App {
-    /// Screen pixels per art pixel: two at 96 DPI and pet scale 1, as macOS draws two points per art pixel.
-    fn scale(&self) -> f64 {
-        pixels_per_art_pixel(
-            window_dpi(self.window),
-            self.game.display.scale(),
-            self.design,
-        )
+    /// Screen pixels per art pixel with `screen` pixels per desktop point: two at 96 DPI and pet scale 1, as
+    /// macOS draws two points per art pixel, and every 25% step its own size.
+    fn scale_on(&self, screen: f64) -> f64 {
+        pet_layout::sprite_pixels(self.design, self.game.display.scale(), screen)
     }
 
     /// Hands the picture to the compositor once. The window keeps its own copy, so every GDI object
@@ -770,12 +794,25 @@ impl App {
 
     /// `PetView.desktopPet`: the surface with the sprite (or the mini icon), the nameplate and the alert.
     fn picture(&self) -> Option<pet_surface::Surface> {
+        let screen = f64::from(window_dpi(self.window).max(96)) / 96.0;
+        self.figure(screen, self.facing, self.pose())
+    }
+
+    /// The desktop picture drawn at `screen` pixels per desktop point, facing `facing` (the Pet page's stage
+    /// draws the same figure at its own size).
+    fn figure(
+        &self,
+        screen: f64,
+        facing: Option<bool>,
+        pose: pet_surface::Pose,
+    ) -> Option<pet_surface::Surface> {
         let regular = self.picture.as_ref()?;
         let display = self.game.display;
-        let pixels_per_point = f64::from(window_dpi(self.window).max(96)) / 96.0 * display.scale();
+        let pixels_per_point = screen * display.scale();
+        let scale = self.scale_on(screen);
         let (art, pixels) = match (&self.mini_icon, display.mini) {
-            (Some(icon), true) => (icon, nameplate::mini_pixels(regular, self.scale(), icon)),
-            _ => (regular, self.scale()),
+            (Some(icon), true) => (icon, nameplate::mini_pixels(regular, scale, icon)),
+            _ => (regular, scale),
         };
         // `DesktopPetLayout.mirrorsSprite`: face the walking direction. Metapod's and Hitmonlee's sprites (and only
         // Metapod's menu icon) already face right.
@@ -805,14 +842,14 @@ impl App {
             pixels,
             ppp: pixels_per_point,
             mini: display.mini && self.mini_icon.is_some(),
-            mirrored: self.facing.is_some_and(|right| right != faces_right),
+            mirrored: facing.is_some_and(|right| right != faces_right),
             name: self.name.as_ref().filter(|_| display.shows_name),
             experience: self.experience_fraction(),
             fainted: (kind == AlertKind::Fainted)
                 .then_some(self.alerts.faint.as_ref())
                 .flatten(),
             alert: alert.unwrap_or(pet_surface::Alert::None),
-            pose: self.pose(),
+            pose,
         };
         Some(pet.draw())
     }
@@ -1253,13 +1290,18 @@ impl App {
         let mut grew_to = None;
         if let Some(pet) = &mut self.game.pet {
             let before = (pet.level, pet.experience, pet.remaining_tokens);
-            let levels = pet.apply_tokens(tokens);
+            let levels = pet.apply_tokens(pokeailday::battle::game::growth_tokens(tokens));
             if levels > 0
                 && let Some(member) = self.game.party.first_mut()
             {
                 let catalog = Catalog::load();
                 member.level_changed(&catalog, &pet.species, before.0, pet.level);
-                member.check_evolution(&catalog, &pet.species, pet.level);
+                member.check_evolution(
+                    &catalog,
+                    &pet.species,
+                    pet.level,
+                    pokeailday::ui::transition::is_night(pokeailday::pokemon::local_hour()),
+                );
             }
             if levels > 0 {
                 grew_to = Some(pet.level);
@@ -1289,7 +1331,12 @@ impl App {
             self.draw();
         }
         let now = unix_now();
-        if self.game.encounter.credit_tokens(tokens) | self.game.encounter.credit_heal(tokens) {
+        let was_full = self.game.encounter.is_full();
+        if self.game.encounter.credit_tokens(tokens)
+            | self.game.encounter.credit_heal(tokens)
+            | self.game.encounter.credit_egg(tokens)
+        {
+            pokeailday::adventure::raise_friendship_if_filled(&mut self.game, was_full);
             self.mark_dirty();
         }
         let language = self.language();
@@ -1306,6 +1353,43 @@ impl App {
         }
         panel::encounter(self.gauge());
         self.notify();
+        self.arm_encounter();
+    }
+
+    /// A full gauge waiting out the cooldown gets a one-shot timer for its end, so the wild Pokémon comes when the
+    /// shown progress reaches 100% rather than with the next token (macOS 9182a56d). No timer otherwise.
+    fn arm_encounter(&mut self) {
+        let left = self.game.encounter.cooldown_left(unix_now());
+        // SAFETY: a timer on our own window, killed here, when it fires and in `close`.
+        unsafe {
+            match left {
+                Some(seconds) => {
+                    // At most the 180-second cooldown; half a second late so the whole second has passed.
+                    let ms = seconds.clamp(0, 180) as u32 * 1_000 + 500;
+                    SetCoalescableTimer(self.window, TIMER_ENCOUNTER, ms, None, 1_000);
+                }
+                None => {
+                    KillTimer(self.window, TIMER_ENCOUNTER);
+                }
+            }
+        }
+    }
+
+    /// `TIMER_ENCOUNTER`: the cooldown is over.
+    fn encounter_due(&mut self) {
+        // SAFETY: a timer on our own window.
+        unsafe { KillTimer(self.window, TIMER_ENCOUNTER) };
+        let now = unix_now();
+        let language = self.language();
+        if pokeailday::adventure::create_encounter(&mut self.game, language, now, now as u64) {
+            self.mark_dirty();
+        }
+        if self.alert_kind() != self.drawn_alert {
+            self.draw();
+        }
+        panel::encounter(self.gauge());
+        self.notify();
+        self.arm_encounter();
     }
 
     /// Announces what became pending since the last look: an encounter, an evolution, a move to learn. During a
@@ -1329,33 +1413,25 @@ impl App {
         }
     }
 
-    fn wants_rematch_notices(&self) -> bool {
-        self.game.encounter.badges >= 8 && !self.game.display.notifications_off
+    /// Kanto rematch notices after the eighth Kanto badge, Johto ones after the eighth Johto badge; none when
+    /// notices are off.
+    fn wants_rematch_notices(&self) -> (bool, bool) {
+        let e = &self.game.encounter;
+        let on = !self.game.display.notifications_off;
+        let kanto = on && e.badges >= 8;
+        (kanto, kanto && e.earned_johto_badges.len() >= 8)
     }
 
     /// Hands Windows the rematch toasts for the next weeks when what they say changed, and on each start
-    /// (`scheduleRematches`); none when there are fewer than eight badges or notices are off.
+    /// (`scheduleRematches`).
     fn schedule_rematches(&mut self) {
-        let state = (self.wants_rematch_notices(), self.language());
+        let (kanto, johto) = self.wants_rematch_notices();
+        let state = (kanto, johto, self.language());
         if self.rematch_toasts == Some(state) {
             return;
         }
         self.rematch_toasts = Some(state);
-        let rematches = if state.0 {
-            pokeailday::battle::gym::GymBadge::ALL
-                .into_iter()
-                .map(|badge| {
-                    let notice = pokeailday::notices::rematch(badge, state.1);
-                    toast::Rematch {
-                        badge,
-                        title: notice.title,
-                        body: notice.body,
-                    }
-                })
-                .collect()
-        } else {
-            Vec::new()
-        };
+        let rematches = pokeailday::notices::rematches(kanto, johto, state.2);
         let icon = std::env::current_exe()
             .ok()
             .and_then(|exe| Some(exe.parent()?.join("app.ico")));
@@ -1365,6 +1441,8 @@ impl App {
     /// A tray balloon (a toast in the notification centre from Windows 10), unless notifications are off. Quiet
     /// hours and full-screen apps hold it back (`NIIF_RESPECT_QUIET_TIME`).
     fn balloon(&mut self, notice: &pokeailday::notices::Notice) {
+        // The tray has one balloon: a click now refers to this one, not to an earlier nearby notice.
+        self.trade.route = None;
         if self.game.display.notifications_off {
             return;
         }
@@ -1451,16 +1529,43 @@ impl App {
         self.update_dance();
     }
 
-    /// The tray menu (Windows only).
+    /// The tray menu, macOS's menu bar menu (3b8fd5e8): 게임 열기, the pet's switches and size, 종료, with
+    /// Windows' own hide/show after 게임 열기. Without a Pokémon the pet items are greyed.
     fn tray_menu(&self) -> Vec<MenuItem> {
+        let language = self.language();
         let toggle = if self.shown {
             self.text.pick("펫 숨기기", "Hide pet")
         } else {
             self.text.pick("펫 보이기", "Show pet")
         };
+        let display = self.game.display;
+        let has_pet = self.game.pet.is_some();
+        let check = |on: bool| if on { MF_CHECKED } else { MF_UNCHECKED };
+        let grey = |enabled: bool| if enabled { MF_ENABLED } else { MF_GRAYED };
+        let switch = |id: usize, title: &str, on: bool| {
+            MenuItem::new(id, language.s(title), check(on) | grey(has_pet))
+        };
         vec![
+            MenuItem::new(MENU_OPEN, language.s("게임 열기"), 0),
             MenuItem::new(MENU_TOGGLE, toggle.to_owned(), 0),
-            MenuItem::new(MENU_QUIT, self.text.pick("종료", "Quit").to_owned(), 0),
+            MenuItem::separator(),
+            switch(MENU_PIN, "펫 고정", display.pinned),
+            switch(MENU_MINI, "미니 펫", display.mini),
+            switch(MENU_NAME, "이름 표시", display.shows_name),
+            switch(MENU_EXPERIENCE, "경험치 표시", display.shows_experience),
+            MenuItem::separator(),
+            MenuItem::new(
+                MENU_LARGER,
+                language.s("크게"),
+                grey(has_pet && display.can_step(1)),
+            ),
+            MenuItem::new(
+                MENU_SMALLER,
+                language.s("작게"),
+                grey(has_pet && display.can_step(-1)),
+            ),
+            MenuItem::separator(),
+            MenuItem::new(MENU_QUIT, language.s("종료"), 0),
         ]
     }
 
@@ -1475,17 +1580,6 @@ impl App {
         let display = self.game.display;
         let check = |on: bool| if on { MF_CHECKED } else { MF_UNCHECKED };
         let grey = |enabled: bool| if enabled { MF_ENABLED } else { MF_GRAYED };
-        let dpi = window_dpi(self.window);
-        let design = self.design;
-        let picture = |scale: f64| pixels_per_art_pixel(dpi, scale, design);
-        // "크게 (⌘+)" -> "크게\tCtrl++".
-        let shortcut = |source: &str, keys: &str| {
-            let label = language.s(source);
-            let title = label
-                .rsplit_once(" (")
-                .map_or(label.as_str(), |(title, _)| title);
-            format!("{title}\t{keys}")
-        };
         vec![
             MenuItem::new(MENU_PIN, language.s("펫 고정"), check(display.pinned)),
             MenuItem::new(MENU_MINI, language.s("미니 펫"), check(display.mini)),
@@ -1502,14 +1596,11 @@ impl App {
             MenuItem::separator(),
             MenuItem::new(
                 MENU_LARGER,
-                shortcut("크게 (⌘+)", "Ctrl++"),
-                grey(display.can_step(1, picture)),
+                // 6c8b2e63: Ctrl+/Ctrl− zoom the game panel now, so the items name no shortcut.
+                language.s("크게"),
+                grey(display.can_step(1)),
             ),
-            MenuItem::new(
-                MENU_SMALLER,
-                shortcut("작게 (⌘−)", "Ctrl+−"),
-                grey(display.can_step(-1, picture)),
-            ),
+            MenuItem::new(MENU_SMALLER, language.s("작게"), grey(display.can_step(-1))),
             MenuItem::separator(),
             MenuItem::new(MENU_QUIT, language.s("종료"), 0),
         ]
@@ -1518,15 +1609,55 @@ impl App {
     /// "크게"/"작게": redraws at the next scale that looks different, around the pet's centre and inside the
     /// work area (macOS `PetDisplayPreferences.petFrame`).
     fn step_scale(&mut self, steps: i8) {
-        let (dpi, design) = (window_dpi(self.window), self.design);
+        let quarters = i16::from(self.game.display.scale_quarters) + i16::from(steps);
+        self.set_scale(quarters.clamp(0, 255) as u8);
+    }
+
+    /// Redraws at `quarters` (within the range) around the pet's centre; the Pet page's slider lands here.
+    fn set_scale(&mut self, quarters: u8) {
         let before = self.game.display;
-        self.game
-            .display
-            .step_scale(steps, |scale| pixels_per_art_pixel(dpi, scale, design));
+        let range = pokeailday::save::Display::SCALE_QUARTERS;
+        self.game.display.scale_quarters = quarters.clamp(*range.start(), *range.end());
         if self.game.display == before {
             return;
         }
         self.redraw(true);
+        self.display_changed();
+    }
+
+    /// The pet settings changed: later events carry them, the profile gets them and the Pet page redraws.
+    fn display_changed(&mut self) {
+        self.analytics
+            .pet_settings(pokeailday::analytics::PetSettings::of(&self.game.display));
+        panel::pet_display_changed();
+    }
+
+    /// `PetMenuActions.perform`: runs a menu item and records `pet_menu_used` with its place (macOS records only
+    /// clicks, not the ⌘ shortcuts, so `from` is None for those).
+    fn menu_command_from(&mut self, command: usize, from: Option<&'static str>) {
+        use pokeailday::ui::pet_page::Item;
+        let item = match command {
+            MENU_OPEN => Some(Item::Open),
+            MENU_PIN => Some(Item::Pin),
+            MENU_MINI => Some(Item::Mini),
+            MENU_NAME => Some(Item::Name),
+            MENU_EXPERIENCE => Some(Item::Experience),
+            MENU_LARGER => Some(Item::Larger),
+            MENU_SMALLER => Some(Item::Smaller),
+            MENU_QUIT => Some(Item::Quit),
+            _ => None,
+        };
+        let needs_pet = !matches!(item, None | Some(Item::Open | Item::Quit));
+        if needs_pet && self.game.pet.is_none() {
+            return;
+        }
+        self.menu_command(command);
+        if let (Some(item), Some(from)) = (item, from) {
+            self.analytics.record(pokeailday::analytics::Event::new(
+                "pet_menu_used",
+                vec![("item", item.raw().into()), ("from", from.into())],
+            ));
+        }
     }
 
     /// The lead evolved or was renamed: its pictures and name are read on a worker (`WM_APP_PET_ART`).
@@ -1536,9 +1667,10 @@ impl App {
         };
         let nickname = self.game.party.first().and_then(|p| p.nickname.clone());
         let shiny = self.game.party.first().is_some_and(|p| p.shiny);
+        let form = self.game.party.first().and_then(|p| p.unown_form.clone());
         let (window, korean) = (self.window as usize, self.text.korean);
         std::thread::spawn(move || {
-            let art = Box::into_raw(Box::new(pet_art(&species, nickname, korean, shiny)));
+            let art = Box::into_raw(Box::new(pet_art(&species, nickname, korean, shiny, form)));
             // SAFETY: the box goes to the UI thread; if the post fails it is reclaimed here.
             unsafe {
                 if PostMessageW(window as HWND, WM_APP_PET_ART, 0, art as LPARAM) == 0 {
@@ -1619,6 +1751,12 @@ impl App {
                     self.redraw(false);
                 }
                 self.mark_dirty();
+                self.display_changed();
+            }
+            MENU_OPEN => {
+                self.set_shown(true);
+                // SAFETY: a post to our own window; the panel opens once this handler returns.
+                unsafe { PostMessageW(self.window, WM_APP_OPEN_PANEL, 0, 0) };
             }
             MENU_LARGER => self.step_scale(1),
             MENU_SMALLER => self.step_scale(-1),
@@ -1656,7 +1794,7 @@ impl App {
         self.saver.finish();
         // SAFETY: undoes what `run` registered on this window.
         unsafe {
-            for timer in [TIMER_DANCE, TIMER_SAVE, TIMER_WALK] {
+            for timer in [TIMER_DANCE, TIMER_SAVE, TIMER_WALK, TIMER_ENCOUNTER] {
                 KillTimer(self.window, timer);
             }
             self.tray(NIM_DELETE);
@@ -1737,7 +1875,9 @@ impl App {
             self.desktop_seconds = (self.desktop_seconds + self.desktop.consume_seconds()).min(30);
             if self.desktop_seconds > 0 && (self.desktop_seconds >= 10 || !self.desktop.active) {
                 let seconds = std::mem::take(&mut self.desktop_seconds);
+                let was_full = self.game.encounter.is_full();
                 if self.game.encounter.credit_desktop(seconds) {
+                    pokeailday::adventure::raise_friendship_if_filled(&mut self.game, was_full);
                     self.mark_dirty();
                 }
                 let now = unix_now();
@@ -1754,6 +1894,7 @@ impl App {
                     self.draw();
                 }
                 panel::encounter(self.gauge());
+                self.arm_encounter();
             }
         } else {
             self.desktop_seconds = 0;
@@ -1900,15 +2041,21 @@ fn use_item(
             &mut game.inventory,
             language,
         )?;
-        // A vitamin moves the maximum: HP follows it (`refreshLocalStats`).
+        // A vitamin moves the maximum: HP follows it (`refreshLocalStats`), and raises friendship (VITAMIN).
         if pokeailday::recovery::effort_stat(item).is_some()
-            && let Some(g) = growth.as_ref().or(pokemon.growth.as_ref())
-            && let Some(stats) = pokemon.stats(&Catalog::load(), &g.species, g.level)
-            && pokemon.hp > 0
+            && let Some(g) = growth.or_else(|| pokemon.growth.clone())
         {
-            pokemon.hp = (pokemon.hp + stats[0])
-                .saturating_sub(max_hp)
-                .clamp(1, stats[0]);
+            let catalog = Catalog::load();
+            if let Some(dex) = catalog.species(&g.species).map(|s| s.dex) {
+                pokemon.change_friendship(dex, g.level, pokeailday::pokemon::FRIENDSHIP_LEVEL_UP);
+            }
+            if let Some(stats) = pokemon.stats(&catalog, &g.species, g.level)
+                && pokemon.hp > 0
+            {
+                pokemon.hp = (pokemon.hp + stats[0])
+                    .saturating_sub(max_hp)
+                    .clamp(1, stats[0]);
+            }
         }
         let result = (line, pokemon.clone(), game.inventory.clone());
         app.mark_changed(by("useItem"));
@@ -2004,8 +2151,12 @@ fn settings_state() -> Option<pokeailday::ui::settings::State> {
             windows_accepts: windows_accepts_notifications(),
             language: d.language,
             system_korean: app.text.system_korean,
-            classic: d.classic_waiting,
             lounge: !d.lounge_off,
+            nearby: [
+                !d.nearby_hidden,
+                !d.trade_requests_off,
+                !d.battle_requests_off,
+            ],
             version: env!("CARGO_PKG_VERSION").to_owned(),
             update: pokeailday::ui::settings::Update::Idle,
         })
@@ -2021,9 +2172,129 @@ fn windows_accepts_notifications() -> bool {
     !ok || state == windows_sys::Win32::UI::Shell::QUNS_ACCEPTS_NOTIFICATIONS
 }
 
-/// `EncounterWaitingTheme.classic`: 배틀 waits on the 0.3.2 screens instead of the meadow.
-fn classic_waiting() -> bool {
-    with_app(|app| Some(app.game.display.classic_waiting)).unwrap_or(false)
+/// `collectedUnownForms`, for the summary's 모은 모습.
+fn unown_forms() -> Vec<String> {
+    with_app(|app| Some(app.game.encounter.unown_forms.clone())).unwrap_or_default()
+}
+
+/// The party carries the keeper's egg, and whether it is ready to hatch.
+fn egg_state() -> (bool, bool) {
+    with_app(|app| {
+        let egg = app.game.encounter.egg.as_ref();
+        Some((egg.is_some(), egg.is_some_and(|e| e.is_ready_to_hatch())))
+    })
+    .unwrap_or_default()
+}
+
+/// The egg memo's Egg Watch line.
+fn egg_watch() -> Option<String> {
+    with_app(|app| pokeailday::adventure::egg_watch(&app.game, app.language()))
+}
+
+/// `eggOffer`.
+fn egg_offer() -> Option<pokeailday::battle::egg::Offer> {
+    with_app(|app| Some(pokeailday::adventure::egg_offer(&app.game)))
+}
+
+/// `receiveEgg`.
+fn receive_egg() -> bool {
+    with_app(|app| {
+        let now = unix_now();
+        if !pokeailday::adventure::receive_egg(&mut app.game, now as u64 ^ 0x9e37_79b9, now) {
+            return Some(false);
+        }
+        app.mark_changed(by("receiveEgg"));
+        app.draw();
+        Some(true)
+    })
+    .unwrap_or(false)
+}
+
+/// `hatchEgg`: the baby's id, name, dex and shininess.
+fn hatch_egg() -> Option<(String, String, u32, bool)> {
+    with_app(|app| {
+        let language = app.language();
+        let seed = unix_now() as u64 ^ 0x5851_f42d;
+        let baby = pokeailday::adventure::hatch_egg(&mut app.game, seed, language)?;
+        app.mark_changed(by("hatchEgg"));
+        app.draw();
+        Some(baby)
+    })
+}
+
+/// The Pet page: the display settings now, and whether there is a Pokémon to show.
+fn pet_page_state() -> Option<(pokeailday::save::Display, bool)> {
+    with_app(|app| Some((app.game.display, app.game.pet.is_some())))
+}
+
+/// Whether the main menu names the badge case 체육관·보스.
+fn bosses_revealed() -> Option<bool> {
+    with_app(|app| Some(pokeailday::ui::badges::bosses_revealed(&app.game)))
+}
+
+/// A Pet page item, recorded from the page.
+fn pet_page_perform(item: pokeailday::ui::pet_page::Item) {
+    use pokeailday::ui::pet_page::{Item, from};
+    let command = match item {
+        Item::Open => MENU_OPEN,
+        Item::Pin => MENU_PIN,
+        Item::Mini => MENU_MINI,
+        Item::Name => MENU_NAME,
+        Item::Experience => MENU_EXPERIENCE,
+        Item::Larger => MENU_LARGER,
+        Item::Smaller => MENU_SMALLER,
+        Item::Quit => MENU_QUIT,
+    };
+    with_app(|app| {
+        app.menu_command_from(command, Some(from::PAGE));
+        Some(())
+    });
+}
+
+/// The slider moved: the desktop pet takes the size now; `record` (the drag ended) saves and records it once,
+/// as 크게 or 작게 from where the drag began.
+fn pet_page_scale(quarters: u8, record: Option<u8>) {
+    use pokeailday::ui::pet_page::{Item, from};
+    with_app(|app| {
+        app.game.pet.as_ref()?;
+        app.set_scale(quarters);
+        let Some(start) = record else {
+            return Some(());
+        };
+        app.mark_dirty();
+        let now = app.game.display.scale_quarters;
+        if now != start {
+            let item = if now > start {
+                Item::Larger
+            } else {
+                Item::Smaller
+            };
+            app.analytics.record(pokeailday::analytics::Event::new(
+                "pet_menu_used",
+                vec![("item", item.raw().into()), ("from", from::PAGE.into())],
+            ));
+        }
+        Some(())
+    });
+}
+
+/// The 펫 page was opened: its 새로 goes away for good.
+fn pet_page_seen() {
+    with_app(|app| {
+        if !app.game.display.pet_page_seen {
+            app.game.display.pet_page_seen = true;
+            app.mark_dirty();
+        }
+        Some(())
+    });
+}
+
+/// The desktop figure for the Pet page's stage at `screen` pixels per desktop point.
+fn pet_page_figure(screen: f64, facing: Option<bool>) -> Option<pokeailday::canvas::Image> {
+    with_app(|app| {
+        let surface = app.figure(screen, facing, pet_surface::Pose::STILL)?;
+        Some(pokeailday::canvas::Image::from_bitmap(surface.bitmap))
+    })
 }
 
 /// The Lounge's menu entry is on (`LoungeSetting.isOn`).
@@ -2042,19 +2313,6 @@ fn change_setting(action: &pokeailday::ui::settings::Action) -> Option<Language>
                 d.notifications_off = !on;
                 app.schedule_rematches();
             }
-            Action::Theme(classic) => {
-                if d.classic_waiting != classic {
-                    let name = |classic| if classic { "classic" } else { "field" };
-                    app.analytics.record(pokeailday::analytics::Event::new(
-                        "encounter_theme_selected",
-                        vec![
-                            ("theme", name(classic).into()),
-                            ("previousTheme", name(d.classic_waiting).into()),
-                        ],
-                    ));
-                }
-                d.classic_waiting = classic;
-            }
             Action::Lounge(on) => {
                 if d.lounge_off == on {
                     app.analytics.record(pokeailday::analytics::Event::new(
@@ -2063,6 +2321,15 @@ fn change_setting(action: &pokeailday::ui::settings::Action) -> Option<Language>
                     ));
                 }
                 d.lounge_off = !on;
+            }
+            Action::Nearby(option, on) => {
+                use pokeailday::ui::settings::Nearby;
+                *match option {
+                    Nearby::Visible => &mut d.nearby_hidden,
+                    Nearby::Trades => &mut d.trade_requests_off,
+                    Nearby::Battles => &mut d.battle_requests_off,
+                } = !on;
+                app.nearby_preferences_changed();
             }
             Action::Language(choice) => {
                 d.language = choice;
@@ -2276,6 +2543,10 @@ fn battle_command(
             Command::Switch(_) => "switchGym",
             Command::StartGym(_) => "startGym",
             Command::RematchGym(..) => "rematchGym",
+            Command::StartSpecialTrainer(_) => "startTrainerBattle",
+            Command::StartJohtoGym(_) => "startJohtoGym",
+            Command::RematchJohtoGym(..) => "rematchJohtoGym",
+            Command::StartJohtoBoss(..) => "startJohtoBoss",
             Command::Forfeit => "forfeitGym",
             Command::UseItem { .. } => "useItem",
         };
@@ -2303,9 +2574,27 @@ fn battle_command(
     })
 }
 
-/// A gym battle is in progress.
+/// A gym battle is in progress: a Gym Leader, Green, Red or a Johto boss, not a gauge trainer (Run asks to
+/// forfeit).
 fn gym_battle() -> bool {
-    gym_badge().is_some()
+    with_app(|app| {
+        Some(
+            app.game
+                .encounter
+                .battle
+                .as_ref()?
+                .gym
+                .as_ref()?
+                .trainer
+                .is_none(),
+        )
+    })
+    .unwrap_or(false)
+}
+
+/// `gymId` of the battle in progress.
+fn gym_id() -> Option<String> {
+    with_app(|app| Some(app.game.encounter.battle.as_ref()?.gym.as_ref()?.id()))
 }
 
 /// `GymChallenge.opponentCount` for the gym battle in progress.
@@ -2336,116 +2625,72 @@ fn gauge_trainer() -> Option<&'static pokeailday::battle::trainers::TrainerClass
     })
 }
 
-/// The badge the gym battle in progress is for.
-fn gym_badge() -> Option<pokeailday::battle::gym::GymBadge> {
-    with_app(|app| app.game.encounter.battle.as_ref()?.gym.as_ref()?.badge)
-}
-
 /// `localForfeitMoneyLoss` for the gym battle in progress.
 fn forfeit_loss() -> Option<i64> {
     with_app(|app| pokeailday::adventure::forfeit_loss(&app.game))
 }
 
-/// `badgeCaseContent`'s inputs: the tier, short names, every leader's card, the lead's level and
-/// `challengeHint` (None when 도전 can start).
-#[allow(clippy::type_complexity)]
-fn badge_case(
+/// `pendingRedReward`: the region whose case the Red reward offers.
+fn red_reward_pending() -> Option<&'static str> {
+    with_app(|app| pokeailday::adventure::pending_red_reward(&app.game))
+}
+
+/// `claimRedReward`: the species to the party or the first free box, saved (a failed write keeps it in memory and
+/// retries, so the result is always what the save now holds).
+fn claim_red_reward(
+    species: &str,
     language: Language,
-) -> Option<(
-    usize,
-    Vec<String>,
-    Vec<pokeailday::ui::badges::Leader>,
-    u32,
-    Option<String>,
-    Option<usize>,
-)> {
-    use pokeailday::battle::gym::{GymBadge, rematch};
-    let catalog = pokeailday::pokemon::Catalog::load();
+) -> Option<pokeailday::ui::red_reward::RewardResult> {
+    use pokeailday::adventure::RedRewardClaim;
+    use pokeailday::ui::red_reward::{Claim, RewardResult};
+    let seed = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(1, |d| d.as_nanos() as u64);
     with_app(|app| {
-        let game = &app.game;
-        let tier = pokeailday::adventure::gym_tier(game) as usize;
-        // After the eighth badge a beaten leader shows the rematch party and its schedule.
-        let rematches = tier == GymBadge::ALL.len();
-        let leaders = GymBadge::ALL
-            .iter()
-            .map(|&badge| {
-                let party: Vec<(&str, i64)> = if rematches {
-                    rematch::entries(badge).iter().map(|m| (m.0, m.1)).collect()
-                } else {
-                    badge.party().iter().map(|m| (m.0, m.1)).collect()
-                };
-                let top = party.iter().map(|m| m.1).max().unwrap_or(0);
-                let ace = party.iter().rev().find(|m| m.1 == top);
-                let species = ace.map_or("", |m| m.0);
-                let name = match (language, catalog.species(species)) {
-                    (Language::Korean, Some(s)) => s.korean.clone(),
-                    _ => species.to_string(),
-                };
-                pokeailday::ui::badges::Leader {
-                    name: badge.leader_name(language),
-                    city: badge.city(language),
-                    count: party.len(),
-                    ace: name,
-                    ace_level: top as u32,
-                    prize: if rematches {
-                        rematch::prize(badge)
-                    } else {
-                        badge.prize()
-                    } as u32,
-                    schedule: rematches.then(|| rematch_schedule(badge, language)),
-                }
-            })
-            .collect();
-        let names = GymBadge::ALL
-            .iter()
-            .map(|b| b.short_name(language))
-            .collect();
-        let lead_level = game.pet.as_ref().map_or(0, |p| p.level);
-        let busy = game.encounter.battle.is_some() || game.encounter.pending.is_some();
-        let hint = if busy {
-            Some(language.s("진행 중인 조우를 먼저 마쳐 주세요."))
-        } else if game.party.is_empty() {
-            Some(language.s("대표 포켓몬을 선택해 주세요."))
-        } else if game.party.first().is_some_and(|p| p.hp == 0) {
-            Some(language.s("포켓몬을 먼저 회복해 주세요."))
-        } else {
-            None
+        let claim =
+            pokeailday::adventure::claim_red_reward(&mut app.game, species, seed, unix_now());
+        let claim = match claim {
+            RedRewardClaim::Party(_) => Claim::Party,
+            RedRewardClaim::Box(i) => Claim::Box(app.game.encounter.storage.name(i, language)),
+            RedRewardClaim::NoRoom => Claim::NoRoom,
+            RedRewardClaim::Refused => Claim::Refused,
         };
-        let now = local_weekday_hour();
-        let open = rematches
-            .then(|| {
-                GymBadge::ALL
-                    .iter()
-                    .position(|&b| rematch::is_open(b, now.0, now.1))
-            })
-            .flatten();
-        Some((tier, names, leaders, lead_level, hint, open))
+        if matches!(claim, Claim::Party | Claim::Box(_)) {
+            app.mark_dirty();
+        }
+        Some(RewardResult::Received {
+            species: species.to_owned(),
+            claim,
+        })
     })
 }
 
-/// `scheduleArguments`: "재대결 토요일 18~24시".
-fn rematch_schedule(badge: pokeailday::battle::gym::GymBadge, language: Language) -> String {
-    let (weekday, evening) = pokeailday::battle::gym::rematch::schedule(badge);
-    let day = [
-        "일요일",
-        "월요일",
-        "화요일",
-        "수요일",
-        "목요일",
-        "금요일",
-        "토요일",
-    ][(weekday as usize - 1) % 7];
-    let hours = if evening { "18~24시" } else { "12~18시" };
-    language.t(
-        "재대결 {weekday} {hours}",
-        &[("weekday", &language.s(day)), ("hours", &language.s(hours))],
-    )
+/// `HGSSGymChallengeView`'s case, read from the save at the local time now.
+fn badge_case(language: Language) -> Option<pokeailday::ui::badges::Model> {
+    let clock = local_clock();
+    with_app(|app| {
+        Some(pokeailday::ui::badges::Model::new(
+            &app.game, language, clock,
+        ))
+    })
 }
 
-/// The PC clock's weekday (1 = Sunday, as Calendar counts) and hour.
-pub(super) fn local_weekday_hour() -> (u32, u32) {
+/// The local clock the badge case checks schedules against.
+pub(super) fn local_clock() -> pokeailday::ui::badges::Clock {
     let now = local_time();
-    (u32::from(now.wDayOfWeek) + 1, u32::from(now.wHour))
+    pokeailday::ui::badges::Clock {
+        now: unix_now(),
+        weekday: u32::from(now.wDayOfWeek) + 1,
+        hour: u32::from(now.wHour),
+        second_of_day: u32::from(now.wHour) * 3_600
+            + u32::from(now.wMinute) * 60
+            + u32::from(now.wSecond),
+        date: (
+            i32::from(now.wYear),
+            u32::from(now.wMonth),
+            u32::from(now.wDay),
+        ),
+    }
 }
 
 fn local_time() -> windows_sys::Win32::Foundation::SYSTEMTIME {
@@ -2507,6 +2752,8 @@ fn set_trainer(name: &str, male: bool) -> bool {
         trainer.appearance = if male { "male" } else { "female" }.to_owned();
         app.mark_dirty();
         app.draw();
+        // Nearby trainers see the new card (`refreshNearbyPresence`).
+        app.nearby_presence(true);
         Some(true)
     })
     .unwrap_or(false)
@@ -2738,8 +2985,13 @@ unsafe extern "system" fn window_proc(
         });
         if let Some(items) = items {
             let command = show_menu(window, &items);
+            let from = if is_tray_menu {
+                pokeailday::ui::pet_page::from::MENU_BAR
+            } else {
+                pokeailday::ui::pet_page::from::PET
+            };
             with_app(|app| {
-                app.menu_command(command);
+                app.menu_command_from(command, Some(from));
                 Some(())
             });
         }
@@ -2761,6 +3013,8 @@ unsafe extern "system" fn window_proc(
     if message == WM_APP_OPEN_PANEL {
         if !panel::is_open() {
             open_panel(window);
+        } else {
+            panel::go_to_request();
         }
         return 0;
     }
@@ -2814,10 +3068,6 @@ fn local_date(unix: i64) -> Option<(i32, u32, u32)> {
     let local = (u64::from(local.dwHighDateTime) << 32) | u64::from(local.dwLowDateTime);
     let days = (local / 10_000_000).checked_sub(11_644_473_600)? / 86_400;
     Some(trainer_card::civil(days as i64))
-}
-
-fn pixels_per_art_pixel(dpi: u32, pet_scale: f64, design: f64) -> f64 {
-    pokeailday::pet_layout::art_pixels(design, f64::from(dpi.max(96)) / 96.0 * pet_scale)
 }
 
 struct MenuItem {
@@ -2898,6 +3148,7 @@ fn handle(app: &mut App, message: u32, wparam: WPARAM, lparam: LPARAM) -> Option
                 TIMER_WALK => app.walk_step(),
                 TIMER_SAVE => app.flush(),
                 TIMER_DESKTOP => app.sample_desktop(),
+                TIMER_ENCOUNTER => app.encounter_due(),
                 trade::TIMER_TRADE => app.on_trade_timer(),
                 id @ (link_battle::TIMER_BATTLE_MAIN | link_battle::TIMER_BATTLE_QUESTION) => {
                     app.on_battle_timer(id)
@@ -2926,10 +3177,15 @@ fn handle(app: &mut App, message: u32, wparam: WPARAM, lparam: LPARAM) -> Option
             if lparam as u32 == WM_LBUTTONUP {
                 app.set_shown(!app.shown);
             } else if lparam as u32 == NIN_BALLOONUSERCLICK {
-                // A notice was clicked: the pet comes back to answer it, and a nearby trade going on opens its
-                // screen (macOS `gameNotifications.trade` routes to the trade screen).
+                // A notice was clicked: the pet comes back to answer it, and a nearby session still there opens
+                // its screen (macOS `openGameNotification`); a request already answered says so.
                 app.set_shown(true);
-                if (app.trade.center.is_open || app.link_battle.center.is_open) && !panel::is_open()
+                if let Some(battle) = app.open_nearby_notice() {
+                    panel::open_request(battle);
+                    // SAFETY: a post to our own window.
+                    unsafe { PostMessageW(app.window, WM_APP_OPEN_PANEL, 0, 0) };
+                } else if (app.trade.center.is_open || app.link_battle.center.is_open)
+                    && !panel::is_open()
                 {
                     // SAFETY: a post to our own window.
                     unsafe { PostMessageW(app.window, WM_APP_OPEN_PANEL, 0, 0) };
@@ -2941,17 +3197,25 @@ fn handle(app: &mut App, message: u32, wparam: WPARAM, lparam: LPARAM) -> Option
             app.set_shown(true);
             Some(0)
         }
+        // Ctrl+Q from the panel; Ctrl+/Ctrl− zoom the panel itself.
         WM_APP_SHORTCUT => {
-            match wparam as isize {
-                0 => app.menu_command(MENU_QUIT),
-                steps => app.step_scale(steps.signum() as i8),
-            }
+            app.menu_command(MENU_QUIT);
             Some(0)
         }
         // The rematch toasts are scheduled again on the new clock or time zone.
         WM_TIMECHANGE => {
             app.rematch_toasts = None;
             app.schedule_rematches();
+            Some(0)
+        }
+        // The taskbar moved, resized or hid, or a display changed: an unpinned pet that is not walking would float
+        // at the old floor, so it stands again (macOS d03a9474, the Dock changing size).
+        WM_SETTINGCHANGE if wparam == SPI_SETWORKAREA as usize => {
+            app.drop_pet();
+            Some(0)
+        }
+        WM_DISPLAYCHANGE => {
+            app.drop_pet();
             Some(0)
         }
         WM_POWERBROADCAST if wparam == PBT_POWERSETTINGCHANGE as usize => {
@@ -2965,6 +3229,8 @@ fn handle(app: &mut App, message: u32, wparam: WPARAM, lparam: LPARAM) -> Option
                 WTS_SESSION_UNLOCK => app.locked = false,
                 _ => return Some(0),
             }
+            // A locked PC is not listed nearby and takes no request (macOS `setNearbyVisible`).
+            app.nearby_presence(false);
             app.update_dance();
             Some(0)
         }
@@ -3095,6 +3361,7 @@ fn open_panel(window: HWND) {
             money: game.money,
             dex_count: game.party.len().min(1),
             badges: pokeailday::adventure::gym_tier(game) as usize,
+            johto: (game.encounter.badges >= 8).then_some(game.encounter.earned_johto_badges.len()),
             started: game.adventure_started_at.and_then(local_date),
             link: {
                 let (wins, losses, _) = pokeailday::link::battle::totals(game);

@@ -88,11 +88,12 @@ impl Key {
     }
 }
 
-/// App-wide shortcuts read while the game panel has the keys (macOS `PetDisplayShortcut`, `AppQuitShortcut`).
+/// App-wide shortcuts read while the game panel has the keys (macOS `PanelZoomShortcut`, `AppQuitShortcut`).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum AppShortcut {
-    /// Pet scale steps: Ctrl++ (also Ctrl+= and Ctrl+Shift+=) is 1, Ctrl+− is −1.
-    Scale(i8),
+    /// The panel's zoom, as a browser's (6c8b2e63): Ctrl++ (also Ctrl+= and Ctrl+Shift+=) steps in, Ctrl+− out,
+    /// and Ctrl+0 (None) goes back to the default size. The desktop pet's size is only its right-click 크게/작게.
+    Zoom(Option<i8>),
     /// Ctrl+Q.
     Quit,
 }
@@ -103,8 +104,9 @@ impl AppShortcut {
             return None;
         }
         match vk {
-            0xBB | 0x6B => Some(AppShortcut::Scale(1)),
-            0xBD | 0x6D => Some(AppShortcut::Scale(-1)),
+            0xBB | 0x6B => Some(AppShortcut::Zoom(Some(1))),
+            0xBD | 0x6D => Some(AppShortcut::Zoom(Some(-1))),
+            0x30 | 0x60 => Some(AppShortcut::Zoom(None)),
             0x51 if !m.shift => Some(AppShortcut::Quit),
             _ => None,
         }
@@ -196,8 +198,9 @@ pub fn grid_move(key: Key, index: i32, count: i32, columns: i32) -> i32 {
 mod tests {
     use super::*;
 
+    /// 6c8b2e63: Ctrl++/Ctrl+−/Ctrl+0 zoom the panel (main and number pad keys); the pet has no shortcut.
     #[test]
-    fn ctrl_shortcuts_scale_the_pet_and_quit() {
+    fn ctrl_shortcuts_zoom_the_panel_and_quit() {
         let ctrl = Modifiers {
             ctrl: true,
             shift: false,
@@ -207,15 +210,15 @@ mod tests {
             shift: true,
             ..ctrl
         };
-        assert_eq!(AppShortcut::decode(0xBB, ctrl), Some(AppShortcut::Scale(1)));
-        assert_eq!(
-            AppShortcut::decode(0xBB, shifted),
-            Some(AppShortcut::Scale(1))
-        );
-        assert_eq!(
-            AppShortcut::decode(0x6D, ctrl),
-            Some(AppShortcut::Scale(-1))
-        );
+        let zoom = |steps| Some(AppShortcut::Zoom(steps));
+        assert_eq!(AppShortcut::decode(0xBB, ctrl), zoom(Some(1)));
+        assert_eq!(AppShortcut::decode(0xBB, shifted), zoom(Some(1)));
+        assert_eq!(AppShortcut::decode(0x6B, ctrl), zoom(Some(1)));
+        assert_eq!(AppShortcut::decode(0xBD, ctrl), zoom(Some(-1)));
+        assert_eq!(AppShortcut::decode(0x6D, ctrl), zoom(Some(-1)));
+        assert_eq!(AppShortcut::decode(0x30, ctrl), zoom(None));
+        assert_eq!(AppShortcut::decode(0x60, ctrl), zoom(None));
+        assert_eq!(AppShortcut::decode(0x30, Modifiers::default()), None);
         assert_eq!(AppShortcut::decode(0x51, ctrl), Some(AppShortcut::Quit));
         assert_eq!(AppShortcut::decode(0xBB, Modifiers::default()), None);
     }

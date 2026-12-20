@@ -1,10 +1,12 @@
-//! macOS `accountContent` offline (`LocalSettingsRow`, `LanguageSettingRow`, `EncounterThemeSettingRow`,
-//! `LoungeSettingRow`, `AppUpdateSettingsRow`) with Windows' own notification and update rows
+//! macOS `accountContent` offline (`LocalSettingsRow`, `LanguageSettingRow`, `LoungeSettingRow`, `NearbyOption`,
+//! `AppUpdateSettingsRow`) with Windows' own notification and update rows
 //! (docs/specs/2026-12-13-windows-settings.md): a scrolling column of HGSS buttons over the aqua panel and the prompt
-//! bar's 돌아가기.
+//! bar's 돌아가기. The value in use shows as a switch (on/off) or a lit lamp (one of several), never the cursor
+//! (`HGSSOptionControls`).
 
 use super::hgss::{self, ButtonState, INK, Rect, WHITE};
 use super::keys::Key;
+use super::options;
 use super::text::{self, Face, Fonts, Style};
 use crate::canvas::{Canvas, Image};
 use crate::l10n::Language;
@@ -45,22 +47,48 @@ pub struct State {
     pub language: LanguageChoice,
     /// The language "시스템 언어" resolves to.
     pub system_korean: bool,
-    pub classic: bool,
     pub lounge: bool,
+    /// `NearbyPreferences`: the card shown nearby, trade requests and battle requests taken.
+    pub nearby: [bool; 3],
     pub version: String,
     pub update: Update,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Control {
-    Notifications(bool),
+    /// The notifications switch.
+    Notifications,
     NotificationSettings,
     Language(LanguageChoice),
-    /// True for 기존 (classic), false for 들판.
-    Theme(bool),
-    Lounge(bool),
+    /// The Lounge switch.
+    Lounge,
+    Nearby(Nearby),
     CheckUpdate,
     Download,
+}
+
+/// macOS `NearbyOption`, one switch each, in screen order; on by default.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Nearby {
+    Visible,
+    Trades,
+    Battles,
+}
+
+impl Nearby {
+    pub const ALL: [Nearby; 3] = [Nearby::Visible, Nearby::Trades, Nearby::Battles];
+
+    pub fn title(self) -> &'static str {
+        match self {
+            Nearby::Visible => "근처 트레이너에게 내 카드 표시",
+            Nearby::Trades => "교환 신청 받기",
+            Nearby::Battles => "대전 신청 받기",
+        }
+    }
+
+    fn index(self) -> usize {
+        self as usize
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -68,8 +96,8 @@ pub enum Action {
     Notifications(bool),
     OpenNotificationSettings,
     Language(LanguageChoice),
-    Theme(bool),
     Lounge(bool),
+    Nearby(Nearby, bool),
     CheckUpdate,
     /// Opens the download page in the browser.
     Download(String),
@@ -84,7 +112,8 @@ pub struct Settings {
     scroll: f64,
 }
 
-/// One drawn item: text, or a button with its control.
+/// One drawn item: text, a button with its control (a lamp before the label when it picks one of several), or
+/// a switch line.
 enum Item {
     Text {
         line: String,
@@ -93,10 +122,18 @@ enum Item {
     },
     Button {
         label: String,
-        bold: bool,
+        lamp: Option<bool>,
+        control: Control,
+    },
+    Switch {
+        title: String,
+        on: bool,
         control: Control,
     },
 }
+
+/// A switch line's width (`LoungeSettingRow`'s `maxWidth: ds(120)`).
+const SWITCH_WIDTH: f64 = 240.0;
 
 impl Settings {
     pub fn new(state: State) -> Settings {
@@ -110,16 +147,15 @@ impl Settings {
     /// `LocalSettingsRow.all` with the Windows rows: every button in screen order.
     pub fn controls(&self) -> Vec<Control> {
         let mut controls = vec![
-            Control::Notifications(true),
-            Control::Notifications(false),
+            Control::Notifications,
             Control::NotificationSettings,
             Control::Language(LanguageChoice::System),
             Control::Language(LanguageChoice::Korean),
             Control::Language(LanguageChoice::English),
-            Control::Theme(true),
-            Control::Theme(false),
-            Control::Lounge(true),
-            Control::Lounge(false),
+            Control::Lounge,
+            Control::Nearby(Nearby::Visible),
+            Control::Nearby(Nearby::Trades),
+            Control::Nearby(Nearby::Battles),
             Control::CheckUpdate,
         ];
         if matches!(self.state.update, Update::Available { .. }) {
@@ -132,13 +168,14 @@ impl Settings {
         self.controls().get(self.cursor).copied()
     }
 
+    /// What pressing `control` does: a switch flips.
     fn act(&self, control: Control) -> Action {
         match control {
-            Control::Notifications(on) => Action::Notifications(on),
+            Control::Notifications => Action::Notifications(!self.state.notifications),
             Control::NotificationSettings => Action::OpenNotificationSettings,
             Control::Language(choice) => Action::Language(choice),
-            Control::Theme(classic) => Action::Theme(classic),
-            Control::Lounge(on) => Action::Lounge(on),
+            Control::Lounge => Action::Lounge(!self.state.lounge),
+            Control::Nearby(option) => Action::Nearby(option, !self.state.nearby[option.index()]),
             Control::CheckUpdate => Action::CheckUpdate,
             Control::Download => match &self.state.update {
                 Update::Available { page, .. } => Action::Download(page.clone()),
@@ -148,8 +185,20 @@ impl Settings {
     }
 
     /// `handleSettingsKey`: arrows walk the controls (wrapping), a number jumps, Enter presses, Esc goes back.
+    /// On a switch ← turns it off and → on.
     pub fn key(&mut self, key: Key, fonts: &Fonts, language: Language) -> Option<Action> {
         let count = self.controls().len();
+        let on = key == Key::Right;
+        match (key, self.focused()) {
+            (Key::Left | Key::Right, Some(Control::Notifications)) => {
+                return Some(Action::Notifications(on));
+            }
+            (Key::Left | Key::Right, Some(Control::Lounge)) => return Some(Action::Lounge(on)),
+            (Key::Left | Key::Right, Some(Control::Nearby(option))) => {
+                return Some(Action::Nearby(option, on));
+            }
+            _ => {}
+        }
         match key {
             Key::Up | Key::Left => self.cursor = (self.cursor + count - 1) % count,
             Key::Down | Key::Right => self.cursor = (self.cursor + 1) % count,
@@ -180,7 +229,9 @@ impl Settings {
             .layout(fonts, language)
             .into_iter()
             .filter_map(|(item, rect)| match item {
-                Item::Button { control, .. } => Some((control, rect)),
+                Item::Button { control, .. } | Item::Switch { control, .. } => {
+                    Some((control, rect))
+                }
                 Item::Text { .. } => None,
             })
             .find(|(_, rect)| rect.contains(inside))?;
@@ -203,7 +254,11 @@ impl Settings {
             self.layout(fonts, language)
                 .into_iter()
                 .find_map(|(item, rect)| match item {
-                    Item::Button { control, .. } if control == focused => Some(rect),
+                    Item::Button { control, .. } | Item::Switch { control, .. }
+                        if control == focused =>
+                    {
+                        Some(rect)
+                    }
                     _ => None,
                 })
         else {
@@ -254,30 +309,42 @@ impl Settings {
             ));
             *y += h;
         };
-        let buttons =
-            |items: &mut Vec<(Item, Rect)>, y: &mut f64, row: Vec<(String, bool, Control)>| {
-                let mut x = AREA.x;
-                for (label, bold, control) in row {
-                    let face = if bold { Face::Bold } else { Face::Regular };
-                    let w = fonts.width(Style::new(face, 14.0, WHITE), &label) + 16.0;
-                    items.push((
-                        Item::Button {
-                            label,
-                            bold,
-                            control,
-                        },
-                        Rect::new(x, *y, w, BUTTON_HEIGHT),
-                    ));
-                    x += w + BUTTON_GAP;
-                }
-                *y += BUTTON_HEIGHT;
-            };
-        let mark = |chosen: bool, label: String| {
-            if chosen {
-                format!("▶ {label}")
-            } else {
-                label
+        let buttons = |items: &mut Vec<(Item, Rect)>,
+                       y: &mut f64,
+                       row: Vec<(String, Option<bool>, Control)>| {
+            let mut x = AREA.x;
+            for (label, lamp, control) in row {
+                let face = if lamp == Some(true) {
+                    Face::Bold
+                } else {
+                    Face::Regular
+                };
+                // `HGSSChoiceButton`: the 10-point lamp and 6 points before the label.
+                let lamp_width = if lamp.is_some() { 16.0 } else { 0.0 };
+                let w = fonts.width(Style::new(face, 14.0, WHITE), &label) + 16.0 + lamp_width;
+                items.push((
+                    Item::Button {
+                        label,
+                        lamp,
+                        control,
+                    },
+                    Rect::new(x, *y, w, BUTTON_HEIGHT),
+                ));
+                x += w + BUTTON_GAP;
             }
+            *y += BUTTON_HEIGHT;
+        };
+        let switch = |items: &mut Vec<(Item, Rect)>,
+                      y: &mut f64,
+                      title: String,
+                      on: bool,
+                      control,
+                      width: f64| {
+            items.push((
+                Item::Switch { title, on, control },
+                Rect::new(AREA.x, *y, width, options::ROW_HEIGHT),
+            ));
+            *y += options::ROW_HEIGHT;
         };
         let t = |key: &str| language.s(key);
 
@@ -292,22 +359,17 @@ impl Settings {
         );
         y += SECTION_GAP;
 
-        // 알림: on/off, then Windows' notification settings.
-        text(&mut items, &mut y, t("알림"), heading, 1.0);
+        // 알림: the switch, then Windows' notification settings.
+        switch(
+            &mut items,
+            &mut y,
+            t("알림"),
+            s.notifications,
+            Control::Notifications,
+            SWITCH_WIDTH,
+        );
         y += ROW_GAP;
-        let row = vec![
-            (
-                mark(s.notifications, t("켜기")),
-                s.notifications,
-                Control::Notifications(true),
-            ),
-            (
-                mark(!s.notifications, t("끄기")),
-                !s.notifications,
-                Control::Notifications(false),
-            ),
-            (t("알림 설정"), false, Control::NotificationSettings),
-        ];
+        let row = vec![(t("알림 설정"), None, Control::NotificationSettings)];
         buttons(&mut items, &mut y, row);
         y += ROW_GAP;
         let status = if !s.notifications {
@@ -330,13 +392,7 @@ impl Settings {
         ];
         let row = choices
             .into_iter()
-            .map(|(c, label)| {
-                (
-                    mark(c == s.language, label),
-                    c == s.language,
-                    Control::Language(c),
-                )
-            })
+            .map(|(c, label)| (label, Some(c == s.language), Control::Language(c)))
             .collect();
         buttons(&mut items, &mut y, row);
         if s.language == LanguageChoice::System {
@@ -356,45 +412,15 @@ impl Settings {
         }
         y += SECTION_GAP;
 
-        // 배틀 대기 화면: 기존 first (2026-12-03 user request), 들판 by default.
-        text(&mut items, &mut y, t("배틀 대기 화면"), heading, 1.0);
-        y += ROW_GAP;
-        let row = [(true, t("기존")), (false, t("들판"))]
-            .into_iter()
-            .map(|(classic, label)| {
-                (
-                    mark(classic == s.classic, label),
-                    classic == s.classic,
-                    Control::Theme(classic),
-                )
-            })
-            .collect();
-        buttons(&mut items, &mut y, row);
-        y += ROW_GAP;
-        let theme = t(if s.classic { "기존" } else { "들판" });
-        text(
+        // 라운지: one switch line (`LoungeSettingRow`).
+        switch(
             &mut items,
             &mut y,
-            language.t("지금 {theme} 화면을 쓰고 있어요", &[("theme", &theme)]),
-            body,
-            0.6,
+            t("라운지"),
+            s.lounge,
+            Control::Lounge,
+            SWITCH_WIDTH,
         );
-        y += SECTION_GAP;
-
-        // 라운지.
-        text(&mut items, &mut y, t("라운지"), heading, 1.0);
-        y += ROW_GAP;
-        let row = [(true, t("켜기")), (false, t("끄기"))]
-            .into_iter()
-            .map(|(on, label)| {
-                (
-                    mark(on == s.lounge, label),
-                    on == s.lounge,
-                    Control::Lounge(on),
-                )
-            })
-            .collect();
-        buttons(&mut items, &mut y, row);
         y += ROW_GAP;
         text(
             &mut items,
@@ -403,6 +429,28 @@ impl Settings {
             body,
             0.6,
         );
+        y += SECTION_GAP;
+
+        // 근처 통신: the note, then a full-width switch line per option (`HGSSSwitchRow`).
+        for line in text::wrap(
+            fonts,
+            body,
+            &t("카드를 숨기면 신청을 받지 않고 직접 신청만 할 수 있어요."),
+            AREA.w,
+        ) {
+            text(&mut items, &mut y, line, body, 1.0);
+        }
+        for option in Nearby::ALL {
+            y += ROW_GAP;
+            switch(
+                &mut items,
+                &mut y,
+                t(option.title()),
+                s.nearby[option.index()],
+                Control::Nearby(option),
+                AREA.w,
+            );
+        }
         y += SECTION_GAP;
 
         // 업데이트: the version over the check button (`AppUpdateSettingsRow`), then what the check found.
@@ -414,9 +462,9 @@ impl Settings {
             1.0,
         );
         y += BUTTON_GAP;
-        let mut row = vec![(t("업데이트 확인"), false, Control::CheckUpdate)];
+        let mut row = vec![(t("업데이트 확인"), None, Control::CheckUpdate)];
         if matches!(s.update, Update::Available { .. }) {
-            row.push((t("받으러 가기"), false, Control::Download));
+            row.push((t("받으러 가기"), None, Control::Download));
         }
         buttons(&mut items, &mut y, row);
         let found = match &s.update {
@@ -474,7 +522,7 @@ impl Settings {
                 }
                 Item::Button {
                     label,
-                    bold,
+                    lamp,
                     control,
                 } => {
                     let state = if focused == Some(control) {
@@ -483,10 +531,31 @@ impl Settings {
                         ButtonState::Normal
                     };
                     hgss::button(&mut layer, fonts, "", at, state, false, k);
-                    let face = if bold { Face::Bold } else { Face::Regular };
+                    let mut x = at.x + 8.0;
+                    if let Some(chosen) = lamp {
+                        options::lamp(&mut layer, (x, at.y + (at.h - 10.0) / 2.0), chosen, k);
+                        x += 16.0;
+                    }
+                    let face = if lamp == Some(true) {
+                        Face::Bold
+                    } else {
+                        Face::Regular
+                    };
                     let style = Style::new(face, 14.0, WHITE);
                     let y = at.y + (at.h - fonts.line_height(face, 14.0)) / 2.0;
-                    text::draw(fonts, &mut layer, style, &label, (at.x + 8.0, y), k, 1.0);
+                    text::draw(fonts, &mut layer, style, &label, (x, y), k, 1.0);
+                }
+                Item::Switch { title, on, control } => {
+                    let line = Rect::new(at.x, at.y, at.w, at.h);
+                    options::switch_row(
+                        &mut layer,
+                        fonts,
+                        line,
+                        &title,
+                        on,
+                        focused == Some(control),
+                        k,
+                    );
                 }
             }
         }

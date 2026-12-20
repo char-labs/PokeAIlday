@@ -6,8 +6,8 @@ fn state() -> State {
         windows_accepts: true,
         language: LanguageChoice::System,
         system_korean: true,
-        classic: false,
         lounge: true,
+        nearby: [true; 3],
         version: "0.1.0".into(),
         update: Update::Idle,
     }
@@ -17,10 +17,11 @@ fn state() -> State {
 #[test]
 fn the_controls_follow_the_screen_order() {
     let mut settings = Settings::new(state());
-    assert_eq!(settings.controls().len(), 11);
-    assert_eq!(settings.controls()[0], Control::Notifications(true));
-    assert_eq!(settings.controls()[6], Control::Theme(true));
-    assert_eq!(settings.controls()[10], Control::CheckUpdate);
+    assert_eq!(settings.controls().len(), 10);
+    assert_eq!(settings.controls()[0], Control::Notifications);
+    assert_eq!(settings.controls()[5], Control::Lounge);
+    assert_eq!(settings.controls()[6..9], Nearby::ALL.map(Control::Nearby));
+    assert_eq!(settings.controls()[9], Control::CheckUpdate);
     settings.state.update = Update::Available {
         version: "0.2.0".into(),
         notes: String::new(),
@@ -35,24 +36,81 @@ fn arrows_wrap_enter_presses_and_esc_goes_back() {
     let ko = Language::Korean;
     let mut settings = Settings::new(state());
     settings.key(Key::Up, &fonts, ko);
-    assert_eq!(settings.cursor, 10);
+    assert_eq!(settings.cursor, 9);
     assert_eq!(
         settings.key(Key::Confirm, &fonts, ko),
         Some(Action::CheckUpdate)
     );
     settings.key(Key::Down, &fonts, ko);
     assert_eq!(settings.cursor, 0);
-    settings.key(Key::Number(9), &fonts, ko);
-    assert_eq!(
-        settings.key(Key::Confirm, &fonts, ko),
-        Some(Action::Lounge(true))
-    );
-    settings.key(Key::Right, &fonts, ko);
+    settings.key(Key::Number(6), &fonts, ko);
+    assert_eq!(settings.focused(), Some(Control::Lounge));
     assert_eq!(
         settings.key(Key::Confirm, &fonts, ko),
         Some(Action::Lounge(false))
     );
     assert_eq!(settings.key(Key::Cancel, &fonts, ko), Some(Action::Back));
+}
+
+/// `d07f9427`: Enter flips a switch, ← turns it off and → on without moving the cursor; elsewhere ←/→ walk.
+#[test]
+fn switches_flip_and_take_left_and_right() {
+    let fonts = crate::ui::reference::fonts();
+    let ko = Language::Korean;
+    let mut settings = Settings::new(state());
+    assert_eq!(
+        settings.key(Key::Confirm, &fonts, ko),
+        Some(Action::Notifications(false))
+    );
+    settings.state.notifications = false;
+    assert_eq!(
+        settings.key(Key::Confirm, &fonts, ko),
+        Some(Action::Notifications(true))
+    );
+    assert_eq!(
+        settings.key(Key::Left, &fonts, ko),
+        Some(Action::Notifications(false))
+    );
+    assert_eq!(settings.cursor, 0);
+    settings.cursor = 5;
+    settings.state.lounge = false;
+    assert_eq!(
+        settings.key(Key::Right, &fonts, ko),
+        Some(Action::Lounge(true))
+    );
+    assert_eq!(settings.cursor, 5);
+    settings.cursor = 2;
+    assert_eq!(settings.key(Key::Right, &fonts, ko), None);
+    assert_eq!(settings.cursor, 3);
+}
+
+/// The chosen language is marked by its lit lamp and bold label, not by "▶" in the label.
+#[test]
+fn the_chosen_language_is_lit_not_marked() {
+    let fonts = crate::ui::reference::fonts();
+    let mut state = state();
+    state.language = LanguageChoice::Korean;
+    let lamps: Vec<(String, Option<bool>)> = Settings::new(state)
+        .layout(&fonts, Language::Korean)
+        .into_iter()
+        .filter_map(|(item, _)| match item {
+            Item::Button {
+                label,
+                lamp,
+                control: Control::Language(_),
+            } => Some((label, lamp)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        lamps,
+        vec![
+            ("시스템 언어".to_owned(), Some(false)),
+            ("한국어".to_owned(), Some(true)),
+            ("English".to_owned(), Some(false)),
+        ]
+    );
+    assert!(lamps.iter().all(|(label, _)| !label.contains('▶')));
 }
 
 /// The focused button stays inside the area as the cursor walks down; a click hits the scrolled button.
@@ -62,7 +120,7 @@ fn the_column_scrolls_to_the_focused_button() {
     let ko = Language::Korean;
     let mut settings = Settings::new(state());
     assert_eq!(settings.scroll, 0.0);
-    settings.key(Key::Number(11), &fonts, ko);
+    settings.key(Key::Number(10), &fonts, ko);
     assert!(settings.scroll > 0.0);
     let (_, check) = settings
         .layout(&fonts, ko)
@@ -81,7 +139,7 @@ fn the_column_scrolls_to_the_focused_button() {
     let point = (check.x + 4.0, check.y - settings.scroll + 4.0);
     settings.cursor = 0;
     assert_eq!(settings.click(point, &fonts, ko), Some(Action::CheckUpdate));
-    assert_eq!(settings.cursor, 10);
+    assert_eq!(settings.cursor, 9);
     assert_eq!(
         settings.click((450.0, 350.0), &fonts, ko),
         Some(Action::Back)
@@ -120,7 +178,7 @@ fn renders_the_settings_for_review() {
             .unwrap();
     };
     write(&settings, "settings-top.png");
-    settings.key(Key::Number(12), &fonts, ko);
+    settings.key(Key::Number(8), &fonts, ko);
     write(&settings, "settings-bottom.png");
 }
 
@@ -152,6 +210,7 @@ fn the_english_screen_has_no_korean_left() {
             let line = match item {
                 Item::Text { line, .. } => line,
                 Item::Button { label, .. } => label,
+                Item::Switch { title, .. } => title,
             };
             let hangul = line
                 .replace("한국어", "")
@@ -160,4 +219,49 @@ fn the_english_screen_has_no_korean_left() {
             assert!(!hangul, "{line}");
         }
     }
+}
+
+/// macOS `NearbyOption`: the three switches flip with Enter, take ←/→ and say what they change.
+#[test]
+fn nearby_switches_flip_and_take_left_and_right() {
+    let fonts = crate::ui::reference::fonts();
+    let ko = Language::Korean;
+    let mut settings = Settings::new(state());
+    settings.cursor = 6;
+    assert_eq!(
+        settings.key(Key::Confirm, &fonts, ko),
+        Some(Action::Nearby(Nearby::Visible, false))
+    );
+    settings.state.nearby[1] = false;
+    settings.key(Key::Down, &fonts, ko);
+    assert_eq!(
+        settings.key(Key::Confirm, &fonts, ko),
+        Some(Action::Nearby(Nearby::Trades, true))
+    );
+    settings.key(Key::Down, &fonts, ko);
+    assert_eq!(
+        settings.key(Key::Left, &fonts, ko),
+        Some(Action::Nearby(Nearby::Battles, false))
+    );
+    assert_eq!(settings.cursor, 8);
+    let titles: Vec<String> = settings
+        .layout(&fonts, ko)
+        .into_iter()
+        .filter_map(|(item, _)| match item {
+            Item::Switch {
+                title,
+                control: Control::Nearby(_),
+                ..
+            } => Some(title),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        titles,
+        [
+            "근처 트레이너에게 내 카드 표시",
+            "교환 신청 받기",
+            "대전 신청 받기"
+        ]
+    );
 }

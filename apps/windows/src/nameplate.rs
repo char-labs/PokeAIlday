@@ -16,10 +16,27 @@ const FOOT_GAP: f64 = 4.0;
 /// Points per Galmuri9 font pixel (`PetNameplate.namePixel`).
 pub const NAME_PIXEL: f64 = 0.8;
 
-/// The name in Galmuri9 at 10 px, one bitmap pixel per font pixel, no anti-aliasing, cropped to its ink rows
-/// (`PetNameplate.nameImage`). `None` for an empty name or an unreadable font.
+/// The name in Galmuri9 at 10 px, one bitmap pixel per font pixel, no anti-aliasing, cropped to its visible
+/// outline (`PetNameplate.nameImage`): the font's side bearings would set it off the pet's centre.
+/// `None` for an empty name or an unreadable font.
 pub fn name_image(galmuri9: &[u8], name: &str) -> Option<Bitmap> {
-    glyphs(galmuri9, name, WHITE, Some(INK))
+    let image = glyphs(galmuri9, name, WHITE, Some(INK))?;
+    let (width, height) = (image.width as usize, image.height as usize);
+    let column_has_ink = |x: usize| (0..height).any(|y| image.pixels[(y * width + x) * 4 + 3] > 0);
+    let left = (0..width).find(|&x| column_has_ink(x))?;
+    let right = (0..width).rev().find(|&x| column_has_ink(x))?;
+    let pixels = (0..height)
+        .flat_map(|y| {
+            image.pixels[(y * width + left) * 4..(y * width + right + 1) * 4]
+                .iter()
+                .copied()
+        })
+        .collect();
+    Some(Bitmap {
+        width: (right - left + 1) as u32,
+        height: image.height,
+        pixels,
+    })
 }
 
 /// `name` in Galmuri9 at 10 px on the font's own pixel grid, in `fill` with an optional 1-pixel `outline`,
@@ -359,18 +376,36 @@ mod tests {
             })
             .collect();
         let macos = [
-            ".IIIIII.I...III...I..IIIII..I...",
-            "IWWWWWWIWI.IWWWI.IWIIWWWWWIIWI..",
-            ".IWIIWIIWIIWIIIWIIWI.IIIIWIIWI..",
-            ".IWIIWIIWIIWI.IWIIWI.IIIIWIIWI..",
-            ".IWIIWIIWIIWI.IWIIWIIWWWWWIIWI..",
-            ".IWIIWIIWWIWI.IWIIWIIWIIII.IWI..",
-            ".IWIIWIIWIIWI.IWIIWIIWI....IWI..",
-            ".IWIIWIIWIIWIIIWIIWIIWIIII.IWI..",
-            "IWWWWWWIWI.IWWWI.IWIIWWWWWIIWI..",
-            ".IIIIIIIWI..III..IWI.IIIII.IWI..",
-            "........I.........I.........I...",
+            ".IIIIII.I...III...I..IIIII..I.",
+            "IWWWWWWIWI.IWWWI.IWIIWWWWWIIWI",
+            ".IWIIWIIWIIWIIIWIIWI.IIIIWIIWI",
+            ".IWIIWIIWIIWI.IWIIWI.IIIIWIIWI",
+            ".IWIIWIIWIIWI.IWIIWIIWWWWWIIWI",
+            ".IWIIWIIWWIWI.IWIIWIIWIIII.IWI",
+            ".IWIIWIIWIIWI.IWIIWIIWI....IWI",
+            ".IWIIWIIWIIWIIIWIIWIIWIIII.IWI",
+            "IWWWWWWIWI.IWWWI.IWIIWWWWWIIWI",
+            ".IIIIIIIWI..III..IWI.IIIII.IWI",
+            "........I.........I.........I.",
         ];
         assert_eq!(rows, macos);
+    }
+
+    /// `nameBitmapHasNoEmptySideColumns`: the first and last columns hold ink.
+    #[test]
+    fn the_name_has_no_empty_side_columns() {
+        let font = std::fs::read(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../macos/Projects/App/Resources/Fonts/Galmuri9.ttf"),
+        )
+        .expect("Galmuri9 in the checkout");
+        for name in ["이상해씨", "리자드", "아보크", "Bulbasaur"] {
+            let image = name_image(&font, name).expect("an image");
+            let inked = |x: u32| {
+                (0..image.height)
+                    .any(|y| image.pixels[((y * image.width + x) * 4 + 3) as usize] > 0)
+            };
+            assert!(inked(0) && inked(image.width - 1), "{name}");
+        }
     }
 }

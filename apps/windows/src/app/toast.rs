@@ -6,7 +6,7 @@
 use std::ffi::c_void;
 use std::ptr::null_mut;
 
-use pokeailday::battle::gym::GymBadge;
+use pokeailday::notices::Rematch;
 use windows_sys::Win32::Foundation::{FILETIME, SYSTEMTIME};
 use windows_sys::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
 use windows_sys::Win32::System::Registry::{HKEY_CURRENT_USER, REG_SZ, RegSetKeyValueW};
@@ -29,13 +29,6 @@ const IID_SCHEDULED_FACTORY: GUID = GUID::from_u128(0xe7bed191_0bb9_4189_8394_31
 const IID_SCHEDULED: GUID = GUID::from_u128(0x79f577f8_0de7_48cd_9740_9b370490c838);
 const IID_XML_DOCUMENT: GUID = GUID::from_u128(0xf7f3a506_1e87_42d6_bcfb_b8c809fa5494);
 const IID_XML_DOCUMENT_IO: GUID = GUID::from_u128(0x6cd0e74e_ee65_4489_9ebf_ca43e87ba637);
-
-/// One leader's notice text in the app's language.
-pub struct Rematch {
-    pub badge: GymBadge,
-    pub title: String,
-    pub body: String,
-}
 
 /// Replaces this app's scheduled rematch toasts with the next four weeks of `rematches` (none removes them all).
 /// `icon` is the app icon file the notification header shows. Failures leave the schedule as it was.
@@ -289,16 +282,15 @@ fn sync(rt: &Runtime, rematches: &[Rematch]) -> Option<()> {
     unsafe { GetLocalTime(&mut now) };
     let second =
         u32::from(now.wHour) * 3_600 + u32::from(now.wMinute) * 60 + u32::from(now.wSecond);
-    let starts =
-        pokeailday::battle::gym::rematch::starts(u32::from(now.wDayOfWeek) + 1, second, WEEKS);
-    for (badge, days, hour) in starts {
-        let Some(rematch) = rematches.iter().find(|r| r.badge == badge) else {
-            continue;
-        };
-        let Some(when) = delivery(&now, days, hour) else {
-            continue;
-        };
-        let _ = add(rt, &notifier, &factory, rematch, when, days / 7);
+    let today = u32::from(now.wDayOfWeek) + 1;
+    for rematch in rematches {
+        for days in pokeailday::notices::starts(rematch.weekday, rematch.hour, today, second, WEEKS)
+        {
+            let Some(when) = delivery(&now, days, rematch.hour) else {
+                continue;
+            };
+            let _ = add(rt, &notifier, &factory, rematch, when, days / 7);
+        }
     }
     Some(())
 }
@@ -330,7 +322,7 @@ fn add(
         )
     })?;
     let toast = Com::new(raw)?.query(&IID_SCHEDULED)?;
-    let id = rt.string(&format!("{PREFIX}{}-{week}", rematch.badge.raw()))?;
+    let id = rt.string(&format!("{PREFIX}{}-{week}", rematch.id))?;
     // SAFETY: IScheduledToastNotification::put_Id, slot 10.
     check(unsafe {
         toast.call::<unsafe extern "system" fn(*mut c_void, Hstring) -> i32>(10)(toast.0, id.1)
@@ -347,8 +339,8 @@ fn content(rematch: &Rematch) -> String {
             .replace('>', "&gt;")
             .replace('"', "&quot;")
     };
-    let lines: String = std::iter::once(rematch.title.as_str())
-        .chain(rematch.body.lines())
+    let lines: String = std::iter::once(rematch.notice.title.as_str())
+        .chain(rematch.notice.body.lines())
         .take(3)
         .map(|l| format!("<text>{}</text>", escape(l)))
         .collect();

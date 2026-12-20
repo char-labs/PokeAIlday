@@ -6,14 +6,58 @@ use super::fighter::{BAbility, BMove, Fighter, Sex};
 use super::{Conds, Cx, STATS};
 use crate::pokemon::Random;
 
-pub const SUPPORT_IDS: [i64; 28] = [
-    144, 160, 176, 266, 270, 271, 272, 277, 278, 285, 293, 300, 312, 346, 355, 356, 357, 361, 366,
-    367, 380, 381, 382, 383, 388, 393, 415, 445,
+pub const SUPPORT_IDS: [i64; 35] = [
+    144, 160, 166, 176, 215, 220, 273, 373, 377, 379, 266, 270, 271, 272, 277, 278, 285, 293, 300,
+    312, 346, 355, 356, 357, 361, 366, 367, 380, 381, 382, 383, 388, 393, 415, 445,
 ];
 const TYPES: [&str; 17] = [
     "normal", "fighting", "flying", "poison", "ground", "rock", "bug", "ghost", "steel", "fire",
     "water", "grass", "electric", "psychic", "ice", "dragon", "dark",
 ];
+
+/// Power Trick, also on the Pokémon that receives it by Baton Pass (overlay_12_0224E4FC.c:1853).
+pub fn swap_attack_and_defense(pet: &mut Fighter) {
+    if pet.stats.is_none() {
+        return;
+    }
+    pet.begin_temporary_form(false);
+    if let Some(stats) = pet.stats.as_mut() {
+        stats.values.swap(1, 2);
+    }
+}
+
+/// UFC_STATE_WISH (battle_controller_player.c:984) and subscript_0136_WishHeal. Returns the HP before the heal
+/// when the wish came true this turn.
+pub fn wish(
+    cx: &Cx,
+    pet: &mut Fighter,
+    conditions: &mut Conds,
+    logs: &mut Vec<String>,
+) -> Option<i64> {
+    let turns = conditions.get("wish")?;
+    if turns > 1 {
+        conditions.set("wish", turns - 1);
+        return None;
+    }
+    conditions.remove("wish");
+    if pet.hp <= 0 {
+        return None;
+    }
+    let (name, before) = (cx.name(pet), pet.hp);
+    logs.push(cx.s("희망사항이 이루어졌다!"));
+    if conditions.has("heal-block") {
+        logs.push(cx.t(
+            "{name|은/는} 회복봉인 때문에\n회복할 수 없다!",
+            &[("name", &name)],
+        ));
+    } else if pet.hp >= pet.max_hp() {
+        logs.push(cx.t("{name}의 HP가 가득하다!", &[("name", &name)]));
+    } else {
+        pet.hp = pet.max_hp().min(pet.hp + 1.max(pet.max_hp() / 2));
+        logs.push(cx.t("{name}의 HP가 회복되었다!", &[("name", &name)]));
+    }
+    Some(before)
+}
 
 pub fn grounded(cx: &Cx, pokemon: &Fighter, conditions: &Conds) -> bool {
     if conditions.has("gravity") || conditions.has("ingrain") {
@@ -217,6 +261,118 @@ pub fn apply(
                 candidates[rnd(random, candidates.len() as i64) as usize].clone(),
             ]);
             logs.push(cx.t("{userName}의 타입이 바뀌었다!", &un));
+        }
+        166 => {
+            // BtlCmd_TrySketch: the sketched move replaces Sketch for good, with its full base PP.
+            let last = other.get("last-used-move");
+            let index = user.moves.iter().position(|m| m.id == Some(166));
+            let sketched = last.and_then(|l| cx.d.callable(l)).cloned();
+            let (Some(last), Some(index), Some(sketched)) = (last, index, sketched) else {
+                failed(logs);
+                return true;
+            };
+            if own.has("transformed")
+                || [0, 165, 166, 448].contains(&last)
+                || user.moves.iter().any(|m| m.id == Some(last))
+            {
+                failed(logs);
+                return true;
+            }
+            user.moves[index] = sketched.clone();
+            if let Some(form) = user.temporary_form.as_mut()
+                && form.moves.get(index).is_some_and(|m| m.id == Some(166))
+            {
+                form.moves[index] = sketched.clone();
+            }
+            logs.push(cx.t(
+                "{userName|은/는} {move|을/를} 스케치했다!",
+                &[("userName", user_name), ("move", &cx.move_name(&sketched))],
+            ));
+        }
+        220 => {
+            // subscript_0077_PainSplit: both HPs become their average.
+            let average = (user.hp + target.hp) / 2;
+            user.hp = user.max_hp().min(average);
+            target.hp = target.max_hp().min(average);
+            logs.push(cx.s("서로의 아픔을 나누어 가졌다!"));
+        }
+        273 => {
+            // BtlCmd_TryWish: heals whoever is in the user's place at the end of the next turn.
+            if own.has("wish") {
+                failed(logs);
+                return true;
+            }
+            own.set("wish", 2);
+        }
+        373 => {
+            // subscript_0218_EmbargoStart.
+            if other.has("embargo")
+                || target.ability_id() == Some("multitype")
+                || target.held_item.as_deref() == Some("griseous-orb")
+            {
+                failed(logs);
+                return true;
+            }
+            other.set("embargo", 5);
+            logs.push(cx.t(
+                "{targetName|은/는} 도구를 사용할 수 없게 되었다!",
+                &[("targetName", target_name)],
+            ));
+        }
+        377 => {
+            // subscript_0173_HealBlockStart.
+            if other.has("heal-block") {
+                failed(logs);
+                logs.pop();
+                logs.push(cx.t(
+                    "{targetName}에게는 통하지 않았다!",
+                    &[("targetName", target_name)],
+                ));
+                return true;
+            }
+            other.set("heal-block", 5);
+            logs.push(cx.t(
+                "{targetName|은/는} 회복할 수 없게 되었다!",
+                &[("targetName", target_name)],
+            ));
+        }
+        379 => {
+            // subscript_0162_PowerTrick: using it again swaps the stats back.
+            swap_attack_and_defense(user);
+            if own.remove("power-trick").is_none() {
+                own.set("power-trick", 1);
+            }
+            logs.push(cx.t("{userName|은/는} 공격과 방어를 바꿨다!", &un));
+        }
+        215 => {
+            // BtlCmd_TryPartyStatusRefresh: a Soundproof user keeps its status; party-cure 2 also spares Soundproof
+            // party members unless the user has Mold Breaker (BattleIOCmd_RefreshPartyStatus).
+            if user.status.is_none() && own.d("party-status") <= 0 {
+                failed(logs);
+                return true;
+            }
+            own.set(
+                "party-cure",
+                if user.ability_id() == Some("mold-breaker") {
+                    1
+                } else {
+                    2
+                },
+            );
+            if user.ability_id() == Some("soundproof") {
+                logs.push(cx.t(
+                    "{targetName}의 방음 때문에\n{move|은/는} 통하지 않는다!",
+                    &[
+                        ("targetName", user_name),
+                        ("move", &cx.d.move_name(Some(215), "", cx.lang)),
+                    ],
+                ));
+            } else {
+                user.status = None;
+                own.remove("sleep");
+                own.remove("toxic-turns");
+                logs.push(cx.t("{userName}의 상태 이상이 회복되었다!", &un));
+            }
         }
         266 => {
             own.set("follow-me", 1);
@@ -513,6 +669,67 @@ impl MultiHit {
     }
 }
 
+/// One Beat Up striker: `prepare_context` stores each as `beat-up-<n>` = dex × 1000 + level in party order,
+/// and `beat-up-user` = the user's place among them.
+pub struct BeatUpMember {
+    pub dex: u32,
+    pub level: i64,
+    pub name: String,
+}
+
+impl BeatUpMember {
+    /// BtlCmd_BeatUp: base Attack × power × (level × 2 / 5 + 2) / the target's base Defense / 50 + 2, then the
+    /// critical multiplier and ApplyDamageRange (85–100%); no type chart, STAB, ability or item.
+    pub fn damage(
+        &self,
+        cx: &Cx,
+        power: i64,
+        target: &Fighter,
+        critical: f64,
+        random: &mut Random,
+    ) -> i64 {
+        let base = |dex: Option<u32>, stat: usize| -> i64 {
+            dex.and_then(|d| cx.d.catalog.species.iter().find(|s| s.dex == d))
+                .map_or(1, |s| i64::from(s.base[stat]))
+        };
+        let defense = base(cx.d.dex(target.appearance()), 2).max(1);
+        let raw = base(Some(self.dex), 1) * power * (self.level * 2 / 5 + 2) / defense / 50 + 2;
+        1.max(((raw as f64 * critical) as i64) * (100 - rnd(random, 16)) / 100)
+    }
+}
+
+/// HGSS counts every party member with HP, no status and no egg, and always the user. Without a stored party
+/// (a wild Pokémon) the user strikes alone.
+pub fn beat_up_party(cx: &Cx, user: &Fighter, conditions: &Conds) -> Vec<BeatUpMember> {
+    let stored: Vec<i64> = (0..6)
+        .filter_map(|i| conditions.get(&format!("beat-up-{i}")))
+        .collect();
+    let user_entry = || BeatUpMember {
+        dex: cx.d.dex(&user.species).unwrap_or(0),
+        level: user.level,
+        name: cx.name(user),
+    };
+    if stored.is_empty() {
+        return vec![user_entry()];
+    }
+    stored
+        .iter()
+        .enumerate()
+        .map(|(i, &value)| {
+            if conditions.get("beat-up-user") == Some(i as i64) {
+                return user_entry();
+            }
+            let dex = (value / 1000) as u32;
+            let species = cx.d.species_name(dex).unwrap_or("");
+            BeatUpMember {
+                dex,
+                level: value % 1000,
+                name: cx.d.species_display(species, cx.lang),
+            }
+        })
+        .collect()
+}
+
 /// `LocalBattleMoveAvailability.forcedAction`: None, or Some(None) to recharge, Some(Some(slot)) for a locked move.
 pub fn forced_action(pokemon: &Fighter, conditions: &Conds) -> Option<Option<usize>> {
     if conditions.d("recharge") > 0 {
@@ -556,9 +773,10 @@ pub mod damage {
     use crate::battle::effects::can_inflict;
     use crate::pokemon::Random;
 
-    pub const IDS: [i64; 31] = [
-        6, 26, 37, 67, 68, 80, 99, 136, 173, 200, 205, 210, 222, 228, 233, 239, 243, 248, 250, 252,
-        253, 280, 360, 363, 364, 365, 372, 374, 387, 389, 450,
+    pub const IDS: [i64; 40] = [
+        6, 26, 37, 67, 68, 80, 99, 117, 136, 149, 167, 173, 200, 205, 210, 217, 222, 228, 233, 237,
+        239, 243, 248, 250, 251, 252, 253, 280, 284, 311, 360, 363, 364, 365, 369, 372, 374, 387,
+        389, 450,
     ];
     const RAMPAGE: [i64; 3] = [37, 80, 200];
 
@@ -603,6 +821,8 @@ pub mod damage {
             "rollout-count",
             "uproar-turns",
             "fury-cutter-chain",
+            "bide-turns",
+            "bide-damage",
         ] {
             if !rampage || !["locked-slot", "locked-move", "rampage-turns"].contains(&key) {
                 conditions.remove(key);
@@ -740,18 +960,64 @@ pub mod damage {
         true
     }
 
-    pub fn move_type(cx: &Cx, mv: &BMove, user: &Fighter) -> String {
-        if mv.id == Some(363) {
-            return cx
-                .d
-                .natural_gift_type(user.held_item.as_deref())
-                .unwrap_or("normal")
+    /// `weather` is the active weather after Cloud Nine (`weather_kind`).
+    pub fn move_type(cx: &Cx, mv: &BMove, user: &Fighter, weather: Option<&str>) -> String {
+        match mv.id {
+            Some(363) => {
+                return cx
+                    .d
+                    .natural_gift_type(user.held_item.as_deref())
+                    .unwrap_or("normal")
+                    .to_owned();
+            }
+            Some(237) => return hidden_power(user).1.to_owned(),
+            // BtlCmd_CalcWeatherBallParams
+            Some(311) => {
+                return match weather {
+                    Some("rain") => "water",
+                    Some("sandstorm") => "rock",
+                    Some("sun") => "fire",
+                    Some("hail") => "ice",
+                    _ => "normal",
+                }
                 .to_owned();
+            }
+            _ => {}
         }
         if mv.kind.is_empty() {
             "normal".into()
         } else {
             mv.kind.clone()
+        }
+    }
+
+    /// BtlCmd_CalcHiddenPowerParams. HGSS reads the IV bits as HP, Attack, Defense, Speed, Sp. Atk, Sp. Def;
+    /// the app stores IVs as HP, Attack, Defense, Sp. Atk, Sp. Def, Speed. Type 9 (the mystery type) is skipped.
+    pub fn hidden_power(user: &Fighter) -> (i64, &'static str) {
+        let Some(ivs) = user.stats.as_ref().map(|s| s.ivs) else {
+            return (30, "fighting");
+        };
+        let order = [ivs[0], ivs[1], ivs[2], ivs[5], ivs[3], ivs[4]];
+        let bits = |bit: i64| {
+            order
+                .iter()
+                .enumerate()
+                .fold(0, |acc, (i, v)| acc | (((v >> bit) & 1) << i))
+        };
+        const TYPES: [&str; 16] = [
+            "fighting", "flying", "poison", "ground", "rock", "bug", "ghost", "steel", "fire",
+            "water", "grass", "electric", "psychic", "ice", "dragon", "dark",
+        ];
+        (bits(1) * 40 / 63 + 30, TYPES[(bits(0) * 15 / 63) as usize])
+    }
+
+    /// BtlCmd_Present: None means the move heals the target by a quarter of its maximum HP instead.
+    pub fn present_power(roll: i64) -> Option<i64> {
+        match roll {
+            ..102 => Some(40),
+            102..178 => Some(80),
+            178..204 => Some(120),
+            _ => None,
         }
     }
 
@@ -773,6 +1039,7 @@ pub mod damage {
         other: &Conds,
         own_speed: i64,
         target_speed: i64,
+        weather: Option<&str>,
         random: &mut Random,
         logs: &mut Vec<String>,
     ) -> i64 {
@@ -807,6 +1074,16 @@ pub mod damage {
                     mv.power
                 }
             }
+            Some(237) => hidden_power(user).0,
+            Some(311) => {
+                if weather.is_none() {
+                    mv.power
+                } else {
+                    mv.power * 2
+                }
+            }
+            // BtlCmd_CalcHPFalloffPower
+            Some(284) => 1.max(mv.power * user.hp / user.max_hp().max(1)),
             Some(360) => 150.min(1 + 25 * target_speed / own_speed.max(1)),
             Some(363) => {
                 cx.d.item(user.held_item.as_deref())
@@ -827,10 +1104,12 @@ pub mod damage {
         }
     }
 
-    pub fn fixed_damage(mv: &BMove, own: &Conds) -> Option<i64> {
+    pub fn fixed_damage(mv: &BMove, own: &Conds, level: i64, random: &mut Random) -> Option<i64> {
         match mv.id {
             Some(68) => Some(own.d("last-direct-physical") * 2),
             Some(243) => Some(own.d("last-direct-special") * 2),
+            // effect_script_0088: level × (Random 10, 5 → 5…15) / 10, at least 1.
+            Some(149) => Some(1.max(level * (rnd(random, 11) + 5) / 10)),
             _ => None,
         }
     }
@@ -1385,7 +1664,7 @@ pub mod control {
                     failed(logs);
                 }
             }
-            212 | 335 => {
+            169 | 212 | 335 => {
                 if other.has("mean-look") {
                     failed(logs);
                     return true;
@@ -1557,6 +1836,22 @@ pub mod control {
                 }
             }
         }
+        // UMC_STATE_HEAL_BLOCK / UMC_STATE_EMBARGO: subscript_0243_HealBlockEnd, subscript_0244_EmbargoEnd.
+        for key in ["heal-block", "embargo"] {
+            let Some(count) = conditions.get(key) else {
+                continue;
+            };
+            if count > 1 {
+                conditions.set(key, count - 1);
+                continue;
+            }
+            conditions.remove(key);
+            logs.push(if key == "heal-block" {
+                cx.t("{name}의 회복봉인 효과가 풀렸다!", &n)
+            } else {
+                cx.t("{name|은/는} 다시 도구를 사용할 수 있게 되었다!", &n)
+            });
+        }
     }
 
     /// `enter`: Spikes and Toxic Spikes, then any held item that applies.
@@ -1608,7 +1903,8 @@ pub mod control {
         }
     }
 
-    pub const SIDE_KEYS: [&str; 14] = [
+    pub const SIDE_KEYS: [&str; 15] = [
+        "wish",
         "light-screen",
         "reflect",
         "mist",
