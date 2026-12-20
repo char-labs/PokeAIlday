@@ -2,9 +2,40 @@ import AppKit
 import PetDomain
 import SwiftUI
 
+/// A first-win badge from either region (2026-12-20 request: Johto badges get the same award as Kanto ones).
+enum AwardedBadge: Equatable {
+    case kanto(GymBadge)
+    case johto(JohtoGymBadge)
+
+    var leaderName: String {
+        switch self { case .kanto(let badge): badge.leaderName; case .johto(let badge): badge.leaderName }
+    }
+
+    var displayName: String {
+        switch self { case .kanto(let badge): badge.displayName; case .johto(let badge): badge.displayName }
+    }
+
+    var imageName: String {
+        switch self { case .kanto(let badge): "gym-badge-\(badge.rawValue)"; case .johto(let badge): "gym-badge-\(badge.rawValue)" }
+    }
+
+    var isJohto: Bool { if case .johto = self { true } else { false } }
+
+    var symbolName: String {
+        switch self { case .kanto(let badge): badge.symbolName; case .johto: "seal.fill" }
+    }
+
+    func progress(earnedCount: Int) -> String {
+        switch self {
+        case .kanto: L10n.t("관동 배지 {count}/8", ["count": "\(earnedCount)"])
+        case .johto: L10n.t("성도 배지 {count}/8", ["count": "\(earnedCount)"])
+        }
+    }
+}
+
 /// Shown once after a gym victory: the badge lands on the upper screen, the lower screen returns to the gym list or menu.
 struct HGSSBadgeAwardScreen: View {
-    let badge: GymBadge
+    let badge: AwardedBadge
     let earnedCount: Int
     let partyCount: Int
     let onGyms: () -> Void
@@ -45,7 +76,7 @@ struct HGSSBadgeAwardScreen: View {
 
     private var message: String {
         L10n.t("{leaderName}에게서 {badge|을/를} 받았다!", ["leaderName": badge.leaderName, "badge": badge.displayName])
-            + "\n" + L10n.t("관동 배지 {count}/8", ["count": "\(earnedCount)"])
+            + "\n" + badge.progress(earnedCount: earnedCount)
     }
 
     private func upperScreen(tick: Int) -> some View {
@@ -72,7 +103,7 @@ struct HGSSBadgeAwardScreen: View {
     }
 
     @ViewBuilder private var badgeImage: some View {
-        if let url = bundle.url(forResource: "gym-badge-\(badge.rawValue)", withExtension: "png"),
+        if let url = bundle.url(forResource: badge.imageName, withExtension: "png"),
            let image = NSImage(contentsOf: url) {
             Image(nsImage: image).resizable().interpolation(.none).scaledToFit()
         } else {

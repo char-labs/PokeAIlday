@@ -176,12 +176,21 @@ struct GymBattlePresentationTests {
         #expect(BadgeAwardTimeline.scale(0) < 1 && BadgeAwardTimeline.scale(BadgeAwardTimeline.settled) == 1)
         #expect(BadgeAwardTimeline.flash(BadgeAwardTimeline.landing) > 0 && BadgeAwardTimeline.flash(BadgeAwardTimeline.settled) == 0)
         for (tick, name) in [(12, "drop"), (BadgeAwardTimeline.landing + 1, "flash"), (36, "glint"), (BadgeAwardTimeline.settled, "settled")] {
-            let view = HGSSBadgeAwardScreen(badge: .thunder, earnedCount: 3, partyCount: 2, onGyms: {}, onMenu: {}, fixedTick: tick)
+            let view = HGSSBadgeAwardScreen(badge: .kanto(.thunder), earnedCount: 3, partyCount: 2, onGyms: {}, onMenu: {}, fixedTick: tick)
                 .environment(\.hgssAssetBundle, bundle)
             let image = try capture(view)
             #expect(image.width == 512 && image.height == 768)
             try write(image, name: "badge-award-\(name)")
         }
+        // 2026-12-20 request: a Johto badge gets the same award, with its own picture and count.
+        for badge in JohtoGymBadge.allCases {
+            #expect(bundle.url(forResource: AwardedBadge.johto(badge).imageName, withExtension: "png") != nil, "\(badge)")
+        }
+        #expect(AwardedBadge.johto(.glacier).progress(earnedCount: 7).contains("7/8"))
+        let johto = HGSSBadgeAwardScreen(badge: .johto(.glacier), earnedCount: 7, partyCount: 2, onGyms: {}, onMenu: {},
+                                         fixedTick: BadgeAwardTimeline.settled)
+            .environment(\.hgssAssetBundle, bundle)
+        try write(try capture(johto), name: "badge-award-johto-settled")
     }
 
     /// The app's 32×32 menu icons, as on the party screen.

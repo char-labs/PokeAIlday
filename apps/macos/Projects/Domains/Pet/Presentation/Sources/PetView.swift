@@ -53,14 +53,17 @@ enum PopoverDestination: String, CaseIterable, Identifiable {
     }
 
     /// The badge entry's icon (spec 2026-12-01-menu-badge-icon-and-wild-title): the latest Kanto badge, Boulder before
-    /// any, and a crown once Green and Red are both beaten.
+    /// any, and a crown once Green and Red are both beaten. 2026-12-20 request: a Johto badge, once earned, is the latest
+    /// one; the crown waits for all eight Johto badges then.
     /// 2026-12-14 request: the badge case is named for its gyms, and for the bosses too once Green is revealed.
     static func badgesTitle(bossesRevealed: Bool) -> String {
         bossesRevealed ? L10n.t("체육관·보스") : L10n.t("체육관")
     }
 
-    static func badgeIcon(badges: Int, beatGreenAndRed: Bool) -> String {
-        if beatGreenAndRed { return "hgss-menu-badge-crown" }
+    static func badgeIcon(badges: Int, johtoBadges: Int = 0, beatGreenAndRed: Bool) -> String {
+        let allJohto = JohtoGymBadge.allCases.count
+        if beatGreenAndRed, johtoBadges == 0 || johtoBadges >= allJohto { return "hgss-menu-badge-crown" }
+        if johtoBadges > 0 { return "hgss-menu-badge-\(JohtoGymBadge.allCases[min(johtoBadges, allJohto) - 1].rawValue)" }
         return "hgss-menu-badge-\(GymBadge.allCases[min(max(badges, 1), GymBadge.allCases.count) - 1].rawValue)"
     }
 }
@@ -199,7 +202,7 @@ public struct PetView: View {
     /// A successful run returns to the main menu once its dialogue ends, not to the encounter waiting screen.
     @State var returnsToMenuAfterRun = false
     /// A badge earned in the last gym battle, celebrated once its battle dialogue has finished.
-    @State var awardedBadge: GymBadge?
+    @State var awardedBadge: AwardedBadge?
     @State var menuCursor = 0
     /// Index into `LocalSettingsRow.all`: notifications, each language, each waiting-screen theme, Lounge on/off, then the update check.
     @State var settingsCursor = 0

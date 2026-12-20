@@ -392,6 +392,7 @@ struct HGSSVisualAuditTests {
         for icon in icons { #expect(try pixels(icon).size == NSSize(width: 40, height: 32), "\(icon)") }
         let empty = try pixels("hgss-menu-pokemon")
         let added = [PopoverDestination.lounge.icon] + (0...8).map { PopoverDestination.badgeIcon(badges: $0, beatGreenAndRed: false) }
+            + (1...8).map { PopoverDestination.badgeIcon(badges: 8, johtoBadges: $0, beatGreenAndRed: false) }
             + [PopoverDestination.badgeIcon(badges: 8, beatGreenAndRed: true)]
         for name in added {
             let icon = try pixels(name)
@@ -416,6 +417,12 @@ struct HGSSVisualAuditTests {
         #expect(PopoverDestination.badgeIcon(badges: 4, beatGreenAndRed: false) == "hgss-menu-badge-rainbow")
         #expect(PopoverDestination.badgeIcon(badges: 8, beatGreenAndRed: false) == "hgss-menu-badge-earth")
         #expect(PopoverDestination.badgeIcon(badges: 8, beatGreenAndRed: true) == "hgss-menu-badge-crown")
+        // 2026-12-20 request: a Johto badge is the latest; the crown then waits for all eight.
+        #expect(PopoverDestination.badgeIcon(badges: 8, johtoBadges: 1, beatGreenAndRed: false) == "hgss-menu-badge-zephyr")
+        #expect(PopoverDestination.badgeIcon(badges: 8, johtoBadges: 7, beatGreenAndRed: false) == "hgss-menu-badge-glacier")
+        #expect(PopoverDestination.badgeIcon(badges: 8, johtoBadges: 7, beatGreenAndRed: true) == "hgss-menu-badge-glacier")
+        #expect(PopoverDestination.badgeIcon(badges: 8, johtoBadges: 8, beatGreenAndRed: false) == "hgss-menu-badge-rising")
+        #expect(PopoverDestination.badgeIcon(badges: 8, johtoBadges: 8, beatGreenAndRed: true) == "hgss-menu-badge-crown")
     }
 
     /// 2026-12-14 request: the badge entry reads 체육관, and 체육관·보스 once Green is revealed (eight badges, local).

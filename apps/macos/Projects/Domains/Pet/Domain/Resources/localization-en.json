@@ -315,6 +315,7 @@
  "교대해서 이겼을 때 벤치 포켓몬은 원작처럼 경험치 문구만 나오고, 상태 창은 필드 포켓몬 그대로예요.": "When you win after switching, benched Pokémon get only the EXP message as in the original, and the HUD keeps showing the Pokémon on the field.",
  "{leaderName}에게서 {badge|을/를} 받았다!": "You received the {badge} from {leaderName}!",
  "관동 배지 {count}/8": "Kanto badges {count}/8",
+ "성도 배지 {count}/8": "Johto badges {count}/8",
  "관장 선택": "GYM LEADERS",
  "Enter 관장 선택 · Esc 메뉴": "Enter gym leaders · Esc menu",
  "파티에서 포켓몬을 고르고 '순서 바꾸기'로 순서를 바꿀 수 있어요. 1번 칸으로 옮긴 포켓몬은 대표 펫이 돼요.": "Choose a Pokémon in your party and pick Switch to reorder it. The Pokémon you move to the first slot becomes your desktop pet.",

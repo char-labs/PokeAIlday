@@ -25,7 +25,10 @@ extension PetView {
         }
         .onChange(of: store.gameCommandInFlight) { _, _ in resolveRunResult() }
         .onChange(of: store.game.earnedGymBadges.count) { previous, count in
-            if count > previous { awardedBadge = store.game.earnedGymBadges.last?.badge }
+            if count > previous { awardedBadge = store.game.earnedGymBadges.last.map { .kanto($0.badge) } }
+        }
+        .onChange(of: store.game.earnedJohtoBadges.count) { previous, count in
+            if count > previous { awardedBadge = store.game.earnedJohtoBadges.last.map { .johto($0.badge) } }
         }
         .onChange(of: store.game.battle?.gym?.battlefieldPalette, initial: true) { _, palette in
             if let palette { lastBattlefieldPalette = palette }
@@ -218,7 +221,7 @@ extension PetView {
         } else if usesBattleCanvas, let caught = nicknameOfferPokemon {
             nicknameQuestion(caught)
         } else if usesBattleCanvas, let badge = awardedBadge {
-            HGSSBadgeAwardScreen(badge: badge, earnedCount: store.game.gymBadgeTier, partyCount: store.game.pokemon.count,
+            HGSSBadgeAwardScreen(badge: badge, earnedCount: badge.isJohto ? store.game.johtoBadgeTier : store.game.gymBadgeTier, partyCount: store.game.pokemon.count,
                 onGyms: { awardedBadge = nil; destination = .badges },
                 onMenu: { awardedBadge = nil; menuCursor = PopoverDestination.menuOrder.firstIndex(of: destination) ?? 0; showsMainMenu = true })
             .background(HGSS.paper)
