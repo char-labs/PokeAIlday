@@ -102,10 +102,13 @@ struct GymBadgeCaseVisualTests {
         var focus = BadgeCaseFocus.badges
         var selection: Int?
         var bosses: [SpecialTrainer] = []
+        // Monday noon: no Kanto rematch is open, so ↓ from a badge goes to the back button on any day the test runs
+        // (Sabrina's Sunday-evening rematch made it fail then, 2026-12-20).
+        let closedRematches = Calendar.current.date(from: DateComponents(year: 2026, month: 11, day: 30, hour: 12))!
         func press(_ key: GameKey) {
             let screen = HGSSGymChallengeView(game: game, signedIn: true, busy: false, selection: selection,
                 focus: focus, onSelect: { selection = $0 }, onFocus: { focus = $0 },
-                onStartTrainer: { bosses.append($0) }, johto: false, onStart: { _ in })
+                onStartTrainer: { bosses.append($0) }, now: closedRematches, johto: false, onStart: { _ in })
             #expect(screen.handle(key))
         }
         #expect(HGSSGymChallengeView.slot(nil, game: game, johto: false) == 8) // the next boss, Green
