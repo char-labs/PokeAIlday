@@ -36,9 +36,10 @@ struct Rect {
     h: u32,
 }
 
-/// Reads `<dex>.png` and `<dex>.json` from `folder`. `None` when either is missing or unreadable.
-pub fn load(folder: &std::path::Path, dex: u32) -> Option<Bitmap> {
-    let read = |extension: &str| std::fs::read(folder.join(format!("{dex}.{extension}"))).ok();
+/// Reads `<key>.png` and `<key>.json` from `folder`, the key a dex number or `unown::file_key`. `None` when
+/// either is missing or unreadable.
+pub fn load(folder: &std::path::Path, key: impl std::fmt::Display) -> Option<Bitmap> {
+    let read = |extension: &str| std::fs::read(folder.join(format!("{key}.{extension}"))).ok();
     first_frame(&read("png")?, &read("json")?)
 }
 
@@ -66,12 +67,35 @@ pub fn load_region(
 /// A whole PNG, premultiplied.
 pub fn load_png(path: &std::path::Path) -> Option<Bitmap> {
     let bytes = std::fs::read(path).ok()?;
+    if path.extension().is_some_and(|e| e == "webp") {
+        return decode_webp(&bytes);
+    }
     let info = png::Decoder::new(Cursor::new(&bytes))
         .read_info()
         .ok()?
         .info()
         .clone();
     crop(&bytes, 0, 0, info.width, info.height)
+}
+
+/// Lossless WebP (the starter case plates, private-assets `744451e`) as premultiplied BGRA.
+fn decode_webp(bytes: &[u8]) -> Option<Bitmap> {
+    let mut decoder = image_webp::WebPDecoder::new(Cursor::new(bytes)).ok()?;
+    let (width, height) = decoder.dimensions();
+    let channels = if decoder.has_alpha() { 4 } else { 3 };
+    let mut buffer = vec![0; decoder.output_buffer_size()?];
+    decoder.read_image(&mut buffer).ok()?;
+    let mut pixels = Vec::with_capacity(width as usize * height as usize * 4);
+    for p in buffer.chunks_exact(channels) {
+        let a = if channels == 4 { p[3] } else { 255 };
+        let premultiply = |c: u8| ((u16::from(c) * u16::from(a) + 127) / 255) as u8;
+        pixels.extend_from_slice(&[premultiply(p[2]), premultiply(p[1]), premultiply(p[0]), a]);
+    }
+    Some(Bitmap {
+        width,
+        height,
+        pixels,
+    })
 }
 
 fn crop(png_bytes: &[u8], x: u32, y: u32, w: u32, h: u32) -> Option<Bitmap> {
@@ -350,5 +374,30 @@ mod tests {
             let bitmap = load(&folder, dex).expect("starter sheet decodes");
             assert!(bitmap.width > 0 && bitmap.pixels.iter().skip(3).step_by(4).any(|&a| a > 0));
         }
+    }
+}
+
+#[cfg(test)]
+mod webp_tests {
+    /// The starter case plates are lossless WebP; all eight decode.
+    #[test]
+    fn the_starter_case_plates_decode_from_webp() {
+        let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../private-assets/apps/macos/Projects/App/Resources/StarterBriefcaseArtwork");
+        let Ok(entries) = std::fs::read_dir(&folder) else {
+            return; // private-assets not checked out
+        };
+        let mut count = 0;
+        for path in entries.flatten().map(|e| e.path()) {
+            let Some(bitmap) = super::load_png(&path) else {
+                panic!("{path:?} did not decode");
+            };
+            assert_eq!(
+                bitmap.pixels.len(),
+                (bitmap.width * bitmap.height * 4) as usize
+            );
+            count += 1;
+        }
+        assert_eq!(count, 8);
     }
 }

@@ -8,12 +8,13 @@ Related plan: [Windows macOS UI 이식 체크리스트](../plans/2026-12-12-wind
 
 ## Change and acceptance
 
-메인 메뉴의 "설정"은 macOS 로컬 설정 화면(`accountContent`, `LocalSettingsRow`)과 같은 다섯 행을 같은 순서로 보인다: 알림, 언어, 배틀 대기 화면, 라운지, 업데이트. 방향키는 macOS처럼 행 안의 버튼을 순서대로 지나가고 Enter가 누른다. 클릭도 같다. 선택은 이 PC의 표시 설정(`save.rs` `Display`)에 남고 세이브와 함께 쓴다. macOS가 바꿀 때 보내는 분석 이벤트(`lounge_setting_changed`, `encounter_theme_selected`)는 Windows에 분석이 없어(1차 스펙 non-goal) 보내지 않는다.
+메인 메뉴의 "설정"은 macOS 로컬 설정 화면(`accountContent`, `LocalSettingsRow`)과 같은 행을 같은 순서로 보인다: 알림, 언어, 라운지, 근처 통신(아래 6, 2026-12-21), 업데이트. 배틀 대기 화면 행은 macOS `c092492d`처럼 없어졌다(아래 3). 방향키는 macOS처럼 행 안의 버튼을 순서대로 지나가고 Enter가 누른다. 클릭도 같다. 선택은 이 PC의 표시 설정(`save.rs` `Display`)에 남고 세이브와 함께 쓴다. 2026-12-20 macOS `d07f9427`을 옮겨 고른 값은 ▶로 표시하지 않는다: 알림과 라운지는 스위치 한 줄(왼쪽 꺼짐·오른쪽 켜짐, Enter로 뒤집고 ←는 끄고 →는 켠다), 언어는 버튼 안의 불(켜진 것이 지금 언어)로 보인다. macOS가 바꿀 때 보내는 분석 이벤트(`lounge_setting_changed`, `encounter_theme_selected`)는 Windows에 분석이 없어(1차 스펙 non-goal) 보내지 않는다.
 
 1. **알림**: 앱이 보내는 알림을 트레이 아이콘의 풍선 알림(`Shell_NotifyIconW`, `NIF_INFO`)으로 보인다. Windows 10 이상에서는 알림 센터 토스트로 나온다. 새 의존성은 없다. 행에는 켜기·끄기(기본 켜기), 지금 상태 한 줄, "알림 설정" 버튼(Windows 설정의 알림 페이지 `ms-settings:notifications`를 연다)을 둔다. 알림 종류와 문구는 macOS `GameNotificationCoordinator`와 같다: 토큰 레벨업, 야생·트레이너 조우, 진화·기술 배우기, 재대결. 재대결은 예약 토스트로 앱이 꺼져 있어도 오고, 나머지는 앱이 떠 있을 때만 보낸다. 같은 일로 두 번 보내지 않는다.
 2. **언어**: 시스템 언어, 한국어, English. 고르면 바로 적용되어 패널을 다시 그린다. 시스템 언어는 Windows UI 언어(`GetUserDefaultUILanguage`)가 한국어면 한국어, 아니면 English다. 시스템 언어일 때만 "현재 {language}"를 보인다.
-3. **배틀 대기 화면**: 기존과 들판(기본 들판). 기존은 macOS `HGSSClassicEncounterWaiting`(0.3.2 화면: 펫, 풀숲 게이지, 조우 때 예/아니요 창)을 옮겨 쓴다.
+3. **배틀 대기 화면**(2026-12-20 없앰): macOS `c092492d`처럼 모든 배틀 대기 화면이 들판이다. 예전 세이브의 "기존" 선택(`display.classic_waiting`)은 읽고 버리며 다시 쓰지 않는다.
 4. **라운지**: 켜기·끄기(기본 켜기). 끄면 메뉴가 macOS처럼 아홉 칸(포켓몬, 배틀, 가방, 프렌들리숍, 배지, PC, 트레이너 카드, 통신, 설정)이 되고, 상점과 PC는 메뉴에서 바로 열려 닫으면 메뉴로 돌아온다. 통신은 교환·링크 배틀을 옮길 때 연결하며, 그전에는 준비 중 안내만 보인다.
+6. **근처 통신**(2026-12-21 사용자 결정 "macOS처럼"): 라운지 행과 업데이트 행 사이에 macOS `LocalSettingsRow`·`NearbyOption`과 같은 안내 한 줄("카드를 숨기면 신청을 받지 않고 직접 신청만 할 수 있어요.")과 스위치 세 줄을 둔다: **근처 트레이너에게 내 카드 표시**, **교환 신청 받기**, **대전 신청 받기**. 처음에는 모두 켜져 있다. 방향키 순서는 알림 → 언어 → 라운지 → 세 스위치 → 업데이트이고, 스위치는 다른 스위치처럼 Enter로 뒤집고 ←는 끄고 →는 켠다. macOS는 기기 설정(UserDefaults)에 두지만 Windows는 다른 설정처럼 세이브의 `display`(`nearby_hidden`, `trade_requests_off`, `battle_requests_off`)에 둔다. 동작은 [교환·통신 대전 스펙](2026-12-14-windows-trade-and-link-battle.md)의 "근처 통신 설정"을 따른다.
 5. **업데이트**: "버전 {version}"(Windows 앱 버전)과 "업데이트 확인" 버튼. 누르면 작업 스레드가 WinHTTP(시스템 DLL, 새 의존성 없음)로 `https://pokeailday.com/releases/latest.json`을 한 번 읽는다. 앱의 첫 네트워크 요청이며 이 버튼을 누를 때만 보낸다(주기 확인·자동 다운로드·자동 설치 없음). 요청에는 사용자·기기 정보를 넣지 않는다. 피드의 `windows` 항목(`version`, `downloadPage.ko/en`, `notes.ko/en`)을 읽어 새 버전이 있으면 버전과 안내문, "받으러 가기"(기본 브라우저로 `downloadPage`를 연다)를 보이고, 없으면 "최신 버전이에요", 읽지 못하면 실패 문구를 보인다. macOS 항목은 그대로 두며 macOS 앱은 모르는 키를 무시한다. 피드에 `windows`가 없으면 "아직 Windows 업데이트 정보가 없어요"를 보인다.
 
 ## Constraints
@@ -32,10 +33,10 @@ Related plan: [Windows macOS UI 이식 체크리스트](../plans/2026-12-12-wind
 - 알림 상태 한 줄은 `SHQueryUserNotificationState`로 방해 금지·전체 화면 같은 Windows 쪽 보류를 알린다. 풍선은 `NIIF_RESPECT_QUIET_TIME`을 쓴다.
 - 알림 모양은 Windows 앱 알림 구성([App notification content](https://learn.microsoft.com/en-us/windows/apps/develop/notifications/app-notifications/app-notifications-content))을 따른다. 머리글(앱 이름·아이콘)은 셸이 exe에서 읽으므로 exe에 버전 리소스(`FileDescription` "PokeAIlday")와 앱 아이콘을 넣는다(`build.rs`). 앱 아이콘은 macOS `AppIcon.icns`의 몬스터볼에서 둥근 사각 바탕판을 걷어 낸 실루엣이다(Windows 앱 아이콘은 바탕판 없이 그린다, `scripts/make-icon.py`). 본문 왼쪽 그림은 정보 기호(`NIIF_INFO`) 대신 대표 포켓몬 그림을 큰 아이콘 크기로 넣는다(`NIIF_USER | NIIF_LARGE_ICON`, `hBalloonIcon`). 그림이 없으면 앱 아이콘을 쓴다. 2026-12-13 사용자 지적("아이콘 이미지도 없네")으로 고쳤다.
 - 업데이트 요청은 `app/net.rs`가 WinHTTP로 보낸다(사용자 에이전트 "PokeAIlday", 쿠키·기기 정보 없음, 64 KiB까지, 단계마다 10초). Windows 8.1 이전처럼 자동 프록시가 없으면 시스템 기본 프록시로 다시 연다. 다운로드 페이지는 `https:`일 때만 연다.
-- 기존 대기 화면은 데스크톱 펫 그림(이로치면 이로치 시트의 첫 프레임)을 진화 계열 크기(`EvolutionSpriteSizing`)로 그린다. 조우 제안의 "!"는 macOS `panelOrigin`처럼 몸통 윗부분 오른쪽 윤곽에 맞춘다(2026-12-13 사용자 결정 "macOS처럼 윤곽에 맞추기"). 그림은 화면을 열 때 작업 스레드가 읽는다.
+- (2026-12-20까지) 기존 대기 화면은 데스크톱 펫 그림(이로치면 이로치 시트의 첫 프레임)을 진화 계열 크기(`EvolutionSpriteSizing`)로 그린다. 조우 제안의 "!"는 macOS `panelOrigin`처럼 몸통 윗부분 오른쪽 윤곽에 맞춘다(2026-12-13 사용자 결정 "macOS처럼 윤곽에 맞추기"). 그림은 화면을 열 때 작업 스레드가 읽는다.
 - Windows 전용 문구의 영어는 macOS 카탈로그를 건드리지 않고 `l10n.rs` `WINDOWS_ENGLISH`에 둔다.
 
 ## Verification
 
-- 설정 행 순서·커서 이동·선택 저장, 메뉴 아홉 칸 구성, 피드 파싱·버전 비교, 알림 중복 방지를 테스트로 확인한다.
+- 설정 행 순서·커서 이동·선택 저장, 근처 통신 스위치(`nearby_switches_flip_and_take_left_and_right`), 메뉴 아홉 칸 구성, 피드 파싱·버전 비교, 알림 중복 방지를 테스트로 확인한다.
 - `make windows-check`, VM 기능 점검, soak 수치를 계획 문서에 남긴다.

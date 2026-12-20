@@ -9,6 +9,7 @@ use super::Assets;
 use super::field::{DIALOGUE_LINE, dialogue_frame, dialogue_text};
 use super::hgss::{self, ButtonState, INK, Rect, WHITE};
 use super::keys::{self, Key};
+use super::nearby_blocks::{BlockPanel, Card, Outcome};
 use super::party::{Overlay, Party};
 use super::text::{self, Face, Fonts, Style};
 use super::trade::{CARD_BAND, CARD_EDGE, CARD_FILL, CARD_INK, fit, label};
@@ -57,12 +58,17 @@ pub struct Snapshot {
     pub party: usize,
     /// Party names as the entry screen's messages read them.
     pub names: Vec<String>,
+    /// 차단 관리: blocked cards, then trainers nearby (`nearby_blocks::cards`), and how many are blocked.
+    pub blocks: Vec<Card>,
+    pub blocked_count: usize,
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Action {
     Request(Trainer, Rule, Size),
     Answer(bool),
+    /// Block (true) or lift a trainer by ID, after the 차단 관리 question.
+    Block(String, bool),
     Cancel,
     /// Back to the list after an ending or a result.
     Dismiss,
@@ -96,6 +102,7 @@ pub struct LinkBattleScreen {
     entry: Entry,
     lower: Option<Rc<Image>>,
     cards: [Option<Rc<Image>>; 2],
+    blocks: Option<BlockPanel>,
 }
 
 /// An incoming question starts on No: it can replace a window the player was pressing Enter in.
@@ -119,6 +126,7 @@ impl LinkBattleScreen {
             entry: Entry::default(),
             lower: read("lower-background"),
             cards: [read("card-trainer-male"), read("card-trainer-female")],
+            blocks: None,
         }
     }
 
@@ -141,6 +149,7 @@ impl LinkBattleScreen {
             self.picking = None;
             self.pages.clear();
             self.result_page = 0;
+            self.blocks = None;
         }
     }
 
@@ -263,7 +272,7 @@ impl LinkBattleScreen {
         }
         Some(match snap.phase? {
             Phase::Requesting => vec![l.s("그만두기")],
-            Phase::Incoming => vec![l.s("예"), l.s("아니요")],
+            Phase::Incoming => vec![l.s("예"), l.s("아니요"), l.s("차단")],
             Phase::ExchangingParties | Phase::Battling | Phase::Finished(None) => Vec::new(),
             Phase::Finished(Some(_)) | Phase::Ended(_) => vec![l.s("확인")],
             Phase::ChoosingEntries => return None,
@@ -296,6 +305,9 @@ impl LinkBattleScreen {
     pub fn draw(&self, canvas: &mut Canvas, fonts: &Fonts, snap: &Snapshot, l: Language, k: f64) {
         if let Some(lower) = &self.lower {
             canvas.draw_picture(lower, (0.0, 0.0), (512.0 * k, 384.0 * k), 1.0);
+        }
+        if let Some(blocks) = &self.blocks {
+            return blocks.draw(canvas, fonts, &snap.blocks, snap.blocked_count, l, k);
         }
         if let Some(buttons) = Self::session_buttons(snap, l) {
             label(canvas, fonts, &l.s("대전"), (12.0, 8.0), 22.0, k);
@@ -377,7 +389,7 @@ impl LinkBattleScreen {
             let text = if snap.status == Some(Status::Unavailable) {
                 super::trade::empty_text(snap.status, l)
             } else {
-                l.s("근처에 대전할 수 있는 트레이너가 없어요.\n같은 Wi‑Fi에서 상대도 대전 화면을 열어야 해요.")
+                l.s("근처에 대전할 수 있는 트레이너가 없어요.\n같은 Wi‑Fi에서 상대가 앱을 켰는지 확인해 주세요.")
             };
             let panel = Rect::new(0.0, 150.0, 512.0, DIALOGUE_LINE * 3.0 + 32.0);
             dialogue_frame(canvas, panel, k);
@@ -407,8 +419,8 @@ impl LinkBattleScreen {
                 canvas,
                 fonts,
                 &line,
-                &l.s("돌아가기"),
-                self.cursor == shown.len(),
+                &[l.s("차단 관리"), l.s("돌아가기")],
+                self.cursor.checked_sub(shown.len()),
                 k,
             );
         }
@@ -504,9 +516,22 @@ impl LinkBattleScreen {
         hgss::stroke_frame(canvas, rect, 6.0, 0.0, line, color, 1.0, k);
     }
 
-    fn strip_button(fonts: &Fonts, title: &str) -> Rect {
-        let w = hgss::button_width(fonts, title);
-        Rect::new(504.0 - w, 340.0, w, 36.0)
+    /// The strip's buttons, right-aligned with 8 points between them.
+    fn strip_buttons(fonts: &Fonts, titles: &[String]) -> Vec<Rect> {
+        let mut right = 504.0;
+        let mut rects: Vec<Rect> = titles
+            .iter()
+            .rev()
+            .map(|t| {
+                let w = hgss::button_width(fonts, t);
+                right -= w;
+                let r = Rect::new(right, 340.0, w, 36.0);
+                right -= 8.0;
+                r
+            })
+            .collect();
+        rects.reverse();
+        rects
     }
 
     fn strip(
@@ -514,24 +539,27 @@ impl LinkBattleScreen {
         canvas: &mut Canvas,
         fonts: &Fonts,
         line: &str,
-        title: &str,
-        selected: bool,
+        titles: &[String],
+        selected: Option<usize>,
         k: f64,
     ) {
-        let rect = Self::strip_button(fonts, title);
+        let rects = Self::strip_buttons(fonts, titles);
+        let left = rects.first().map_or(504.0, |r| r.x);
         let style = Style::new(Face::Regular, 18.0, WHITE);
-        let rows = text::wrap(fonts, style, line, rect.x - 16.0);
+        let rows = text::wrap(fonts, style, line, left - 16.0);
         let lh = fonts.line_height(Face::Regular, 18.0);
         let top = 336.0 + (44.0 - lh * rows.len().min(2) as f64) / 2.0;
         for (i, row) in rows.iter().take(2).enumerate() {
             label(canvas, fonts, row, (8.0, top + i as f64 * lh), 18.0, k);
         }
-        let state = if selected {
-            ButtonState::Selected
-        } else {
-            ButtonState::Normal
-        };
-        hgss::button(canvas, fonts, title, rect, state, false, k);
+        for (i, (title, rect)) in titles.iter().zip(rects).enumerate() {
+            let state = if selected == Some(i) {
+                ButtonState::Selected
+            } else {
+                ButtonState::Normal
+            };
+            hgss::button(canvas, fonts, title, rect, state, false, k);
+        }
     }
 
     fn dialogue_buttons(count: usize) -> Vec<Rect> {
@@ -808,6 +836,10 @@ impl LinkBattleScreen {
 
     /// Every step is one column of choices; arrows walk it and Enter picks.
     pub fn key(&mut self, key: Key, snap: &Snapshot, l: Language) -> Option<Action> {
+        if let Some(blocks) = &mut self.blocks {
+            let outcome = blocks.key(key, &snap.blocks, snap.blocked_count);
+            return self.blocks_outcome(outcome);
+        }
         if self.choosing_entries(snap) {
             return self.entry_key(key, snap, l);
         }
@@ -843,7 +875,7 @@ impl LinkBattleScreen {
         }
         let count = match &self.picking {
             Some(p) => self.options(p, snap, l).len(),
-            None => Self::shown(snap).len() + 1,
+            None => Self::shown(snap).len() + 2,
         };
         match key {
             Key::Up | Key::Left => self.cursor = (self.cursor.min(count - 1) + count - 1) % count,
@@ -865,12 +897,32 @@ impl LinkBattleScreen {
         if self.picking.is_some() {
             return self.choose_option(index, snap, l);
         }
+        let shown = Self::shown(snap).len();
         match Self::shown(snap).get(index).cloned() {
             Some(peer) => {
                 self.choose_peer(&peer, snap, l);
                 None
             }
+            None if index == shown => {
+                self.blocks = Some(BlockPanel::new());
+                None
+            }
             None => Some(Action::Close),
+        }
+    }
+
+    fn blocks_outcome(&mut self, outcome: Option<Outcome>) -> Option<Action> {
+        match outcome? {
+            Outcome::Change { id, blocked, leave } => {
+                if leave {
+                    self.blocks = None;
+                }
+                Some(Action::Block(id, blocked))
+            }
+            Outcome::Back => {
+                self.blocks = None;
+                None
+            }
         }
     }
 
@@ -879,6 +931,15 @@ impl LinkBattleScreen {
         match snap.phase {
             None => Some(Action::Close),
             Some(Phase::Requesting) => Some(Action::Cancel),
+            Some(Phase::Incoming) if index == 2 => {
+                let (peer, _) = snap.peer.as_ref()?;
+                self.blocks = Some(BlockPanel::ask(Card {
+                    id: peer.id.clone(),
+                    name: Some(peer.name.clone()),
+                    blocked: false,
+                }));
+                None
+            }
             Some(Phase::Incoming) => Some(Action::Answer(index == 0)),
             Some(Phase::Finished(Some(_))) => self.read_result(snap),
             Some(Phase::Ended(_)) => Some(Action::Dismiss),
@@ -895,6 +956,13 @@ impl LinkBattleScreen {
         snap: &Snapshot,
         l: Language,
     ) -> Option<Action> {
+        if let Some(blocks) = &mut self.blocks {
+            let blocked = snap.blocked_count;
+            let outcome = blocks
+                .pointer(point, click, fonts, &snap.blocks, blocked, l)
+                .1;
+            return self.blocks_outcome(outcome);
+        }
         if self.choosing_entries(snap) {
             return if click {
                 self.entry_click(point, fonts, snap, l)
@@ -948,9 +1016,10 @@ impl LinkBattleScreen {
                 .contains(point)
                 .then_some(index)
         });
-        let back = Self::strip_button(fonts, &l.s("돌아가기"))
-            .contains(point)
-            .then_some(shown);
+        let back = Self::strip_buttons(fonts, &[l.s("차단 관리"), l.s("돌아가기")])
+            .iter()
+            .position(|r| r.contains(point))
+            .map(|i| shown + i);
         let index = row.or(back)?;
         self.cursor = index;
         if click {

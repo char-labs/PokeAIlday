@@ -1219,18 +1219,16 @@ mod tests {
         let fonts = reference::fonts();
         let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("../../private-assets/apps/macos/Projects/App/Resources");
-        let front = |dex: u32| {
-            assets
-                .image(&format!("BattleSprites/hgss-front-{dex:03}.png"))
-                .map(|i| Image {
-                    width: i.width,
-                    height: i.height,
-                    pixels: i.pixels.clone(),
-                })
+        // What the panel reads (219d5df6, 79778d13): the HGSS front sheet's first pose, shiny for a shiny one.
+        let front = |dex: u32, shiny: bool| {
+            crate::entry::front_sheets(dex, None, shiny)
+                .iter()
+                .find_map(|name| assets.image(name))
+                .map(|sheet| crate::entry::first_pose(&sheet))
         };
         let sequence = Sequence {
-            sending: front(130),
-            receiving: front(133),
+            sending: front(130, true),
+            receiving: front(133, false),
             sending_name: "갸라도스".into(),
             receiving_name: "이브이".into(),
             peer: "은빛".into(),

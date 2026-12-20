@@ -5,6 +5,7 @@ use super::fight;
 use super::starter::resource_root;
 use pokeailday::adventure::NicknameOffer;
 use pokeailday::battle::fighter::Sex;
+use pokeailday::battle::unown;
 use pokeailday::canvas::{Canvas, Image};
 use pokeailday::l10n::Language;
 use pokeailday::ui::keys::Key;
@@ -94,6 +95,7 @@ impl Nickname {
             shiny: false,
             gender: Sex::Genderless,
             chain: Vec::new(),
+            form: None,
         };
         let mut flow = Nickname::new(offer, language, reduce_motion, now);
         flow.single = true;
@@ -122,8 +124,12 @@ impl Nickname {
         flow
     }
 
-    fn sprite_name(dex: u32) -> String {
-        format!("PokemonSprites/{dex}.png")
+    /// The offered Pokémon's HGSS front sheets, shiny first for a shiny one (219d5df6: the battle's sprite, not
+    /// the desktop pet's frame).
+    fn front_sheets(&self) -> Vec<String> {
+        self.offer.chain.first().map_or_else(Vec::new, |&dex| {
+            pokeailday::entry::front_sheets(dex, self.offer.form.as_deref(), self.offer.shiny)
+        })
     }
 
     fn icon_name(&self) -> String {
@@ -136,22 +142,14 @@ impl Nickname {
                     "female"
                 }
             ),
-            (None, Some(dex)) => format!("PokemonMenuIcons/menu-{dex}.png"),
+            (None, Some(&dex)) => unown::icon_file(dex, self.offer.form.as_deref()),
             (None, None) => String::new(),
         }
     }
 
     /// Reads the naming artwork, the backdrops and the sprites on a worker; posts `message` with a `Box<Files>`.
     pub fn fetch(&self, window: usize, message: u32) {
-        let mut names: Vec<String> = self
-            .offer
-            .chain
-            .iter()
-            .map(|&d| Self::sprite_name(d))
-            .collect();
-        if self.offer.shiny {
-            names.push(format!("PokemonSprites/{}-shiny.png", self.offer.chain[0]));
-        }
+        let mut names = self.front_sheets();
         names.extend([BACKDROP.to_owned(), COMMANDS.to_owned(), self.icon_name()]);
         if self.setup.is_some() {
             names.extend(
@@ -424,31 +422,15 @@ impl Nickname {
             canvas.pixels[top..end].copy_from_slice(&lower.pixels[..end - top]);
             return;
         }
+        // `frontSpriteView`: the sheet's first pose at 2× DS pixels, in place of the pet frame fitted to 160.
         let picture = self
-            .offer
-            .shiny
-            .then(|| assets.image(&format!("PokemonSprites/{}-shiny.png", self.offer.chain[0])))
-            .flatten()
-            .or_else(|| assets.image(&Self::sprite_name(self.offer.chain[0])));
-        // `spriteView(size: 160)`: fitted into 160 × 160, then `EvolutionSpriteSizing`.
-        let chain: Vec<(f64, f64, f64)> = self
-            .offer
-            .chain
+            .front_sheets()
             .iter()
-            .map_while(|&dex| {
-                let image = assets.image(&Self::sprite_name(dex))?;
-                Some((
-                    f64::from(image.width),
-                    f64::from(image.height),
-                    image.opaque_pixels() as f64,
-                ))
-            })
-            .collect();
-        let scale = pokeailday::sprite::evolution_scale(&chain, (160.0, 160.0));
-        let sprite = picture.as_deref().map(|image| {
+            .find_map(|name| assets.image(name))
+            .map(|sheet| pokeailday::entry::first_pose(&sheet));
+        let sprite = picture.as_ref().map(|image| {
             let (w, h) = (f64::from(image.width), f64::from(image.height));
-            let fit = (160.0 / w).min(160.0 / h) * scale;
-            (image, w * fit, h * fit)
+            (image, w * 2.0, h * 2.0)
         });
         battle::nickname_question(
             canvas,
@@ -504,6 +486,7 @@ mod tests {
             shiny: false,
             gender: Sex::Female,
             chain: vec![16, 17, 18],
+            form: None,
         }
     }
 

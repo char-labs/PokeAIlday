@@ -17,23 +17,92 @@ pub struct Notice {
 /// `scheduleRematches`' weekly notice, shown when the leader's slot opens.
 pub fn rematch(badge: crate::battle::gym::GymBadge, language: Language) -> Notice {
     use crate::battle::gym::rematch;
-    let hours = rematch::hours(badge);
+    leader_notice(
+        badge.raw(),
+        &badge.leader_name(language),
+        &badge.city(language),
+        rematch::hours(badge),
+        &rematch::invitation(badge, language),
+        language,
+    )
+}
+
+/// The same notice for a Johto leader (`JohtoGym.schedule`, `invitation`).
+pub fn johto_rematch(badge: crate::battle::johto::JohtoGymBadge, language: Language) -> Notice {
+    leader_notice(
+        badge.raw(),
+        &badge.leader_name(language),
+        &badge.city(language),
+        badge.hours(),
+        &badge.invitation(language),
+        language,
+    )
+}
+
+fn leader_notice(
+    id: &str,
+    leader: &str,
+    city: &str,
+    hours: std::ops::Range<u32>,
+    invitation: &str,
+    language: Language,
+) -> Notice {
     let time = language.t(
         "오늘 {start}~{end} · {city} 체육관",
         &[
             ("start", &format!("{}:00", hours.start)),
             ("end", &format!("{}:59", hours.end - 1)),
-            ("city", &badge.city(language)),
+            ("city", city),
         ],
     );
     Notice {
-        key: format!("rematch-{}", badge.raw()),
-        title: language.t(
-            "{leader} 관장의 재대결 신청!",
-            &[("leader", &badge.leader_name(language))],
-        ),
-        body: format!("{time}\n{}", rematch::invitation(badge, language)),
+        key: format!("rematch-{id}"),
+        title: language.t("{leader} 관장의 재대결 신청!", &[("leader", leader)]),
+        body: format!("{time}\n{invitation}"),
     }
+}
+
+/// One leader's weekly rematch notice: the gym id, its local weekday (1 = Sunday) and opening hour, and the text.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Rematch {
+    pub id: &'static str,
+    pub weekday: u32,
+    pub hour: u32,
+    pub notice: Notice,
+}
+
+/// `scheduleRematches(unlocked:johtoUnlocked:)`: the Kanto leaders after the eighth Kanto badge, the Johto leaders
+/// after the eighth Johto badge.
+pub fn rematches(kanto: bool, johto: bool, language: Language) -> Vec<Rematch> {
+    use crate::battle::{gym::GymBadge, gym::rematch as kanto_rematch, johto::JohtoGymBadge};
+    let mut out = Vec::new();
+    if kanto {
+        out.extend(GymBadge::ALL.into_iter().map(|b| Rematch {
+            id: b.raw(),
+            weekday: kanto_rematch::schedule(b).0,
+            hour: kanto_rematch::hours(b).start,
+            notice: rematch(b, language),
+        }));
+    }
+    if johto {
+        out.extend(JohtoGymBadge::ALL.into_iter().map(|b| Rematch {
+            id: b.raw(),
+            weekday: b.schedule().0,
+            hour: b.hours().start,
+            notice: johto_rematch(b, language),
+        }));
+    }
+    out
+}
+
+/// The days ahead of each slot start strictly after local `today` (1 = Sunday) and `second` of the day, for
+/// `weeks` weeks. macOS repeats one notification a week; Windows' scheduled toasts do not repeat.
+pub fn starts(weekday: u32, hour: u32, today: u32, second: u32, weeks: u32) -> Vec<u32> {
+    let mut days = (weekday + 7 - today.clamp(1, 7)) % 7;
+    if days == 0 && second >= hour * 3_600 {
+        days = 7;
+    }
+    (0..weeks).map(|week| days + week * 7).collect()
 }
 
 /// The pending happenings `Ledger::observe` watches, read cheaply from the save: the wild encounter, then each
@@ -52,6 +121,14 @@ pub fn keys(save: &GameSave) -> Vec<String> {
         if let Some(move_id) = member.pending_moves.first() {
             out.push(format!("learning-{}-{move_id}", member.id));
         }
+    }
+    if let Some(egg) = save
+        .encounter
+        .egg
+        .as_ref()
+        .filter(|e| e.is_ready_to_hatch())
+    {
+        out.push(format!("hatch-{}", egg.id));
     }
     out
 }
@@ -84,6 +161,16 @@ pub fn notice(save: &GameSave, data: &Data, key: &str, language: Language) -> Op
         return make(
             language.s("풀숲에서 바스락…!"),
             language.s("야생 포켓몬이 나타났어요! 누가 찾아왔는지 확인해 볼까요?"),
+        );
+    }
+    if let Some(id) = key.strip_prefix("hatch-") {
+        save.encounter
+            .egg
+            .as_ref()
+            .filter(|e| e.id == id && e.is_ready_to_hatch())?;
+        return make(
+            language.s("어라? 알이 움직이고 있어요!"),
+            language.s("곧 알이 태어날 것 같아요. 패널을 열어 지켜봐 주세요."),
         );
     }
     let rest = key
@@ -190,6 +277,33 @@ mod tests {
         );
     }
 
+    /// Johto leaders join after the eighth Johto badge, each on its own weekday and slot.
+    #[test]
+    fn johto_rematch_notices_follow_their_schedule() {
+        use crate::battle::johto::JohtoGymBadge;
+        assert_eq!(rematches(true, false, Language::Korean).len(), 8);
+        let all = rematches(true, true, Language::Korean);
+        assert_eq!(all.len(), 16);
+        let chuck = all
+            .iter()
+            .find(|r| r.id == "storm")
+            .map(|r| (r.weekday, r.hour));
+        assert_eq!(chuck, Some((4, 18)), "Chuck: Wednesday evening");
+        let n = johto_rematch(JohtoGymBadge::Zephyr, Language::Korean);
+        assert_eq!(n.title, "비상 관장의 재대결 신청!");
+        assert!(n.body.starts_with("오늘 18:00~23:59 · 도라지시티 체육관\n"));
+        // Wednesday 19:00: Chuck's slot has started, so the next is a week on; Saturday's is three days away.
+        assert_eq!(starts(4, 18, 4, 19 * 3_600, 2), vec![7, 14]);
+        assert_eq!(starts(7, 18, 4, 19 * 3_600, 1), vec![3]);
+        assert_eq!(starts(4, 18, 4, 17 * 3_600, 1), vec![0]);
+        let english = johto_rematch(JohtoGymBadge::Rising, Language::English);
+        assert!(
+            !english.title.chars().any(|c| ('가'..='힣').contains(&c)),
+            "{}",
+            english.title
+        );
+    }
+
     #[test]
     fn each_happening_is_announced_once() {
         let mut ledger = Ledger::default();
@@ -214,6 +328,32 @@ mod tests {
         assert_eq!(ledger.seen.len(), 500);
         assert!(ledger.once("k0"));
         assert!(!ledger.once("k599"));
+    }
+
+    /// `hatch-<egg id>` once the egg is ready, with the macOS lines; nothing while it still grows.
+    #[test]
+    fn a_ready_egg_is_announced_once() {
+        let mut save = GameSave::default();
+        let egg = crate::battle::egg::Egg {
+            id: "E1".into(),
+            dex_number: 172,
+            remaining_tokens: 5,
+            received_at: 0,
+        };
+        save.encounter.egg = Some(egg);
+        assert!(keys(&save).is_empty());
+        if let Some(e) = save.encounter.egg.as_mut() {
+            e.remaining_tokens = 0;
+        }
+        assert_eq!(keys(&save), ["hatch-E1"]);
+        let notice = notice(&save, &Data::load(), "hatch-E1", Language::Korean);
+        assert_eq!(
+            notice.map(|n| (n.title, n.body)),
+            Some((
+                "어라? 알이 움직이고 있어요!".to_owned(),
+                "곧 알이 태어날 것 같아요. 패널을 열어 지켜봐 주세요.".to_owned()
+            ))
+        );
     }
 
     /// The macOS lines, filled from a save whose lead wants to evolve and learn.

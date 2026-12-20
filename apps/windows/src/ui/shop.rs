@@ -24,9 +24,9 @@ pub enum Currency {
 }
 
 impl Currency {
-    pub fn amount(self, value: u32) -> String {
+    pub fn amount(self, value: u32, language: Language) -> String {
         match self {
-            Currency::Yen => format!("¥{value}"),
+            Currency::Yen => language.t("{money}원", &[("money", &value.to_string())]),
             Currency::BattlePoints => format!("{value} BP"),
         }
     }
@@ -51,7 +51,7 @@ impl Currency {
     }
     fn confirmation(self, item: &str, quantity: u32, total: u32, language: Language) -> String {
         let source = match self {
-            Currency::Yen => "{item} {quantity}개, ¥{total}이에요. 괜찮을까요?",
+            Currency::Yen => "{item} {quantity}개, {total}원이에요. 괜찮을까요?",
             Currency::BattlePoints => "{item} {quantity}개,\n{total} BP예요. 괜찮을까요?",
         };
         let (quantity, total) = (quantity.to_string(), total.to_string());
@@ -608,7 +608,7 @@ impl Shop {
             WHITE,
             k,
         );
-        let money = self.currency.amount(self.money);
+        let money = self.currency.amount(self.money, language);
         Self::text(
             canvas,
             fonts,
@@ -808,7 +808,7 @@ impl Shop {
         );
         let total = self
             .currency
-            .amount(self.entry().map_or(0, |e| e.unit_price) * q);
+            .amount(self.entry().map_or(0, |e| e.unit_price) * q, language);
         Self::text(
             canvas,
             fonts,

@@ -129,6 +129,59 @@ pub struct Intro<'a> {
     pub sparkle: Option<&'a Image>,
 }
 
+/// `LocalTrainerVictoryPresentation.slideFrames`: the trainer slides in from x 336 to 224, 5 DS pixels a
+/// VBlank (ov12_0225D990, ov07_022377DC).
+pub const TRAINER_SLIDE_FRAMES: i64 = 23;
+
+/// The trainer slides in on this page (`TrainerAppearance.slidesIn`).
+pub fn trainer_slides(appearance: crate::battle::TrainerAppearance) -> bool {
+    use crate::battle::TrainerAppearance::{Entering, WonBattle};
+    matches!(appearance, Entering | WonBattle)
+}
+
+/// `LocalTrainerVictoryPresentation.frame(step:tick:)` as a battle-start frame: the trainer's front cell 0 and
+/// what stays of both sides at 60 Hz `tick`. A fainted side is gone (`LocalBattleIdlePresentation`); field
+/// dialogue and a trainer who won hide both Pokémon and their HUDs. The message is blank while it slides.
+pub fn trainer_stage(
+    appearance: crate::battle::TrainerAppearance,
+    (player_hp, opponent_hp): (u32, u32),
+    tick: i64,
+) -> (entrance::Frame, bool) {
+    use crate::battle::TrainerAppearance::{FieldDialogue, WonBattle, WonStanding};
+    let hides_both = matches!(appearance, FieldDialogue | WonBattle | WonStanding);
+    let player_gone = hides_both || player_hp == 0;
+    let opponent_gone = hides_both || opponent_hp == 0;
+    let slide = if trainer_slides(appearance) {
+        tick.clamp(0, TRAINER_SLIDE_FRAMES)
+    } else {
+        TRAINER_SLIDE_FRAMES
+    };
+    // The pre-battle lines stand where a leader's intro does; 224 is the victory position.
+    let x = if appearance == FieldDialogue {
+        entrance::LEADER.0
+    } else {
+        (336 - 5 * slide).max(224) as f64
+    };
+    let frame = entrance::Frame {
+        message: entrance::Message::Blank,
+        platforms: None,
+        opponent_dx: 0.0,
+        opponent_darkness: 0.0,
+        opponent_opacity: if opponent_gone { 0.0 } else { 1.0 },
+        player_opacity: if player_gone { 0.0 } else { 1.0 },
+        opponent_hud_x: if opponent_gone { -256.0 } else { 0.0 },
+        player_hud_x: if player_gone { 256.0 } else { 0.0 },
+        trainer: None,
+        leader: Some((0, x, entrance::LEADER.1)),
+        gauges: Vec::new(),
+        send_out: None,
+        sparkle: None,
+        player_entry: None,
+        opponent_entry: None,
+    };
+    (frame, slide < TRAINER_SLIDE_FRAMES)
+}
+
 /// `HGSSTrainerBackPose.origin(cell:appearance:)`.
 const BACK_ORIGIN_MALE: [(f64, f64); 8] = [
     (-40.0, -40.0),
@@ -1063,6 +1116,13 @@ fn inverted(image: &Image) -> Image {
 }
 
 /// A row of number art (`HGSSPartyNumber`), inverted and dimmed, scaled by `scale` about its right edge.
+/// `HGSSBattleHUD.nameRow`: the original row reserves 76 points, 4 left of a two-digit level ("Lv" 32 + 2 × 16,
+/// × 1.125). A three-digit level grows the slot by what it adds, keeping that gap from the gender mark.
+fn level_slot(level_width: f64) -> f64 {
+    let two_digit_slack = 76.0 - (32.0 + 16.0 * 2.0) * 1.125;
+    (level_width + two_digit_slack).max(76.0)
+}
+
 fn number_row(
     canvas: &mut Canvas,
     parts: &[Option<&Image>],
@@ -1155,7 +1215,7 @@ fn hud(
             .bytes()
             .map(|d| numbers.digits.get(usize::from(d - b'0')).copied().flatten()),
     );
-    number_row(canvas, &parts, right, centre, 1.125, k);
+    let level_width = number_row(canvas, &parts, right, centre, 1.125, k);
     let name = Style::new(Face::Regular, 22.0, OUTLINE);
     let shadow = Style::new(Face::Regular, 22.0, 0xA6A6A6);
     let ny = centre - fonts.line_height(name.face, name.size) / 2.0;
@@ -1176,7 +1236,7 @@ fn hud(
             ("♂", 0x4D75C7)
         };
         let style = Style::new(Face::Regular, 20.0, color);
-        let gx = right - 76.0 - 4.0 - 16.0;
+        let gx = right - level_slot(level_width) - 4.0 - 16.0;
         let w = fonts.width(style, mark);
         let gy = centre - fonts.line_height(style.face, style.size) / 2.0;
         text::draw(
@@ -1827,11 +1887,115 @@ mod tests {
         assert_eq!(health_pixels(13, 20), 31);
     }
 
+    /// `LocalTrainerVictoryPresentation`: a winner slides 336 → 224 over 23 VBlanks with both sides and the
+    /// line hidden; a defeated trainer keeps the living side; field dialogue stands at the leader's spot.
+    #[test]
+    fn the_trainer_stage_follows_the_victory_presentation() {
+        use crate::battle::TrainerAppearance::*;
+        let (start, blank) = trainer_stage(WonBattle, (20, 20), 0);
+        assert_eq!(start.leader, Some((0, 336.0, 50.0)));
+        assert!(blank, "no line while sliding");
+        assert_eq!((start.player_opacity, start.opponent_opacity), (0.0, 0.0));
+        assert_eq!((start.player_hud_x, start.opponent_hud_x), (256.0, -256.0));
+        assert_eq!(
+            trainer_stage(WonBattle, (20, 20), 10).0.leader,
+            Some((0, 286.0, 50.0))
+        );
+        let (end, blank) = trainer_stage(WonBattle, (20, 20), 23);
+        assert_eq!((end.leader, blank), (Some((0, 224.0, 50.0)), false));
+        assert_eq!(
+            trainer_stage(WonStanding, (20, 20), 0),
+            (end, false),
+            "stays"
+        );
+        let (entering, blank) = trainer_stage(Entering, (12, 0), 5);
+        assert_eq!(entering.leader, Some((0, 311.0, 50.0)));
+        assert!(blank);
+        assert_eq!(
+            (entering.player_opacity, entering.player_hud_x),
+            (1.0, 0.0),
+            "the winner stays"
+        );
+        assert_eq!(
+            (entering.opponent_opacity, entering.opponent_hud_x),
+            (0.0, -256.0)
+        );
+        let (standing, blank) = trainer_stage(Standing, (12, 0), 0);
+        assert_eq!((standing.leader, blank), (Some((0, 224.0, 50.0)), false));
+        let (field, blank) = trainer_stage(FieldDialogue, (20, 20), 0);
+        assert_eq!((field.leader, blank), (Some((0, 192.0, 50.0)), false));
+        assert_eq!((field.player_opacity, field.opponent_hud_x), (0.0, -256.0));
+        assert!(trainer_slides(Entering) && trainer_slides(WonBattle));
+        assert!(
+            !trainer_slides(Standing)
+                && !trainer_slides(WonStanding)
+                && !trainer_slides(FieldDialogue)
+        );
+    }
+
+    /// The staged trainer draws its front cell through the battle start's leader drawing.
+    #[test]
+    fn the_staged_trainer_draws_its_front_cell() {
+        use crate::battle::TrainerAppearance::WonBattle;
+        let red = Image {
+            width: 8,
+            height: 8,
+            pixels: vec![0xFFFF_0000; 64],
+        };
+        let art = |name: &str| (name == "HGSSGymLeaderArtwork/x.png").then_some(&red);
+        let cells = [entrance::Cell {
+            image: "x".into(),
+            origin_x: -4.0,
+            origin_y: -4.0,
+            width: 8.0,
+            height: 8.0,
+        }];
+        let frames =
+            [0, TRAINER_SLIDE_FRAMES].map(|tick| trainer_stage(WonBattle, (20, 20), tick).0);
+        let draw = |frame| {
+            let intro = Intro {
+                frame,
+                art: &art,
+                female: false,
+                leader: &cells,
+                gauge: &[],
+                ball: "pokeBall",
+                sparkle: None,
+            };
+            let mut canvas = Canvas::new(512, 384, 0);
+            intro.trainers(&mut canvas, 1.0);
+            canvas
+        };
+        // (224 − 4) × 2 = 440, (50 − 4) × 2 = 92, 16 points square.
+        let settled = draw(&frames[1]);
+        assert_eq!(settled.pixels[100 * 512 + 448] & 0xFF_FFFF, 0xFF_0000);
+        assert_eq!(settled.pixels[100 * 512 + 420] & 0xFF_FFFF, 0);
+        assert!(
+            draw(&frames[0]).pixels.iter().all(|p| p & 0xFF_FFFF == 0),
+            "off the right edge before it slides"
+        );
+    }
+
     #[test]
     fn the_hud_clip_keeps_a_band_inside_the_panel() {
         let p = panel((0.0, 0.0), 64.0, 4.0, false);
         let band = clip_rows(&p, 4.0, 14.0);
         assert!(band.iter().all(|&(_, y)| (4.0..=14.0).contains(&y)));
         assert!(band.len() >= 4);
+    }
+
+    /// `genderMarkKeepsTheTwoDigitGapFromAThreeDigitLevel`: Lv.100 keeps the two-digit gap from the gender mark.
+    #[test]
+    fn gender_mark_keeps_the_two_digit_gap_from_a_three_digit_level() {
+        let width = |digits: f64| (32.0 + 16.0 * digits) * 1.125;
+        let gap = |digits: f64| level_slot(width(digits)) - width(digits);
+        assert_eq!(level_slot(width(2.0)), 76.0, "the original slot");
+        assert_eq!(gap(2.0), 4.0);
+        assert_eq!(gap(3.0), gap(2.0));
+        assert_eq!(
+            level_slot(width(1.0)),
+            76.0,
+            "a one-digit level keeps the slot"
+        );
     }
 }

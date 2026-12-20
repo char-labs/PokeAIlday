@@ -30,6 +30,8 @@ const TIGHT: f64 = 0.6;
 pub struct Mon {
     pub id: String,
     pub dex: u32,
+    /// Unown's form (`unown::file_key`).
+    pub form: Option<String>,
     /// Nickname or species name.
     pub name: String,
     pub species_name: String,
@@ -285,13 +287,14 @@ fn art(name: &str) -> String {
     format!("HGSSBoxArtwork/{name}.png")
 }
 
-fn icon_file(dex: u32) -> String {
-    format!("PokemonMenuIcons/menu-{dex}.png")
+fn icon_file(m: &Mon) -> String {
+    crate::battle::unown::icon_file(m.dex, m.form.as_deref())
 }
 
-fn front_file(dex: u32, shiny: bool) -> String {
-    let shiny = if shiny { "-shiny" } else { "" };
-    format!("HGSSPokemonEntry/{dex:03}-front-male{shiny}.png")
+fn front_file(m: &Mon) -> String {
+    let shiny = if m.shiny { "-shiny" } else { "" };
+    let key = crate::battle::unown::entry_key(m.dex, m.form.as_deref());
+    format!("HGSSPokemonEntry/{key}-front-male{shiny}.png")
 }
 
 /// The pictures the PC reads on its worker: the box art and every shown Pokémon's icon and front sprite.
@@ -319,8 +322,8 @@ pub fn files(snapshot: &Snapshot) -> Vec<String> {
         .iter()
         .chain(snapshot.boxes.iter().flatten().flatten());
     for m in mons {
-        names.push(icon_file(m.dex));
-        names.push(front_file(m.dex, m.shiny));
+        names.push(icon_file(m));
+        names.push(front_file(m));
         for t in &m.types {
             names.push(art(&format!("pc-type-{t}")));
             names.push(art(&format!("pc-type-{t}-ko")));
@@ -974,7 +977,7 @@ impl Pc {
             (24.0 + lv, big_top),
             k,
         );
-        if let Some(sheet) = self.picture(&front_file(m.dex, m.shiny)) {
+        if let Some(sheet) = self.picture(&front_file(m)) {
             let pose = sheet.crop(0, 0, 80, 80);
             let pose = if m.fainted { desaturated(&pose) } else { pose };
             canvas.draw_picture(&pose, (184.0 * k, 112.0 * k), (160.0 * k, 160.0 * k), 1.0);
@@ -1142,7 +1145,7 @@ impl Pc {
             _ => 1.0,
         };
         let (dx, dy) = if matches!(location, Location::Party(_)) {
-            self.picture(&icon_file(m.dex))
+            self.picture(&icon_file(m))
                 .map_or((0.0, 0.0), |i| centring(&i, 64.0))
         } else {
             (0.0, 0.0)
@@ -1151,7 +1154,7 @@ impl Pc {
     }
 
     fn draw_icon(&self, canvas: &mut Canvas, m: &Mon, (cx, cy): (f64, f64), scale: f64, k: f64) {
-        let Some(icon) = self.picture(&icon_file(m.dex)) else {
+        let Some(icon) = self.picture(&icon_file(m)) else {
             return;
         };
         let size = 64.0 * scale;

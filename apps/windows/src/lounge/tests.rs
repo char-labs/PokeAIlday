@@ -454,6 +454,30 @@ fn a_click_maps_to_the_tile_drawn_under_it() {
     assert_ne!(before_nurse.tile_at((128.0, 42.0)), Some(Tile::new(15, 4)));
 }
 
+/// `aClickOnTheTVBehindTheWatcherReachesTheTV` (report 2026-12-13): the boy's card took his whole 32 × 32 cell and
+/// covered most of the TV's screen. A card takes the clicks on its drawn pixels only.
+#[test]
+fn a_click_on_the_tv_behind_the_watcher_reaches_the_tv() {
+    let v = view(
+        Place {
+            tile: Tile::new(4, 6),
+            facing: Facing::Up,
+        },
+        Wanderer::residents(),
+    );
+    let tv = [Tile::new(2, 3), Tile::new(3, 3)];
+    // The middle of the TV's screen, above the boy's head.
+    for point in [(104.0, 49.0), (98.0, 50.0)] {
+        assert!(
+            v.tile_at(point).is_some_and(|t| tv.contains(&t)),
+            "{point:?} {:?}",
+            v.tile_at(point)
+        );
+    }
+    // His drawn head still talks to him.
+    assert_eq!(v.tile_at((94.0, 61.0)), Some(Tile::new(2, 4)));
+}
+
 /// Enter before the TV reads the news; the link counter asks, and YES leads in; Esc in the field goes back to the menu.
 #[test]
 fn talking_pages_through_and_opens_the_counter() {
@@ -816,4 +840,117 @@ fn renders_the_escort_doors_for_review() {
             .write_image_data(&bytes)
             .unwrap();
     }
+}
+
+/// The egg keeper two tiles right of the entrance: talking asks the panel what he offers (`eggDialogue`); the
+/// ready offer asks YES/NO, YES asks the save and its answer is read out, NO and the other offers just talk.
+#[test]
+fn the_egg_keeper_offers_an_egg_by_what_the_save_allows() {
+    use crate::battle::egg::Offer;
+    let keeper = || {
+        let mut v = view(
+            Place {
+                tile: Tile::new(16, 11),
+                facing: Facing::Right,
+            },
+            Wanderer::residents(),
+        );
+        assert_eq!(v.key(Key::Confirm, false), Some(Action::EggKeeper));
+        v
+    };
+    let mut v = keeper();
+    v.egg_dialogue(Offer::Ready);
+    assert_eq!(v.line(), Some("나는 포켓몬 알을 맡아 두고 있단다."));
+    assert_eq!(v.key(Key::Confirm, false), None);
+    assert_eq!(v.key(Key::Confirm, false), Some(Action::ReceiveEgg));
+    v.egg_received(true);
+    assert_eq!(v.line(), Some("골드는 알을 받았다!"));
+    v.key(Key::Confirm, false);
+    assert_eq!(v.line(), Some("소중히 품어 주렴."));
+    v.key(Key::Confirm, false);
+    assert!(!v.talking());
+
+    let mut v = keeper();
+    v.egg_dialogue(Offer::Ready);
+    v.key(Key::Confirm, false);
+    v.key(Key::Down, false); // NO.
+    assert_eq!(v.key(Key::Confirm, false), None);
+    assert_eq!(v.line(), Some("그래, 마음이 바뀌면 다시 오렴."));
+
+    for (offer, first, pages) in [
+        (Offer::Holding, "알은 잘 품고 있니?", 2),
+        (Offer::PartyFull, "나는 포켓몬 알을 맡아 두고 있단다.", 2),
+        (Offer::NeedsBadges, "나는 포켓몬 알을 맡아 두고 있단다.", 2),
+    ] {
+        let mut v = keeper();
+        v.egg_dialogue(offer);
+        assert_eq!(v.line(), Some(first));
+        for _ in 0..pages {
+            assert_eq!(v.key(Key::Confirm, false), None, "{offer:?}");
+        }
+        assert!(!v.talking(), "{offer:?}");
+    }
+}
+
+/// `thePetMenuGirlSitsOnAFreeSeatEachVisit`: a front-row seat no walker reaches, drawn per visit, facing up and
+/// staying there; talked to from beside, she turns to the player and explains the pet's right-click menu.
+#[test]
+fn the_pet_menu_girl_sits_on_a_free_seat_each_visit() {
+    let layout = layout();
+    let ranges: HashSet<Tile> = Wanderer::SLOTS
+        .iter()
+        .flat_map(|s| {
+            (-1..=1).flat_map(move |dx| (-1..=1).map(move |dz| Tile::new(s.x + dx, s.z + dz)))
+        })
+        .collect();
+    for seat in Wanderer::HELPER_SEATS {
+        assert!(layout.is_floor(seat) && seat.z == 11, "{seat:?}");
+        assert!(
+            !ranges.contains(&seat) && seat != Wanderer::SEAT,
+            "{seat:?}"
+        );
+    }
+    let mut seats = HashSet::new();
+    for seed in 0..60 {
+        let walker = Walker::entry(0, seed);
+        let girl = walker
+            .guides
+            .iter()
+            .find(|g| g.guide == Guide::PetMenuHelper)
+            .expect("she comes every visit");
+        assert!(Wanderer::HELPER_SEATS.contains(&girl.home));
+        assert_eq!(girl.facing(), Facing::Up);
+        assert_eq!(girl.guide.sheet(), "lounge-actor-gsbabygirl1");
+        // The egg keeper keeps his own tile beside the entrance row.
+        let keeper = walker.guides.iter().find(|g| g.guide == Guide::EggKeeper);
+        assert_eq!(keeper.map(|k| k.home), Some(Tile::new(17, 11)));
+        seats.insert(girl.home);
+    }
+    assert!(seats.len() > 1);
+
+    let seat = Tile::new(10, 11);
+    let place = |tile, facing| Place { tile, facing };
+    let mut walker = Walker::new(
+        place(Tile::new(10, 10), Facing::Down),
+        3,
+        vec![Wanderer::pet_menu_helper(seat)],
+    );
+    for _ in 0..2_000 {
+        walker.advance(&layout, &|_| false, false);
+    }
+    assert_eq!(walker.guides[0].tile, seat);
+    assert_eq!(walker.guides[0].facing(), Facing::Up);
+    let mut walker = Walker::new(
+        place(Tile::new(11, 11), Facing::Left),
+        3,
+        vec![Wanderer::pet_menu_helper(seat)],
+    );
+    let spot = walker.facing_spot().expect("she is in front");
+    assert_eq!(spot.service, Service::Guide(Guide::PetMenuHelper));
+    walker.turn_guide(spot);
+    assert_eq!(walker.guides[0].facing(), Facing::Right);
+    assert_eq!(
+        Guide::PetMenuHelper.pages().first(),
+        Some(&"바탕화면에 있는 펫을\n우클릭해 본 적 있어?")
+    );
 }

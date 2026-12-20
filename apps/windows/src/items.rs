@@ -297,7 +297,7 @@ mod tests {
     #[test]
     fn the_catalog_matches_the_macos_items() {
         let catalog = catalog();
-        assert_eq!(catalog.len(), 109);
+        assert_eq!(catalog.len(), 115);
         let potion = catalog
             .iter()
             .find(|i| i.id == "potion")

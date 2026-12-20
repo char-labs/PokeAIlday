@@ -52,6 +52,7 @@ fn trainer_encounter(cx: &Cx, t: &mut Trainer) {
 fn classes_use_the_original_prize_factors_lose_lines_and_kanto_parties() {
     let factors: HashMap<&str, i64> = TrainerClass::all()
         .iter()
+        .filter(|c| !c.johto)
         .map(|c| (c.id.as_str(), c.prize_factor))
         .collect();
     let expected: HashMap<&str, i64> = [
@@ -72,7 +73,7 @@ fn classes_use_the_original_prize_factors_lose_lines_and_kanto_parties() {
     ]
     .into();
     assert_eq!(factors, expected);
-    let legendary = [144, 145, 146, 150, 151];
+    let legendary = [144, 145, 146, 150, 151, 243, 244, 245, 249, 250, 251];
     for class in TrainerClass::all() {
         assert!(!class.parties.is_empty());
         assert!(
@@ -80,7 +81,7 @@ fn classes_use_the_original_prize_factors_lose_lines_and_kanto_parties() {
                 .parties
                 .iter()
                 .flatten()
-                .all(|d| (1..=151).contains(d) && !legendary.contains(d))
+                .all(|d| (1..=251).contains(d) && !legendary.contains(d))
         );
         assert_ne!(
             class.name(Language::English),
@@ -99,6 +100,38 @@ fn classes_use_the_original_prize_factors_lose_lines_and_kanto_parties() {
         TrainerClass::with_gym_id("trainer-bird-keeper").map(|c| c.prize(20)),
         Some(1_280)
     );
+}
+
+/// macOS `johtoAddsSecondGenerationPartiesAndFiveClasses` and `johtoLeadsBackThroughFriendshipAndHeldItemEvolutions`.
+#[test]
+fn johto_adds_five_classes_and_leads_back_through_friendship_and_held_items() {
+    let added: HashMap<&str, (u32, i64)> = TrainerClass::all()
+        .iter()
+        .filter(|c| c.johto)
+        .map(|c| (c.id.as_str(), (c.trainer_class, c.prize_factor)))
+        .collect();
+    let expected: HashMap<&str, (u32, i64)> = [
+        ("swimmer-m", (42, 4)),
+        ("swimmer-f", (43, 4)),
+        ("juggler", (31, 8)),
+        ("scientist", (113, 8)),
+        ("boarder", (115, 8)),
+    ]
+    .into();
+    assert_eq!(added, expected);
+    assert_eq!(TrainerClass::all().len(), 19);
+    assert!(TrainerClass::all().iter().all(|c| c.art_id().is_some()));
+    let lass: std::collections::HashSet<u32> = TrainerClass::all()
+        .iter()
+        .find(|c| c.id == "lass")
+        .map(|c| c.parties.iter().flatten().copied().collect())
+        .unwrap_or_default();
+    assert_eq!(lass.len(), 25);
+    let data = Data::load();
+    let cx = cx(&data);
+    assert_eq!(TrainerClass::stage(&cx, 208, 20), Some(95));
+    assert_eq!(TrainerClass::stage(&cx, 169, 30), Some(42));
+    assert_eq!(TrainerClass::stage(&cx, 25, 14), Some(172));
 }
 
 #[test]
@@ -344,14 +377,7 @@ fn losing_to_a_trainer_costs_money_and_heals_like_a_gym_battle() {
     t.finish_turn(&cx, 0, &mut |s| lines.push(s.message));
     assert!(t.battle.is_none(), "{lines:?}");
     assert_eq!(t.money, money - loss);
-    let paid = format!(
-        "상금으로 ¥{loss}{}",
-        if lines.iter().any(|l| l.contains(&format!("¥{loss}을"))) {
-            "을 건네주었다!"
-        } else {
-            "를 건네주었다!"
-        }
-    );
+    let paid = format!("상금으로 {loss}원을 건네주었다!");
     let order: Vec<Option<usize>> = [
         "더 이상 싸울 수 있는 포켓몬이 없다!",
         paid.as_str(),

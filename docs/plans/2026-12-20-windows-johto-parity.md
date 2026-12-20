@@ -1,0 +1,73 @@
+# Windows 앱 성도(2세대) 확장 따라잡기
+
+- 상태: In progress (2026-12-20 시작)
+- 승인: 2026-12-20 사용자 요청. `feature/window-app`을 main(0.4.2) 위로 rebase한 뒤 "성도 전부 다 맞춰 달라"고 했다.
+- 계약: [성도 확장 명세](../specs/2026-12-17-johto-generation.md), [대사 대본](../specs/2026-12-17-johto-dialogue.md), [스타팅 가방 명세](../specs/2026-12-18-starter-briefcase-redesign.md). macOS 단계별 계획(`2026-12-17-johto-stage1`~`2026-12-19-johto-stage7`)이 규칙의 세부를 담고 있다. 이 계획은 Windows에서 달라지는 점과 순서, 검증만 적는다.
+
+## 전제
+
+- Windows는 macOS의 리소스(트레이너 JSON, 번역, 그림)를 그대로 읽고, 종·기술·배틀·아이템 데이터는 `apps/windows/scripts/gen-*.py`로 macOS 소스에서 만든 JSON을 쓴다. 규칙과 배틀 엔진, 화면은 Rust로 다시 구현되어 있다.
+- 규칙이 macOS와 같은지는 macOS가 쓴 픽스처로 확인한다. `CrossPlatformFixtureTests`(`POKEAILDAY_WRITE_FIXTURES=1`)는 `apps/windows/data/fixtures`를 다시 쓴다. 배틀 엔진 픽스처(`src/battle/testdata`)를 만든 `WindowsBattleExport`는 저장소에 남아 있지 않으므로, 성도 기술·특성 시나리오를 담은 내보내기 테스트를 다시 만든다(커밋하지 않는 임시 테스트, 결과 JSON만 남긴다).
+- 성도는 macOS처럼 항상 켠다(`JohtoRelease.isEnabled` = true). 관동만의 동작은 테스트에서 `johto: false`로 확인하지 않고, 0.4.x macOS와 같은 결과만 맞춘다.
+- `private-assets`는 main이 가리키는 `744451e3`으로 맞추고 `scripts/prepare-private-assets.py`로 앱 리소스 사본을 복원했다(2026-12-20).
+- Windows 규칙(`apps/windows/AGENTS.md`)은 그대로 지킨다. 새 화면도 UI 스레드에서 막히지 않고, 쉬는 동안 타이머를 두지 않는다.
+
+## 단계
+
+각 단계는 실패하는 테스트(가능하면 macOS 픽스처) → 구현 → `make windows-check` 순서로 진행한다. 화면이 있는 단계는 Windows VM에서 기능 검사(`functional-check.ps1`)와 `soak.ps1`을 돌린다.
+
+### W1. 251종 기반 (macOS 1·2단계)
+
+- [x] 데이터 재생성: `gen-catalog.py`, `gen-battle-data.py`(251종, 새 기술 32개, 특성 14개). 그림 251종 로드 범위, 종 이름 251개, 기술 설명.
+- [x] 배틀 엔진: 새 기술 32개(기존 핸들러 17, 공격 규칙 8, 상태 규칙 7)와 특성 14개, 화염자동차·플레어드라이브의 해동. macOS 내보내기로 만든 시나리오 픽스처로 확인한다.
+- [x] 계보·하트비늘(진화 전 단계 기술), 합법성(`link` 교환 검증, 스케치), 교환 호환(`acceptsJohto`, 거절 문구 `상대가 앱을 업데이트하면\n이 포켓몬을 받을 수 있어요.`), 세이브 버전 3.
+- [x] `CrossPlatformFixtureTests`로 `data/fixtures` 재생성, 교환 메시지·합법성 픽스처 통과.
+- 메모: 성도 배틀 시나리오는 임시 macOS 테스트 `WindowsJohtoExport`로 `src/battle/testdata/johto.json`(48개)을 만들었다. `CrossPlatformFixtureTests.linkBattles()`는 Debug 빌드에서 스택이 넘쳐 크래시하므로 `SWIFT_OPTIMIZATION_LEVEL=-O`로 돌린다. Windows 세이브는 macOS와 형식이 달라 세이브 버전 3은 필요 없다(새 필드는 `serde(default)`).
+
+### W2. 진화 (macOS 3단계)
+
+- [x] 2세대 레벨 진화와 배루키, 태양의돌, 지닌 도구 교환 진화(금속코트·왕의징표석·용의비늘·업그레이드)와 BP 판매, 금속코트·왕의징표석 배틀 효과.
+- [x] 친밀도(증감, 220 진화 7종, 이브이 낮·밤, 은혜갚기·화풀이 위력, 교환 뒤 기본값, 저장).
+
+### W3. 만남 (macOS 4단계)
+
+- [x] 출현표(배지 단계별 2세대, 아기 포켓몬, 초희귀 상한), 배회 전설 3마리, 루기아·칠색조·세레비.
+- 메모: 포크 이전 macOS 변경 중 Windows에 없던 출현 규칙(배지별 진화 비율, 최근 다섯 마리 재추첨)도 함께 옮겼다. `encounters.json`은 성도가 켜진 macOS로 다시 만들었다(배지 0·2·5·8, 레벨 5~60, 낮·밤, 정전기 선두, 희귀 출현 훑기 982건).
+- [x] 스타팅: 지방 선택 가방 화면(관동·성도 6마리), 데스크톱 초대에 두 가방. 레드 승리 보상은 도메인(`pending_red_reward`, `claim_red_reward`)과 화면(`ui/red_reward.rs`)까지 옮겼고, 패널 연결은 W4 화면과 함께 한다.
+  가방 판 5장(약 15 MB)은 첫 실행 창이 떠 있는 동안만 들고, 스타팅을 고르면 창과 함께 해제한다.
+  가방 판 그림은 private-assets의 무손실 WebP다. `image-webp`로 WebP를 그대로 읽는다(`sprite::load_png`가 확장자로 고른다). `sips` PNG 변환본과 8장 모두 픽셀이 같았다.
+- [x] 모든 배틀 대기 화면을 들판으로(`c092492d`). `ui/classic_wait.rs`와 설정의 배틀 대기 화면 행을 없앴고, 세이브의 `classic_waiting`은 읽고 버린다.
+
+### W4. 상대 (macOS 5단계와 0.4.2 상대 강화)
+
+- [x] 그린·레드 대전(HGSS 파티, 등장 대사, 레드의 은빛산 싸라기눈). 성도 이전부터 Windows에 없던 기능이지만 루기아·칠색조·세레비 출현과 레드 승리 보상이 여기에 걸려 함께 옮긴다(사용자 결정 2026-12-20). 출현표의 `requires_special_victories`도 실제 격파 기록으로 판정한다.
+- [x] 일반 트레이너 19직업(새 5직업, 상금 계수, 친밀도 255, 친밀도·도구 교환 진화를 거슬러 내려가기), 관동 재대결 원작 종 되돌리기.
+- [x] 성도 체육관 8곳(파티·기술·지닌 도구·6V·회복약, 상금, 기술머신), 성도 재대결 일정. `hasReceivedJohtoGymMachines`는 성도 이전 macOS 세이브의 보충용이라 Windows에는 필요 없다.
+- [x] 실버(주간 기회, 배지별 파티, 스타팅 타입), 사천왕·목호(한 명씩, 패배 처리), 대사 4시점(`battle/dialogue.rs`, macOS `JohtoDialogue.swift`에서 생성), 상대 회복약 AI.
+- [x] 화면: 관동 배지 ◀▶ 성도 배지 ◀▶ 사천왕 ◀▶ 보스 페이지(`ui/badges.rs`), 트레이너 카드의 성도 배지 줄, 성도 재대결 알림(`notices.rs`), 성도 상대의 등장 그림·문구·컷인 여부, 레드 보상 화면 연결. 회복약 판매는 main 변경과 함께 끝났다.
+  - 검증: macOS에서 내보낸 성도 상대 파티 88건(`testdata/parties.json`)이 종·레벨·능력치·성격·특성·기술·도구·친밀도까지 같다.
+  - 대전 연출(2026-12-20): `trainer_appearance`(들어오기 x 336→224 23프레임, 승자 서 있기, 들판 대화 자리)와 레드 타일 와이프(`red-transition-0`). `make windows-build`가 `HGSSGymLeaderArtwork` 폴더 전체를 복사해 사천왕·목호·실버 앞모습과 레드 문양도 들어간다.
+  - macOS와 다른 점: 레드 와이프 바탕은 `battlefield-general-0` 고정, 끝 문장 페이지에서도 트레이너가 서 있다(macOS에 없는 페이지), 전투 종료 페이드(`LocalBattleExitTimeline`)는 원래 Windows에 없다.
+  - 성도 배지 획득 화면은 macOS에도 없어(관동 배지만 `관동 배지 {count}/8`) 옮기지 않는다.
+  - Windows 알림은 macOS의 매주 반복 알림 대신 앞으로 몇 주치를 따로 예약한다(관동과 같은 방식).
+
+### W5. 확장 (macOS 6단계)
+
+- [x] 알: 라운지 키우미집 할아버지(17, 11), 받는 조건, 토큰 부화, 알 메모, 부화 장면(`HGSSEggHatchTimeline.json`), 이름 짓기.
+  - 도메인 완료(`battle/egg.rs`): 배지 3개부터 한 번에 하나, 알이 파티 한 칸을 차지(`party_room`, 포획·PC·교환에 반영), 토큰 3,000당 한 주기, 메모 4단계, 부화(Lv.1, 친밀도 120, 몬스터볼).
+  - 화면(2026-12-20): 라운지 할아버지(`lounge-actor-gsoldman1`, 원래 자리의 센터 손님은 `lounge-actor-fishing-2`)와 제안별 대사, 파티의 알 칸과 알 메모(`summary::draw_egg`), 부화 장면(`ui/egg_hatch.rs`, 30 Hz 타이머는 울음 프레임에서 멈춤) 뒤 이름 짓기, 부화 알림 `hatch-<알 ID>`. 남은 것: Windows 실기 확인, 껍질 파편은 macOS처럼 단순 궤적(SPA 미이식).
+- [x] 안농 28모습(출현, 모은 기록, 요약의 "모은 모습" 페이지), 낮과 밤 출현 무게.
+  - 도메인 완료(`battle/unown.rs`): 출현 시 모습 추첨(못 모은 모습 절반, A–Z 뒤 !·?), 포획·교환 기록, 세이브·전송 JSON의 `unownForm`, 합법성 검사. 낮과 밤 무게는 W3에서 끝났다. 그림 키(`201-k`)를 쓰는 화면과 요약 페이지가 남았다.
+  - 화면(2026-12-20): 파티·PC·교환·요약·이름 짓기·펫·들판 그림이 모습 키를 쓰고, 요약에 "모은 모습" 페이지가 있다. 배틀 화면도 `Side.unown_form`으로 `201-k-front-male.png`를 읽는다.
+
+### W6. 근처 대전·교환과 마무리 (macOS 7단계)
+
+- [x] 링크 배틀 `VERSION`을 macOS 0.4.2 (57)로 올리고 `link-battles.json`을 macOS로 다시 만든다.
+- [x] 영어 문구 누락(`every_rejection_has_english`, 설정 "켜기"). `make windows-check` 통과(2026-12-20, 520개). 이번 변경과 무관하게 영어가 없는 기존 문구 9개(근처 교환·대전 안내, 진화 취소 단축키 등)가 남아 있다.
+- [ ] Windows VM: 기능 검사, soak, 성도 포켓몬 교환·대전을 macOS 0.4.2와 한 판씩.
+
+## 이 계획에 넣지 않은 것
+
+함께 고친 main의 변경: 돈 표기(`N원`, 영어 `$N`, `5bbf619b`), 근처 대전 거절 사유 `unavailable`·`retryLater`, 회복약(필드·배틀 사용, 상점 6배지).
+
+성도와 관계없는 main의 macOS 변경( 병렬 작업 토큰 감쇠, 업데이트 알림, 펫 메뉴 안내, 근처 초대 개편, 패널·펫 픽셀 맞춤 등)은 따로 정한다. 실패하는 테스트가 그 변경에 걸리면 이 계획에서 함께 고치고 여기에 적는다.

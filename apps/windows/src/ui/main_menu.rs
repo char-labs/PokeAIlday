@@ -25,21 +25,24 @@ pub enum Destination {
     Store,
     Storage,
     Trade,
+    /// The pet's own controls (spec 2026-12-17-pet-menu-discoverability), before 설정.
+    Pet,
 }
 
 /// `PopoverDestination.menuOrder` with the Lounge.
-pub const ORDER: [Destination; 7] = [
+pub const ORDER: [Destination; 8] = [
     Destination::Party,
     Destination::Battle,
     Destination::Bag,
     Destination::Lounge,
     Destination::Badges,
     Destination::TrainerCard,
+    Destination::Pet,
     Destination::Account,
 ];
 
 /// `menuOrder` with the Lounge turned off: the shop, PC and communication have their own entries.
-pub const ORDER_WITHOUT_LOUNGE: [Destination; 9] = [
+pub const ORDER_WITHOUT_LOUNGE: [Destination; 10] = [
     Destination::Party,
     Destination::Battle,
     Destination::Bag,
@@ -48,11 +51,12 @@ pub const ORDER_WITHOUT_LOUNGE: [Destination; 9] = [
     Destination::Storage,
     Destination::TrainerCard,
     Destination::Trade,
+    Destination::Pet,
     Destination::Account,
 ];
 
 /// Every entry, in the order `icon_files` reads their sprites.
-const ALL: [Destination; 10] = [
+const ALL: [Destination; 11] = [
     Destination::Party,
     Destination::Battle,
     Destination::Bag,
@@ -63,6 +67,7 @@ const ALL: [Destination; 10] = [
     Destination::Store,
     Destination::Storage,
     Destination::Trade,
+    Destination::Pet,
 ];
 
 pub fn order(lounge: bool) -> &'static [Destination] {
@@ -74,14 +79,16 @@ pub fn order(lounge: bool) -> &'static [Destination] {
 }
 
 impl Destination {
-    /// `menuTitle(_:)` offline: the card is listed under the trainer's name, the account as 설정.
-    pub fn title(self, language: Language, trainer: Option<&str>) -> String {
+    /// `menuTitle(_:)` offline: the card is listed under the trainer's name, the account as 설정, and the badge case
+    /// for its gyms, and the bosses too once revealed (`badgesTitle(bossesRevealed:)`).
+    pub fn title(self, language: Language, trainer: Option<&str>, bosses: bool) -> String {
         match self {
             Destination::Party => language.s("포켓몬"),
             Destination::Battle => language.s("배틀"),
             Destination::Bag => language.s("가방"),
             Destination::Lounge => language.s("라운지"),
-            Destination::Badges => language.s("배지"),
+            Destination::Badges if bosses => language.s("체육관·보스"),
+            Destination::Badges => language.s("체육관"),
             Destination::TrainerCard => {
                 trainer.map_or_else(|| language.s("트레이너 카드"), str::to_owned)
             }
@@ -89,6 +96,7 @@ impl Destination {
             Destination::Store => language.s("프렌들리숍"),
             Destination::Storage => language.s("PC"),
             Destination::Trade => language.s("통신"),
+            Destination::Pet => language.s("펫"),
         }
     }
 
@@ -105,6 +113,8 @@ impl Destination {
             Destination::Store => "hgss-menu-store",
             Destination::Storage => "hgss-menu-storage",
             Destination::Trade => "hgss-menu-trade",
+            // The entry draws the pet's own party icon (`MainMenu::pet_icon`); this shows only without one.
+            Destination::Pet => "hgss-menu-pokemon",
         }
     }
 }
@@ -121,6 +131,12 @@ pub struct MainMenu {
     pub notice: Option<String>,
     /// `MainMenuAttention`: the badges on 배틀 and 포켓몬 and the prompt line.
     pub attention: Attention,
+    /// The pet's 32 × 32 party icon for the 펫 entry and heading (`petMenuImage`).
+    pub pet_icon: Option<Rc<Image>>,
+    /// The 펫 entry carries 새로 until its page is first opened (with a Pokémon to show).
+    pub pet_new: bool,
+    /// The badge case shows its boss page, so its entry reads 체육관·보스 (`badgesTitle(bossesRevealed:)`).
+    pub bosses: bool,
 }
 
 /// macOS `MainMenuAttention` for what Windows has: a waiting encounter (named by its trainer class), a battle in
@@ -181,7 +197,7 @@ pub fn attention(
 }
 
 /// Every entry's menu sprite under the resource folder.
-pub fn icon_files() -> [String; 10] {
+pub fn icon_files() -> [String; 11] {
     ALL.map(|d| format!("MenuUIIcons/{}.png", d.icon()))
 }
 
@@ -204,6 +220,9 @@ impl MainMenu {
             lounge: true,
             notice: None,
             attention: Attention::default(),
+            pet_icon: None,
+            pet_new: false,
+            bosses: false,
         }
     }
 
@@ -263,6 +282,17 @@ impl MainMenu {
     }
 
     fn icon(&self, canvas: &mut Canvas, index: usize, (x, y): (f64, f64), k: f64) {
+        if self.order().get(index) == Some(&Destination::Pet)
+            && let Some(icon) = &self.pet_icon
+        {
+            // `HGSSMenuIcon(image:)`: party icons fill their 32 rows and sit low, so their drawn pixels are
+            // centred on the 40 × 26 slot, one art pixel per point, overhanging it rather than cut.
+            let (cx, cy) = ink_centre(icon);
+            let at = (x + 20.0 - cx, y + 13.0 - cy);
+            let size = (f64::from(icon.width), f64::from(icon.height));
+            canvas.draw_picture(icon, (at.0 * k, at.1 * k), (size.0 * k, size.1 * k), 1.0);
+            return;
+        }
         // The 40×32 sprites draw only rows 0–25, so the whole sprite can go at the clipped frame's top.
         let Some(slot) = self
             .order()
@@ -302,7 +332,7 @@ impl MainMenu {
         let row = fonts.line_height(heading.face, heading.size).max(26.0);
         self.icon(canvas, self.cursor, (10.0, 4.0 + (row - 26.0) / 2.0), k);
         let title_y = 4.0 + (row - fonts.line_height(heading.face, heading.size)) / 2.0 + 1.0;
-        let title = self.selected().title(language, trainer);
+        let title = self.selected().title(language, trainer, self.bosses);
         text::draw(fonts, canvas, heading, &title, (62.0, title_y), k, 1.0);
 
         let label = Style::medium(18.0, WHITE);
@@ -322,11 +352,13 @@ impl MainMenu {
             self.icon(canvas, index, (rect.x + 12.0, rect.y + 12.0), k);
             // The label centres in the 26-point icon row; SwiftUI drops the half point.
             let y = rect.y + 12.0 + ((26.0 - label_height) / 2.0).floor();
-            let title = destination.title(language, trainer);
+            let title = destination.title(language, trainer, self.bosses);
             text::draw(fonts, canvas, label, &title, (rect.x + 64.0, y), k, 1.0);
+            let new = language.s("새로");
             let notice = match destination {
                 Destination::Battle => self.attention.battle.as_deref(),
                 Destination::Party => self.attention.pokemon.as_deref(),
+                Destination::Pet if self.pet_new => Some(new.as_str()),
                 _ => None,
             };
             if let Some(notice) = notice {
@@ -377,22 +409,41 @@ impl MainMenu {
             1.0,
             k,
         );
-        let prompt = Style::medium(18.0, INK);
-        let y = bar.y + (bar.h - fonts.line_height(prompt.face, prompt.size)) / 2.0;
-        text::draw(
-            fonts,
-            canvas,
-            prompt,
-            &self
-                .notice
-                .clone()
-                .or_else(|| self.attention.prompt.clone())
-                .unwrap_or_else(|| language.s("무엇을 할까요?")),
-            (bar.x + 8.0, y),
-            k,
-            1.0,
-        );
+        super::options::prompt(canvas, fonts, bar, &self.prompt(language), k);
     }
+}
+
+impl MainMenu {
+    /// The message box: a notice, then on the 펫 entry the other way in (spec 2026-12-17 item 3), then what is
+    /// waiting, then "무엇을 할까요?".
+    pub fn prompt(&self, language: Language) -> String {
+        self.notice.clone().unwrap_or_else(|| {
+            if self.selected() == Destination::Pet {
+                language.s("바탕화면의 펫을 우클릭해도 열 수 있어요.")
+            } else {
+                self.attention
+                    .prompt
+                    .clone()
+                    .unwrap_or_else(|| language.s("무엇을 할까요?"))
+            }
+        })
+    }
+}
+
+/// The middle of an image's visible pixels, in image pixels (`HGSSBattleSpriteStore.drawnBounds`).
+pub(crate) fn ink_centre(image: &Image) -> (f64, f64) {
+    let (mut x0, mut y0, mut x1, mut y1) = (u32::MAX, u32::MAX, 0, 0);
+    for y in 0..image.height {
+        for x in 0..image.width {
+            if image.pixels[(y * image.width + x) as usize] >> 24 > 25 {
+                (x0, y0, x1, y1) = (x0.min(x), y0.min(y), x1.max(x + 1), y1.max(y + 1));
+            }
+        }
+    }
+    if x0 > x1 {
+        return (f64::from(image.width) / 2.0, f64::from(image.height) / 2.0);
+    }
+    (f64::from(x0 + x1) / 2.0, f64::from(y0 + y1) / 2.0)
 }
 
 #[cfg(test)]
@@ -424,9 +475,9 @@ mod tests {
     fn turning_the_lounge_off_lists_the_shop_pc_and_communication() {
         let mut menu = MainMenu::new(Vec::new());
         menu.point_at(Destination::Account);
-        assert_eq!(menu.cursor, 6);
+        assert_eq!(menu.cursor, 7);
         menu.set_lounge(false);
-        assert_eq!(menu.cursor, 8);
+        assert_eq!(menu.cursor, 9);
         assert_eq!(menu.selected(), Destination::Account);
         menu.point_at(Destination::Storage);
         assert_eq!(menu.key(Key::Confirm), Some(Destination::Storage));
@@ -436,6 +487,62 @@ mod tests {
             order(false).contains(&Destination::Trade)
                 && !order(false).contains(&Destination::Lounge)
         );
+    }
+
+    /// d778388b: 펫 comes before 설정 in both orders, so 설정 moves to 8 (and past the number keys without the
+    /// Lounge); it carries 새로 until opened, and its message box teaches the right-click.
+    #[test]
+    fn the_pet_entry_sits_before_settings_and_teaches_the_right_click() {
+        for lounge in [true, false] {
+            let order = order(lounge);
+            assert_eq!(order[order.len() - 2], Destination::Pet);
+            assert_eq!(order[order.len() - 1], Destination::Account);
+        }
+        let mut menu = MainMenu::new(Vec::new());
+        menu.key(Key::Number(8));
+        assert_eq!(menu.selected(), Destination::Account);
+        menu.key(Key::Number(7));
+        assert_eq!(menu.selected(), Destination::Pet);
+        assert_eq!(
+            menu.prompt(Language::Korean),
+            "바탕화면의 펫을 우클릭해도 열 수 있어요."
+        );
+        assert_eq!(
+            Destination::Pet.title(Language::English, None, false),
+            "Pet"
+        );
+        // 2026-12-14 request: the badge case is named for its gyms, and for the bosses too once revealed.
+        assert_eq!(
+            Destination::Badges.title(Language::Korean, None, false),
+            "체육관"
+        );
+        assert_eq!(
+            Destination::Badges.title(Language::Korean, None, true),
+            "체육관·보스"
+        );
+        assert_eq!(
+            Destination::Badges.title(Language::English, None, true),
+            "GYM & BOSS"
+        );
+        menu.point_at(Destination::Party);
+        assert_eq!(menu.prompt(Language::Korean), "무엇을 할까요?");
+    }
+
+    /// The 펫 entry draws the party icon by its visible pixels: art low in its canvas is lifted to the slot.
+    #[test]
+    fn the_party_icon_centres_its_drawn_pixels() {
+        let mut pixels = vec![0u32; 32 * 32];
+        for y in 16..32 {
+            for x in 8..24 {
+                pixels[y * 32 + x] = 0xFF00_0000;
+            }
+        }
+        let icon = Image {
+            width: 32,
+            height: 32,
+            pixels,
+        };
+        assert_eq!(ink_centre(&icon), (16.0, 24.0));
     }
 
     /// With `MENU_PNG` set to a folder, writes the Lounge-off menu there to look at.

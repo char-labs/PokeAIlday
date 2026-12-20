@@ -1,7 +1,7 @@
 //! macOS `TradeSession`: both sides run the same steps, and the trade is settled once each has confirmed the pair
 //! on screen. No I/O: each step returns the line to send. Lines that do not fit the current step are ignored.
 
-use super::message::{TradeMessage, Trainer};
+use super::message::{RequestFailure, TradeMessage, Trainer};
 use super::pokemon::GamePokemon;
 
 /// macOS `TradeRejection`, for the endings that carry one.
@@ -23,7 +23,8 @@ pub enum Rejection {
     TamperedPokemon,
     /// The other side refused this side's offer because it breaks the game's rules.
     OfferRefused,
-    /// The other app predates the Volt Tackle Pikachu and would refuse this Pokémon as edited.
+    /// The other app predates the Volt Tackle Pikachu or the Johto species and their moves, and would refuse this
+    /// Pokémon as edited.
     PeerNeedsUpdate,
 }
 
@@ -46,15 +47,15 @@ impl Rejection {
             Rejection::OfferRefused => {
                 "보낸 포켓몬이 규칙에 맞지 않아요.\n조작된 포켓몬은 교환할 수 없어요."
             }
-            Rejection::PeerNeedsUpdate => {
-                "상대가 앱을 업데이트하면\n볼트태클 포켓몬을 받을 수 있어요."
-            }
+            Rejection::PeerNeedsUpdate => "상대가 앱을 업데이트하면\n이 포켓몬을 받을 수 있어요.",
         }
     }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Ending {
+    /// The asked app did not put the request to its player (macOS 0.4.x `unavailable`).
+    Unavailable(RequestFailure),
     Declined,
     Cancelled,
     PeerCancelled,
@@ -88,6 +89,7 @@ pub struct Session {
     their_focus: Option<i64>,
     pub supports_focus_preview: bool,
     pub peer_accepts_volt_tackle: bool,
+    pub peer_accepts_johto: bool,
     pub i_confirmed: bool,
     pub they_confirmed: bool,
     /// The other side saved the swap (or went silent after both confirmed, which counts as saved).
@@ -110,6 +112,7 @@ impl Session {
             their_focus: None,
             supports_focus_preview: false,
             peer_accepts_volt_tackle: false,
+            peer_accepts_johto: false,
             i_confirmed: false,
             they_confirmed: false,
             they_committed: false,
@@ -126,10 +129,12 @@ impl Session {
         id: String,
         previews_focus: bool,
         accepts_volt_tackle: bool,
+        accepts_johto: bool,
     ) -> Self {
         Session {
             supports_focus_preview: previews_focus,
             peer_accepts_volt_tackle: accepts_volt_tackle,
+            peer_accepts_johto: accepts_johto,
             ..Self::new(peer, id, Phase::Incoming)
         }
     }
@@ -164,6 +169,7 @@ impl Session {
                 trainer: me.clone(),
                 previews_focus: Some(true),
                 accepts_volt_tackle: Some(true),
+                accepts_johto: Some(true),
             }
         })
     }
@@ -252,12 +258,17 @@ impl Session {
                     trainer,
                     previews_focus,
                     accepts_volt_tackle,
+                    accepts_johto,
                 },
                 Phase::Requesting,
             ) if trainer.id == self.peer.id => {
                 self.supports_focus_preview = previews_focus == Some(true);
                 self.peer_accepts_volt_tackle = accepts_volt_tackle == Some(true);
+                self.peer_accepts_johto = accepts_johto == Some(true);
                 self.phase = Phase::Choosing;
+            }
+            (M::Unavailable { reason }, Phase::Requesting) => {
+                self.phase = Phase::Ended(Ending::Unavailable(reason));
             }
             (M::Decline {}, Phase::Requesting) => self.phase = Phase::Ended(Ending::Declined),
             (M::Focus { dex_number }, Phase::Choosing)
@@ -336,7 +347,7 @@ mod tests {
     fn pair() -> (Session, Session) {
         let (gold, lyra) = (card("Gold", 1), card("Lyra", 2));
         let mut asker = Session::requesting(lyra.clone(), "S".into());
-        let mut answerer = Session::incoming(gold, "S".into(), false, false);
+        let mut answerer = Session::incoming(gold, "S".into(), false, false, false);
         asker.receive(answerer.accept(&lyra).expect("accepts"), any);
         (asker, answerer)
     }
@@ -372,7 +383,7 @@ mod tests {
     fn decline_cancel_and_disconnect_end_without_settling() {
         let (gold, lyra) = (card("Gold", 1), card("Lyra", 2));
         let mut asker = Session::requesting(lyra.clone(), "S".into());
-        let mut answerer = Session::incoming(gold.clone(), "S".into(), false, false);
+        let mut answerer = Session::incoming(gold.clone(), "S".into(), false, false, false);
         asker.receive(answerer.decline().expect("declines"), any);
         assert!(
             asker.phase == Phase::Ended(Ending::Declined)
@@ -391,6 +402,7 @@ mod tests {
                 trainer: gold,
                 previews_focus: None,
                 accepts_volt_tackle: None,
+                accepts_johto: None,
             },
             any,
         );
@@ -430,6 +442,7 @@ mod tests {
                 trainer: gold.clone(),
                 previews_focus: None,
                 accepts_volt_tackle: None,
+                accepts_johto: None,
             },
             any,
         );
@@ -475,6 +488,7 @@ mod tests {
                 trainer: gold.clone(),
                 previews_focus: Some(true),
                 accepts_volt_tackle: None,
+                accepts_johto: None,
             },
             any,
         );
@@ -484,15 +498,17 @@ mod tests {
                 && to_old.supports_focus_preview
         );
         assert!(
-            !Session::incoming(gold.clone(), "S".into(), false, false).peer_accepts_volt_tackle
+            !Session::incoming(gold.clone(), "S".into(), false, false, false)
+                .peer_accepts_volt_tackle
         );
-        let mut incoming = Session::incoming(gold.clone(), "S".into(), true, true);
+        let mut incoming = Session::incoming(gold.clone(), "S".into(), true, true, true);
         assert_eq!(
             incoming.accept(&gold),
             Some(TradeMessage::Accept {
                 trainer: gold.clone(),
                 previews_focus: Some(true),
-                accepts_volt_tackle: Some(true)
+                accepts_volt_tackle: Some(true),
+                accepts_johto: Some(true)
             })
         );
         // A preview of a species this app does not know is ignored; nil clears it.

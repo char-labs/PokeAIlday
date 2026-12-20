@@ -32,6 +32,9 @@ pub struct Species {
     /// `KantoSpecies.evolution`: target dex and minimum level.
     #[serde(default)]
     pub evolution: Option<(u32, u32)>,
+    /// PokeAPI `evolves_from_species_id` (`PokemonLegality.lineage`).
+    #[serde(default)]
+    pub evolves_from: Option<u32>,
 }
 
 #[derive(Deserialize)]
@@ -161,6 +164,9 @@ pub struct PartyPokemon {
     pub shiny: bool,
     #[serde(default)]
     pub capture_ball: Option<String>,
+    /// `unownForm`: Unown only; None reads as A.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unown_form: Option<String>,
     #[serde(default)]
     pub effort_values: Option<[i64; 6]>,
     /// `PetProgression.pendingEvolution`: the species it evolves into once the scene plays.
@@ -170,6 +176,116 @@ pub struct PartyPokemon {
     /// not asked again until the next level.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub evolution_stopped_at: Option<u32>,
+    /// `PetProgression.friendship` (0-255). None: a Pokémon from before it, read as `grown_friendship`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub friendship: Option<u8>,
+}
+
+/// `sFriendshipModTable` steps for the 0-99, 100-199 and 200-255 tiers.
+pub type FriendshipStep = (i32, i32, i32);
+/// `FRIENDSHIP_EVENT_GROW_LEVEL` and VITAMIN.
+pub const FRIENDSHIP_LEVEL_UP: FriendshipStep = (5, 3, 2);
+
+/// `PetProgression.baseFriendshipByDex`: `personal.json` base friendship where it is not 70.
+pub fn base_friendship(dex: u32) -> u8 {
+    match dex {
+        35 | 36 | 113 | 173 | 242 => 140,
+        150 | 249 | 250 => 0,
+        151 | 251 => 100,
+        144..=149 | 197 | 198 | 200 | 215 | 228 | 229 | 243..=248 => 35,
+        _ => 70,
+    }
+}
+
+/// `PetProgression.friendshipChange`.
+pub fn friendship_change(current: u8, (low, middle, high): FriendshipStep) -> u8 {
+    let c = i32::from(current);
+    let step = if c < 100 {
+        low
+    } else if c < 200 {
+        middle
+    } else {
+        high
+    };
+    (c + step).clamp(0, 255) as u8
+}
+
+/// User decision 2026-12-17: a Pokémon from before friendship counts every level since Lv.5 as a level-up.
+pub fn grown_friendship(dex: u32, level: u32) -> u8 {
+    (6..=level).fold(base_friendship(dex), |v, _| {
+        friendship_change(v, FRIENDSHIP_LEVEL_UP)
+    })
+}
+
+/// HGSS EVO_FRIENDSHIP (220 or more): Golbat, Chansey, Pichu, Cleffa, Igglybuff, Togepi. Eevee by the hour.
+pub const FRIENDSHIP_EVOLUTIONS: [(u32, u32); 6] = [
+    (42, 169),
+    (113, 242),
+    (172, 25),
+    (173, 35),
+    (174, 39),
+    (175, 176),
+];
+
+/// `KantoSpecies.heldItemTradeEvolutions`: traded while holding the item, which is used up.
+pub const HELD_ITEM_TRADE_EVOLUTIONS: [(u32, &str, u32); 6] = [
+    (61, "kings-rock", 186),
+    (79, "kings-rock", 199),
+    (95, "metal-coat", 208),
+    (123, "metal-coat", 212),
+    (117, "dragon-scale", 230),
+    (137, "up-grade", 233),
+];
+
+/// The hour on this PC's clock (`EVO_FRIENDSHIP_DAY`/`_NIGHT` read local time).
+pub fn local_hour() -> u32 {
+    #[cfg(windows)]
+    {
+        let mut now = windows_sys::Win32::Foundation::SYSTEMTIME::default();
+        // SAFETY: fills a struct we own.
+        unsafe { windows_sys::Win32::System::SystemInformation::GetLocalTime(&mut now) };
+        u32::from(now.wHour)
+    }
+    #[cfg(not(windows))]
+    {
+        let secs = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs());
+        (secs / 3_600 % 24) as u32
+    }
+}
+
+/// `PetProgression.levelUpTarget`: the dex `dex` evolves into by levelling to `level`, given its friendship,
+/// the time of day and (Tyrogue) its stats at that level.
+pub fn level_up_target(
+    catalog: &Catalog,
+    dex: u32,
+    level: u32,
+    friendship: u8,
+    night: bool,
+    stats: Option<[u32; 6]>,
+) -> Option<u32> {
+    if friendship >= 220 {
+        if let Some(&(_, target)) = FRIENDSHIP_EVOLUTIONS.iter().find(|e| e.0 == dex) {
+            return Some(target);
+        }
+        if dex == 133 {
+            return Some(if night { 197 } else { 196 });
+        }
+    }
+    if let Some((target, minimum)) = catalog.species.get(dex as usize - 1)?.evolution {
+        return (level >= minimum).then_some(target);
+    }
+    // Tyrogue: `EVO_LEVEL_ATK_GT_DEF` Hitmonlee, `_LT_` Hitmonchan, `_EQ_` Hitmontop, all at Lv.20.
+    if dex != 236 || level < 20 {
+        return None;
+    }
+    let s = stats.unwrap_or(catalog.species.get(235)?.base);
+    Some(match s[1].cmp(&s[2]) {
+        std::cmp::Ordering::Greater => 106,
+        std::cmp::Ordering::Less => 107,
+        std::cmp::Ordering::Equal => 237,
+    })
 }
 
 /// `GamePokemon.localStats`: HP, Attack, Defense, Sp. Atk, Sp. Def, Speed.
@@ -253,9 +369,11 @@ impl PartyPokemon {
             growth: None,
             shiny: false,
             capture_ball: None,
+            unown_form: None,
             effort_values: None,
             pending_evolution: None,
             evolution_stopped_at: None,
+            friendship: Some(base_friendship(entry.dex)),
         };
         pokemon.hp = pokemon.stats(catalog, species, level)?[0];
         Some(pokemon)
@@ -290,6 +408,12 @@ impl PartyPokemon {
         let Some(entry) = catalog.species(species) else {
             return;
         };
+        // `raiseFriendshipForLevelUp`: a Pokémon without a stored value already counts each level.
+        if let Some(f) = self.friendship.as_mut() {
+            for _ in from..to {
+                *f = friendship_change(*f, FRIENDSHIP_LEVEL_UP);
+            }
+        }
         for &(level, id) in &entry.learnset {
             if level > to || self.processed_moves.contains(&id) || self.pending_moves.contains(&id)
             {
@@ -305,7 +429,8 @@ impl PartyPokemon {
 
     /// `PetProgression.evolution(for:at:)` after a level change: the level evolution waits for its scene,
     /// unless one already waits or the player stopped it at this level.
-    pub fn check_evolution(&mut self, catalog: &Catalog, species: &str, level: u32) {
+    /// `night` picks Umbreon over Espeon.
+    pub fn check_evolution(&mut self, catalog: &Catalog, species: &str, level: u32, night: bool) {
         if self.pending_evolution.is_some()
             || self
                 .evolution_stopped_at
@@ -313,12 +438,25 @@ impl PartyPokemon {
         {
             return;
         }
-        self.pending_evolution = catalog
-            .species(species)
-            .and_then(|s| s.evolution)
-            .filter(|&(_, minimum)| level >= minimum)
-            .and_then(|(dex, _)| catalog.species.get(dex as usize - 1))
+        let Some(dex) = catalog.species(species).map(|s| s.dex) else {
+            return;
+        };
+        let friendship = self.current_friendship(dex, level);
+        let stats = self.stats(catalog, species, level);
+        self.pending_evolution = level_up_target(catalog, dex, level, friendship, night, stats)
+            .and_then(|target| catalog.species.get(target as usize - 1))
             .map(|target| target.name.clone());
+    }
+
+    /// `PetProgression.currentFriendship`.
+    pub fn current_friendship(&self, dex: u32, level: u32) -> u8 {
+        self.friendship
+            .unwrap_or_else(|| grown_friendship(dex, level))
+    }
+
+    /// `PetProgression.changeFriendship`.
+    pub fn change_friendship(&mut self, dex: u32, level: u32, step: FriendshipStep) {
+        self.friendship = Some(friendship_change(self.current_friendship(dex, level), step));
     }
 
     /// `acceptEvolution`: the stats of `target` at `level`, HP raised by the gain, and its level-up moves up to
@@ -523,6 +661,45 @@ mod tests {
         assert!(p.pending_moves.is_empty() && !p.moves.iter().any(|m| m.id == 53));
     }
 
+    /// `JohtoEvolutionTests`: grown friendship, the 220 evolutions, Eevee by the hour and Tyrogue by its stats.
+    #[test]
+    fn johto_level_evolutions_follow_friendship_time_and_stats() {
+        let catalog = Catalog::load();
+        assert_eq!(grown_friendship(25, 40), 187);
+        assert_eq!(grown_friendship(25, 72), 255);
+        assert_eq!(level_up_target(&catalog, 42, 10, 219, false, None), None);
+        assert_eq!(
+            level_up_target(&catalog, 42, 10, 220, false, None),
+            Some(169)
+        );
+        assert_eq!(
+            level_up_target(&catalog, 133, 10, 220, false, None),
+            Some(196)
+        );
+        assert_eq!(
+            level_up_target(&catalog, 133, 10, 220, true, None),
+            Some(197)
+        );
+        assert_eq!(
+            level_up_target(&catalog, 152, 16, 70, false, None),
+            Some(153)
+        );
+        assert_eq!(level_up_target(&catalog, 236, 19, 70, false, None), None);
+        let tyrogue = |attack, defense| Some([30, attack, defense, 20, 20, 20]);
+        assert_eq!(
+            level_up_target(&catalog, 236, 20, 70, false, tyrogue(30, 20)),
+            Some(106)
+        );
+        assert_eq!(
+            level_up_target(&catalog, 236, 20, 70, false, tyrogue(20, 30)),
+            Some(107)
+        );
+        assert_eq!(
+            level_up_target(&catalog, 236, 20, 70, false, tyrogue(25, 25)),
+            Some(237)
+        );
+    }
+
     #[test]
     fn a_level_evolution_waits_until_accepted_or_stopped() {
         let catalog = Catalog::load();
@@ -534,14 +711,14 @@ mod tests {
             8,
         )
         .unwrap();
-        p.check_evolution(&catalog, "Charmander", 15);
+        p.check_evolution(&catalog, "Charmander", 15, false);
         assert_eq!(p.pending_evolution, None);
-        p.check_evolution(&catalog, "Charmander", 16);
+        p.check_evolution(&catalog, "Charmander", 16, false);
         assert_eq!(p.pending_evolution.as_deref(), Some("Charmeleon"));
         p.stop_evolution(16);
-        p.check_evolution(&catalog, "Charmander", 16);
+        p.check_evolution(&catalog, "Charmander", 16, false);
         assert_eq!(p.pending_evolution, None);
-        p.check_evolution(&catalog, "Charmander", 17);
+        p.check_evolution(&catalog, "Charmander", 17, false);
         assert_eq!(p.pending_evolution.as_deref(), Some("Charmeleon"));
         let hp = p.hp;
         p.evolve(&catalog, "Charmander", "Charmeleon", 17);

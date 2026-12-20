@@ -18,7 +18,60 @@ fn context() -> Context {
         os_version: "10.0.22631".into(),
         app_version: "0.1.0".into(),
         profile_origin: Some("newAdventure".into()),
+        pet: None,
     }
+}
+
+/// `everyEventCarriesTheCurrentPetSettings`: defaults, then 175%, unpinned, mini and no name; growth summaries
+/// send them empty, the profile keeps the last ones, and `pet_menu_used` names only its item and place.
+#[test]
+fn every_event_carries_the_current_pet_settings() {
+    use crate::save::Display;
+    let mut cx = context();
+    let defaults = PetSettings::of(&Display::default());
+    assert_eq!(
+        defaults,
+        PetSettings {
+            scale_percent: 100,
+            pinned: true,
+            mini: false,
+            shows_name: true,
+            shows_experience: true,
+        }
+    );
+    let changed = Display {
+        scale_quarters: 7,
+        pinned: false,
+        mini: true,
+        shows_name: false,
+        ..Display::default()
+    };
+    cx.pet = Some(PetSettings::of(&changed));
+    let used = Event::new(
+        "pet_menu_used",
+        vec![("item", "mini".into()), ("from", "menuBar".into())],
+    );
+    let p = cx.track(&used, false)["properties"].clone();
+    assert_eq!(p["item"], "미니 펫");
+    assert_eq!(p["from"], "메뉴 막대");
+    assert_eq!(p["petScalePercent"], 175);
+    assert_eq!(
+        (
+            &p["petPinned"],
+            &p["petMini"],
+            &p["petShowsName"],
+            &p["petShowsExperience"]
+        ),
+        (&json!(false), &json!(true), &json!(false), &json!(true))
+    );
+    assert_eq!(p["eventSchemaVersion"], 5);
+    let growth = cx.track(&Event::new("token_growth_daily", vec![]), false);
+    for key in PetSettings::KEYS {
+        assert!(growth["properties"][key].is_null(), "{key}");
+    }
+    let set = cx.set_pet(&PetSettings::of(&changed));
+    assert_eq!(set["$set"]["petScalePercent"], 175);
+    assert_eq!(set["$set"].as_object().map(|o| o.len()), Some(5));
 }
 
 fn names(events: &[Event]) -> Vec<&str> {
@@ -272,6 +325,33 @@ fn badges_are_reported_once_with_backfill_at_launch() {
     assert_eq!(won[0].property("badge"), Some(&Value::from("thunder")));
     assert_eq!(won[0].property("backfilled"), Some(&Value::Bool(false)));
     assert!(transition::badge_events(&mut state, 3, Some(3)).is_empty());
+}
+
+/// d8b27504: `boss_cleared` once per boss, a backfill at launch for clears already saved, a new win not; the
+/// Johto bosses are not reported, as on macOS.
+#[test]
+fn boss_clears_are_reported_once_with_backfill_at_launch() {
+    let mut save = GameSave::default();
+    save.encounter.defeated_special_trainers = vec!["green".into(), "will".into()];
+    let bosses = transition::cleared_bosses(&save);
+    assert_eq!(bosses, ["green"]);
+    let launch = transition::boss_events(&mut save.analytics, &bosses, None);
+    assert_eq!(names(&launch), ["boss_cleared"]);
+    assert_eq!(launch[0].property("boss"), Some(&Value::from("green")));
+    assert_eq!(launch[0].property("backfilled"), Some(&Value::Bool(true)));
+    assert!(transition::boss_events(&mut save.analytics, &bosses, None).is_empty());
+    // Winning against Red, seen by the change's snapshots.
+    let before = Snapshot::of(&save);
+    save.encounter.defeated_special_trainers.push("red".into());
+    let won = events(&before, &mut save, Cause::default(), 1_000);
+    let cleared: Vec<_> = won.iter().filter(|e| e.name == "boss_cleared").collect();
+    assert_eq!(cleared.len(), 1);
+    assert_eq!(cleared[0].property("boss"), Some(&Value::from("red")));
+    assert_eq!(cleared[0].property("backfilled"), Some(&Value::Bool(false)));
+    let before = Snapshot::of(&save);
+    let again = events(&before, &mut save, Cause::default(), 1_001);
+    assert!(again.iter().all(|e| e.name != "boss_cleared"));
+    assert_eq!(save.analytics.reported_bosses, ["green", "red"]);
 }
 
 #[test]

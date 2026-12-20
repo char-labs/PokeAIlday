@@ -1,9 +1,11 @@
 //! Parity with macOS: fixtures in `testdata/` are trimmed dumps of the `WindowsBattleExport` suite run against
-//! macOS `PetDomain` on 2026-12-13 (fixed seeds; see `scripts/gen-battle-data.py` for the catalog side).
+//! macOS `PetDomain` on 2026-12-13 (fixed seeds; see `scripts/gen-battle-data.py` for the catalog side), and
+//! `johto.json` of a `WindowsJohtoExport` run on 2026-12-20.
 
 use super::fighter::{BAbility, BMove, Fighter, Stats, Status};
-use super::{Cx, Data, Step, Trainer};
+use super::{BattleState, Cx, Data, Step, Trainer};
 use crate::l10n::Language;
+use crate::pokemon::Random;
 use serde_json::{Map, Value, json};
 use std::sync::OnceLock;
 
@@ -282,6 +284,15 @@ fn wild_battles_match_macos() {
     report(&failures, 12);
 }
 
+/// The 32 Johto moves and 14 Johto abilities: a temporary macOS `WindowsJohtoExport` run on 2026-12-20
+/// (docs/plans/2026-12-20-windows-johto-parity.md, W1).
+#[test]
+fn johto_battles_match_macos() {
+    let file = include_str!("testdata/johto.json");
+    let failures = play(file, Language::Korean, 1);
+    report(&failures, 48);
+}
+
 #[test]
 fn english_battle_matches_macos() {
     let file = include_str!("testdata/english.json");
@@ -312,7 +323,8 @@ fn encounters_match_macos() {
         t.badges = i(&case["badges"]);
         t.encounter_xp = 400;
         let seed = case["seed"].as_u64().unwrap_or(0);
-        assert!(t.create_encounter(&cx, 1_000_000, seed));
+        let night = case["night"].as_bool().unwrap_or(false);
+        assert!(t.create_encounter_at(&cx, 1_000_000, seed, night));
         let Some(wild) = t.pending.as_ref() else {
             continue;
         };
@@ -391,4 +403,152 @@ fn party_round_trip_keeps_the_save_fields() {
     f.write_back(&mut party, &mut pet);
     assert_eq!(party.moves, before.moves);
     assert_eq!((pet.level, pet.experience), (12, 1250));
+}
+
+/// `RoamingLegendTests`: a roamer runs on its first turn, keeps the HP it left with and is met again;
+/// caught, it is gone.
+#[test]
+fn a_roamer_runs_keeps_its_hp_and_is_gone_once_caught() {
+    let d = data();
+    let cx = Cx {
+        d,
+        lang: Language::Korean,
+        link: false,
+        mirrored: false,
+        foe: None,
+    };
+    let mut lead = Fighter::new(d, "Typhlosion", 60, "lead".into());
+    lead.refresh_stats(d, &mut Random(1), Some([31; 6]), Some("hardy"));
+    let mut t = Trainer::new(vec![lead]);
+    t.badges = 8;
+    t.encounter_xp = 400;
+    let seed = (0..200_000u64)
+        .find(|&seed| {
+            let mut probe = t.clone();
+            probe.create_encounter_at(&cx, 1_000_000, seed, false)
+                && probe
+                    .pending
+                    .as_ref()
+                    .is_some_and(|p| p.species == "Raikou")
+        })
+        .expect("a seed meets Raikou");
+    assert!(t.create_encounter_at(&cx, 1_000_000, seed, false));
+    assert_eq!(t.roaming_legends.len(), 1);
+    t.start_battle(&cx, 7, &mut |_| {});
+    t.strike(&cx, 0, 1_000_000, &mut |_| {});
+    assert!(t.battle.is_none());
+    assert!(t.message.contains("도망쳤다"), "{}", t.message);
+    let left = t.roaming_legends[0].hp;
+    assert!(left < t.roaming_legends[0].max_hp(), "the first hit stays");
+    // Met again: the same Raikou, at the met chance.
+    t.encounter_xp = 400;
+    t.last_resolved_at = None;
+    let again = (0..200_000u64)
+        .find(|&seed| {
+            let mut probe = t.clone();
+            probe.create_encounter_at(&cx, 1_000_000, seed, false)
+                && probe
+                    .pending
+                    .as_ref()
+                    .is_some_and(|p| p.species == "Raikou")
+        })
+        .expect("Raikou comes again");
+    assert!(t.create_encounter_at(&cx, 1_000_000, again, false));
+    assert_eq!(t.pending.as_ref().map(|p| p.hp), Some(left));
+    t.wild_caught_unique.push(243);
+    let ended = t
+        .pending
+        .clone()
+        .map(|w| BattleState::new(w, String::new()));
+    t.battle = ended;
+    t.end_battle();
+    assert!(t.roaming_legends.is_empty());
+}
+
+/// `LocalSwitchPlaybackTests.trappedActivePokemonBlocksOnlyVoluntarySwitch`: binding, Ingrain, Mean Look and
+/// trapping Abilities hold the active Pokémon in on a voluntary switch, in a local and a nearby battle.
+#[test]
+fn a_trapped_active_pokemon_blocks_only_a_voluntary_switch() {
+    use super::link::{Context, Engine, Side};
+    let d = data();
+    let cx = |link| Cx {
+        d,
+        lang: Language::Korean,
+        link,
+        mirrored: false,
+        foe: None,
+    };
+    let arena_trap = |mut f: Fighter| {
+        f.ability = Some(BAbility {
+            id: 71,
+            identifier: "arena-trap".into(),
+            slot: 2,
+        });
+        f
+    };
+    let game = |lead: &str, wild: Fighter, pc: &[&str], pending: Option<&str>| {
+        let mut t = Trainer::new(vec![
+            Fighter::new(d, lead, 30, "lead".into()),
+            Fighter::new(d, "Ponyta", 30, "bench".into()),
+        ]);
+        let mut b = BattleState::new(wild, String::new());
+        for key in pc {
+            b.pc.set(key, 1);
+        }
+        b.pending_player_switch = pending.map(Into::into);
+        t.battle = Some(b);
+        t
+    };
+    let local = cx(false);
+    let dugtrio = || arena_trap(Fighter::new(d, "Dugtrio", 30, "wild".into()));
+    let snorlax = || Fighter::new(d, "Snorlax", 30, "wild".into());
+    assert!(game("Rhyhorn", dugtrio(), &[], None).player_switch_trapped(&local));
+    assert!(!game("Pidgey", dugtrio(), &[], None).player_switch_trapped(&local));
+    assert!(game("Rhyhorn", snorlax(), &["mean-look"], None).player_switch_trapped(&local));
+    assert!(!game("Rhyhorn", snorlax(), &[], None).player_switch_trapped(&local));
+    assert!(!game("Rhyhorn", dugtrio(), &[], Some("fainted")).player_switch_trapped(&local));
+
+    // A nearby battle: each side's screen judges its own active Pokémon against the other's.
+    let link = cx(true);
+    let context = Context {
+        battle_id: "b".into(),
+        requester: "r".into(),
+        accepter: "a".into(),
+        rule: "flat".into(),
+        size: "three".into(),
+    };
+    let engine = |viewer| {
+        Engine::new(
+            &link,
+            context.clone(),
+            vec![Fighter::new(d, "Rhyhorn", 50, "r1".into())],
+            vec![arena_trap(Fighter::new(d, "Dugtrio", 50, "a1".into()))],
+            1,
+            viewer,
+            "Lyra",
+        )
+    };
+    assert!(
+        engine(Side::Requester)
+            .viewer_game()
+            .player_switch_trapped(&link)
+    );
+    assert!(
+        !engine(Side::Accepter)
+            .viewer_game()
+            .player_switch_trapped(&link)
+    );
+}
+
+/// `localTokensGrowTheActivePokemonNineFifthsAsFast`.
+#[test]
+fn local_tokens_grow_the_active_pokemon_nine_fifths_as_fast() {
+    let mut pet = crate::growth::Pet::starter("Squirtle");
+    let before = pet.experience;
+    // Lv.5 costs 1,000 per point; 1,000 tokens count as 1,800.
+    pet.apply_tokens(super::game::growth_tokens(1_000));
+    assert_eq!(pet.experience, before + 1);
+    // 800 left over + 200 × 1.8 reaches the next point.
+    pet.apply_tokens(super::game::growth_tokens(200));
+    assert_eq!(pet.experience, before + 2);
 }

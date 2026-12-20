@@ -3,19 +3,17 @@
 //! the battle version), the two waits as coalesced timers, and toasts while the panel is hidden. Workers post
 //! `WM_APP_BATTLE_LINK`; nothing here blocks the UI thread.
 
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 use pokeailday::battle::data::Data;
 use pokeailday::link::battle::{self as rules, Phase, VERSION};
 use pokeailday::link::battle_center::{Center, Cx, Effect, Slot};
-use pokeailday::link::mdns::{self, Advert, BATTLE_SERVICE, Browser, Found, Peer};
-use pokeailday::link::message::BattleMessage;
-use pokeailday::link::net::{Event, Link};
-use windows_sys::Win32::Foundation::HWND;
-use windows_sys::Win32::UI::WindowsAndMessaging::{
-    KillTimer, PostMessageW, SetCoalescableTimer, WM_APP,
-};
+use pokeailday::link::mdns::BATTLE_SERVICE;
+use pokeailday::link::message::{BattleMessage, Decline};
+use pokeailday::link::net::{Busy, Event};
+use windows_sys::Win32::UI::WindowsAndMessaging::{KillTimer, SetCoalescableTimer, WM_APP};
 
+use super::trade::Presence;
 use super::{App, unix_now};
 
 /// A battle worker has news: a line, a dropped connection or a trainer found or gone.
@@ -27,18 +25,11 @@ pub(super) const TIMER_BATTLE_QUESTION: usize = 8;
 pub(super) struct Runtime {
     pub center: Center,
     seeded: bool,
-    link: Option<Link<BattleMessage>>,
-    advert: Option<Advert>,
-    browser: Option<Browser>,
-    found: Arc<Mutex<Vec<Found>>>,
-    nearby: Vec<Peer>,
+    presence: Presence<BattleMessage>,
     /// Read when the battle screen first opens.
     data: Option<Data>,
-}
-
-fn post(window: usize) {
-    // SAFETY: a post to our own window; a failure only loses a wake-up the next one brings.
-    unsafe { PostMessageW(window as HWND, WM_APP_BATTLE_LINK, 0, 0) };
+    /// The incoming request seen after the last step, to retire its notice once it is answered or gone.
+    incoming: Option<String>,
 }
 
 fn timer(slot: Slot) -> usize {
@@ -48,10 +39,20 @@ fn timer(slot: Slot) -> usize {
     }
 }
 
+/// One battle at a time: a second caller hears `decline(.busy)` (`onBusyMessage`).
+fn battle_busy() -> Busy<BattleMessage> {
+    Arc::new(|message| {
+        matches!(message, BattleMessage::Request { .. }).then_some(BattleMessage::Decline {
+            reason: Decline::Busy,
+        })
+    })
+}
+
 impl App {
     /// Runs one step of the battle on the save and carries out what it leaves.
     pub(super) fn battle_step(&mut self, step: impl FnOnce(&mut Center, &mut Cx)) {
         let language = self.language();
+        let other_busy = self.locked || self.trade.center.blocks_new_request();
         let runtime = &mut self.link_battle;
         if !std::mem::replace(&mut runtime.seeded, true) {
             runtime.center =
@@ -64,46 +65,64 @@ impl App {
             language,
             now: unix_now(),
             version: VERSION,
+            other_busy,
+            invitations: &mut self.trade.invitations,
         };
         step(&mut runtime.center, &mut cx);
         self.battle_effects();
+        let incoming = self
+            .link_battle
+            .center
+            .session
+            .as_ref()
+            .filter(|s| s.phase == Phase::Incoming)
+            .map(|s| s.id.clone());
+        if let Some(gone) = std::mem::replace(&mut self.link_battle.incoming, incoming.clone())
+            && incoming.as_ref() != Some(&gone)
+        {
+            self.retire_notice(true, &gone);
+        }
     }
 
     fn battle_effects(&mut self) {
         let effects = self.link_battle.center.take_effects();
+        let mut presence = false;
         for effect in effects {
             match effect {
-                Effect::Start(me) => self.battle_start(&me),
+                Effect::Start(me) => {
+                    self.link_battle.presence.start(me);
+                    presence = true;
+                }
                 Effect::Stop => {
-                    let runtime = &mut self.link_battle;
-                    runtime.browser = None;
-                    runtime.advert = None;
-                    if let Some(mut link) = runtime.link.take() {
-                        link.stop();
-                    }
-                    runtime.nearby.clear();
-                    if let Ok(mut found) = runtime.found.lock() {
-                        found.clear();
-                    }
+                    self.link_battle.presence.stop();
                     // SAFETY: killing timers that are not set is harmless.
                     unsafe {
                         KillTimer(self.window, TIMER_BATTLE_MAIN);
                         KillTimer(self.window, TIMER_BATTLE_QUESTION);
                     }
                 }
+                Effect::Browse(on) => {
+                    self.link_battle.presence.browse(on);
+                    presence = true;
+                }
                 Effect::Connect(addr) => {
-                    if let Some(link) = &mut self.link_battle.link {
+                    if let Some(link) = self.link_battle.presence.link() {
                         link.connect(addr);
                     }
                 }
                 Effect::Disconnect => {
-                    if let Some(link) = &mut self.link_battle.link {
+                    if let Some(link) = self.link_battle.presence.link() {
                         link.disconnect();
                     }
                 }
                 Effect::Send(message) => {
-                    if let Some(link) = &self.link_battle.link {
+                    if let Some(link) = self.link_battle.presence.link() {
                         link.send(&message);
+                    }
+                }
+                Effect::SendFinal(message) => {
+                    if let Some(link) = self.link_battle.presence.link() {
+                        link.send_final(&message);
                     }
                 }
                 // SAFETY: one-shot timers on our own window, killed when they fire.
@@ -120,86 +139,42 @@ impl App {
                 Effect::Wait(slot, None) => unsafe {
                     KillTimer(self.window, timer(slot));
                 },
-                Effect::Attention(_, text) => {
-                    let notice = pokeailday::notices::Notice {
-                        key: format!("battle-{text}"),
-                        // macOS `gameNotifications.trade(title: "대전")`; the text names the trainer.
-                        title: self.language().s("대전"),
-                        body: text,
-                    };
-                    self.balloon(&notice);
-                }
+                Effect::Attention(_, text) => self.nearby_notice(true, text),
                 Effect::Save => {
                     self.mark_dirty();
                     self.flush();
                 }
             }
         }
+        if presence {
+            self.battle_presence();
+        }
         super::panel::link_battle_changed();
     }
 
-    fn battle_start(&mut self, me: &pokeailday::link::message::Trainer) {
-        let window = self.window as usize;
-        // One battle at a time: a second caller hears `decline(.busy)` (`onBusyMessage`).
-        let busy = Arc::new(|message: BattleMessage| {
-            matches!(message, BattleMessage::Request { .. }).then_some(BattleMessage::Decline {
-                reason: pokeailday::link::message::Decline::Busy,
-            })
-        });
-        let mut link = Link::<BattleMessage>::new(move || post(window), Some(busy));
-        let port = link.listen();
-        let found = self.link_battle.found.clone();
-        let browser = Browser::new(
-            BATTLE_SERVICE,
-            me,
-            Arc::new(move |news| {
-                if let Ok(mut all) = found.lock() {
-                    all.push(news);
-                }
-                post(window);
-            }),
-        );
-        let advert = port
-            .and_then(|port| Advert::new(BATTLE_SERVICE, port, &mdns::record(me, Some(VERSION))));
+    pub(super) fn battle_presence(&mut self) {
+        let (window, discoverable) = (self.window as usize, !self.locked);
         let runtime = &mut self.link_battle;
-        if advert.is_none() || browser.is_none() {
+        runtime
+            .presence
+            .set_advertising(!self.game.display.nearby_hidden);
+        if !runtime.presence.sync(
+            window,
+            WM_APP_BATTLE_LINK,
+            (BATTLE_SERVICE, Some(VERSION)),
+            discoverable,
+            battle_busy,
+        ) {
             runtime.center.unavailable();
         }
-        (runtime.link, runtime.advert, runtime.browser) = (Some(link), advert, browser);
     }
 
     /// `WM_APP_BATTLE_LINK`: lines, a dropped connection and trainers found or gone, in the order they came.
     pub(super) fn on_battle_link(&mut self) {
-        let news: Vec<Found> = self
-            .link_battle
-            .found
-            .lock()
-            .map(|mut f| std::mem::take(&mut *f))
-            .unwrap_or_default();
-        if !news.is_empty() {
-            for found in news {
-                match found {
-                    Found::Added(peer) => {
-                        self.link_battle
-                            .nearby
-                            .retain(|p| !p.trainer.id.eq_ignore_ascii_case(&peer.trainer.id));
-                        self.link_battle.nearby.push(peer);
-                    }
-                    Found::Removed(id) => self
-                        .link_battle
-                        .nearby
-                        .retain(|p| !p.trainer.id.eq_ignore_ascii_case(&id)),
-                }
-            }
-            let nearby = self.link_battle.nearby.clone();
+        if let Some(nearby) = self.link_battle.presence.news() {
             self.battle_step(|c, cx| c.peers_changed(cx, nearby));
         }
-        while let Some(event) = self
-            .link_battle
-            .link
-            .as_ref()
-            .and_then(|l| l.events.try_recv().ok())
-        {
+        while let Some(event) = self.link_battle.presence.event() {
             match event {
                 Event::Message(message) => self.battle_step(|c, cx| c.receive(cx, message)),
                 Event::Disconnected => self.battle_step(|c, cx| c.disconnected(cx)),
@@ -220,9 +195,8 @@ impl App {
 
     /// Leaves nothing behind on exit: a running battle is forfeited and the advert says goodbye.
     pub(super) fn battle_exit(&mut self) {
-        if self.link_battle.center.is_open {
-            self.battle_step(|c, cx| c.close(cx));
-        }
+        self.battle_step(|c, cx| c.close(cx));
+        self.link_battle.presence.stop();
     }
 }
 
@@ -283,6 +257,16 @@ pub(super) fn snapshot() -> Option<pokeailday::ui::link_battle::Snapshot> {
             ready: session.is_some_and(|s| s.is_ready),
             party: save.party.len(),
             names: Vec::new(),
+            blocks: pokeailday::ui::nearby_blocks::cards(
+                &save.blocked_traders,
+                &save.blocked_trainer_names,
+                &center
+                    .nearby
+                    .iter()
+                    .map(|p| p.trainer.clone())
+                    .collect::<Vec<_>>(),
+            ),
+            blocked_count: save.blocked_traders.len(),
         })
     })
 }
@@ -296,6 +280,9 @@ pub(super) fn act(action: &pokeailday::ui::link_battle::Action) {
                 app.battle_step(|c, cx| c.request(cx, peer, *rule, *size))
             }
             A::Answer(yes) => app.battle_step(|c, cx| c.answer(cx, *yes)),
+            A::Block(id, blocked) => app.battle_step(|c, cx| {
+                c.set_blocked(cx, id, *blocked);
+            }),
             A::Cancel => app.battle_step(|c, cx| c.cancel(cx)),
             A::Dismiss => app.battle_step(|c, cx| c.dismiss_ending(cx)),
             A::Close => app.battle_step(|c, cx| c.close(cx)),
@@ -341,9 +328,13 @@ pub(super) fn dismiss() {
     act(&pokeailday::ui::link_battle::Action::Dismiss);
 }
 
-/// Whether the nearby battle screen is in use (`LinkBattleCenter.isOpen`).
+/// Whether the nearby battle screen is in use or a request waits (`LinkBattleCenter.isOpen`,
+/// `pendingCommunication`).
 pub(super) fn in_progress() -> bool {
-    super::with_app(|app| Some(app.link_battle.center.is_open)).unwrap_or(false)
+    super::with_app(|app| {
+        Some(app.link_battle.center.is_open || app.link_battle.center.session.is_some())
+    })
+    .unwrap_or(false)
 }
 
 pub(super) fn open() {

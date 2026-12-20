@@ -12,6 +12,88 @@ use crate::pokemon::PartyPokemon;
 use crate::save::GameSave;
 use serde::{Deserialize, Serialize};
 
+/// `StarterRegion.species`: the three balls of each case, left to right.
+pub const KANTO_STARTERS: [&str; 3] = ["Bulbasaur", "Charmander", "Squirtle"];
+pub const JOHTO_STARTERS: [&str; 3] = ["Chikorita", "Cyndaquil", "Totodile"];
+
+/// The case a starter comes from.
+pub fn starter_region(species: &str) -> Option<&'static str> {
+    if KANTO_STARTERS.contains(&species) {
+        Some("kanto")
+    } else if JOHTO_STARTERS.contains(&species) {
+        Some("johto")
+    } else {
+        None
+    }
+}
+
+/// `RedRewardClaim`: where the Red reward went, or why it still waits.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum RedRewardClaim {
+    Party(usize),
+    /// The party had no room; the reward went to this box, which the PC now opens on.
+    Box(usize),
+    /// The party and every box are full; nothing changed.
+    NoRoom,
+    /// No reward is offered now or the species is not one of its three; nothing changed.
+    Refused,
+}
+
+/// `pendingRedReward`: the other region's case after beating Red, outside a battle, until one is claimed. A save
+/// without a recorded region started in Kanto.
+pub fn pending_red_reward(save: &GameSave) -> Option<&'static str> {
+    let e = &save.encounter;
+    if e.battle.is_some()
+        || save.party.is_empty()
+        || e.received_red_reward
+        || !e.defeated_special_trainers.iter().any(|d| d == "red")
+    {
+        return None;
+    }
+    Some(if e.starter_region.as_deref() == Some("johto") {
+        "kanto"
+    } else {
+        "johto"
+    })
+}
+
+/// `claimRedReward`: `species` from the pending region at Lv.5, never shiny, to the party or the first free box.
+pub fn claim_red_reward(save: &mut GameSave, species: &str, seed: u64, now: i64) -> RedRewardClaim {
+    let three = match pending_red_reward(save) {
+        Some("kanto") => KANTO_STARTERS,
+        Some(_) => JOHTO_STARTERS,
+        None => return RedRewardClaim::Refused,
+    };
+    if !three.contains(&species) {
+        return RedRewardClaim::Refused;
+    }
+    let data = Data::load();
+    let mut t = trainer(save, &data);
+    let mut reward = Fighter::new(
+        &data,
+        species,
+        5,
+        crate::battle::encounter::id_from_seed(seed),
+    );
+    reward.refresh_stats(&data, &mut crate::pokemon::Random(seed), None, None);
+    let claim = if t.party.len() < t.party_room() {
+        t.party.push(reward);
+        RedRewardClaim::Party(t.party.len() - 1)
+    } else if let Some((stored, _)) = t.store_captured(reward, now) {
+        RedRewardClaim::Box(stored)
+    } else {
+        return RedRewardClaim::NoRoom;
+    };
+    if let Some(dex) = data.dex(species)
+        && !t.caught.contains(&dex)
+    {
+        t.caught.push(dex);
+    }
+    store(&t, save);
+    save.encounter.received_red_reward = true;
+    claim
+}
+
 /// What `TrainerGame` keeps for the wild that the Windows save had no place for.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Encounter {
@@ -25,6 +107,34 @@ pub struct Encounter {
     /// `caughtDexNumbers` and `wildCaughtUniqueSpecies`.
     pub caught: Vec<u32>,
     pub wild_caught_unique: Vec<u32>,
+    /// `starterRegion` ("kanto" or "johto"); `None` for saves from before the Johto starters, which began in Kanto.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub starter_region: Option<String>,
+    /// `hasReceivedRedReward`: the Red reward (a starter of the other region) is taken once.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub received_red_reward: bool,
+    /// `roamingLegends` and `recentWildSpecies`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub roaming_legends: Vec<Fighter>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub recent_wild_species: Vec<u32>,
+    /// `metSpecialTrainers`, `defeatedSpecialTrainers` (Green, Red, the Johto bosses), `earnedJohtoBadges`,
+    /// `lastSilverBattleAt` and `bossTrainerItems`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub met_special_trainers: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub defeated_special_trainers: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub earned_johto_badges: Vec<(String, i64)>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_silver_battle_at: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub boss_trainer_items: Option<Vec<bool>>,
+    /// `unownForms` and the Lounge `egg`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unown_forms: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub egg: Option<crate::battle::egg::Egg>,
     pub badges: i64,
     /// Captures past a full party in saves from before the PC; they move into `storage` on the next command.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -181,6 +291,14 @@ pub enum Command {
     StartGym(crate::battle::gym::GymBadge),
     /// `.rematchGym(badge)` at a local weekday (1 = Sunday) and hour.
     RematchGym(crate::battle::gym::GymBadge, (u32, u32)),
+    /// `.startTrainerBattle`: Green, then Red.
+    StartSpecialTrainer(crate::battle::johto::SpecialTrainer),
+    /// `.startJohtoGym`.
+    StartJohtoGym(crate::battle::johto::JohtoGymBadge),
+    /// `.rematchJohtoGym` at a local weekday (1 = Sunday) and hour.
+    RematchJohtoGym(crate::battle::johto::JohtoGymBadge, (u32, u32)),
+    /// `.startJohtoBoss`; `week_start` is this week's Monday 0:00 local time (`johto::week_start`).
+    StartJohtoBoss(crate::battle::johto::JohtoBoss, i64),
     /// `.forfeitGym`.
     Forfeit,
 }
@@ -195,6 +313,8 @@ pub struct Side {
     pub female: Option<bool>,
     pub status: Option<String>,
     pub dex: u32,
+    /// Unown's form (`unown::file_key`); `None` for every other species.
+    pub unown_form: Option<String>,
     pub shiny: bool,
     /// `captureBall`: the item id it was caught in (`pokeBall`, `greatBall`, …).
     pub ball: Option<String>,
@@ -232,6 +352,8 @@ pub struct Page {
     pub stage: Option<crate::battle::DefeatStage>,
     /// `BattleExperienceTimeline`: the field Pokémon's normalized EXP (level × 100 + %) before and after.
     pub experience: Option<(i64, i64)>,
+    /// `trainerAppearance` with the battle's `gymID` (`LocalTrainerVictoryPresentation` needs both).
+    pub trainer: Option<(crate::battle::TrainerAppearance, String)>,
 }
 
 /// `BattleExperienceTimeline`'s segments: one per level, filling over 36…90 ticks, holding a full rail 12 ticks.
@@ -430,6 +552,8 @@ pub struct Outcome {
     pub party: Vec<(String, Side)>,
     pub active: String,
     pub forced: bool,
+    /// `playerSwitchTrapped`: the active Pokémon cannot be switched out voluntarily.
+    pub trapped: bool,
     /// The save's party afterwards (moves and waiting moves for `MoveLearningPanel`).
     pub members: Vec<PartyPokemon>,
     /// `nicknameOfferPokemon` afterwards: a capture asks about a nickname once the battle is over.
@@ -457,6 +581,8 @@ pub struct NicknameOffer {
     pub gender: crate::battle::fighter::Sex,
     /// The dex number, then its level evolutions (`EvolutionSpriteSizing` sizes the picture by them).
     pub chain: Vec<u32>,
+    /// Unown's form (`unown::file_key`).
+    pub form: Option<String>,
 }
 
 /// `nicknameOfferPokemon`: the caught Pokémon in the party or the box, once no battle is left.
@@ -486,17 +612,38 @@ fn offer_for(
         shiny: f.shiny,
         gender: f.gender(data),
         chain,
+        form: f.unown_form.clone(),
     })
+}
+
+/// User decision 2026-12-17: a gauge that fills stands in for FRIENDSHIP_EVENT_WALKING, +1 for every party
+/// Pokémon without the 50% roll. `was_full` is the gauge before the credit.
+pub fn raise_friendship_if_filled(save: &mut GameSave, was_full: bool) {
+    if was_full || !save.encounter.is_full() {
+        return;
+    }
+    let catalog = crate::pokemon::Catalog::load();
+    for i in 0..save.party.len() {
+        let Some((species, level)) =
+            growth(save, i, &save.party[i]).map(|p| (p.species.clone(), p.level))
+        else {
+            continue;
+        };
+        if let Some(dex) = catalog.species(&species).map(|s| s.dex) {
+            save.party[i].change_friendship(dex, level, (1, 1, 1));
+        }
+    }
 }
 
 /// `settleBattleLevelUps` leaves evolution to the app: each member that reached its level evolves once its scene
 /// plays.
 fn check_evolutions(save: &mut GameSave, catalog: &crate::pokemon::Catalog) {
+    let night = crate::ui::transition::is_night(crate::pokemon::local_hour());
     for i in 0..save.party.len() {
         let Some(pet) = growth(save, i, &save.party[i]).cloned() else {
             continue;
         };
-        save.party[i].check_evolution(catalog, &pet.species, pet.level);
+        save.party[i].check_evolution(catalog, &pet.species, pet.level, night);
     }
 }
 
@@ -515,6 +662,15 @@ pub fn settle_evolution(
     }
     let catalog = crate::pokemon::Catalog::load();
     let dex = catalog.species(&target)?.dex;
+    // EVO_TRADE_ITEM uses the held item up when the Pokémon evolves (`consumedHeldItem`).
+    let source = catalog.species(&pet.species).map(|s| s.dex);
+    if let Some(route) = crate::pokemon::HELD_ITEM_TRADE_EVOLUTIONS
+        .iter()
+        .find(|e| Some(e.0) == source && e.2 == dex)
+        && save.party[index].held_item.as_deref() == Some(route.1)
+    {
+        save.party[index].held_item = None;
+    }
     save.party[index].evolve(&catalog, &pet.species, &target, pet.level);
     let grown = if index == 0 {
         save.pet.as_mut()
@@ -531,8 +687,9 @@ pub fn settle_evolution(
     Some((pet.species, target))
 }
 
-/// HGSS `MoveRelearner_GetEligibleLevelUpMoves` (macOS `relearnableMoves`): the current species' level-up moves
-/// at or below its level, in learnset order, without moves it knows or repeats. No 20-move cap (app choice).
+/// HGSS `MoveRelearner_GetEligibleLevelUpMoves` (macOS `relearnableMoves`): level-up moves at or below the
+/// current level, by level, without moves it knows or repeats. App choices: no 20-move cap, and earlier stages'
+/// level-up moves count too (2026-12-17; HGSS reads only the current species), the set `legality` accepts.
 pub fn relearnable(save: &GameSave, catalog: &crate::pokemon::Catalog, index: usize) -> Vec<u16> {
     let Some(member) = save.party.get(index) else {
         return Vec::new();
@@ -543,8 +700,21 @@ pub fn relearnable(save: &GameSave, catalog: &crate::pokemon::Catalog, index: us
     let Some(entry) = catalog.species(&pet.species) else {
         return Vec::new();
     };
+    let lineage = crate::link::legality::lineage(entry.dex, u32::MAX, catalog);
+    // Current species first so equal levels keep its own learnset order; the sort is stable.
+    let mut stages: Vec<_> = catalog
+        .species
+        .iter()
+        .filter(|s| lineage.contains(&s.dex))
+        .collect();
+    stages.sort_by_key(|s| s.dex != entry.dex);
+    let mut learnset: Vec<(u32, u16)> = stages
+        .iter()
+        .flat_map(|s| s.learnset.iter().copied())
+        .collect();
+    learnset.sort_by_key(|&(level, _)| level);
     let mut ids = Vec::new();
-    for &(level, id) in &entry.learnset {
+    for &(level, id) in &learnset {
         if level <= pet.level && !member.moves.iter().any(|m| m.id == id) && !ids.contains(&id) {
             ids.push(id);
         }
@@ -660,12 +830,13 @@ pub fn teach_machine(save: &mut GameSave, index: usize, item: &str, slot: usize)
 }
 
 /// `KantoSpecies.stoneEvolutions`: the stone, then source dex → target dex.
-pub(crate) const STONE_EVOLUTIONS: [(&str, &[(u32, u32)]); 5] = [
+pub(crate) const STONE_EVOLUTIONS: [(&str, &[(u32, u32)]); 6] = [
     ("fireStone", &[(37, 38), (58, 59), (133, 136)]),
     ("waterStone", &[(61, 62), (90, 91), (120, 121), (133, 134)]),
     ("thunderStone", &[(25, 26), (133, 135)]),
     ("leafStone", &[(44, 45), (70, 71), (102, 103)]),
     ("moonStone", &[(30, 31), (33, 34), (35, 36), (39, 40)]),
+    ("sunStone", &[(44, 182), (191, 192)]),
 ];
 
 /// `evolutionStoneTarget`: the species `item` turns member `index` into, or None when it is UNABLE!.
@@ -827,6 +998,7 @@ fn side(cx: &crate::battle::Cx, f: &Fighter) -> Side {
             .to_owned()
         }),
         dex: cx.d.dex(species).unwrap_or(0),
+        unown_form: f.unown_form.clone(),
         shiny: f.shiny,
         ball: f.capture_ball.clone(),
         experience: if f.level >= 100 {
@@ -868,6 +1040,12 @@ pub fn command(
         foe: None,
     };
     let mut t = trainer(save, &data);
+    let player = save
+        .trainer
+        .as_ref()
+        .map(|c| c.name.clone())
+        .unwrap_or_default();
+    let gym_before = gym_id(&t);
     let mut steps = Vec::new();
     let mut record = |s: Step| steps.push(s);
     match command {
@@ -882,6 +1060,18 @@ pub fn command(
         Command::RematchGym(badge, at) => {
             t.rematch_gym(&cx, *badge, *at, seed, &mut record);
         }
+        Command::StartSpecialTrainer(trainer) => {
+            t.start_special_trainer(&cx, *trainer, &player, seed, &mut record);
+        }
+        Command::StartJohtoGym(badge) => {
+            t.start_johto_gym(&cx, *badge, &player, seed, &mut record);
+        }
+        Command::RematchJohtoGym(badge, at) => {
+            t.rematch_johto_gym(&cx, *badge, &player, *at, seed, &mut record);
+        }
+        Command::StartJohtoBoss(boss, week_start) => {
+            t.start_johto_boss(&cx, *boss, &player, now, *week_start, seed, &mut record);
+        }
         Command::Forfeit => t.forfeit_gym(&cx, now, &mut record),
         Command::UseItem { item, target, slot } => {
             t.use_item(&cx, item, Some(target), *slot, now, &mut record)
@@ -889,12 +1079,28 @@ pub fn command(
     }
     store(&t, save);
     check_evolutions(save, &data.catalog);
+    let mut outcome = view(&cx, &t, &steps);
+    // The battle that just ended is gone from `t`: its pages keep the gym they were fought in
+    // (`before.battle?.gym?.gymId`).
+    let gym = gym_before.or_else(|| gym_id(&t));
+    for (page, step) in outcome
+        .pages
+        .iter_mut()
+        .zip(steps.iter().filter(|s| !s.message.is_empty()))
+    {
+        page.trainer = step.trainer_appearance.zip(gym.clone());
+    }
     Outcome {
         inventory: save.inventory.clone(),
         members: save.party.clone(),
         nickname_offer: nickname_offer(&t, &data, language),
-        ..view(&cx, &t, &steps)
+        ..outcome
     }
+}
+
+/// `battle.gym?.gymId`.
+fn gym_id(t: &Trainer) -> Option<String> {
+    Some(t.battle.as_ref()?.gym.as_ref()?.id())
 }
 
 /// The battle screens' pages and sides for `steps` on `t` (also a nearby battle's `viewerGame`).
@@ -932,6 +1138,7 @@ pub fn view(cx: &crate::battle::Cx, t: &Trainer, steps: &[Step]) -> Outcome {
                             .is_none_or(|r| r.id == s.player.id)
                     })
                     .map(|e| (e.initial_experience, e.final_experience)),
+                trainer: s.trainer_appearance.zip(gym_id(t)),
                 message: s.message.clone(),
                 player: side(cx, &s.player),
                 opponent: side(cx, &s.opponent),
@@ -951,6 +1158,7 @@ pub fn view(cx: &crate::battle::Cx, t: &Trainer, steps: &[Step]) -> Outcome {
             .battle
             .as_ref()
             .is_some_and(|b| b.pending_player_switch.is_some()),
+        trapped: t.player_switch_trapped(cx),
         battle: t
             .battle
             .as_ref()
@@ -978,6 +1186,11 @@ impl Encounter {
         self.advance(units, false)
     }
 
+    /// Whether the gauge holds every credit an encounter needs.
+    pub fn is_full(&self) -> bool {
+        self.xp >= ENCOUNTER_CREDITS
+    }
+
     /// `centerHealProgress`: 0…1, full before the first heal.
     pub fn center_heal_progress(&self, now: i64) -> f64 {
         let Some(last) = self.last_free_rest_at else {
@@ -989,6 +1202,13 @@ impl Encounter {
     }
 
     /// `countCenterHealTokens` for newly observed tokens; returns whether the count moved.
+    /// `countEggTokens`: newly observed tokens bring the Lounge egg closer to hatching; whether it moved.
+    pub fn credit_egg(&mut self, tokens: u64) -> bool {
+        self.egg
+            .as_mut()
+            .is_some_and(|egg| tokens > 0 && egg.credit(tokens))
+    }
+
     pub fn credit_heal(&mut self, tokens: u64) -> bool {
         if self.last_free_rest_at.is_none() || tokens == 0 {
             return false;
@@ -1047,6 +1267,16 @@ impl Encounter {
             ((now - t).max(0) as f64 / ENCOUNTER_COOLDOWN_SECONDS as f64).min(1.0)
         });
         gauge.min(cooldown)
+    }
+
+    /// Seconds until the cooldown lets a full gauge bring a wild Pokémon, while that is all it waits for: macOS makes
+    /// the encounter on the activity tick the shown progress reaches 100%, not on the next token.
+    pub fn cooldown_left(&self, now: i64) -> Option<i64> {
+        if self.xp < ENCOUNTER_CREDITS || self.pending.is_some() {
+            return None;
+        }
+        let left = ENCOUNTER_COOLDOWN_SECONDS - (now - self.last_resolved_at?);
+        (left > 0).then_some(left)
     }
 
     /// Whether `createLocalEncounter` could make a wild Pokémon now, without loading the battle data.
@@ -1108,6 +1338,7 @@ pub fn trainer(save: &GameSave, data: &Data) -> Trainer {
             let mut f = Fighter::from_party(data, member, pet);
             f.shiny = member.shiny;
             f.capture_ball = member.capture_ball.clone();
+            f.unown_form = member.unown_form.clone();
             f.effort_values = member.effort_values;
             Some(f)
         })
@@ -1121,6 +1352,15 @@ pub fn trainer(save: &GameSave, data: &Data) -> Trainer {
     trainer.pending = e.pending.clone();
     trainer.caught = e.caught.clone();
     trainer.wild_caught_unique = e.wild_caught_unique.clone();
+    trainer.roaming_legends = e.roaming_legends.clone();
+    trainer.recent_wild_species = e.recent_wild_species.clone();
+    trainer.met_special_trainers = e.met_special_trainers.clone();
+    trainer.defeated_special_trainers = e.defeated_special_trainers.clone();
+    trainer.earned_johto_badges = e.earned_johto_badges.clone();
+    trainer.last_silver_battle_at = e.last_silver_battle_at;
+    trainer.boss_trainer_items = e.boss_trainer_items.clone();
+    trainer.unown_forms = e.unown_forms.clone();
+    trainer.egg = e.egg.clone();
     trainer.badges = e.badges;
     trainer.encounter_xp = e.xp;
     trainer.encounter_remainder = e.remainder;
@@ -1168,6 +1408,7 @@ fn member_of(existing: Option<&PartyPokemon>, f: &Fighter) -> (PartyPokemon, Pet
     m.evolution_stopped_at = f.evolution_stopped_at;
     m.shiny = f.shiny;
     m.capture_ball = f.capture_ball.clone();
+    m.unown_form = f.unown_form.clone();
     m.effort_values = f.effort_values;
     (m, pet)
 }
@@ -1197,6 +1438,15 @@ pub fn store(trainer: &Trainer, save: &mut GameSave) {
     e.pending = trainer.pending.clone();
     e.caught = trainer.caught.clone();
     e.wild_caught_unique = trainer.wild_caught_unique.clone();
+    e.roaming_legends = trainer.roaming_legends.clone();
+    e.recent_wild_species = trainer.recent_wild_species.clone();
+    e.met_special_trainers = trainer.met_special_trainers.clone();
+    e.defeated_special_trainers = trainer.defeated_special_trainers.clone();
+    e.earned_johto_badges = trainer.earned_johto_badges.clone();
+    e.last_silver_battle_at = trainer.last_silver_battle_at;
+    e.boss_trainer_items = trainer.boss_trainer_items.clone();
+    e.unown_forms = trainer.unown_forms.clone();
+    e.egg = trainer.egg.clone();
     e.badges = trainer.badges;
     e.xp = trainer.encounter_xp;
     e.remainder = trainer.encounter_remainder;
@@ -1271,6 +1521,7 @@ pub fn pc_snapshot(
         crate::ui::pc::Mon {
             id: member.id.clone(),
             dex: d.dex,
+            form: d.form.clone(),
             name: d.name.clone(),
             species_name: d.species_name.clone(),
             gender: d.gender,
@@ -1370,6 +1621,49 @@ fn is_zero(value: &i64) -> bool {
     *value == 0
 }
 
+/// `eggOffer`: what the Lounge egg keeper says now.
+pub fn egg_offer(save: &GameSave) -> crate::battle::egg::Offer {
+    trainer(save, &Data::load()).egg_offer()
+}
+
+/// `receiveEgg`: the keeper's egg joins the party's last slot; false when it could not (saved nothing).
+pub fn receive_egg(save: &mut GameSave, seed: u64, now: i64) -> bool {
+    let data = Data::load();
+    let mut t = trainer(save, &data);
+    if !t.receive_egg(seed, now) {
+        return false;
+    }
+    store(&t, save);
+    true
+}
+
+/// The Egg Watch line of the egg in the party (`HGSSEggSummaryView`'s memo).
+pub fn egg_watch(save: &GameSave, language: crate::l10n::Language) -> Option<String> {
+    Some(save.encounter.egg.as_ref()?.watch().line(language))
+}
+
+/// `hatchEgg`: the ready egg becomes a Lv. 1 baby at the end of the party, with the nickname question pending.
+/// Returns the baby's id and its name as the scene shows it, with its dex and shininess for the picture.
+pub fn hatch_egg(
+    save: &mut GameSave,
+    seed: u64,
+    language: crate::l10n::Language,
+) -> Option<(String, String, u32, bool)> {
+    let data = Data::load();
+    let mut t = trainer(save, &data);
+    let cx = crate::battle::Cx {
+        d: &data,
+        lang: language,
+        link: false,
+        mirrored: false,
+        foe: None,
+    };
+    let baby = t.hatch_egg(&cx, seed)?;
+    store(&t, save);
+    let dex = data.dex(&baby.species)?;
+    Some((baby.id.clone(), baby.name(&data, language), dex, baby.shiny))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1443,6 +1737,30 @@ mod tests {
         assert_eq!(heal_at_center(&mut save, START), CenterHeal::Healed);
         save.party[0].hp = 1;
         save
+    }
+
+    #[test]
+    fn the_red_reward_offers_the_other_case_once() {
+        let mut save = healed_once();
+        save.encounter.starter_region = Some("kanto".into());
+        assert_eq!(pending_red_reward(&save), None);
+        save.encounter.defeated_special_trainers = vec!["green".into(), "red".into()];
+        assert_eq!(pending_red_reward(&save), Some("johto"));
+        assert_eq!(
+            claim_red_reward(&mut save, "Charmander", 1, START),
+            RedRewardClaim::Refused
+        );
+        assert_eq!(
+            claim_red_reward(&mut save, "Totodile", 1, START),
+            RedRewardClaim::Party(1)
+        );
+        assert_eq!(save.party.len(), 2);
+        assert!(save.encounter.caught.contains(&158));
+        assert_eq!(pending_red_reward(&save), None);
+        // A save from before the Johto cases started in Kanto.
+        save.encounter.starter_region = None;
+        save.encounter.received_red_reward = false;
+        assert_eq!(pending_red_reward(&save), Some("johto"));
     }
 
     fn percent(save: &GameSave, after: i64) -> i64 {
@@ -1683,8 +2001,8 @@ mod tests {
         assert!(!e.credit_tokens(99));
         assert!(e.credit_tokens(1));
         assert_eq!((e.xp, e.token_remainder), (1, 0));
-        assert!((e.progress(0) - 1.0 / 400.0).abs() < 1e-9);
-        e.credit_tokens(40_000);
+        assert!((e.progress(0) - 1.0 / 300.0).abs() < 1e-9);
+        e.credit_tokens(30_000);
         assert_eq!(e.xp, ENCOUNTER_CREDITS);
         assert!(create_encounter(
             &mut save,
@@ -1917,6 +2235,40 @@ mod tests {
         assert_eq!(relearnable(&save, &catalog, 0), vec![45, 82, 184, 424]);
     }
 
+    /// `evolvedSpeciesRememberPreEvolutionMovesUpToTheirLevel` (2026-12-17 app choice): earlier stages' level-up
+    /// moves up to the current level count too, e.g. Arcanine recalls Growlithe's Flamethrower.
+    #[test]
+    fn heart_scales_recall_earlier_stages_moves() {
+        let data = Data::load();
+        let catalog = &data.catalog;
+        let at = |species: &str, level: u32| {
+            let lead = PartyPokemon::new(
+                catalog,
+                species,
+                level,
+                "00000000-0000-0000-0000-0000000000FF".into(),
+                8,
+            )
+            .unwrap();
+            let mut pet = Pet::starter(species);
+            pet.level = level;
+            let save = GameSave {
+                pet: Some(pet),
+                party: vec![lead],
+                ..GameSave::default()
+            };
+            relearnable(&save, catalog, 0)
+        };
+        assert!(at("Raichu", 60).contains(&87), "Pikachu's Thunder");
+        let moves = at("Arcanine", 100);
+        assert!(moves.contains(&53), "Growlithe's Flamethrower");
+        let mut unique = moves.clone();
+        unique.sort_unstable();
+        unique.dedup();
+        assert_eq!(unique.len(), moves.len());
+        assert!(!at("Arcanine", 5).contains(&53));
+    }
+
     #[test]
     fn a_waiting_evolution_is_accepted_or_stopped() {
         let data = Data::load();
@@ -1952,6 +2304,49 @@ mod tests {
         );
         assert!(save.encounter.caught.contains(&5));
         assert_eq!(settle_evolution(&mut save, 0, true), None);
+    }
+
+    /// `LocalSinglePlayerTests`: the gauge fills at 30,000 tokens, and 10,000 tokens plus 200 desktop seconds
+    /// leave it one second short (`299` credits, no remainder).
+    #[test]
+    fn thirty_thousand_tokens_or_mixed_desktop_use_fill_the_gauge() {
+        let mut encounter = Encounter::default();
+        encounter.credit_tokens(29_999);
+        assert!(!encounter.is_full());
+        encounter.credit_tokens(1);
+        assert!(encounter.is_full());
+
+        let mut mixed = Encounter::default();
+        mixed.credit_tokens(10_000);
+        for _ in 0..6 {
+            mixed.credit_desktop(30);
+        }
+        mixed.credit_desktop(19);
+        assert_eq!((mixed.xp, mixed.remainder), (299, 0));
+        assert!(!mixed.is_full());
+        mixed.credit_desktop(1);
+        assert!(mixed.is_full());
+    }
+
+    /// `9182a56d`: a full gauge waits out the cooldown, and the encounter is ready the moment it ends.
+    #[test]
+    fn a_full_gauge_waits_only_for_the_cooldown() {
+        let mut e = Encounter {
+            last_resolved_at: Some(1_000),
+            ..Encounter::default()
+        };
+        e.credit_tokens(15_000);
+        assert_eq!(
+            e.cooldown_left(1_090),
+            None,
+            "half a gauge waits for tokens, not a timer"
+        );
+        e.credit_tokens(15_000);
+        assert_eq!(e.cooldown_left(1_090), Some(90));
+        assert!((e.progress(1_090) - 0.5).abs() < 1e-9);
+        assert!(!e.ready(1_179));
+        assert_eq!(e.cooldown_left(1_180), None);
+        assert!(e.ready(1_180));
     }
 
     #[test]

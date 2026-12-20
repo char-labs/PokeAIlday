@@ -42,6 +42,18 @@ stones_swift = (domain / "Sources/EvolutionStone.swift").read_text()
 stone_block = re.search(r"stoneEvolutions: \[InventoryItem: \[Int: Int\]\] = \[(.*?)\n    \]", stones_swift, re.S).group(1)
 stones = [[int(a), int(b)] for a, b in re.findall(r"(\d+): (\d+)", stone_block)]
 yields = {s["dexNumber"]: s for s in experience["species"]}
+# `LocalMoveCatalog.kanto`: the inline catalogue, then the machine moves and the trainer moves; the Johto moves follow.
+machine_moves = [
+    [int(i), n, int(p), int(pp), t, c] for n, p, pp, i, t, c in re.findall(
+        r'GameMove\(name: "([^"]+)", power: (\d+), pp: (\d+), maxPP: \d+, moveId: (\d+), type: "(\w+)", damageClass: "(\w+)"',
+        (domain / "Sources/LocalMoveCatalog.swift").read_text())
+]
+kanto_ids = {m["moveId"] for m in move_catalog["moves"]} | {m[0] for m in machine_moves} | {
+    m["id"] for m in battle["moves"] if m.get("trainerMoveDescription") is not None}
+johto_moves = [
+    [m["id"], m["name"], m["power"], m["pp"], m["type"], m["damageClass"]]
+    for m in sorted(battle["moves"], key=lambda m: m["id"]) if m["id"] not in kanto_ids
+]
 
 data = {
     "species": [
@@ -71,7 +83,10 @@ data = {
     # `LocalMoveCatalog.data.moves`, in order: Metronome, Mimic, Copycat and Me First draw from it.
     "callable": [
         [m["moveId"], m["name"], m["power"], m["pp"], m["type"], m["damageClass"]] for m in move_catalog["moves"]
-    ],
+    ] + machine_moves + [
+        [m["id"], m["name"], m["power"], m["pp"], m["type"], m["damageClass"]]
+        for m in battle["moves"] if m.get("trainerMoveDescription") is not None
+    ] + johto_moves,
     # `MoveDisplayName` Korean and `GameText` English move names.
     "move_names": [
         [n["id"], n["korean"], english["moves"].get(str(n["id"]), {}).get("name", n["english"])] for n in move_names
@@ -82,6 +97,12 @@ data = {
         [e["dexNumber"], e["minimumBadges"], e["category"], e["weight"], e["minimumLevel"],
          bool(e.get("requiresSpecialVictories"))]
         for e in encounters["species"]
+    ],
+    # Johto stage 4: #152+ rows, drawn with the Kanto ones (`LocalBattleCatalog.johtoEncounterSpecies`).
+    "johto_encounters": [
+        [e["dexNumber"], e["minimumBadges"], e["category"], e["weight"], e["minimumLevel"],
+         bool(e.get("requiresSpecialVictories"))]
+        for e in encounters["johtoSpecies"]
     ],
     "tiers": [[t["badgeCount"], t["basisPoints"]] for t in encounters["tiers"]],
     "sound_moves": abilities["soundMoves"],

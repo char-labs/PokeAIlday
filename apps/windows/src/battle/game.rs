@@ -5,15 +5,24 @@ use super::combat;
 use super::effects::{self as fx, Weather};
 use super::fighter::Fighter;
 use super::gym::{self, GymBadge, GymState};
-use super::support::{control, damage as adv};
+use super::support::{self, control, damage as adv};
 use super::{CaptureResult, Conds, Cx, DefeatStage, ExperiencePage, Step};
 use crate::items::Inventory;
 use crate::pokemon::{MoveSlot, PartyPokemon, Random};
 use serde::{Deserialize, Serialize};
 
 pub const MAXIMUM_PARTY: usize = 6;
-/// Gauge credits (100 tokens each) a wild encounter needs; `TrainerGame.localEncounterCredits`.
-pub const ENCOUNTER_CREDITS: i64 = 400;
+/// Gauge credits (100 tokens each) a wild encounter needs, 30,000 tokens; `TrainerGame.localEncounterCredits`.
+/// A multiple of 5, so 300 desktop seconds fill the gauge without a rounding gap.
+pub const ENCOUNTER_CREDITS: i64 = 300;
+/// Local play counts each token as 1.8 for the active Pokémon's growth; `TrainerGame.localTokenBoostPercent`.
+pub const LOCAL_TOKEN_BOOST_PERCENT: u64 = 180;
+
+/// The tokens `tokens` earned are worth to the active Pokémon's token XP.
+// ponytail: drops under one token per batch where macOS counts in whole 100-token credits; carry a remainder if it shows.
+pub fn growth_tokens(tokens: u64) -> u64 {
+    tokens.saturating_mul(LOCAL_TOKEN_BOOST_PERCENT) / 100
+}
 pub const UNITS_PER_CREDIT: i64 = 180;
 pub const DESKTOP_ENCOUNTER_SECONDS: i64 = 300;
 pub const ENCOUNTER_COOLDOWN_SECONDS: i64 = 180;
@@ -125,6 +134,31 @@ pub struct Trainer {
     /// `localWildEncountersSinceTrainer`.
     #[serde(default)]
     pub wild_since_trainer: i64,
+    /// `roamingLegends`: roamers met and still roaming, with the HP and status they left the last battle with.
+    #[serde(default)]
+    pub roaming_legends: Vec<Fighter>,
+    /// `recentWildSpecies`: the last wild species, oldest first.
+    #[serde(default)]
+    pub recent_wild_species: Vec<u32>,
+    /// `metSpecialTrainers` and `defeatedSpecialTrainers`: Green, Red and the Johto bosses by raw id.
+    #[serde(default)]
+    pub met_special_trainers: Vec<String>,
+    #[serde(default)]
+    pub defeated_special_trainers: Vec<String>,
+    /// `earnedJohtoBadges`: raw badge id and when it was earned.
+    #[serde(default)]
+    pub earned_johto_badges: Vec<(String, i64)>,
+    #[serde(default)]
+    pub last_silver_battle_at: Option<i64>,
+    /// `bossTrainerItems`: one Full Restore flag per item the trainer carries, emptied when used.
+    #[serde(default)]
+    pub boss_trainer_items: Option<Vec<bool>>,
+    /// `unownForms`: forms caught so far, in order; kept after release or trade.
+    #[serde(default)]
+    pub unown_forms: Vec<String>,
+    /// The Lounge egg (Johto stage 6), kept apart from `party`; it takes a party slot (`party_room`).
+    #[serde(default)]
+    pub egg: Option<super::egg::Egg>,
 }
 
 pub type OnStep<'a> = &'a mut dyn FnMut(Step);
@@ -152,6 +186,15 @@ impl Trainer {
             received_exp_share: false,
             pending_trainer: None,
             wild_since_trainer: 0,
+            roaming_legends: Vec::new(),
+            recent_wild_species: Vec::new(),
+            met_special_trainers: Vec::new(),
+            defeated_special_trainers: Vec::new(),
+            earned_johto_badges: Vec::new(),
+            last_silver_battle_at: None,
+            boss_trainer_items: None,
+            unown_forms: Vec::new(),
+            egg: None,
         }
     }
 
@@ -174,10 +217,11 @@ impl Trainer {
     }
 
     /// `battle = nil` and its `didSet`: knocked-off items come back and the lead settles.
-    fn end_battle(&mut self) {
-        if self.battle.take().is_none() {
+    pub(super) fn end_battle(&mut self) {
+        let Some(ended) = self.battle.take() else {
             return;
-        }
+        };
+        self.settle_roaming_legend(&ended);
         for p in &mut self.party {
             p.restore_knocked_off_item();
         }
@@ -211,6 +255,9 @@ impl Trainer {
         if let Some(lead) = self.active().cloned() {
             combat::plan_opponent(cx, &mut next, &lead, &self.party, seed);
             combat::enter(cx, &lead, &mut next, true, on_step);
+            if self.roaming_legends.iter().any(|r| r.id == next.wild.id) {
+                next.oc.set(combat::ROAMING_FLEE_KEY, 1);
+            }
         }
         self.battle = Some(next);
     }
@@ -247,6 +294,7 @@ impl Trainer {
             rematch: false,
             awaiting_switch: false,
             sleep_turns: Default::default(),
+            ..Default::default()
         });
         next.random = seed;
         next.participants = vec![self.active.clone()];
@@ -286,6 +334,7 @@ impl Trainer {
             rematch: false,
             awaiting_switch: false,
             sleep_turns: Default::default(),
+            ..Default::default()
         });
         next.link = Some(context);
         next.random = seed;
@@ -317,7 +366,7 @@ impl Trainer {
             return;
         };
         current.pending_opponent_switch = None;
-        if pending == "baton-pass" {
+        if pending == "baton-pass" || pending == "u-turn" {
             current.link_choice = Some(super::link::Action::Replacement { _0: id.to_owned() });
             self.battle = Some(current);
             self.finish_turn(cx, now, on_step);
@@ -383,6 +432,7 @@ impl Trainer {
             rematch,
             awaiting_switch: false,
             sleep_turns: Default::default(),
+            ..Default::default()
         });
         next.random = random.0;
         next.participants = vec![self.active.clone()];
@@ -390,6 +440,72 @@ impl Trainer {
             combat::plan_opponent(cx, &mut next, &lead, &self.party, seed);
             combat::enter(cx, &lead, &mut next, true, on_step);
         }
+        self.battle = Some(next);
+        self.message = log;
+        self.encounter_xp = 0;
+        self.encounter_remainder = 0;
+        true
+    }
+
+    /// `beginTrainerBattle` for Green, Red and the Johto leaders and bosses: the opening field pages, the
+    /// battle's weather, entry abilities and the Full Restores the trainer carries.
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn begin_scripted(
+        &mut self,
+        cx: &Cx,
+        id: &str,
+        name: &str,
+        player: &str,
+        mut opponents: Vec<Fighter>,
+        random: u64,
+        seed: u64,
+        rematch: bool,
+        weather: Option<super::effects::Weather>,
+        opening: Vec<String>,
+        on_step: OnStep,
+    ) -> bool {
+        if self.battle.is_some()
+            || self.pending.is_some()
+            || self.active().is_none_or(|a| a.hp <= 0)
+            || opponents.is_empty()
+        {
+            return false;
+        }
+        let first = opponents.remove(0);
+        let log = cx.t("{leaderName|과/와}의 배틀 시작!", &[("leaderName", name)]);
+        let mut next = BattleState::new(first, log.clone());
+        next.gym = Some(GymState {
+            count: opponents.len() + 1,
+            remaining: opponents,
+            rematch,
+            special: Some(id.to_owned()),
+            player: player.to_owned(),
+            ..Default::default()
+        });
+        next.random = random;
+        next.participants = vec![self.active.clone()];
+        next.weather = weather.clone();
+        if let Some(lead) = self.active().cloned() {
+            combat::plan_opponent(cx, &mut next, &lead, &self.party, seed);
+            for page in opening {
+                let mut s = Step::new(&lead, &next.wild, page);
+                s.trainer_appearance = Some(super::TrainerAppearance::FieldDialogue);
+                on_step(s);
+            }
+            if let Some(w) = &weather {
+                let mut s = Step::new(
+                    &lead,
+                    &next.wild,
+                    super::effects::weather_starts(cx, &w.kind),
+                );
+                s.starts_battle = true;
+                s.weather = Some((w.kind.clone(), super::WeatherPhase::Starts));
+                on_step(s);
+            }
+            combat::enter(cx, &lead, &mut next, weather.is_none(), on_step);
+        }
+        let items = super::johto::trainer_item_count(id, rematch, 0);
+        self.boss_trainer_items = (items > 0).then(|| vec![true; items]);
         self.battle = Some(next);
         self.message = log;
         self.encounter_xp = 0;
@@ -423,7 +539,7 @@ impl Trainer {
         self.encounter_xp = 0;
     }
 
-    fn prepare_context(&self, current: &mut BattleState) {
+    fn prepare_context(&self, cx: &Cx, current: &mut BattleState) {
         let replacements = self
             .party
             .iter()
@@ -437,6 +553,41 @@ impl Trainer {
         let statuses = remaining.iter().filter(|p| p.status.is_some()).count() as i64;
         current.oc.set("replacement-count", replacements);
         current.oc.set("party-status", statuses);
+        // Beat Up strikers (BtlCmd_BeatUp). The trainer's order is its active Pokémon, then the rest as kept.
+        fn beat_up<'a>(
+            cx: &Cx,
+            party: impl Iterator<Item = &'a Fighter>,
+            user: &str,
+            conditions: &mut Conds,
+        ) {
+            let keys: Vec<String> = conditions
+                .0
+                .keys()
+                .filter(|k| k.starts_with("beat-up-"))
+                .cloned()
+                .collect();
+            for key in keys {
+                conditions.remove(&key);
+            }
+            let strikers = party.filter(|p| p.id == user || p.hp > 0 && p.status.is_none());
+            for (i, pet) in strikers.enumerate() {
+                let dex = i64::from(cx.d.dex(&pet.species).unwrap_or(0));
+                conditions.set(&format!("beat-up-{i}"), dex * 1000 + pet.level);
+                if pet.id == user {
+                    conditions.set("beat-up-user", i as i64);
+                }
+            }
+        }
+        beat_up(cx, self.party.iter(), &self.active, &mut current.pc);
+        if let Some(gym) = current.gym.as_ref() {
+            let wild_id = current.wild.id.clone();
+            beat_up(
+                cx,
+                std::iter::once(&current.wild).chain(gym.remaining.iter()),
+                &wild_id,
+                &mut current.oc,
+            );
+        }
     }
 
     /// `registerActiveExperienceParticipant`: also remembered per opponent, for when it comes back.
@@ -511,9 +662,18 @@ impl Trainer {
             on_step(Step::new(pet, &current.wild, notice));
         }
         self.register_participant(&mut current);
-        self.prepare_context(&mut current);
+        self.prepare_context(cx, &mut current);
         if let Some(replacement) = opponent_switch_index(&current) {
             self.switch_opponent(cx, &mut current, replacement, index, slot, true, on_step);
+        } else if self.use_opponent_item(cx, &mut current, index, on_step) {
+            combat::player_turn_while_opponent_switches(
+                cx,
+                &mut self.party[index],
+                &mut current,
+                slot,
+                false,
+                on_step,
+            );
         } else {
             combat::turn(cx, &mut self.party[index], &mut current, slot, on_step);
         }
@@ -588,7 +748,7 @@ impl Trainer {
         }
         current.participants = participants_for(current);
         self.register_participant(current);
-        self.prepare_context(current);
+        self.prepare_context(cx, current);
         let mut s = Step::new(
             &self.party[index],
             &current.wild,
@@ -693,7 +853,7 @@ impl Trainer {
             {
                 on_step(Step::new(&self.party[index], &current.wild, cx.s(page)));
             }
-            self.prepare_context(&mut current);
+            self.prepare_context(cx, &mut current);
             combat::opponent_turn(
                 cx,
                 &mut self.party[index],
@@ -755,7 +915,7 @@ impl Trainer {
         s.opponent_captured = result.success;
         on_step(s);
         if !result.success {
-            self.prepare_context(&mut current);
+            self.prepare_context(cx, &mut current);
             combat::opponent_turn(
                 cx,
                 &mut self.party[index],
@@ -775,11 +935,7 @@ impl Trainer {
         current.wild.restore_knocked_off_item();
         let dex = cx.d.dex(&current.wild.species);
         if let Some(d) = dex
-            && cx
-                .d
-                .encounters
-                .iter()
-                .any(|e| e.dex == d && e.category == "L")
+            && cx.d.is_unique(d)
             && !self.wild_caught_unique.contains(&d)
         {
             self.wild_caught_unique.push(d);
@@ -787,9 +943,10 @@ impl Trainer {
         let previous = self.battle.clone();
         self.restore_party(cx, previous.as_ref());
         let wild = current.wild.clone();
+        self.record_unown_form(&wild);
         self.nickname_offer = Some(wild.id.clone());
         let mut transfer = None;
-        if self.party.len() < MAXIMUM_PARTY {
+        if self.party.len() < self.party_room() {
             self.party.push(wild.clone());
         } else {
             transfer = self.store_captured(wild.clone(), now);
@@ -827,12 +984,7 @@ impl Trainer {
 
     fn unique_block(&self, cx: &Cx, wild: &Fighter) -> Option<String> {
         let dex = cx.d.dex(&wild.species)?;
-        if !cx
-            .d
-            .encounters
-            .iter()
-            .any(|e| e.dex == dex && e.category == "L")
-        {
+        if !cx.d.is_unique(dex) {
             return None;
         }
         if self
@@ -928,7 +1080,7 @@ impl Trainer {
             )
             .hp(field_hp, field_hp.map(|_| current.wild.hp)),
         );
-        self.prepare_context(&mut current);
+        self.prepare_context(cx, &mut current);
         combat::opponent_turn(
             cx,
             &mut self.party[active_index],
@@ -940,6 +1092,19 @@ impl Trainer {
         );
         self.battle = Some(current);
         self.finish_turn(cx, now, on_step);
+    }
+
+    /// `playerSwitchTrapped` (BattlerCanSwitch): binding, Ingrain, Mean Look or a trapping Ability hold the active
+    /// Pokémon in on a voluntary switch. A forced switch (fainted, Baton Pass) is never held in.
+    pub fn player_switch_trapped(&self, cx: &Cx) -> bool {
+        let (Some(current), Some(outgoing)) = (self.battle.as_ref(), self.active()) else {
+            return false;
+        };
+        current.pending_player_switch.is_none()
+            && (["ingrain", "trap", "mean-look"]
+                .iter()
+                .any(|k| current.pc.has(k))
+                || fx::trapped(cx, outgoing, &current.wild))
     }
 
     /// `.switchGym(pokemonID)` in a wild battle: a free switch, a faint replacement or a Baton Pass.
@@ -955,6 +1120,8 @@ impl Trainer {
         }
         let forced = current.pending_player_switch.is_some();
         let baton = current.pending_player_switch.as_deref() == Some("baton-pass");
+        // U-turn (subscript_0175_PivotMove) continues the turn like Baton Pass but passes nothing on.
+        let pivot = current.pending_player_switch.as_deref() == Some("u-turn");
         let baton_opponent_acted = current.pc.get("baton-opponent-acted") == Some(1);
         if !forced
             && (current.pc.has("ingrain") || current.pc.has("trap") || current.pc.has("mean-look"))
@@ -970,7 +1137,7 @@ impl Trainer {
             self.message = cx.s("상대의 특성 때문에 교대할 수 없습니다.");
             return;
         }
-        self.prepare_context(&mut current);
+        self.prepare_context(cx, &mut current);
         let mut pursuit = false;
         if !forced && let Some(old) = self.active_index() {
             pursuit =
@@ -998,7 +1165,12 @@ impl Trainer {
             }
             let outgoing = &self.party[old];
             if !baton && outgoing.hp > 0 {
-                let mut s = Step::new(outgoing, &current.wild, cx.recall(outgoing, true));
+                let line = if pivot {
+                    pivot_message(cx, outgoing)
+                } else {
+                    cx.recall(outgoing, true)
+                };
+                let mut s = Step::new(outgoing, &current.wild, line);
                 s.transition = Some(true);
                 on_step(s);
             }
@@ -1026,14 +1198,22 @@ impl Trainer {
         if healing_wish {
             current.pc.set("healing-wish", 1);
         }
+        if baton && current.pc.has("power-trick") {
+            support::swap_attack_and_defense(&mut self.party[index]);
+        }
+        // A replacement after a faint comes in between turns (BattleControllerPlayer_TurnEnd), so Speed Boost works
+        // on its first turn.
+        if forced && !baton && !pivot {
+            current.pc.set(fx::SETTLED_KEY, 1);
+        }
         self.party[index].battle_substitute = Some(current.pc.has("substitute-hp"));
         current.log = cx.send_out(&self.party[index], true);
         let mut s = Step::new(&self.party[index], &current.wild, current.log.clone());
         s.transition = Some(true);
         on_step(s);
         self.apply_entry(cx, index, &mut current, on_step);
-        if self.party[index].hp > 0 && (!forced || baton) {
-            let replacement = if !baton && current.link.is_some() && !pursuit {
+        if self.party[index].hp > 0 && (!forced || baton || pivot) {
+            let replacement = if !baton && !pivot && current.link.is_some() && !pursuit {
                 opponent_switch_index(&current)
             } else {
                 None
@@ -1041,7 +1221,7 @@ impl Trainer {
             if let Some(replacement) = replacement {
                 // Both nearby trainers switched: the accepter's Pokémon comes in, then the turn ends.
                 self.switch_opponent(cx, &mut current, replacement, index, None, false, on_step);
-            } else if pursuit || baton && baton_opponent_acted {
+            } else if pursuit || (baton || pivot) && baton_opponent_acted {
                 combat::opponent_turn(
                     cx,
                     &mut self.party[index],
@@ -1057,7 +1237,7 @@ impl Trainer {
                     &mut self.party[index],
                     &mut current,
                     true,
-                    baton,
+                    baton || pivot,
                     true,
                     on_step,
                 );
@@ -1094,24 +1274,37 @@ impl Trainer {
     }
 
     fn apply_party_cures(&mut self, current: &mut BattleState) {
-        if current.pc.remove("party-cure").is_some() {
+        // party-cure 2 is Heal Bell: BattleIOCmd_RefreshPartyStatus leaves Soundproof party members as they are.
+        let cures = |pet: &Fighter, cure: i64| cure != 2 || pet.ability_id() != Some("soundproof");
+        if let Some(cure) = current.pc.remove("party-cure") {
             for p in &mut self.party {
-                p.status = None;
-            }
-            for key in ["sleep", "toxic", "nightmare"] {
-                current.pc.remove(key);
-            }
-        }
-        if current.oc.remove("party-cure").is_some() {
-            current.wild.status = None;
-            if let Some(g) = current.gym.as_mut() {
-                for p in &mut g.remaining {
+                if cures(p, cure) {
                     p.status = None;
                 }
-                g.sleep_turns.clear();
             }
-            for key in ["sleep", "toxic", "nightmare"] {
-                current.oc.remove(key);
+            if self.active().is_none_or(|a| cures(a, cure)) {
+                for key in ["sleep", "toxic", "nightmare"] {
+                    current.pc.remove(key);
+                }
+            }
+        }
+        if let Some(cure) = current.oc.remove("party-cure") {
+            if let Some(g) = current.gym.as_mut() {
+                for p in &mut g.remaining {
+                    if cures(p, cure) {
+                        p.status = None;
+                        g.sleep_turns.remove(&p.id);
+                    }
+                }
+                if cure != 2 {
+                    g.sleep_turns.clear();
+                }
+            }
+            if cures(&current.wild, cure) {
+                current.wild.status = None;
+                for key in ["sleep", "toxic", "nightmare"] {
+                    current.oc.remove(key);
+                }
             }
         }
     }
@@ -1152,7 +1345,9 @@ impl Trainer {
     fn replace_in_gym(&mut self, cx: &Cx, current: &mut BattleState, on_step: OnStep) {
         let player_forced = current.pc.has("forced-out");
         let opponent_forced = current.oc.has("forced-out");
-        let opponent_baton = current.oc.has("baton-pass");
+        // U-turn takes Baton Pass's way out, but as an ordinary switch: no stages or conditions pass on.
+        let opponent_pivot = current.oc.has("u-turn");
+        let opponent_baton = current.oc.has("baton-pass") || opponent_pivot;
         if !(player_forced || opponent_forced || opponent_baton) {
             return;
         }
@@ -1192,16 +1387,31 @@ impl Trainer {
                 return;
             }
             let index = choices[random.next(choices.len())];
+            if opponent_pivot
+                && current.wild.hp > 0
+                && let Some(active) = self.active()
+            {
+                let mut s = Step::new(active, &current.wild, pivot_message(cx, &current.wild));
+                s.transition = Some(false);
+                on_step(s);
+            }
             current.wild.restore_temporary_form();
             let outgoing = std::mem::replace(&mut current.wild, g.remaining.remove(index));
             g.remaining.push(outgoing);
             current.gym = Some(g);
-            current.oc = if opponent_baton {
+            let passes = opponent_baton && !opponent_pivot;
+            current.oc = if passes {
                 control::after_baton_pass(&current.oc)
             } else {
                 current.os = Conds::default();
                 control::after_switch(&current.oc)
             };
+            if passes && current.oc.has("power-trick") {
+                support::swap_attack_and_defense(&mut current.wild);
+            }
+            if !opponent_baton {
+                current.oc.set(fx::SETTLED_KEY, 1);
+            }
             current.participants = participants_for(current);
             self.register_participant(current);
             current.wild.battle_substitute = Some(current.oc.has("substitute-hp"));
@@ -1230,9 +1440,13 @@ impl Trainer {
         }
     }
 
-    /// `sendOutLocalOpponent`: the leader's next Pokémon after a knockout.
+    /// `sendOutLocalOpponent`: the leader's next Pokémon after a knockout, the best matchup against the player's.
     fn send_out_opponent(&mut self, cx: &Cx, current: &mut BattleState, now: i64, on_step: OnStep) {
-        self.send_out_opponent_at(cx, current, 0, now, on_step);
+        let index = self
+            .active()
+            .and_then(|a| combat::opponent_replacement_index(cx, current, a))
+            .unwrap_or(0);
+        self.send_out_opponent_at(cx, current, index, now, on_step);
     }
 
     fn send_out_opponent_at(
@@ -1272,6 +1486,7 @@ impl Trainer {
         if active.hp > 0 {
             self.register_participant(current);
         }
+        self.present_last_opponent_dialogue(cx, current, on_step);
         if active.hp <= 0 && current.wild.hp > 0 {
             current.pending_player_switch = Some("faint".into());
             self.battle = Some(current.clone());
@@ -1301,6 +1516,18 @@ impl Trainer {
         let Some(active) = self.active().cloned() else {
             return;
         };
+        if g.special.is_some() {
+            // `FRIENDSHIP_EVENT_LEAGUE_BATTLE` after Red, Green, a leader or the league.
+            for p in &mut self.party {
+                p.change_friendship(cx.d, (3, 2, 1));
+            }
+            self.finish_scripted_victory(cx, current, now, on_step);
+            self.money =
+                MAXIMUM_MONEY.min(self.money + adv::pay_day_money(&current.pc, &current.oc));
+            self.end_battle();
+            self.last_resolved_at = Some(now);
+            return;
+        }
         if let Some(class) = g.trainer_class() {
             // BattleWin: win line, the trainer slides back in with TRMSG_LOSE, then CalcPrizeMoney. No party heal.
             let prize = class.prize(current.wild.level);
@@ -1325,6 +1552,12 @@ impl Trainer {
             s.trainer_appearance = Some(super::TrainerAppearance::Standing);
             on_step(s);
             self.message = format!("{won}\n{prize_line}");
+        }
+        // `FRIENDSHIP_EVENT_LEAGUE_BATTLE`: every party Pokémon after beating a leader, Red or Green.
+        if g.trainer_class().is_none() {
+            for p in &mut self.party {
+                p.change_friendship(cx.d, (3, 2, 1));
+            }
         }
         let Some(badge) = g.badge else {
             self.money =
@@ -1360,6 +1593,19 @@ impl Trainer {
         self.money = MAXIMUM_MONEY.min(self.money + adv::pay_day_money(&current.pc, &current.oc));
         self.end_battle();
         self.last_resolved_at = Some(now);
+    }
+
+    /// `lowerFriendshipOnFaint`: FAINT_SMALL, or FAINT_LARGE when the opponent is 30+ levels higher
+    /// (`AdjustFriendshipOnBattleFaint`).
+    fn lower_friendship_on_faint(&mut self, cx: &Cx, id: &str, opponent_level: i64) {
+        if let Some(p) = self.party.iter_mut().find(|p| p.id == id) {
+            let step = if opponent_level - p.level >= 30 {
+                (-5, -5, -10)
+            } else {
+                (-1, -1, -1)
+            };
+            p.change_friendship(cx.d, step);
+        }
     }
 
     /// `applyGymBattleResult` (victory) plus the BattleWin rewards: badge, prize, TM, Exp. Share and the
@@ -1413,7 +1659,7 @@ impl Trainer {
     }
 
     /// `recoverLocalBattleParty`.
-    fn recover_party(&mut self, cx: &Cx, current: &BattleState) {
+    pub(super) fn recover_party(&mut self, cx: &Cx, current: &BattleState) {
         self.restore_party(cx, Some(current));
         for p in &mut self.party {
             p.hp = p.max_hp();
@@ -1448,16 +1694,19 @@ impl Trainer {
             self.resolve_defeat(cx, current, now, false, on_step);
             return;
         }
-        if current.pc.has("baton-pass") {
-            current.pending_player_switch = Some("baton-pass".into());
-            self.battle = Some(current.clone());
-            return;
+        for pass in ["baton-pass", "u-turn"] {
+            if current.pc.has(pass) {
+                current.pending_player_switch = Some(pass.into());
+                self.battle = Some(current.clone());
+                return;
+            }
         }
         if current.gym.is_some() {
             self.replace_in_gym(cx, current, on_step);
         } else if current.pc.has("forced-out")
             || current.oc.has("forced-out")
             || current.oc.has("baton-pass")
+            || current.oc.has("u-turn")
         {
             self.end_battle();
             self.last_resolved_at = Some(now);
@@ -1468,6 +1717,20 @@ impl Trainer {
             return;
         };
         if current.pc.has("escaped") || current.oc.has("escaped") {
+            // Only a roamer's run can follow the lead fainting from its own move; it still counts as a faint.
+            if active.hp <= 0 {
+                self.lower_friendship_on_faint(cx, &active.id, current.wild.level);
+                let mut s = Step::new(
+                    &active,
+                    &current.wild,
+                    cx.t(
+                        "{pokemon|은/는} 쓰러졌다!",
+                        &[("pokemon", &cx.name(&active))],
+                    ),
+                );
+                s.fainted_side_is_player = Some(true);
+                on_step(s);
+            }
             self.end_battle();
             self.last_resolved_at = Some(now);
             self.message = current
@@ -1477,7 +1740,12 @@ impl Trainer {
                 .map_or_else(|| cx.s("무사히 도망쳤다!"), str::to_owned);
             return;
         }
+        if current.wild.hp > 0 {
+            self.present_last_opponent_dialogue(cx, current, on_step);
+            self.battle = Some(current.clone());
+        }
         if active.hp <= 0 && self.party.iter().any(|p| p.hp > 0) {
+            self.lower_friendship_on_faint(cx, &active.id, current.wild.level);
             let mut s = Step::new(
                 &active,
                 &current.wild,
@@ -1517,6 +1785,8 @@ impl Trainer {
                 return;
             }
             if before > 0 && self.party[index].hp == 0 {
+                let id = self.party[index].id.clone();
+                self.lower_friendship_on_faint(cx, &id, current.wild.level);
                 let fainted = &self.party[index];
                 let mut s = Step::new(
                     fainted,
@@ -1594,12 +1864,25 @@ impl Trainer {
             self.battle = Some(current.clone());
             return;
         }
-        let page = |text: String, stage: Option<DefeatStage>, on_step: &mut dyn FnMut(Step)| {
+        let mut winner = None;
+        let page = |text: String,
+                    stage: Option<DefeatStage>,
+                    winner: Option<super::TrainerAppearance>,
+                    on_step: &mut dyn FnMut(Step)| {
             let mut s = Step::new(&outgoing, &current.wild, text);
             s.defeat_stage = stage;
+            s.trainer_appearance = if matches!(
+                stage,
+                Some(DefeatStage::Rescue | DefeatStage::RescueExit | DefeatStage::Recovered)
+            ) {
+                None
+            } else {
+                winner
+            };
             on_step(s);
         };
         if !forfeited {
+            self.lower_friendship_on_faint(cx, &outgoing.id, current.wild.level);
             let mut s = Step::new(
                 &outgoing,
                 &current.wild,
@@ -1610,8 +1893,14 @@ impl Trainer {
             );
             s.fainted_side_is_player = Some(true);
             on_step(s);
-            page(cx.s("더 이상 싸울 수 있는 포켓몬이 없다!"), None, on_step);
+            page(
+                cx.s("더 이상 싸울 수 있는 포켓몬이 없다!"),
+                None,
+                winner,
+                on_step,
+            );
         }
+        winner = self.scripted_defeat_pages(cx, current, &outgoing, on_step);
         // A rematch is optional and pays only a prize, so losing it costs nothing (2026-11-24 user decision).
         let loss = if current.gym.as_ref().is_some_and(|g| g.rematch) {
             0
@@ -1621,22 +1910,34 @@ impl Trainer {
         self.money -= loss;
         if loss > 0 {
             let source = if current.gym.is_some() {
-                "상금으로 ¥{loss|을/를} 건네주었다!"
+                "상금으로 {loss}원을 건네주었다!"
             } else {
-                "당황해서\n¥{loss|을/를} 떨어뜨렸다!"
+                "당황해서\n{loss}원을 떨어뜨렸다!"
             };
-            page(cx.t(source, &[("loss", &loss.to_string())]), None, on_step);
+            page(
+                cx.t(source, &[("loss", &loss.to_string())]),
+                None,
+                winner,
+                on_step,
+            );
         }
-        page("…… ……".into(), None, on_step);
-        page("…… ……".into(), Some(DefeatStage::SceneFade), on_step);
+        page("…… ……".into(), None, winner, on_step);
+        page(
+            "…… ……".into(),
+            Some(DefeatStage::SceneFade),
+            winner,
+            on_step,
+        );
         page(
             cx.s("눈앞이 깜깜해졌다!"),
             Some(DefeatStage::Blackout),
+            winner,
             on_step,
         );
         page(
             cx.s("눈앞이 깜깜해졌다!"),
             Some(DefeatStage::ExitFade),
+            winner,
             on_step,
         );
         if forfeited {
@@ -1660,8 +1961,8 @@ impl Trainer {
             return;
         }
         let rescue = cx.s("상처 입고 쓰러진\n포켓몬을 보호하며\n포켓몬센터로\n서둘러 돌아왔다…");
-        page(rescue.clone(), Some(DefeatStage::Rescue), on_step);
-        page(rescue, Some(DefeatStage::RescueExit), on_step);
+        page(rescue.clone(), Some(DefeatStage::Rescue), winner, on_step);
+        page(rescue, Some(DefeatStage::RescueExit), winner, on_step);
         self.recover_party(cx, current);
         self.end_battle();
         self.pending = None;
@@ -1926,7 +2227,16 @@ fn to_party(f: &Fighter) -> PartyPokemon {
     }
 }
 
-fn item_name(cx: &Cx, id: &str) -> String {
+/// `LocalPokemonTransition.pivotMessage`: U-turn's return (msg_0197_01067). The app has no player name to show, so
+/// it names the trainer generically on both sides.
+fn pivot_message(cx: &Cx, pokemon: &Fighter) -> String {
+    cx.t(
+        "{pokemon|은/는} 트레이너에게 돌아갔다!",
+        &[("pokemon", &cx.name(pokemon))],
+    )
+}
+
+pub(super) fn item_name(cx: &Cx, id: &str) -> String {
     crate::items::catalog()
         .into_iter()
         .find(|i| i.id == id)
@@ -1934,11 +2244,12 @@ fn item_name(cx: &Cx, id: &str) -> String {
 }
 
 /// `LocalDefeatPolicy.moneyLoss`.
+/// HGSS CalcMoneyLoss: highest party level × 4 × sBadgePenalty, capped at the current wallet balance.
 pub fn defeat_money_loss(highest_level: i64, badges: i64, money: i64) -> i64 {
     const FACTORS: [i64; 9] = [2, 4, 6, 9, 12, 16, 20, 25, 30];
     money
         .max(0)
-        .min(highest_level.clamp(0, 100) * 8 * FACTORS[badges.clamp(0, 8) as usize])
+        .min(highest_level.clamp(0, 100) * 4 * FACTORS[badges.clamp(0, 8) as usize])
 }
 
 /// `BattleExperiencePolicy.share` for a wild opponent.

@@ -102,11 +102,7 @@ fn stage(value: i64) -> f64 {
 fn speed(cx: &Cx, pet: &Fighter, stages: &Conds, conditions: &Conds, weather: Option<&str>) -> f64 {
     let base = pet.stats.as_ref().map_or(pet.level, |s| s.values[5]) as f64;
     base * stage(stages.d("speed"))
-        * if pet.status == Some(Status::Paralysis) {
-            0.25
-        } else {
-            1.0
-        }
+        * fx::status_speed_multiplier(pet)
         * fx::speed_multiplier(pet, weather)
         * if conditions.has("tailwind") { 2.0 } else { 1.0 }
         * held::speed_multiplier(cx, pet, conditions)
@@ -129,8 +125,43 @@ fn left_field(c: &Conds) -> bool {
         .any(|k| c.has(k))
 }
 
+/// `pausesTurn`: the rest of the turn waits for a replacement. A U-turn user stays in view until it goes back on the switch.
 fn ended(pc: &Conds, oc: &Conds) -> bool {
-    left_field(pc) || left_field(oc)
+    left_field(pc) || left_field(oc) || pc.has("u-turn") || oc.has("u-turn")
+}
+
+/// Marks a roaming legend's first turn (spec 2026-12-17-johto-generation section 8).
+pub const ROAMING_FLEE_KEY: &str = "roaming-flee";
+
+/// `heldInBattle`: the escape check of Teleport (and of a roamer's run): binding, Ingrain, Mean Look or a trapping
+/// Ability, unless Run Away.
+fn held_in_battle(cx: &Cx, user: &Fighter, target: &Fighter, conditions: &Conds) -> bool {
+    let trapped = conditions.has("ingrain")
+        || conditions.has("trap")
+        || conditions.has("mean-look")
+        || fx::trapped(cx, user, target);
+    trapped && user.ability_id() != Some("run-away")
+}
+
+/// `roamerFlees`: a roamer runs instead of its first action. Held in, it fights, and never tries again.
+fn roamer_flees(
+    cx: &Cx,
+    roamer: &Fighter,
+    player: &Fighter,
+    conditions: &mut Conds,
+    logs: &mut Vec<String>,
+) -> bool {
+    if conditions.remove(ROAMING_FLEE_KEY).is_none()
+        || held_in_battle(cx, roamer, player, conditions)
+    {
+        return false;
+    }
+    conditions.set("escaped", 1);
+    logs.push(cx.t(
+        "{name|은/는} 배틀에서 도망쳤다!",
+        &[("name", &fx::side_name(cx, roamer, false, true))],
+    ));
+    true
 }
 
 /// `LocalCombat.enter`: entry abilities without moves, PP or random draws.
@@ -156,6 +187,7 @@ pub fn enter(
         &mut battle.oc,
         &mut battle.ps,
         &mut battle.os,
+        &mut battle.weather,
         &mut logs,
         &mut changes,
     );
@@ -242,6 +274,7 @@ pub fn turn(
         &mut oc,
         &mut ps,
         &mut os,
+        &mut weather,
         &mut entry_logs,
         &mut entry_changes,
     );
@@ -270,7 +303,11 @@ pub fn turn(
     let reversed = pc.has("trick-room");
     let player_claw = held::quick_claw(cx, player, &pc, &mut random);
     let opponent_claw = held::quick_claw(cx, &opponent, &oc, &mut random);
-    let player_first = if p != o {
+    // BattleControllerPlayer_CalcExecutionOrder: a chosen move goes before the wild side's run.
+    let roamer_runs = oc.has(ROAMING_FLEE_KEY) && !held_in_battle(cx, &opponent, player, &oc);
+    let player_first = if roamer_runs {
+        true
+    } else if p != o {
         p > o
     } else if player_claw != opponent_claw {
         player_claw
@@ -302,7 +339,8 @@ pub fn turn(
     } else {
         [false, true]
     } {
-        if player.hp <= 0 || opponent.hp <= 0 {
+        // A roamer still runs after the player's Pokémon fainted from its own move.
+        if opponent.hp <= 0 || (player.hp <= 0 && (player_acts || !roamer_runs)) {
             break;
         }
         let start = logs.len();
@@ -327,7 +365,10 @@ pub fn turn(
                 None,
                 0,
             );
-        } else {
+        } else if !roamer_flees(cx, &opponent, player, &mut oc, &mut logs) {
+            if player.hp <= 0 {
+                break;
+            }
             attack(
                 cx,
                 &mut opponent,
@@ -370,15 +411,16 @@ pub fn turn(
             break;
         }
     }
-    if !ended(&pc, &oc) && !defer_end_of_turn(&opponent, battle, pspeed >= ospeed, &mut pc) {
+    if !ended(&pc, &oc) && !defer_end_of_turn(player, &opponent, battle, pspeed >= ospeed, &mut pc)
+    {
         end_of_turn(
             cx,
             player,
             &mut opponent,
             &mut pc,
             &mut oc,
-            &ps,
-            &os,
+            &mut ps,
+            &mut os,
             &mut weather,
             &mut random,
             pspeed >= ospeed,
@@ -485,7 +527,12 @@ fn single_action(
     let mut weather = battle.weather.clone();
     let (mut pc, mut oc) = (battle.pc.clone(), battle.oc.clone());
     let acted = if acting_player { &pc } else { &oc }.get("acted") == Some(1);
-    let performs = performs_action && (!continuing_turn || !acted);
+    let alive = if acting_player {
+        player.hp
+    } else {
+        battle.wild.hp
+    } > 0;
+    let performs = performs_action && alive && (!continuing_turn || !acted);
     let (mut eps, mut eos) = (battle.ps.clone(), battle.os.clone());
     let mut entry_logs = Vec::new();
     let mut entry_changes = BTreeMap::new();
@@ -499,6 +546,7 @@ fn single_action(
         &mut oc,
         &mut eps,
         &mut eos,
+        &mut weather,
         &mut entry_logs,
         &mut entry_changes,
     );
@@ -598,7 +646,7 @@ fn single_action(
                 None,
                 0,
             );
-        } else {
+        } else if !roamer_flees(cx, &opponent, player, &mut oc, &mut logs) {
             attack(
                 cx,
                 &mut opponent,
@@ -639,7 +687,7 @@ fn single_action(
         >= speed(cx, &opponent, &own_stages, &oc, sw.as_deref());
     if finishes_turn
         && !ended(&pc, &oc)
-        && !defer_end_of_turn(&opponent, battle, player_first, &mut pc)
+        && !defer_end_of_turn(player, &opponent, battle, player_first, &mut pc)
     {
         end_of_turn(
             cx,
@@ -647,8 +695,8 @@ fn single_action(
             &mut opponent,
             &mut pc,
             &mut oc,
-            &target_stages,
-            &own_stages,
+            &mut target_stages,
+            &mut own_stages,
             &mut weather,
             &mut random,
             player_first,
@@ -804,12 +852,17 @@ pub const DEFERRED_END_OF_TURN: &str = "deferred-end-turn";
 
 /// `deferEndOfTurn`: HGSS handles a faint, its EXP and the battle-over check before any end-of-turn effect. A
 /// knocked-out last opponent skips them; with more trainer Pokémon left they wait for `finish_deferred_end_of_turn`.
+/// A knocked-out last player Pokémon ends the battle the same way (`TryFaintMon` runs before weather).
 fn defer_end_of_turn(
+    player: &Fighter,
     opponent: &Fighter,
     battle: &BattleState,
     player_first: bool,
     pc: &mut Conds,
 ) -> bool {
+    if player.hp == 0 && pc.get("replacement-count") == Some(0) {
+        return true;
+    }
     if opponent.hp != 0 {
         return false;
     }
@@ -835,14 +888,15 @@ pub fn finish_deferred_end_of_turn(
     let (mut pc, mut oc) = (battle.pc.clone(), battle.oc.clone());
     let originals = copy_abilities(cx, player, &mut opponent, &pc, &oc);
     let mut logs = Vec::new();
+    let (mut ps, mut os) = (battle.ps.clone(), battle.os.clone());
     end_of_turn(
         cx,
         player,
         &mut opponent,
         &mut pc,
         &mut oc,
-        &battle.ps,
-        &battle.os,
+        &mut ps,
+        &mut os,
         &mut weather,
         &mut random,
         order == 1,
@@ -855,6 +909,8 @@ pub fn finish_deferred_end_of_turn(
     battle.random = random.0;
     battle.pc = pc;
     battle.oc = oc;
+    battle.ps = ps;
+    battle.os = os;
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -864,22 +920,59 @@ fn end_of_turn(
     opponent: &mut Fighter,
     pc: &mut Conds,
     oc: &mut Conds,
-    ps: &Conds,
-    os: &Conds,
+    ps: &mut Conds,
+    os: &mut Conds,
     weather: &mut Option<Weather>,
     random: &mut Random,
     player_first: bool,
     logs: &mut Vec<String>,
     on_step: &mut dyn FnMut(Step),
 ) {
+    // UFC_STATE_WISH comes before the weather.
+    for side in if player_first {
+        [true, false]
+    } else {
+        [false, true]
+    } {
+        let start = logs.len();
+        let (shown_player, shown_opponent) = (player.clone(), opponent.clone());
+        let before = if side {
+            support::wish(cx, player, pc, logs)
+        } else {
+            support::wish(cx, opponent, oc, logs)
+        };
+        let Some(before) = before else { continue };
+        on_step(Step::new(
+            &shown_player,
+            &shown_opponent,
+            logs[start].clone(),
+        ));
+        for m in &logs[start + 1..] {
+            on_step(
+                Step::new(player, opponent, m.clone())
+                    .hp(side.then_some(before), (!side).then_some(before)),
+            );
+        }
+    }
     fx::weather_residual(cx, player, opponent, weather, player_first, logs, on_step);
     let end_start = logs.len();
+    let mut end_changes = BTreeMap::new();
     let w = fx::weather_kind(weather, player, opponent);
-    fx::ability_end_turn(cx, player, pc, w.as_deref(), random, logs);
+    if let Some(i) = fx::ability_end_turn(cx, player, pc, ps, w.as_deref(), random, logs) {
+        end_changes.insert(i, (true, "speed"));
+    }
     let w = fx::weather_kind(weather, player, opponent);
-    fx::ability_end_turn(cx, opponent, oc, w.as_deref(), random, logs);
-    for m in &logs[end_start..] {
-        on_step(Step::new(player, opponent, m.clone()));
+    if let Some(i) = fx::ability_end_turn(cx, opponent, oc, os, w.as_deref(), random, logs) {
+        end_changes.insert(i, (false, "speed"));
+    }
+    for (i, m) in logs.iter().enumerate().skip(end_start) {
+        let mut s = Step::new(player, opponent, m.clone());
+        s.stat_change = end_changes.get(&i).map(|&(is_player, stat)| StatChange {
+            is_player,
+            stat: stat.into(),
+            amount: 1,
+        });
+        on_step(s);
     }
     let order = if player_first {
         [true, false]
@@ -1100,12 +1193,28 @@ pub fn attack(
                     .get(p as usize)
                     .is_some_and(|m| [173, 214].contains(&m.id.unwrap_or(0)))
         });
+        // Flame Wheel, Sacred Fire (THAW_AND_BURN_HIT) and Flare Blitz (RECOIL_BURN_HIT) thaw their frozen user.
+        let thawing_move = planned
+            .filter(|&p| p >= 0)
+            .and_then(|p| user.moves.get(p as usize))
+            .filter(|m| [172, 221, 394].contains(&m.id.unwrap_or(0)))
+            .cloned();
         let before_hp = user.hp;
+        let flinching = own.has("flinch") && !own.has("recharge");
         let can_act = called_move.is_some() || {
             let conf = &mut rec.confusion;
-            fx::can_act(cx, user, own, random, logs, sleeping_move, &mut |i| {
-                conf.insert(i, (player_acts, ConfusionPhase::Active));
-            })
+            fx::can_act(
+                cx,
+                user,
+                own,
+                random,
+                logs,
+                sleeping_move,
+                thawing_move.as_ref(),
+                &mut |i| {
+                    conf.insert(i, (player_acts, ConfusionPhase::Active));
+                },
+            )
         };
         if user.hp != before_hp {
             let i = logs.len() - 1;
@@ -1114,6 +1223,19 @@ pub fn attack(
                 .insert(i, (player_acts, ConfusionPhase::SelfHit));
         }
         if !can_act {
+            // subscript_0015_Flinched: Steadfast raises Speed after the flinch message.
+            if flinching && user.ability_id() == Some("steadfast") && own_stages.d("speed") < 6 {
+                own_stages.set("speed", own_stages.d("speed") + 1);
+                rec.stat.insert(
+                    logs.len(),
+                    StatChange {
+                        is_player: player_acts,
+                        stat: "speed".into(),
+                        amount: 1,
+                    },
+                );
+                logs.push(fx::ability_raised(cx, user, "steadfast", "speed"));
+            }
             adv::interrupt(own, user.status == Some(Status::Freeze));
             own.remove("charging-slot");
             own.remove("charging-move");
@@ -1190,6 +1312,40 @@ pub fn attack(
         if advanced_failure {
             logs.push(cx.s("그러나 실패했다!"));
             break 'body;
+        }
+        // Bide (effect_script_0026, subscript_0035_BideStart/0036_BideEnd): the first turn locks the move and empties
+        // the store; the next turn stores (no move line); the third releases twice the damage taken, or fails.
+        let mut bide_damage: Option<i64> = None;
+        // App choice: a Bide called by another move has no move slot to lock, so it fails.
+        if mv.id == Some(117) && called_move.is_some() {
+            logs.push(cx.s("그러나 실패했다!"));
+            break 'body;
+        }
+        if mv.id == Some(117) {
+            let Some(turns) = own.get("bide-turns") else {
+                anim = true;
+                own.set("bide-turns", 2);
+                own.set("bide-damage", 0);
+                own.put("locked-slot", selected.map(|s| s as i64));
+                own.set("locked-move", 117);
+                break 'body;
+            };
+            if turns > 1 {
+                own.set("bide-turns", turns - 1);
+                logs[announce_index] = cx.t("{name|은/는} 참고 있다!", &[("name", &name)]);
+                break 'body;
+            }
+            let stored = own.d("bide-damage");
+            for key in ["bide-turns", "bide-damage", "locked-slot", "locked-move"] {
+                own.remove(key);
+            }
+            logs[announce_index] =
+                cx.t("{name|은/는} 참았던 에너지를 방출했다!", &[("name", &name)]);
+            if stored == 0 {
+                logs.push(cx.s("그러나 실패했다!"));
+                break 'body;
+            }
+            bide_damage = Some(stored * 2);
         }
         if handler == "trick-room" {
             let turns = if own.has("trick-room") { None } else { Some(5) };
@@ -1272,7 +1428,11 @@ pub fn attack(
             );
             break 'body;
         }
-        if ta == Some("soundproof") && cx.d.sound_moves.contains(&mv.id.unwrap_or(-1)) {
+        // HGSS sSoundMoves leaves out Heal Bell and Howl, which only affect the user's side.
+        if ta == Some("soundproof")
+            && cx.d.sound_moves.contains(&mv.id.unwrap_or(-1))
+            && ![215, 336].contains(&mv.id.unwrap_or(-1))
+        {
             logs.push(cx.t(
                 "{targetName}의 방음 때문에\n{move|은/는} 통하지 않는다!",
                 &[("targetName", &target_name), ("move", &cx.move_name(&mv))],
@@ -1280,12 +1440,7 @@ pub fn attack(
             break 'body;
         }
         if handler == "escape" {
-            let ignores = user.ability_id() == Some("run-away");
-            let trapped = own.has("ingrain")
-                || own.has("trap")
-                || own.has("mean-look")
-                || fx::trapped(cx, user, target);
-            if !can_escape || trapped && !ignores {
+            if !can_escape || held_in_battle(cx, user, target, own) {
                 logs.push(cx.s("그러나 실패했다!"));
             } else {
                 anim = true;
@@ -1297,10 +1452,10 @@ pub fn attack(
         if handler != "protect" && handler != "endure" {
             own.set("protection-streak", 0);
         }
-        const SELF_IDS: [i64; 35] = [
-            54, 118, 164, 174, 187, 191, 194, 195, 214, 219, 226, 229, 286, 288, 390, 144, 160,
-            176, 266, 270, 272, 277, 278, 293, 300, 312, 346, 355, 356, 361, 366, 367, 381, 383,
-            393,
+        const SELF_IDS: [i64; 36] = [
+            54, 118, 164, 174, 187, 191, 194, 195, 214, 215, 219, 226, 229, 286, 288, 390, 144,
+            160, 176, 266, 270, 272, 277, 278, 293, 300, 312, 346, 355, 356, 361, 366, 367, 381,
+            383, 393,
         ];
         let self_effect = SELF_IDS.contains(&mid)
             || rule.is_some_and(|r| r.self_stats)
@@ -1412,11 +1567,7 @@ pub fn attack(
             1.max(
                 (base
                     * stage(stages.d("speed"))
-                    * if pet.status == Some(Status::Paralysis) {
-                        0.25
-                    } else {
-                        1.0
-                    }
+                    * fx::status_speed_multiplier(pet)
                     * fx::speed_multiplier(pet, aw)
                     * held::speed_multiplier(cx, pet, conds)) as i64,
             )
@@ -1425,7 +1576,8 @@ pub fn attack(
             eff_speed(user, own_stages, own),
             eff_speed(target, target_stages, other),
         );
-        let advanced_power = adv::power(cx, &mv, user, target, own, other, us, ts, random, logs);
+        let advanced_power =
+            adv::power(cx, &mv, user, target, own, other, us, ts, aw, random, logs);
         if mid == 222 {
             let animated = BMove {
                 power: advanced_power,
@@ -1440,7 +1592,7 @@ pub fn attack(
                 ),
             );
         }
-        let kind = adv::move_type(cx, &mv, user);
+        let kind = adv::move_type(cx, &mv, user, aw);
         let launched = if [363, 374].contains(&mid) {
             cx.d.item(user.held_item.as_deref())
         } else {
@@ -1506,6 +1658,17 @@ pub fn attack(
                     } else {
                         1.0
                     }
+                    * if ta == Some("snow-cloak") && aw == Some("hail") {
+                        0.8
+                    } else {
+                        1.0
+                    }
+                    * if user_ability.as_deref() == Some("hustle") && mv.damage_class == "physical"
+                    {
+                        0.8
+                    } else {
+                        1.0
+                    }
                     * if ta == Some("tangled-feet") && target_confused {
                         0.5
                     } else {
@@ -1527,6 +1690,28 @@ pub fn attack(
             other.remove("light-screen");
             other.remove("reflect");
         }
+        // BtlCmd_Present after the hit check; the heal (subscript_0112_PresentHeal → 0111_RecoverHp) ignores type immunity.
+        let mut present_power: Option<i64> = None;
+        if mid == 217 {
+            present_power = adv::present_power(rnd(random, 256));
+            if present_power.is_none() {
+                if other.has("heal-block") {
+                    logs.push(cx.t(
+                        "{name|은/는} 회복봉인 때문에\n회복할 수 없다!",
+                        &[("name", &target_name)],
+                    ));
+                } else if target.hp >= target.max_hp() {
+                    logs.push(cx.t("{name}의 HP가 가득하다!", &[("name", &target_name)]));
+                } else {
+                    anim = true;
+                    let before = target.hp;
+                    target.hp = target.max_hp().min(target.hp + 1.max(target.max_hp() / 4));
+                    rec.hp.insert(logs.len(), (!player_acts, before, target.hp));
+                    logs.push(cx.t("{name}의 HP가 회복되었다!", &[("name", &target_name)]));
+                }
+                break 'body;
+            }
+        }
         if mv.id.is_some() {
             if handler != "ailment"
                 && !self_effect
@@ -1538,6 +1723,34 @@ pub fn attack(
             }
             if mid == 445 && other.has("mist") {
                 logs.push(cx.s("그러나 실패했다!"));
+                break 'body;
+            }
+            if mid == 375 {
+                // BtlCmd_TryPyschoShift, then subscript_0118_PsychoShift gives the user's status through the usual checks.
+                let (None, Some(status)) = (target.status, user.status) else {
+                    logs.push(cx.s("그러나 실패했다!"));
+                    break 'body;
+                };
+                if let Some(rejection) =
+                    fx::rejection(cx, status.raw(), target, ta, other, own, aw, &target_name)
+                {
+                    logs.push(rejection);
+                    break 'body;
+                }
+                let toxic = status == Status::Poison && own.has("toxic");
+                anim = true;
+                target.status = Some(status);
+                if status == Status::Sleep {
+                    other.set("sleep", 2 + rnd(random, 4));
+                }
+                if toxic {
+                    other.set("toxic", 1);
+                }
+                rec.status.insert(logs.len(), (!player_acts, status));
+                logs.push(fx::inflicted(cx, status.raw(), &target_name, toxic));
+                user.status = None;
+                own.remove("sleep");
+                own.remove("toxic");
                 break 'body;
             }
             let mut helper_failed = false;
@@ -1699,7 +1912,8 @@ pub fn attack(
         }
         let future_sight = mid == 248;
         let ignores_chart = mv.damage_class == "status" && mid != 86;
-        let effectiveness = if is_struggle || future_sight || ignores_chart {
+        // Beat Up sets its damage itself with BATTLE_STATUS_IGNORE_TYPE_IMMUNITY: no type chart (BtlCmd_BeatUp).
+        let effectiveness = if is_struggle || future_sight || ignores_chart || mid == 251 {
             1.0
         } else {
             fx::effectiveness(cx, &kind, user, target, own, other)
@@ -1765,6 +1979,12 @@ pub fn attack(
         }
         let multi = MultiHit::of(handler, rule.map(|r| r.effect_id));
         let is_multi = multi.is_some();
+        let beat_up = if multi == Some(MultiHit::BeatUp) {
+            support::beat_up_party(cx, user, own)
+        } else {
+            Vec::new()
+        };
+        let mut beat_up_critical: Option<f64> = None;
         let hit_count = match if effectiveness > 0.0 { multi } else { None } {
             Some(MultiHit::Twice) => 2,
             Some(MultiHit::TwoToFive) => {
@@ -1775,7 +1995,8 @@ pub fn attack(
                 }
             }
             Some(MultiHit::TripleKick) => 3,
-            _ => 1,
+            Some(MultiHit::BeatUp) => beat_up.len() as i64,
+            None => 1,
         };
         let hit_name = cx.t(
             "{name}의 {move}!",
@@ -1826,6 +2047,17 @@ pub fn attack(
                     {
                         attack *= 2.0;
                     }
+                    // CalcMoveDamage: Huge Power doubles and Hustle adds half to Attack; Solar Power adds half to
+                    // Sp. Atk in sun.
+                    if !special && user.ability_id() == Some("huge-power") {
+                        attack *= 2.0;
+                    }
+                    if !special && user.ability_id() == Some("hustle") {
+                        attack *= 1.5;
+                    }
+                    if special && aw == Some("sun") && user.ability_id() == Some("solar-power") {
+                        attack *= 1.5;
+                    }
                     if !special && user.status.is_some() && user.ability_id() == Some("guts") {
                         attack *= 1.5;
                     }
@@ -1851,7 +2083,7 @@ pub fn attack(
                     } else if handler == "brine" && target.hp * 2 <= target.max_hp() {
                         mv.power * 2
                     } else {
-                        advanced_power
+                        present_power.unwrap_or(advanced_power)
                     };
                     if multi == Some(MultiHit::TripleKick) {
                         power *= hit_index + 1;
@@ -1898,7 +2130,11 @@ pub fn attack(
                     if mid == 76 && aw.is_some_and(|w| w != "sun") {
                         power /= 2;
                     }
+                    if mid == 216 {
+                        power = 1.max(i64::from(user.friendship(cx.d)) * 10 / 25);
+                    }
                     power = held::power(cx, power, user, own, special);
+                    power = held::type_power(cx, power, user, own, &kind);
                     if let Some(charging) = other.get("charging-move")
                         && (charging == 91 && [89, 222].contains(&mid)
                             || charging == 291 && [57, 250].contains(&mid)
@@ -1964,19 +2200,28 @@ pub fn attack(
                     };
                     let crit_stage =
                         adv::critical_stage(cx, rule.map_or(0, |r| r.crit_stage), user, own);
-                    let critical = if !future_sight
-                        && !other.has("lucky-chant")
-                        && rnd(random, [16, 8, 4, 3, 2][crit_stage.clamp(0, 4) as usize]) == 0
-                        && !matches!(ta, Some("battle-armor" | "shell-armor"))
-                    {
-                        if user.ability_id() == Some("sniper") {
-                            3.0
-                        } else {
-                            2.0
+                    // Bide and Psywave set their damage without CalcCrit; Beat Up runs CalcCrit once for every hit.
+                    let critical = match beat_up_critical {
+                        Some(c) => c,
+                        None if !future_sight
+                            && bide_damage.is_none()
+                            && mid != 149
+                            && !other.has("lucky-chant")
+                            && rnd(random, [16, 8, 4, 3, 2][crit_stage.clamp(0, 4) as usize])
+                                == 0
+                            && !matches!(ta, Some("battle-armor" | "shell-armor")) =>
+                        {
+                            if user.ability_id() == Some("sniper") {
+                                3.0
+                            } else {
+                                2.0
+                            }
                         }
-                    } else {
-                        1.0
+                        None => 1.0,
                     };
+                    if multi == Some(MultiHit::BeatUp) {
+                        beat_up_critical = Some(critical);
+                    }
                     let attack_rank =
                         own_stages.d(if special { "special-attack" } else { "attack" });
                     let defense_rank = target_stages.d(if special {
@@ -2090,8 +2335,14 @@ pub fn attack(
                             _ => {}
                         }
                     }
-                    if let Some(fixed) = adv::fixed_damage(&mv, own) {
+                    if let Some(fixed) = adv::fixed_damage(&mv, own, user.level, random) {
                         dmg = if effectiveness == 0.0 { 0 } else { fixed };
+                    }
+                    if let Some(bide) = bide_damage {
+                        dmg = if effectiveness == 0.0 { 0 } else { bide };
+                    }
+                    if let Some(member) = beat_up.get(hit_index as usize) {
+                        dmg = member.damage(cx, mv.power, target, critical, random);
                     }
                     if future_sight {
                         anim = true;
@@ -2143,6 +2394,9 @@ pub fn attack(
                     if !hit_substitute {
                         target.hp -= dmg;
                         dealt += dmg;
+                        if other.has("bide-turns") {
+                            other.set("bide-damage", other.d("bide-damage") + dmg);
+                        }
                     }
                     if !hit_substitute && dmg > 0 {
                         other.put("last-hit-move", mv.id);
@@ -2321,6 +2575,16 @@ pub fn attack(
                     if handler == "recharge" && dmg > 0 {
                         own.set("recharge", 1);
                     }
+                    // subscript_0175_PivotMove: CheckBlackOut on the target's side, TryReplaceFaintedMon on the user's.
+                    if mid == 369
+                        && dmg > 0
+                        && user.hp > 0
+                        && own.d("replacement-count") > 0
+                        && (target.hp > 0 || other.d("replacement-count") > 0)
+                    {
+                        own.set("u-turn", 1);
+                        own.set("baton-opponent-acted", other.d("acted"));
+                    }
                     if !hit_substitute
                         && handler == "trap"
                         && dmg > 0
@@ -2344,6 +2608,15 @@ pub fn attack(
                         && !other.has("acted")
                         && rnd(random, 100)
                             < fx::effect_chance(rule.map_or(0, |r| r.flinch_chance), user)
+                    {
+                        other.set("flinch", 1);
+                    }
+                    if !hit_substitute
+                        && ta != Some("inner-focus")
+                        && dmg > 0
+                        && target.hp > 0
+                        && !other.has("flinch")
+                        && held::kings_rock_flinches(cx, user, own, mv.id, random)
                     {
                         other.set("flinch", 1);
                     }
@@ -2609,7 +2882,11 @@ pub fn attack(
                         before_user.battle_substitute,
                     )
                 };
-                let mut s = Step::new(p, o, hit_name.clone()).hp(Some(ip), Some(io));
+                let message = match beat_up.get(hit_index as usize) {
+                    Some(member) => cx.t("{name}의 공격!", &[("name", &member.name)]),
+                    None => hit_name.clone(),
+                };
+                let mut s = Step::new(p, o, message).hp(Some(ip), Some(io));
                 s.mv = Some(mv.clone());
                 s.player_acts = player_acts;
                 s.initial_player_substitute = sp;
@@ -2620,7 +2897,8 @@ pub fn attack(
                 break;
             }
         }
-        if is_multi && !hit_steps.is_empty() {
+        // Beat Up sets BATTLE_STATUS_MULTI_HIT_IGNORE_MESSAGE.
+        if is_multi && multi != Some(MultiHit::BeatUp) && !hit_steps.is_empty() {
             if effectiveness > 1.0 {
                 logs.push(cx.s("효과가 굉장했다!"));
             } else if effectiveness < 1.0 {
@@ -2890,6 +3168,83 @@ fn choose_opponent_slot(
     strategy.random_state = tactical.0;
     battle.strategy = Some(strategy);
     Some(close[draw.saturating_sub(1)].0)
+}
+
+/// `LocalCombat.opponentReplacementIndex` (spec 2026-12-12-trainer-replacement-after-faint): after a faint, the
+/// reserve facing the player's Pokémon best, the weakness weighed first, then its own best matchup, remaining HP and
+/// party order. None keeps party order: nearby battles, battles without the adaptive opponent, a fainted player, or
+/// every reserve fainting on entry.
+pub fn opponent_replacement_index(
+    cx: &Cx,
+    battle: &BattleState,
+    player: &Fighter,
+) -> Option<usize> {
+    if battle.link.is_some() || battle.strategy.is_none() || player.hp <= 0 {
+        return None;
+    }
+    let gym = battle.gym.as_ref()?;
+    let (own, other) = (&battle.oc, &battle.pc);
+    let mut attacker = player.clone();
+    attacker.ability = fx::copied_ability(cx, player, other);
+    let attack_types =
+        |user: &Fighter, target: &Fighter, own: &Conds, other: &Conds| -> Vec<String> {
+            user.moves
+                .iter()
+                .filter(|m| {
+                    m.pp > 0
+                        && m.power > 0
+                        && executable(cx, m)
+                        && !control::blocked(m, own, other, target)
+                })
+                .map(|m| m.kind.clone())
+                .collect()
+        };
+    let strongest =
+        |types: &[String], user: &Fighter, target: &Fighter, own: &Conds, other: &Conds| -> f64 {
+            let ability = if user.ability_id() == Some("mold-breaker") {
+                None
+            } else {
+                target.ability_id()
+            };
+            types
+                .iter()
+                .map(|t| {
+                    if fx::absorbs(t, ability)
+                        || (t == "ground" && fx::avoids_ground(cx, target, ability, other))
+                        || (t == "fire" && ability == Some("flash-fire"))
+                    {
+                        0.0
+                    } else {
+                        fx::effectiveness(cx, t, user, target, own, other)
+                    }
+                })
+                .fold(0.0, f64::max)
+        };
+    let mut active = battle.wild.clone();
+    active.ability = fx::copied_ability(cx, &battle.wild, own);
+    let threats = attack_types(&attacker, &active, other, own);
+    let bench = control::after_switch(own);
+    let mut best: Option<(f64, f64, f64, usize)> = None;
+    for (index, reserve) in gym.remaining.iter().enumerate() {
+        let (mut pet, mut conditions, mut logs) = (reserve.clone(), bench.clone(), Vec::new());
+        if pet.hp <= 0 {
+            continue;
+        }
+        control::enter(cx, &mut pet, &mut conditions, &mut logs);
+        if pet.hp <= 0 {
+            continue;
+        }
+        pet.ability = fx::copied_ability(cx, &pet, &conditions);
+        let risk = -strongest(&threats, &attacker, &pet, other, &conditions);
+        let moves = attack_types(&pet, &attacker, &conditions, other);
+        let offense = strongest(&moves, &pet, &attacker, &conditions, other);
+        let health = pet.hp as f64 / pet.max_hp().max(1) as f64;
+        // The first of equals wins: party order breaks the tie.
+        if best.is_none_or(|(r, o, h, _)| (risk, offense, health) > (r, o, h)) {
+            best = Some((risk, offense, health, index));
+        }
+    }
+    best.map(|b| b.3)
 }
 
 /// `forecast`: eight fixed samples of the move on copies; never touches the real battle's random state.

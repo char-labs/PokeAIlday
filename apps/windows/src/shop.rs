@@ -34,7 +34,7 @@ const fn stone(item: &'static str) -> Offer {
 }
 
 /// `StoreCatalog.offers`, in the clerk's order.
-pub const OFFERS: [Offer; 23] = [
+pub const OFFERS: [Offer; 25] = [
     offer("pokeBall", 200, 0, 5),
     offer("greatBall", 600, 2, 8),
     offer("ultraBall", 1_200, 3, 15),
@@ -42,6 +42,8 @@ pub const OFFERS: [Offer; 23] = [
     offer("superPotion", 700, 2, 8),
     offer("hyperPotion", 1_200, 3, 15),
     offer("maxPotion", 2_500, 5, 25),
+    // HGSS scrcmd_mart.c: Full Restore from six badges, 3,000 in item_data.csv.
+    offer("fullRestore", 3_000, 6, 25),
     offer("antidote", 100, 0, 5),
     offer("burnHeal", 250, 0, 5),
     offer("iceHeal", 250, 0, 5),
@@ -58,6 +60,7 @@ pub const OFFERS: [Offer; 23] = [
     stone("thunderStone"),
     stone("leafStone"),
     stone("moonStone"),
+    stone("sunStone"),
 ];
 
 /// The lead's level (`active`) and `highestOwnedLevel` (party and boxes).
@@ -168,14 +171,14 @@ pub fn entries(save: &GameSave, language: crate::l10n::Language) -> Vec<crate::u
             } else if maximum == 0 {
                 // `HGSSItemBrowser.action` on a product the money does not reach.
                 let price = offer.price.to_string();
-                Some(language.t("잔액이 부족합니다. 필요한 금액: ¥{price}", &[("price", &price)]))
+                Some(language.t("잔액이 부족합니다. 필요한 금액: {price}원", &[("price", &price)]))
             } else {
                 None
             };
             crate::ui::shop::Entry {
                 item: offer.item.to_owned(),
                 sprite: data.map_or(String::new(), crate::ui::shop::icon_path),
-                detail: format!("¥{}", offer.price),
+                detail: crate::ui::shop::Currency::Yen.amount(offer.price, language),
                 description: data.map_or(String::new(), |d| d.shop_description(language).to_owned()),
                 explanation,
                 can_act: unlocked && !full && !in_battle,
@@ -202,12 +205,13 @@ fn full_notice(name: &str, language: crate::l10n::Language) -> String {
 pub const MAXIMUM_BATTLE_POINTS: u32 = 9_999;
 
 /// `BattlePointCounter.items`: the stones at their HGSS prices, then the app's vitamins, held items and berries.
-const BP_ITEMS: [(&str, u32); 33] = [
+const BP_ITEMS: [(&str, u32); 38] = [
     ("fireStone", 32),
     ("waterStone", 32),
     ("thunderStone", 32),
     ("moonStone", 24),
     ("leafStone", 16),
+    ("sunStone", 24),
     ("hpUp", 1),
     ("protein", 1),
     ("iron", 1),
@@ -231,6 +235,10 @@ const BP_ITEMS: [(&str, u32); 33] = [
     ("shellBell", 32),
     ("wiseGlasses", 32),
     ("mentalHerb", 32),
+    ("metalCoat", 32),
+    ("kingsRock", 32),
+    ("dragonScale", 24),
+    ("upGrade", 24),
     ("toxicOrb", 16),
     ("flameOrb", 16),
     ("sitrusBerry", 4),
@@ -476,12 +484,12 @@ mod tests {
         let great = OFFERS.iter().find(|o| o.item == "greatBall").unwrap();
         assert!(!great.is_unlocked(&fresh));
         assert!(great.is_unlocked(&save(8, 2, 0)));
-        assert_eq!(visible_offers(&fresh).len(), 18);
+        assert_eq!(visible_offers(&fresh).len(), 19);
         let mut strong = save(30, 4, 0);
-        assert_eq!(visible_offers(&strong).len(), 23);
+        assert_eq!(visible_offers(&strong).len(), 25);
         // A stone counts the highest owned level, not the lead's.
         strong.pet.as_mut().unwrap().level = 5;
-        assert_eq!(visible_offers(&strong).len(), 18);
+        assert_eq!(visible_offers(&strong).len(), 19);
         strong.party.push(PartyPokemon {
             id: "B".into(),
             growth: Some(Pet {
@@ -490,7 +498,7 @@ mod tests {
             }),
             ..PartyPokemon::default()
         });
-        assert_eq!(visible_offers(&strong).len(), 23);
+        assert_eq!(visible_offers(&strong).len(), 25);
     }
 
     /// `storeContent`: a locked product says why and shows its condition; the stones' notice comes once.
@@ -499,11 +507,11 @@ mod tests {
         let ko = crate::l10n::Language::Korean;
         let fresh = save(5, 0, 5_000);
         let list = entries(&fresh, ko);
-        assert_eq!(list.len(), 18);
+        assert_eq!(list.len(), 19);
         let ball = &list[0];
         assert_eq!(
             (ball.name.as_str(), ball.detail.as_str(), ball.can_act),
-            ("몬스터볼", "¥200", true)
+            ("몬스터볼", "200원", true)
         );
         assert_eq!(
             ball.description,
@@ -537,7 +545,7 @@ mod tests {
     fn the_bp_clerks_exchange_all_or_nothing() {
         use crate::lounge::field::Counter;
         let items = bp_offers(Counter::Items);
-        let stones: Vec<&str> = items[..5].iter().map(|o| o.0).collect();
+        let stones: Vec<&str> = items[..6].iter().map(|o| o.0).collect();
         assert_eq!(
             stones,
             [
@@ -545,10 +553,11 @@ mod tests {
                 "waterStone",
                 "thunderStone",
                 "moonStone",
-                "leafStone"
+                "leafStone",
+                "sunStone"
             ]
         );
-        assert_eq!(items.len(), 39);
+        assert_eq!(items.len(), 44);
         let machines = bp_offers(Counter::TechnicalMachines);
         assert_eq!(machines.len(), 38);
         let catalog = crate::items::catalog();

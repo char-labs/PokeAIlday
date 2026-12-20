@@ -238,7 +238,50 @@ pub mod rematch {
         Option<&'static str>,
     );
 
+    /// Johto stage 5: the second-generation species the Kanto list replaced come back at their original slot, level,
+    /// moves, nature and ability; Koga takes Elite Four Koga's Ariados, Forretress and Crobat.
     pub fn entries(badge: GymBadge) -> [Entry; 6] {
+        let mut party = kanto_entries(badge);
+        for (index, entry) in johto_slots(badge) {
+            party[*index] = *entry;
+        }
+        party
+    }
+
+    fn johto_slots(badge: GymBadge) -> &'static [(usize, Entry)] {
+        match badge {
+            Cascade => &[
+                (1, ("Quagsire", 56, "naughty", 2, [352, 133, 89, 240], None)),
+                (3, ("Lanturn", 54, "jolly", 2, [109, 85, 57, 86], None)),
+            ],
+            Rainbow => &[
+                (1, ("Jumpluff", 53, "sassy", 1, [369, 262, 79, 202], None)),
+                (3, ("Bellossom", 56, "lonely", 1, [241, 76, 202, 188], None)),
+            ],
+            Marsh => &[
+                (1, ("Espeon", 58, "careful", 2, [347, 226, 247, 94], None)),
+                (
+                    4,
+                    ("Wobbuffet", 53, "relaxed", 2, [68, 243, 194, 227], None),
+                ),
+            ],
+            Volcano => &[
+                (3, ("Magcargo", 58, "quirky", 2, [174, 360, 315, 444], None)),
+                (4, ("Houndoom", 54, "relaxed", 2, [247, 399, 53, 389], None)),
+            ],
+            Soul => &[
+                (0, ("Ariados", 54, "quirky", 1, [398, 169, 226, 202], None)),
+                (
+                    2,
+                    ("Forretress", 55, "gentle", 1, [182, 129, 153, 390], None),
+                ),
+                (4, ("Crobat", 55, "bold", 1, [104, 98, 17, 305], None)),
+            ],
+            Boulder | Thunder | Earth => &[],
+        }
+    }
+
+    fn kanto_entries(badge: GymBadge) -> [Entry; 6] {
         match badge {
             Boulder => [
                 ("Golem", 55, "adamant", 2, [201, 157, 397, 89], None),
@@ -388,6 +431,8 @@ pub mod rematch {
             .map(|(i, &(species, level, nature, slot, moves, item))| {
                 let id = super::super::encounter::id_from_seed(seed.wrapping_add(i as u64 + 1));
                 let mut pet = Fighter::new(cx.d, species, level, id);
+                // HGSS TrMon_FrustrationCheckAndSetFriendship.
+                pet.set_friendship(Some(255));
                 pet.ability = Some(super::super::fighter::BAbility {
                     id: 0,
                     identifier: String::new(),
@@ -446,6 +491,8 @@ pub fn opponents(
         .map(|(i, &(species, level, fixed))| {
             let id = super::encounter::id_from_seed(seed.wrapping_add(i as u64 + 1));
             let mut pet = Fighter::new(cx.d, species, level, id);
+            // HGSS TrMon_FrustrationCheckAndSetFriendship.
+            pet.set_friendship(Some(255));
             pet.refresh_stats(cx.d, random, Some([15; 6]), Some("hardy"));
             pet.moves = if fixed.is_empty() {
                 level_up_moves(cx, &pet)
@@ -461,7 +508,7 @@ pub fn opponents(
 }
 
 /// macOS `GymChallenge`: the current opponent stays in `BattleState.wild`.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct GymState {
     /// None for a gauge trainer (`GymChallenge.badge`).
     pub badge: Option<GymBadge>,
@@ -480,11 +527,27 @@ pub struct GymState {
     /// `opponentSleepTurns`: the sleep counter of a sleeping opponent that went back to the bench.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub sleep_turns: std::collections::BTreeMap<String, i64>,
+    /// `gymId` of Green, Red, a Johto leader or a Johto boss (`johto.rs`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub special: Option<String>,
+    /// `lastOpponentDialogue`: 1 once the last Pokémon spoke on coming out, 2 once it spoke at half HP.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub last_dialogue: u8,
+    /// The player's name the scripted trainers say (`trainer?.name` when the battle started).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub player: String,
+}
+
+fn is_zero(value: &u8) -> bool {
+    *value == 0
 }
 
 impl GymState {
     /// `gymId`: the badge's raw value, or `trainer-<class>`.
     pub fn id(&self) -> String {
+        if let Some(special) = &self.special {
+            return special.clone();
+        }
         match (&self.trainer, self.badge) {
             (Some(class), _) => format!("trainer-{class}"),
             (None, Some(badge)) => badge.raw().to_string(),
@@ -594,6 +657,69 @@ mod tests {
                 assert!(data.dex(m.0).is_some(), "{}", m.0);
             }
         }
+    }
+
+    /// macOS `LocalOpponentReplacementTests.partyOrderStaysWhenTheChoiceIsUnknownOrEveryReserveFaintsOnEntry`
+    /// (spec 2026-12-12-trainer-replacement-after-faint): Giovanni's bench in party order with Nidoking about to
+    /// faint sends Nidoqueen, not Rhyhorn, against Gyarados.
+    #[test]
+    fn a_trainer_sends_out_its_best_matchup_after_a_faint() {
+        let data = Data::load();
+        let cx = Cx {
+            d: &data,
+            lang: Language::Korean,
+            link: false,
+            mirrored: false,
+            foe: None,
+        };
+        let pet = |species: &str, level: i64, moves: &[i64]| {
+            let mut f = Fighter::new(cx.d, species, level, format!("{species}-id"));
+            f.refresh_stats(cx.d, &mut Random(1), Some([15; 6]), Some("hardy"));
+            f.ability = None;
+            f.moves = moves
+                .iter()
+                .filter_map(|&id| cx.d.callable(id).cloned())
+                .collect();
+            assert_eq!(f.moves.len(), moves.len(), "{species}");
+            f
+        };
+        let gyarados = pet("Gyarados", 60, &[127, 423]);
+        let mut nidoking = pet("Nidoking", 45, &[414, 247, 53, 85]);
+        nidoking.hp = 1;
+        let mut t = lead(&cx, "Mewtwo", 70);
+        t.badges = 7;
+        assert!(t.start_gym(&cx, Earth, 3, &mut |_| {}));
+        let mut battle = t.battle.take().unwrap();
+        battle.wild = nidoking;
+        battle.gym.as_mut().unwrap().remaining = vec![
+            pet("Rhyhorn", 45, &[444, 89, 92, 36]),
+            pet("Dugtrio", 42, &[89, 389, 444, 163]),
+            pet("Nidoqueen", 44, &[414, 58, 247, 85]),
+            pet("Rhydon", 50, &[89, 444, 421, 359]),
+        ];
+        battle.pc = crate::battle::Conds::default();
+        battle.oc = crate::battle::Conds::default();
+        crate::battle::combat::plan_opponent(
+            &cx,
+            &mut battle,
+            &gyarados,
+            std::slice::from_ref(&gyarados),
+            91,
+        );
+        let index = |b: &crate::battle::BattleState, f: &Fighter| {
+            crate::battle::combat::opponent_replacement_index(&cx, b, f)
+        };
+        assert_eq!(index(&battle, &gyarados), Some(2));
+
+        let mut fainted = gyarados.clone();
+        fainted.hp = 0;
+        assert_eq!(index(&battle, &fainted), None);
+
+        for reserve in &mut battle.gym.as_mut().unwrap().remaining {
+            reserve.hp = 1;
+        }
+        battle.oc.set("spikes", 1);
+        assert_eq!(index(&battle, &gyarados), None);
     }
 
     #[test]
@@ -716,7 +842,9 @@ mod tests {
         assert!(t.battle.is_none());
         assert_eq!(t.badges, 0);
         assert!(
-            pages.iter().any(|p| p.starts_with("상금으로 ¥")),
+            pages
+                .iter()
+                .any(|p| p.starts_with("상금으로 ") && p.ends_with("원을 건네주었다!")),
             "{pages:?}"
         );
         // `canEscape: battle.gym == nil`: the leader's Pokémon is "상대", never "야생".

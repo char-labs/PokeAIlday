@@ -416,6 +416,20 @@ struct Pattern {
 }
 
 impl Scene {
+    /// Whether one 32 × 32 cell of a 4-column actor sheet draws a pixel at (x, y), counted from the cell's top left
+    /// (`HGSSLoungeRenderer.draws`).
+    pub fn draws(&self, sheet: &str, row: usize, column: usize, x: i64, y: i64) -> bool {
+        let Some(Some(t)) = self.textures.get(&format!("{sheet}.png")) else {
+            return false;
+        };
+        if !(0..32).contains(&x) || !(0..32).contains(&y) {
+            return false;
+        }
+        let k = (t.width / 128).max(1);
+        let (px, py) = ((column * 32 + x as usize) * k, (row * 32 + y as usize) * k);
+        px < t.width && t.texels.get(py * t.width + px).is_some_and(|p| p[3] > 0.0)
+    }
+
     /// Reads the room from `HGSSLoungeArtwork/scenes`; `doors` are the gate and door origins from the layout.
     pub fn load(folder: &Path, doors: &[([f32; 3], [f32; 3])]) -> Option<Scene> {
         let room = FloorMesh::load(folder, "1F")?;

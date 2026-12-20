@@ -1,6 +1,6 @@
 //! First launch, as on macOS: the small briefcase on the desktop (`StarterInvitationView`) and, when it is
 //! clicked, the game panel (`HGSSGameShell`) with the Trainer Card setup (`HGSSTrainerSetupFlow`, the name
-//! entry `HGSSNamingScreen`) and then the briefcase (`StarterBriefcaseView`). Every picture is drawn by
+//! entry `HGSSNamingScreen`) and then the Kanto and Johto cases (`StarterBriefcaseView`). Every picture is drawn by
 //! `pokeailday::ui` on a software canvas and shown through `UpdateLayeredWindow`.
 //!
 //! Efficiency: the desktop briefcase floats on a 30 fps coalescable timer only while it is visible, the
@@ -15,12 +15,13 @@ use pokeailday::link::message::normalized_name;
 use pokeailday::save::Trainer;
 use pokeailday::ui::keys::{Key, Modifiers};
 use pokeailday::ui::naming::{self, Naming};
-use pokeailday::ui::starter::StarterScreen;
+use pokeailday::ui::starter::{CasePictures, StarterScreen};
 use pokeailday::ui::text::Fonts;
 use pokeailday::ui::trainer_setup::{self, Appearance, Step, TrainerSetup};
 use pokeailday::ui::{Assets, invitation, keyboard_help, shell};
 use std::cell::RefCell;
 use std::path::PathBuf;
+use std::rc::Rc;
 use std::time::Instant;
 use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, SIZE, WPARAM};
 use windows_sys::Win32::Graphics::Gdi::{
@@ -50,10 +51,9 @@ const TIMER_FLOAT: usize = 1;
 const TIMER_FRAME: usize = 2;
 const FLOAT_MS: u32 = 33;
 const FRAME_MS: u32 = 16;
-/// `HGSSGameShellMetrics`: the menu panel's display scale, and the zoom range the edges can resize it to.
+/// `HGSSGameShellMetrics`: the menu and battle panels' display scales at zoom 1.
 const PANEL_SCALE: f64 = 0.625;
 const BATTLE_PANEL_SCALE: f64 = 0.5;
-const ZOOM_RANGE: (f64, f64) = (0.8, 2.4);
 const VK_HANGUL: u32 = 0x15;
 const VK_F1: u32 = 0x70;
 /// `WM_MOUSELEAVE` (in windows-sys's Controls module, which the app does not otherwise need).
@@ -81,7 +81,10 @@ struct Flow {
     fonts: Fonts,
     assets: Assets,
     artwork: naming::Artwork,
-    sprites: [Option<Image>; 3],
+    /// The six starters' front pictures, Kanto then Johto.
+    sprites: [Option<Image>; 6],
+    /// The two cases on the desktop (`starter-case-invitation`); None draws the briefcase.
+    invitation: Option<Rc<Image>>,
     setup: TrainerSetup,
     screen: Screen,
     starter: StarterScreen,
@@ -156,7 +159,7 @@ pub(super) fn choose(language: Language) -> Option<Chosen> {
     let fonts = Fonts::load(&font_folder()?)?;
     let assets = Assets::new(resource_root()?);
     let artwork = naming::Artwork::load(&assets);
-    let sprites = [1u32, 4, 7].map(|dex| {
+    let sprites = [1u32, 4, 7, 152, 155, 158].map(|dex| {
         assets
             .image(&format!("HGSSPokemonEntry/{dex:03}-front-male.png"))
             .map(|i| crop(&i, 80))
@@ -240,7 +243,8 @@ pub(super) fn choose(language: Language) -> Option<Chosen> {
     };
     // SAFETY: plain query.
     let korean = unsafe { GetKeyboardLayout(0) } as usize & 0xFFFF == 0x0412;
-    let flow = Flow {
+    let invitation = assets.image(pokeailday::briefcase::INVITATION_PATH);
+    let mut flow = Flow {
         language,
         invite,
         panel,
@@ -252,6 +256,7 @@ pub(super) fn choose(language: Language) -> Option<Chosen> {
         assets,
         artwork,
         sprites,
+        invitation,
         setup: TrainerSetup::new(None),
         screen: Screen::Setup,
         starter: StarterScreen::new(reduced_motion, 0.0),
@@ -267,6 +272,7 @@ pub(super) fn choose(language: Language) -> Option<Chosen> {
         power: (power != 0).then_some(power),
         result: None,
     };
+    flow.starter.pictures = CasePictures::load(&flow.assets);
     FLOW.with(|slot| *slot.borrow_mut() = Some(flow));
     with_flow(|f| {
         f.draw_invitation();
@@ -384,14 +390,18 @@ pub(super) fn modifiers() -> Modifiers {
 
 /// Device pixels per panel point: the menu display scale, the user's zoom and the monitor DPI, rounded up
 /// so each DS pixel (two panel points) is a whole number of screen pixels; 0.625 at 96 DPI would draw it
-/// 1.25 pixels wide, alternating one- and two-pixel rows.
-pub(super) fn panel_k(panel: HWND, zoom: f64, dual: bool) -> f64 {
+/// 1.25 pixels wide, alternating one- and two-pixel rows. A size the user `dragged` to is kept as dragged, like a
+/// browser window (macOS 82efa13f).
+pub(super) fn panel_k(panel: HWND, zoom: f64, dual: bool, dragged: bool) -> f64 {
     let (base, lower, upper) = zoom_limits(panel, dual);
+    if dragged {
+        return (base * zoom).clamp(base * lower, base * upper);
+    }
     shell::whole_pixels(base * zoom, base * lower, base * upper, false)
 }
 
-/// The unzoomed scale and the zoom range on this screen: `ZOOM_RANGE` within 20–90% of the work area
-/// (`PetDisplayPreferences.zoomLimits`). Both battle screens start at 0.5 (`HGSSBattlePanelMetrics.scale`).
+/// The unzoomed scale and the zoom range on this screen (`shell::zoom_range`). Both battle screens start at 0.5
+/// (`HGSSBattlePanelMetrics.scale`).
 fn zoom_limits(panel: HWND, dual: bool) -> (f64, f64, f64) {
     let scale = if dual {
         BATTLE_PANEL_SCALE
@@ -401,15 +411,30 @@ fn zoom_limits(panel: HWND, dual: bool) -> (f64, f64, f64) {
     let base = scale * f64::from(window_dpi(panel).max(96)) / 96.0;
     let (w, h) = shell::size(dual);
     let area = work_area();
-    let (aw, ah) = (
-        f64::from(area.right - area.left),
-        f64::from(area.bottom - area.top),
+    let (lower, upper) = shell::zoom_range(
+        (w * base, h * base),
+        (
+            f64::from(area.right - area.left),
+            f64::from(area.bottom - area.top),
+        ),
     );
-    let upper = ZOOM_RANGE
-        .1
-        .min(0.9 * (aw / (w * base)).min(ah / (h * base)));
-    let lower = ZOOM_RANGE.0.max(0.2 * ah / (h * base)).min(upper);
     (base, lower, upper)
+}
+
+/// Ctrl+/Ctrl− (`Some(steps)`) or Ctrl+0 (None) from the zoom shown now: the zoom to show next, a whole-pixel
+/// step inside this screen's limits, as `PixelGamePanelPresenter.applyZoom` does.
+pub(super) fn stepped_zoom(
+    panel: HWND,
+    (zoom, dragged): (f64, bool),
+    dual: bool,
+    steps: Option<i8>,
+) -> f64 {
+    let Some(steps) = steps else {
+        return 1.0;
+    };
+    let (base, lower, upper) = zoom_limits(panel, dual);
+    let k = panel_k(panel, zoom, dual, dragged);
+    shell::stepped(k, steps, base * lower, base * upper) / base
 }
 
 /// The zoom a panel `width` device pixels wide shows.
@@ -419,7 +444,13 @@ pub(super) fn zoom_for_width(panel: HWND, width: i32, dual: bool) -> f64 {
 }
 
 /// Where a panel point is: the title bar drags, the edges resize, the rest is ours.
-pub(super) fn hit_test(panel: HWND, zoom: f64, dual: bool, screen_x: i32, screen_y: i32) -> u32 {
+pub(super) fn hit_test(
+    panel: HWND,
+    (zoom, dragged): (f64, bool),
+    dual: bool,
+    screen_x: i32,
+    screen_y: i32,
+) -> u32 {
     let mut point = POINT {
         x: screen_x,
         y: screen_y,
@@ -447,7 +478,7 @@ pub(super) fn hit_test(panel: HWND, zoom: f64, dual: bool, screen_x: i32, screen
         (_, _, _, true) => return HTBOTTOM,
         _ => {}
     }
-    let k = panel_k(panel, zoom, dual);
+    let k = panel_k(panel, zoom, dual, dragged);
     let at = (f64::from(point.x) / k, f64::from(point.y) / k);
     if shell::drag_region().contains(at) {
         HTCAPTION
@@ -457,15 +488,20 @@ pub(super) fn hit_test(panel: HWND, zoom: f64, dual: bool, screen_x: i32, screen
 }
 
 /// Edge resizing keeps the shell's aspect ratio inside the zoom range and 20–90% of the work area, in
-/// whole-pixel steps (see `panel_k`).
-pub(super) fn sizing(panel: HWND, dual: bool, edge: u32, rect: &mut RECT) {
+/// whole-pixel steps (see `panel_k`) when `snap`, or smoothly as dragged (the game panel). The axis a side, top or
+/// bottom edge does not move slides back inside the work area (`shell::slide_inside`).
+pub(super) fn sizing(panel: HWND, dual: bool, edge: u32, rect: &mut RECT, snap: bool) {
     let (base, lower, upper) = zoom_limits(panel, dual);
     let (w, h) = shell::size(dual);
     let wanted = match edge {
         WMSZ_TOP | WMSZ_BOTTOM => f64::from(rect.bottom - rect.top) / h,
         _ => f64::from(rect.right - rect.left) / w,
     };
-    let k = shell::whole_pixels(wanted, base * lower, base * upper, true);
+    let k = if snap {
+        shell::whole_pixels(wanted, base * lower, base * upper, true)
+    } else {
+        wanted.clamp(base * lower, base * upper)
+    };
     let (nw, nh) = ((w * k).round() as i32, (h * k).round() as i32);
     if matches!(edge, WMSZ_LEFT | WMSZ_TOPLEFT | WMSZ_BOTTOMLEFT) {
         rect.left = rect.right - nw;
@@ -477,6 +513,14 @@ pub(super) fn sizing(panel: HWND, dual: bool, edge: u32, rect: &mut RECT) {
     } else {
         rect.bottom = rect.top + nh;
     }
+    let area = work_area();
+    let mut frame = [rect.left, rect.top, rect.right, rect.bottom];
+    shell::slide_inside(
+        edge,
+        &mut frame,
+        [area.left, area.top, area.right, area.bottom],
+    );
+    [rect.left, rect.top, rect.right, rect.bottom] = frame;
 }
 
 impl Flow {
@@ -492,15 +536,16 @@ impl Flow {
     }
 
     fn panel_k(&self) -> f64 {
-        panel_k(self.panel, self.zoom, false)
+        panel_k(self.panel, self.zoom, false, false)
     }
 
     /// The floating briefcase at the bottom right of the work area, where the pet will stand.
     fn draw_invitation(&self) {
         let k = self.invite_k();
-        let canvas = invitation::draw(
+        let canvas = invitation::draw_with(
             &self.fonts,
             self.language,
+            self.invitation.as_deref(),
             self.now(),
             self.reduced_motion,
             k,
@@ -568,6 +613,9 @@ impl Flow {
     fn close_panel(&mut self) {
         self.panel_shown = false;
         self.help = None;
+        if matches!(self.screen, Screen::Starter) {
+            self.starter.reopen();
+        }
         // SAFETY: our own windows.
         unsafe {
             ShowWindow(self.panel, SW_HIDE);
@@ -621,11 +669,13 @@ impl Flow {
                 );
             }
             Screen::Starter => {
-                let sprites = [
-                    self.sprites[0].as_ref(),
-                    self.sprites[1].as_ref(),
-                    self.sprites[2].as_ref(),
-                ];
+                let first =
+                    if self.starter.selection.region() == pokeailday::briefcase::Region::Kanto {
+                        0
+                    } else {
+                        3
+                    };
+                let sprites = [0, 1, 2].map(|i| self.sprites[first + i].as_ref());
                 self.starter
                     .draw(&mut content, &self.fonts, &sprites, self.language, now, k);
             }
@@ -655,7 +705,9 @@ impl Flow {
         match outcome {
             trainer_setup::Outcome::Commit(name, appearance) => {
                 self.trainer = Some((name, appearance));
+                let pictures = std::mem::take(&mut self.starter.pictures);
                 self.starter = StarterScreen::new(self.reduced_motion, now);
+                self.starter.pictures = pictures;
                 self.screen = Screen::Starter;
             }
             trainer_setup::Outcome::Cancel => self.close_panel(),
@@ -772,9 +824,7 @@ impl Flow {
                     }
                 }
                 Screen::Starter => {
-                    if key == Key::Cancel
-                        && self.starter.selection.phase == pokeailday::briefcase::Phase::Choosing
-                    {
+                    if self.starter.leaves_on(key) {
                         self.close_panel();
                         return;
                     }
@@ -868,7 +918,7 @@ impl Flow {
     }
 
     fn hit_test(&self, screen_x: i32, screen_y: i32) -> u32 {
-        hit_test(self.panel, self.zoom, false, screen_x, screen_y)
+        hit_test(self.panel, (self.zoom, false), false, screen_x, screen_y)
     }
 
     fn resized(&mut self, width: i32) {
@@ -957,7 +1007,7 @@ unsafe extern "system" fn panel_proc(
         WM_SIZING => {
             // SAFETY: for WM_SIZING, lparam points at the window rectangle being dragged.
             let rect = unsafe { &mut *(lparam as *mut RECT) };
-            if read_flow(|f| sizing(f.panel, false, wparam as u32, rect)).is_some() {
+            if read_flow(|f| sizing(f.panel, false, wparam as u32, rect, true)).is_some() {
                 return 1;
             }
         }

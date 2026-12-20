@@ -32,6 +32,14 @@ level_evolutions = {
 
 types = {s["dexNumber"]: s["types"] for s in battle["species"]}
 learnsets = {s["dexNumber"]: [[e["level"], e["moveId"]] for e in s["learnset"]] for s in moves_json["species"]}
+# `LocalMoveCatalog.data`: #1-151 keep the inline learnsets; #152-251 come from local-battle-v1.json.
+learnsets |= {s["dexNumber"]: [[e["level"], e["moveId"]] for e in s["learnset"]] for s in battle["species"] if s["dexNumber"] > 151}
+kanto_move_ids = {m["moveId"] for m in moves_json["moves"]}
+johto_moves = [
+    {"moveId": m["id"], "name": m["name"], "displayName": m["displayName"], "type": m["type"],
+     "damageClass": m["damageClass"], "power": m["power"], "pp": m["pp"]}
+    for m in sorted(battle["moves"], key=lambda m: m["id"]) if m["id"] not in kanto_move_ids
+]
 learned = {m for l in learnsets.values() for _, m in l}
 
 catalog = {
@@ -47,6 +55,8 @@ catalog = {
             "abilities": [[a["slot"], a["abilityId"]] for a in abilities["species"].get(str(s["dexNumber"]), [])],
             "gender_rate": metadata["genderRates"].get(str(s["dexNumber"]), -1),
             "evolution": level_evolutions.get(s["dexNumber"]),
+            # PokeAPI `evolves_from_species_id`: `PokemonLegality.lineage` follows it.
+            "evolves_from": s.get("evolvesFrom"),
         }
         for s in species["species"]
     ],
@@ -59,7 +69,7 @@ catalog = {
     "moves": [
         {k: m.get(k) for k in ("moveId", "name", "displayName", "type", "damageClass", "power", "pp")}
         | {"english": english["moves"].get(str(m["moveId"]), {}).get("name", m["name"])}
-        for m in moves_json["moves"]
+        for m in moves_json["moves"] + johto_moves
         if m["moveId"] in learned
     ],
     "abilities": [

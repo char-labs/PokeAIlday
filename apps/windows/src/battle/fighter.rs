@@ -143,6 +143,9 @@ pub struct Fighter {
     pub effort_values: Option<[i64; 6]>,
     pub shiny: bool,
     pub capture_ball: Option<String>,
+    /// Unown only (`GamePokemon.unownForm`): one of `unown::FORMS`; None reads as A.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unown_form: Option<String>,
     /// `MoveLearningState`; None before the first `reconcileLocalMoves`.
     pub learning: Option<(Vec<i64>, Vec<i64>)>,
     pub experience_carry: Option<ExperienceCarry>,
@@ -190,6 +193,7 @@ impl Fighter {
             effort_values: None,
             shiny: false,
             capture_ball: None,
+            unown_form: None,
             learning: None,
             experience_carry: None,
             battle_substitute: None,
@@ -202,8 +206,42 @@ impl Fighter {
             evolution_stopped_at: None,
             progression_rest: None,
         };
+        if let Some(entry) = data.catalog.species(species) {
+            f.set_friendship(Some(crate::pokemon::base_friendship(entry.dex)));
+        }
         f.reconcile_moves(data);
         f
+    }
+
+    /// `PetProgression.currentFriendship`. Friendship and `evolutionStats` stay in `progression_rest`, where macOS
+    /// writes them.
+    pub fn friendship(&self, data: &Data) -> u8 {
+        self.stored_friendship().unwrap_or_else(|| {
+            let dex = data.catalog.species(&self.species).map_or(0, |s| s.dex);
+            crate::pokemon::grown_friendship(dex, self.level.clamp(1, 100) as u32)
+        })
+    }
+
+    pub fn stored_friendship(&self) -> Option<u8> {
+        self.progression_rest
+            .as_ref()?
+            .get("friendship")?
+            .as_u64()
+            .map(|v| v.min(255) as u8)
+    }
+
+    pub fn set_friendship(&mut self, value: Option<u8>) {
+        let rest = self.progression_rest.get_or_insert_with(Default::default);
+        match value {
+            Some(v) => rest.insert("friendship".into(), v.into()),
+            None => rest.remove("friendship"),
+        };
+    }
+
+    /// `PetProgression.changeFriendship`.
+    pub fn change_friendship(&mut self, data: &Data, step: crate::pokemon::FriendshipStep) {
+        let value = crate::pokemon::friendship_change(self.friendship(data), step);
+        self.set_friendship(Some(value));
     }
 
     pub fn max_hp(&self) -> i64 {
@@ -329,6 +367,14 @@ impl Fighter {
             values,
             capture_rate: extra_capture,
         });
+        // `progression.evolutionStats`: what Tyrogue's evolution compares.
+        let mut evolution = serde_json::json!({"ivs": ivs, "nature": nature.0});
+        if let Some(evs) = self.effort_values {
+            evolution["effortValues"] = evs.into();
+        }
+        self.progression_rest
+            .get_or_insert_with(Default::default)
+            .insert("evolutionStats".into(), evolution);
         if !entry.abilities.is_empty() {
             let wanted_slot = self.ability.as_ref().map(|a| a.slot);
             let chosen = match entry
@@ -525,6 +571,13 @@ impl Fighter {
     fn settle_levels(&mut self) {
         let target = (self.experience / 100).min(100);
         if target > self.level {
+            // `raiseFriendshipForLevelUp`, once per level; a Pokémon without a stored value counts them already.
+            if let Some(mut f) = self.stored_friendship() {
+                for _ in self.level..target {
+                    f = crate::pokemon::friendship_change(f, crate::pokemon::FRIENDSHIP_LEVEL_UP);
+                }
+                self.set_friendship(Some(f));
+            }
             self.level = target;
         }
         self.experience = self.experience.max(self.level * 100);
@@ -685,6 +738,7 @@ impl Fighter {
         f.nickname = party.nickname.clone();
         f.pending_evolution = party.pending_evolution.clone();
         f.evolution_stopped_at = party.evolution_stopped_at;
+        f.set_friendship(party.friendship);
         f.held_item = party.held_item.clone();
         f.status = party.status.as_deref().and_then(Status::from_raw);
         f.ability = Some(BAbility {
@@ -748,5 +802,6 @@ impl Fighter {
         }
         pet.level = self.level.clamp(1, 100) as u32;
         pet.experience = self.experience.clamp(0, 10_000) as u32;
+        party.friendship = self.stored_friendship();
     }
 }

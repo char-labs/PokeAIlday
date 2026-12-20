@@ -3,7 +3,8 @@
 //! WinHTTP and backs off 60…600 s while offline; with nothing queued it waits on the channel without a timer.
 
 use pokeailday::analytics::{
-    self, Context, Device, Endpoint, Event, Profile, Queue, Queued, checks_clock, clock_anomaly,
+    self, Context, Device, Endpoint, Event, PetSettings, Profile, Queue, Queued, checks_clock,
+    clock_anomaly,
 };
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
@@ -27,6 +28,8 @@ const LAST_RETRY: Duration = Duration::from_secs(600);
 enum Message {
     Identify(Profile),
     Event(Event),
+    /// The pet settings now: every later event carries them (spec 2026-12-17-pet-settings-analytics).
+    PetSettings(PetSettings),
 }
 
 /// The UI's handle; cheap to clone for other workers (the saver's `save_result`).
@@ -56,6 +59,7 @@ impl Analytics {
             os_version: String::new(),
             app_version: env!("CARGO_PKG_VERSION").to_owned(),
             profile_origin: None,
+            pet: None,
         };
         let (sender, receiver) = mpsc::channel();
         let started = std::thread::Builder::new()
@@ -73,6 +77,12 @@ impl Analytics {
 
     pub fn record(&self, event: Event) {
         self.send(Message::Event(event));
+    }
+
+    /// Registers the pet settings for the events after this one; the channel keeps the order, so a
+    /// `pet_menu_used` sent next carries the result of its change.
+    pub fn pet_settings(&self, settings: PetSettings) {
+        self.send(Message::PetSettings(settings));
     }
 
     fn send(&self, message: Message) {
@@ -151,6 +161,8 @@ fn run(folder: &Path, mut context: Context, receiver: &Receiver<Message>) {
     let mut pending = analytics::launch_events(&mut device, &context.app_version);
     let mut due: Option<Instant> = (!queue.items.is_empty()).then(Instant::now);
     let mut retry = FIRST_RETRY;
+    // The pet settings last put on the profile, so `$set` goes only when they change.
+    let mut profile_pet: Option<PetSettings> = None;
     loop {
         let mut messages: Vec<Message> = pending.drain(..).map(Message::Event).collect();
         let wait = due.map(|d| d.saturating_duration_since(Instant::now()));
@@ -182,6 +194,11 @@ fn run(folder: &Path, mut context: Context, receiver: &Receiver<Message>) {
                             body: context.set_once(&profile.origin),
                         });
                     }
+                    set_profile_pet(&context, &mut queue, &mut profile_pet);
+                }
+                Message::PetSettings(settings) => {
+                    context.pet = Some(settings);
+                    set_profile_pet(&context, &mut queue, &mut profile_pet);
                 }
                 Message::Event(event) => {
                     let anomaly = checks_clock(event.name)
@@ -227,6 +244,20 @@ fn run(folder: &Path, mut context: Context, receiver: &Receiver<Message>) {
             due = Some(now + GATHER);
         }
     }
+}
+
+/// `people.set` of the pet settings once the profile is known (not in a QA run), and again only when they change.
+fn set_profile_pet(context: &Context, queue: &mut Queue, last: &mut Option<PetSettings>) {
+    let identified = !context.qa && context.distinct_id.is_some();
+    let Some(pet) = context.pet.filter(|p| identified && *last != Some(*p)) else {
+        return;
+    };
+    queue.push(Queued {
+        endpoint: Endpoint::Engage,
+        time_ms: analytics::now_ms(),
+        body: context.set_pet(&pet),
+    });
+    *last = Some(pet);
 }
 
 /// `$os_version`: the real build (`GetVersionEx` reports 6.2 to unmanifested callers), e.g. `10.0.22631`.

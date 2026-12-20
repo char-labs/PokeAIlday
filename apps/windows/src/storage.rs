@@ -241,7 +241,7 @@ impl Trainer {
 
     /// Local saves send a full-party capture to the boxes; with every box full no ball can be thrown.
     pub fn can_store_capture(&self) -> bool {
-        self.party.len() < MAXIMUM_PARTY || !self.storage.is_full()
+        self.party.len() < self.party_room() || !self.storage.is_full()
     }
 
     /// `pokemon(at:)`: a boxed Pokémon as it would come out.
@@ -338,7 +338,7 @@ impl Trainer {
 
     /// Box → end of the party.
     pub fn withdraw(&mut self, b: usize, slot: usize, now: i64) -> Option<Rejection> {
-        if self.party.len() >= MAXIMUM_PARTY && self.battle.is_none() {
+        if self.party.len() >= self.party_room() && self.battle.is_none() {
             return Some(Rejection::PartyFull);
         }
         self.move_pokemon(
@@ -400,7 +400,7 @@ impl Trainer {
                     self.party[to] = arriving;
                     self.storage.place(occupant, b, s, now);
                 } else {
-                    if self.party.len() >= MAXIMUM_PARTY {
+                    if self.party.len() >= self.party_room() {
                         return Some(Rejection::PartyFull);
                     }
                     self.party.push(arriving);

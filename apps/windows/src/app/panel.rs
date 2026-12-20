@@ -7,7 +7,7 @@ use super::fight;
 use super::nickname::{self, Nickname};
 use super::starter::{
     font_folder, hit_test, modifiers, panel_k, present_layered, resource_root, sizing,
-    zoom_for_width,
+    stepped_zoom, zoom_for_width,
 };
 use super::{wide, window_dpi};
 use pokeailday::canvas::{Canvas, Image};
@@ -17,8 +17,9 @@ use pokeailday::lounge::view::{self as lounge, View as Lounge};
 use pokeailday::pokemon::{Catalog, PartyPokemon};
 use pokeailday::ui::badges::{self, Badges};
 use pokeailday::ui::bag::{self, Bag};
-use pokeailday::ui::classic_wait;
 use pokeailday::ui::confirm::{self, Answer, Confirmation};
+use pokeailday::ui::egg_hatch::{self, Hatch};
+use pokeailday::ui::gym_cut_in;
 use pokeailday::ui::held::{self, Held};
 use pokeailday::ui::hgss::Rect;
 use pokeailday::ui::keys::{AppShortcut, Key};
@@ -28,7 +29,9 @@ use pokeailday::ui::main_menu::{self, Destination, MainMenu};
 use pokeailday::ui::naming;
 use pokeailday::ui::party::{self, Party};
 use pokeailday::ui::pc::{self, Pc};
+use pokeailday::ui::pet_page::{self, PetPage, StagePose};
 use pokeailday::ui::recovery::{self, Recovery};
+use pokeailday::ui::red_reward::{self, RedRewardScreen, RedRewardSession};
 use pokeailday::ui::relearner::{self, Relearner};
 use pokeailday::ui::settings::{self, Settings};
 use pokeailday::ui::shop::{self, Currency, Shop};
@@ -47,7 +50,7 @@ use windows_sys::Win32::Graphics::Gdi::{
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
     GetKeyState, ReleaseCapture, SetCapture, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent, VK_DOWN,
-    VK_LEFT, VK_RIGHT, VK_SHIFT, VK_SPACE, VK_UP,
+    VK_LBUTTON, VK_LEFT, VK_RIGHT, VK_SHIFT, VK_SPACE, VK_UP,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
@@ -115,8 +118,6 @@ struct SequenceFiles {
 const WM_APP_PANEL_SHOP: u32 = WM_APP + 11;
 /// The update check's answer (`Box<settings::Update>`).
 const WM_APP_PANEL_UPDATE: u32 = WM_APP + 12;
-/// The "기존" waiting screens' lead picture (`Box<Option<classic_wait::Art>>`).
-const WM_APP_PANEL_CLASSIC: u32 = WM_APP + 13;
 /// The trade changed (`trade::Runtime`); the screen draws it again.
 const WM_APP_PANEL_TRADE: u32 = WM_APP + 15;
 /// A worker read the trade screen's pictures (`Box<Vec<(String, Option<Image>)>>`).
@@ -125,6 +126,29 @@ const WM_APP_PANEL_TRADE_FILES: u32 = WM_APP + 16;
 const WM_APP_PANEL_LINK_BATTLE: u32 = WM_APP + 19;
 /// The battle list's pictures, read on a worker: `Box<Vec<(String, Option<Image>)>>`.
 const WM_APP_PANEL_LINK_BATTLE_FILES: u32 = WM_APP + 20;
+/// A worker read the Red reward screen's pictures (`Box<RedRewardFiles>`).
+const WM_APP_PANEL_RED_REWARD: u32 = WM_APP + 21;
+/// The Red reward screen's turning rays at 30 Hz, only while it shows (none with reduced motion).
+const TIMER_RED_REWARD: usize = 15;
+const RED_REWARD_MS: u32 = 33;
+/// The egg hatch scene's pictures from a worker, and its 30 Hz timer while it plays (`HGSSEggHatchScreen`).
+const WM_APP_PANEL_HATCH: u32 = WM_APP + 22;
+const TIMER_HATCH: usize = 16;
+/// The Pet page's stage walk, only while it shows an unpinned pet with animations on.
+const TIMER_PET_PAGE: usize = 17;
+const PET_PAGE_MS: u32 = 33;
+/// The app changed the pet's settings: the Pet page reads them again once the panel is free.
+const WM_APP_PANEL_PET: u32 = WM_APP + 23;
+
+/// What the hatch scene's worker read: its pictures and timeline.
+type HatchFiles = (Vec<(String, Option<Image>)>, Option<egg_hatch::Timeline>);
+
+/// The Red reward screen's region and the pictures a worker read for it.
+struct RedRewardFiles {
+    region: &'static str,
+    images: Vec<(String, Option<Image>)>,
+}
+
 /// The panel window, for posts from the app while the panel may be borrowed.
 static PANEL_WINDOW: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
@@ -230,11 +254,16 @@ struct Loaded {
     pc_pending: bool,
     /// The settings screen (`accountContent`) in place of the main menu.
     settings: Option<Settings>,
-    /// The "기존" waiting theme in place of the meadow: both screens while the grass fills, then the offer.
-    classic: Option<classic_wait::Offer>,
-    /// The lead as those screens draw it, read on a worker when they open.
-    classic_art: Option<classic_wait::Art>,
+    /// The 펫 page in place of the main menu.
+    pet_page: Option<PetStage>,
     pc_party_changed: bool,
+    /// `RedRewardView` in place of the main menu, and whether its pictures are on their way.
+    red_reward: Option<RefCell<RedRewardScreen>>,
+    red_reward_pending: bool,
+    /// `HGSSEggSummaryView` over the party, with its Egg Watch line.
+    egg_memo: Option<String>,
+    /// `HGSSEggHatchScreen` over the menu or the Lounge.
+    hatch: Option<Hatch>,
 }
 
 /// The meadow's cursors: the party tray (`members.len()` is 돌아가기) and the question's answer.
@@ -290,6 +319,8 @@ struct Panel {
     chrome: Option<Chrome>,
     clock: std::time::Instant,
     zoom: f64,
+    /// The user sized the panel by an edge: the size stays as dragged instead of a whole-pixel step.
+    dragged: bool,
     hovered: shell::Button,
     pressed: shell::Button,
     tracking: bool,
@@ -309,8 +340,12 @@ struct Panel {
     lounge_round: i64,
     /// The files are being read again in a new language: the settings screen opens once they arrive.
     reopen_settings: bool,
+    /// A nearby request's notice was clicked: its screen opens once the panel shows (`Some(battle)`).
+    request: Option<bool>,
     /// When the Lounge's frames started counting, and how many have run.
     lounge_clock: Option<(std::time::Instant, u64)>,
+    /// `redRewardSession`: 나중에 받기 holds the reward until the panel opens again.
+    red_session: RedRewardSession,
 }
 
 thread_local! {
@@ -374,6 +409,7 @@ pub(super) fn create(language: Language) {
             chrome: None,
             clock: std::time::Instant::now(),
             zoom: 1.0,
+            dragged: false,
             hovered: shell::Button::None,
             pressed: shell::Button::None,
             tracking: false,
@@ -391,6 +427,8 @@ pub(super) fn create(language: Language) {
             lounge_round: 0,
             lounge_clock: None,
             reopen_settings: false,
+            request: None,
+            red_session: RedRewardSession::default(),
         })
     });
     // SAFETY: our own window; the IME is detached so the naming screen composes Hangul itself, as on macOS.
@@ -423,6 +461,16 @@ pub(super) fn destroy() {
     }
 }
 
+/// A nearby request's notice was clicked: the panel opens on its screen (macOS `pendingCommunication`).
+pub(super) fn open_request(battle: bool) {
+    with_panel(|p| p.request = Some(battle));
+}
+
+/// The panel is already open when the notice is clicked.
+pub(super) fn go_to_request() {
+    with_panel(Panel::go_to_request);
+}
+
 /// A click on the pet: opens the panel beside it, or closes it when it is open (`toggleStatusByUser`).
 /// Whether the panel is showing (false while it is borrowed: the caller then does nothing).
 pub(super) fn is_open() -> bool {
@@ -447,6 +495,7 @@ pub(super) fn toggle(
             return;
         }
         p.open = true;
+        p.red_session.panel_opened();
         super::record_display(pokeailday::analytics::display::Display::Panel(
             pokeailday::analytics::display::Surface::Status,
             true,
@@ -469,6 +518,8 @@ pub(super) fn toggle(
                 p.link_battle_after();
             }
             p.award_timer();
+            p.offer_red_reward();
+            p.go_to_request();
         } else {
             load(p.window, p.language, lead, p.pockets.clone());
         }
@@ -503,7 +554,6 @@ fn load(window: HWND, language: Language, lead: Vec<Lead>, pockets: Vec<Vec<bag:
         names.extend(trainer_card::files());
         names.extend(badges::files());
         names.push(confirm::FRAME.into());
-        names.extend(classic_files());
         names.extend(transition::trainer::files().map(String::from));
         names.extend(bag::files(&pockets));
         let files = Files {
@@ -604,14 +654,13 @@ impl Panel {
                 || l.nickname.as_ref().is_some_and(|n| !n.single)
                 || l.relearner.is_some()
                 || l.pc.is_some()
-                || (l.classic.is_some() && !self.gauge.pending)
                 || l.trade_sequence.is_some()
                 || l.award.is_some()
         })
     }
 
     fn k(&self) -> f64 {
-        panel_k(self.window, self.zoom, self.dual())
+        panel_k(self.window, self.zoom, self.dual(), self.dragged)
     }
 
     fn ready(&mut self, files: Files) {
@@ -668,23 +717,53 @@ impl Panel {
             pc: None,
             pc_pending: false,
             settings: None,
-            classic: None,
-            classic_art: None,
+            pet_page: None,
             pc_party_changed: false,
+            red_reward: None,
+            red_reward_pending: false,
             relearner: None,
             machine: None,
             stone: None,
             assets,
+            egg_memo: None,
+            hatch: None,
         });
+        if let Some(loaded) = &mut self.loaded {
+            loaded.party.egg = super::egg_state().0;
+            loaded.summary.unown_forms = super::unown_forms();
+        }
         if let Some(loaded) = &mut self.loaded {
             loaded.menu.set_lounge(super::lounge_on());
         }
         if std::mem::take(&mut self.reopen_settings) {
             self.open_settings();
         }
-        // `dueEvolutionID` plays over the menu as the panel opens.
+        // `dueEvolutionID` plays over the menu as the panel opens, then `dueHatch`.
         self.offer_evolution();
+        self.offer_hatch();
+        self.offer_red_reward();
         self.show();
+        self.go_to_request();
+    }
+
+    /// Opens the clicked request's screen unless a trade or battle screen is already up.
+    fn go_to_request(&mut self) {
+        let Some(battle) = self.request.take() else {
+            return;
+        };
+        if self
+            .loaded
+            .as_ref()
+            .is_none_or(|l| l.trade.is_some() || l.link_battle.is_some())
+        {
+            return;
+        }
+        if battle {
+            self.open_link_battle();
+        } else {
+            self.open_trade();
+        }
+        self.refresh();
     }
 
     /// `PixelPanelPlacement.frame`: 12 points right of the pet (left when it does not fit), centred on it
@@ -758,6 +837,8 @@ impl Panel {
         unsafe { KillTimer(self.window, TIMER_NICKNAME) };
         // SAFETY: as above. An unfinished evolution decides nothing and plays again next time (`postponeEvolution`).
         unsafe { KillTimer(self.window, TIMER_EVOLUTION) };
+        // SAFETY: as above. A closed hatch scene leaves the baby hatched with its name question waiting.
+        unsafe { KillTimer(self.window, TIMER_HATCH) };
         // SAFETY: as above.
         unsafe { KillTimer(self.window, TIMER_LOUNGE) };
         // SAFETY: as above.
@@ -768,6 +849,11 @@ impl Panel {
         unsafe { KillTimer(self.window, TIMER_AWARD) };
         // SAFETY: as above. The sequence carries on from where the clock is when the panel shows again.
         unsafe { KillTimer(self.window, TIMER_TRADE_SEQUENCE) };
+        // SAFETY: as above.
+        unsafe { KillTimer(self.window, TIMER_RED_REWARD) };
+        // SAFETY: as above.
+        unsafe { KillTimer(self.window, TIMER_PET_PAGE) };
+        self.red_session.panel_closed();
         self.pulse = (None, 0);
         self.lounge_clock = None;
         self.open = false;
@@ -783,6 +869,7 @@ impl Panel {
 
     fn draw(&mut self, at: Option<POINT>) {
         let k = self.k();
+        self.prepare_pet_page(k);
         let dual = self.dual();
         let key = (k, dual, self.hovered, self.pressed);
         if self.chrome.as_ref().is_none_or(|c| c.key != key)
@@ -818,7 +905,19 @@ impl Panel {
             (shell::canvas_height(dual) * k).round() as u32,
             0,
         );
-        if let Some(view) = &loaded.battle {
+        if let Some(scene) = &loaded.hatch {
+            let frame = loaded.field_frame.as_deref();
+            scene.draw(&mut content, &loaded.fonts, self.language, frame, k);
+        } else if let Some(watch) = loaded.egg_memo.as_ref().filter(|_| loaded.in_party) {
+            summary::draw_egg(
+                &mut content,
+                &loaded.fonts,
+                &loaded.assets,
+                self.language,
+                watch,
+                k,
+            );
+        } else if let Some(view) = &loaded.battle {
             let bag = |c: &mut Canvas| {
                 loaded
                     .bag
@@ -859,10 +958,10 @@ impl Panel {
             match &view.learn {
                 Some((i, panel)) if panel.replacing() => {
                     let info = self.learn_info(loaded, *i);
-                    let sprite = loaded.details.get(*i).and_then(|d| {
-                        let sheet = format!("HGSSPokemonEntry/{:03}-front-male.png", d.dex);
-                        loaded.summary.image(&sheet).cloned()
-                    });
+                    let sprite = loaded
+                        .details
+                        .get(*i)
+                        .and_then(|d| loaded.summary.image(&d.front_file()).cloned());
                     panel.draw_info(
                         &mut content,
                         &loaded.fonts,
@@ -958,8 +1057,6 @@ impl Panel {
             let top = (content.width * (384.0 * k).round() as u32) as usize;
             let end = (top + lower.pixels.len()).min(content.pixels.len());
             content.pixels[top..end].copy_from_slice(&lower.pixels[..end - top]);
-        } else if let Some(offer) = &loaded.classic {
-            self.draw_classic(loaded, offer, &mut content, k);
         } else if let Some(view) = &loaded.field {
             self.field(loaded, view)
                 .draw(&mut content, &loaded.fonts, self.language, k);
@@ -983,6 +1080,17 @@ impl Panel {
                 .draw(&mut content, &loaded.fonts, self.language, &self.pockets, k);
         } else if let Some(screen) = &loaded.settings {
             screen.draw(&mut content, &loaded.fonts, self.language, k);
+        } else if let Some(stage) = &loaded.pet_page {
+            stage.page.draw(
+                &mut content,
+                &loaded.fonts,
+                self.language,
+                &stage.display,
+                loaded.menu.pet_icon.as_deref(),
+                stage.figure.as_ref().map(|(_, image)| image),
+                stage.pose,
+                k,
+            );
         } else if let Some(view) = &loaded.pc {
             view.draw_top(&mut content, &loaded.fonts, self.language, k);
             let mut lower = Canvas::new(content.width, (384.0 * k).round() as u32, 0xFF00_0000);
@@ -1026,6 +1134,16 @@ impl Panel {
                 &mut content,
                 &loaded.fonts,
                 loaded.field_frame.as_deref(),
+                k,
+            );
+        } else if let Some(screen) = loaded.red_reward.as_ref().filter(|_| at_home(loaded)) {
+            let now = self.clock.elapsed().as_secs_f64();
+            screen.borrow_mut().draw(
+                &mut content,
+                &loaded.fonts,
+                &loaded.assets,
+                self.language,
+                now,
                 k,
             );
         } else if loaded.in_badges {
@@ -1102,6 +1220,9 @@ impl Panel {
 
     fn refresh(&mut self) {
         if let Some(loaded) = &mut self.loaded {
+            if let Some(event) = loaded.battle.as_mut().and_then(|v| v.mismatch.take()) {
+                super::record(event);
+            }
             let learning = loaded.learning.iter().map(|l| l.pending.len()).sum();
             let trainer = self.gauge.trainer.map(|c| c.name(self.language));
             loaded.menu.attention = pokeailday::ui::main_menu::attention(
@@ -1111,10 +1232,19 @@ impl Panel {
                 learning,
                 self.language,
             );
+            // The 펫 entry shows the lead's party icon and 새로 until its page first opens.
+            let lead = loaded.party.members.first();
+            loaded.menu.pet_icon = lead.and_then(|m| loaded.assets.image(&m.icon_file()));
+            loaded.menu.pet_new = lead.is_some()
+                && super::pet_page_state().is_some_and(|(display, _)| !display.pet_page_seen);
+            if let Some(bosses) = super::bosses_revealed() {
+                loaded.menu.bosses = bosses;
+            }
         }
         self.offer_learning();
         self.evolution_learning();
         self.offer_evolution();
+        self.offer_hatch();
         if let Some(loaded) = &mut self.loaded
             && let Some((flow, targets, _)) = &loaded.recovery
         {
@@ -1269,14 +1399,14 @@ impl Panel {
                 return;
             }
         }
-        if let Some(shortcut) = AppShortcut::decode(vk, modifiers()) {
-            let wparam = match shortcut {
-                AppShortcut::Scale(steps) => steps as isize as usize,
-                AppShortcut::Quit => 0,
-            };
-            // SAFETY: posts to the pet window, which runs the same path as its right-click menu.
-            unsafe { PostMessageW(self.owner, super::WM_APP_SHORTCUT, wparam, 0) };
-            return;
+        match AppShortcut::decode(vk, modifiers()) {
+            Some(AppShortcut::Zoom(steps)) => return self.zoom_by(steps),
+            Some(AppShortcut::Quit) => {
+                // SAFETY: posts to the pet window, which runs the same path as its right-click menu.
+                unsafe { PostMessageW(self.owner, super::WM_APP_SHORTCUT, 0, 0) };
+                return;
+            }
+            None => {}
         }
         let Some(key) = Key::decode(vk, modifiers()) else {
             return;
@@ -1289,8 +1419,18 @@ impl Panel {
             self.help = Some(Rect::new(0.0, 0.0, 0.0, 0.0));
         } else if let Some(loaded) = &mut self.loaded {
             if let Some((question, ask)) = &mut loaded.confirm {
-                let (answer, ask) = (question.key(key), *ask);
+                let (answer, ask) = (question.key(key), ask.clone());
                 self.confirm_answer(answer, ask);
+            } else if loaded.hatch.is_some() {
+                self.hatch_input(Some(key), None);
+            } else if loaded.egg_memo.is_some() {
+                if matches!(key, Key::Confirm | Key::Cancel | Key::Back) {
+                    loaded.egg_memo = None;
+                }
+            } else if let Some(screen) = loaded.red_reward.as_ref().filter(|_| at_home(loaded)) {
+                let now = self.clock.elapsed().as_secs_f64();
+                let outcome = screen.borrow_mut().key(key, now);
+                self.red_reward_outcome(outcome);
             } else if let Some(flow) = &mut loaded.nickname {
                 let now = self.clock.elapsed().as_secs_f64();
                 let outcome = flow.key(key, self.korean, now);
@@ -1338,15 +1478,6 @@ impl Panel {
             } else if let Some((award, _)) = &mut loaded.award {
                 let action = award.key(key);
                 self.award_action(action);
-            } else if let Some(offer) = &mut loaded.classic {
-                if self.gauge.pending {
-                    offer.can_battle = loaded.party.members.first().is_some_and(|m| m.hp > 0);
-                    let answer = offer.key(key);
-                    self.classic_answer(answer);
-                } else if matches!(key, Key::Confirm | Key::Cancel | Key::Back) {
-                    // `HGSSBattleCommandScreen(.idle)`: Enter and Esc both go back to the menu.
-                    loaded.classic = None;
-                }
             } else if loaded.field.is_some() && loaded.transition.is_some() {
                 // Keys and clicks wait while the transition covers the meadow.
             } else if let Some(view) = &mut loaded.field {
@@ -1356,6 +1487,9 @@ impl Panel {
             } else if let Some(screen) = &mut loaded.settings {
                 let action = screen.key(key, &loaded.fonts, self.language);
                 self.settings_action(action);
+            } else if let Some(stage) = &mut loaded.pet_page {
+                let action = stage.page.key(key, &stage.display);
+                self.pet_page_action(action);
             } else if let Some(view) = &mut loaded.pc {
                 let now = self.clock.elapsed().as_secs_f64();
                 let action = view.key(key, now, animations_on(), self.language);
@@ -1443,24 +1577,18 @@ impl Panel {
         view.gym = super::gym_battle();
         let trainer = super::gauge_trainer();
         view.trainer = trainer.map(|c| c.name(self.language));
-        // `HGSSGymCutInOverlay` plays over the first pages.
-        if let Some(badge) = super::gym_badge() {
-            let leader = badge.leader_name(self.language);
-            view.cut_in = Some((
-                badge.index(),
-                leader,
-                std::time::Instant::now(),
-                !animations_on(),
-            ));
-        }
+        // The named opponent; `HGSSGymCutInOverlay` plays over the first pages for those with a mugshot.
+        view.named = super::gym_id().and_then(|id| gym_cut_in::named(&id, self.language));
+        view.cut_in = view
+            .named
+            .as_ref()
+            .and_then(|n| gym_cut_in::leader(n.0))
+            .map(|leader| (leader, std::time::Instant::now(), !animations_on()));
         view.update(&outcome);
-        let art = super::gym_badge()
-            .map(|badge| {
-                pokeailday::ui::badges::IDS
-                    .get(badge.index())
-                    .copied()
-                    .unwrap_or("boulder")
-            })
+        let art = view
+            .named
+            .as_ref()
+            .map(|n| n.0)
             .or_else(|| trainer.and_then(|c| c.art_id()));
         let gym = art.map(|id| {
             use pokeailday::ui::entrance::{Ball, balls};
@@ -1542,9 +1670,16 @@ impl Panel {
                             outcome.message.clone()
                         };
                         // `HGSSGymLeaderOverlay`'s result over the ending line.
-                        if let Some((gym, leader, ..)) = &view.cut_in {
-                            let won = super::badge_count() > *gym;
-                            view.result = Some((*gym, leader.clone(), won));
+                        // Kanto leaders only, as macOS shows it after a gym battle.
+                        if let Some(gym) = view.named.as_ref().and_then(|n| {
+                            pokeailday::ui::badges::IDS.iter().position(|id| *id == n.0)
+                        }) {
+                            let won = super::badge_count() > gym;
+                            let leader = view
+                                .named
+                                .as_ref()
+                                .map_or_else(String::new, |n| n.1.clone());
+                            view.result = Some((gym, leader, won));
                         }
                         fight::After::Leave(line, command == pokeailday::adventure::Command::Run)
                     }
@@ -1727,6 +1862,8 @@ impl Panel {
                     self.award_timer();
                 } else if !to_menu {
                     self.open_field();
+                } else {
+                    self.offer_red_reward();
                 }
                 self.show();
             }
@@ -1907,21 +2044,6 @@ impl Panel {
         }
         if self.gauge.fighting {
             self.start_battle();
-            return;
-        }
-        if super::classic_waiting() {
-            if let Some(loaded) = &mut self.loaded {
-                let can_battle = loaded.party.members.first().is_some_and(|m| m.hp > 0);
-                let mut offer = classic_wait::Offer::new(can_battle);
-                offer.trainer = self.gauge.trainer.map(|c| c.name(self.language));
-                loaded.classic = Some(offer);
-                loaded.classic_art = None;
-                let dex = loaded.party.members.first().map(|m| m.dex);
-                let shiny = self.pokemon.first().is_some_and(|p| p.shiny);
-                if let Some(dex) = dex {
-                    fetch_classic_art(self.window as usize, dex, shiny);
-                }
-            }
             return;
         }
         if let Some(loaded) = &mut self.loaded {
@@ -2317,11 +2439,123 @@ impl Panel {
 
     /// `dueEvolutionID`: over the main menu or the meadow with nothing in front, the first member waiting to
     /// evolve gets its scene.
+    /// The Lounge egg keeper: his lines for what he offers now, or the answer to YES (`receiveEgg`).
+    fn egg_keeper(&mut self, receive: bool) {
+        let received = receive && super::receive_egg();
+        let offer = (!receive).then(super::egg_offer).flatten();
+        if let Some(view) = self.loaded.as_mut().and_then(|l| l.lounge.as_mut()) {
+            match offer {
+                Some(offer) => view.egg_dialogue(offer),
+                None if receive => view.egg_received(received),
+                None => {}
+            }
+        }
+        if received {
+            if let Some(loaded) = &mut self.loaded {
+                loaded.party.egg = true;
+            }
+            self.rebuild_party();
+        }
+    }
+
+    /// `dueHatch` / `startHatch`: a ready egg hatches in the save, then its scene plays over the menu or the
+    /// Lounge's field once nothing else is up and no evolution waits.
+    fn offer_hatch(&mut self) {
+        let Some(loaded) = &self.loaded else {
+            return;
+        };
+        let over_lounge = loaded.lounge.as_ref().is_some_and(|v| !v.talking());
+        let free = self.help.is_none()
+            && (at_home(loaded) || over_lounge && nothing_over(loaded))
+            && !self.pokemon.iter().any(|p| p.pending_evolution.is_some());
+        if !free || !super::egg_state().1 {
+            return;
+        }
+        let Some((id, name, dex, shiny)) = super::hatch_egg() else {
+            return;
+        };
+        let shiny = if shiny { "-shiny" } else { "" };
+        let sprite = format!("HGSSPokemonEntry/{dex:03}-front-male{shiny}.png");
+        fetch_hatch(self.window as usize, sprite.clone());
+        if let Some(loaded) = &mut self.loaded {
+            loaded.hatch = Some(Hatch::new(id, name, sprite));
+            loaded.party.egg = false;
+        }
+        // The baby is in the party now; its card and summary are read while the scene plays.
+        self.rebuild_party();
+        // SAFETY: our own timer; the meadow is not up (`at_home`).
+        unsafe { KillTimer(self.window, TIMER_FIELD) };
+    }
+
+    /// The 30 Hz timer while the hatch scene moves.
+    fn hatch_timer(&mut self) {
+        let playing = self
+            .loaded
+            .as_ref()
+            .and_then(|l| l.hatch.as_ref())
+            .is_some_and(Hatch::playing);
+        if playing {
+            // SAFETY: our own window; killed at the cry, when the scene closes and when the panel closes.
+            unsafe { SetCoalescableTimer(self.window, TIMER_HATCH, evolve::FRAME_MS, None, 0) };
+        } else {
+            // SAFETY: our own timer.
+            unsafe { KillTimer(self.window, TIMER_HATCH) };
+        }
+    }
+
+    /// Keys and clicks on the hatch scene; its answer names the baby (`namingPokemonID`) or dismisses the offer.
+    fn hatch_input(&mut self, key: Option<Key>, point: Option<(f64, f64)>) {
+        let Some(loaded) = &mut self.loaded else {
+            return;
+        };
+        let Some(scene) = &mut loaded.hatch else {
+            return;
+        };
+        let answer = match (key, point) {
+            (Some(key), _) => scene.key(key),
+            (None, Some(point)) => scene.click(point, &loaded.fonts, self.language),
+            _ => None,
+        };
+        let Some(names) = answer else {
+            return;
+        };
+        let id = scene.id.clone();
+        loaded.hatch = None;
+        // SAFETY: our own timer.
+        unsafe { KillTimer(self.window, TIMER_HATCH) };
+        match names
+            .then(|| super::rename_offer_by_id(&id, self.language))
+            .flatten()
+        {
+            Some((offer, nickname)) => {
+                let now = self.clock.elapsed().as_secs_f64();
+                let flow = Nickname::rename(
+                    offer,
+                    &nickname,
+                    self.language,
+                    self.korean,
+                    !animations_on(),
+                    now,
+                );
+                flow.fetch(self.window as usize, WM_APP_PANEL_NICKNAME);
+                if let Some(loaded) = &mut self.loaded {
+                    loaded.nickname = Some(flow);
+                }
+                self.nickname_timer();
+            }
+            None => {
+                super::settle_nickname(&id, None);
+            }
+        }
+        self.show();
+    }
+
     fn offer_evolution(&mut self) {
         let Some(loaded) = &mut self.loaded else {
             return;
         };
         let free = loaded.evolution.is_none()
+            && loaded.hatch.is_none()
             && loaded.battle.is_none()
             && loaded.nickname.is_none()
             && !loaded.in_party
@@ -2699,9 +2933,10 @@ impl Panel {
         let lead = loaded.party.members.first();
         let first = self.pokemon.first();
         let sprite = lead.and_then(|m| {
-            loaded
-                .summary
-                .image(&format!("HGSSPokemonEntry/{:03}-front-male.png", m.dex))
+            loaded.summary.image(&format!(
+                "HGSSPokemonEntry/{}-front-male.png",
+                pokeailday::battle::unown::entry_key(m.dex, m.form.as_deref())
+            ))
         });
         field_wait::Field {
             progress: self.gauge.progress,
@@ -2852,10 +3087,11 @@ impl Panel {
             })
             .collect();
         loaded.bag.menu = None;
-        loaded.party.selected = 0;
+        let recovery = Recovery::new(item);
+        loaded.party.selected = recovery.first_choice(&targets);
         loaded.party.back_selected = false;
         loaded.party.menu = None;
-        loaded.recovery = Some((Recovery::new(item), targets, None));
+        loaded.recovery = Some((recovery, targets, None));
         self.bounce(true);
     }
 
@@ -3062,22 +3298,13 @@ impl Panel {
         }
         let language = self.language;
         match ask {
-            Ask::Challenge(index) => {
-                let Some(&badge) = pokeailday::battle::gym::GymBadge::ALL.get(index) else {
-                    return;
-                };
-                let mut rematch = false;
+            Ask::Challenge(command) => {
                 if let Some(loaded) = &mut self.loaded {
-                    rematch = index < loaded.badges.tier;
                     loaded.in_badges = false;
                     loaded.badges.reset();
                 }
                 // The domain checks the slot again against the clock now (`canRematch(_:at:)`).
-                self.begin_battle(&if rematch {
-                    pokeailday::adventure::Command::RematchGym(badge, super::local_weekday_hour())
-                } else {
-                    pokeailday::adventure::Command::StartGym(badge)
-                });
+                self.begin_battle(&restamped(command));
             }
             Ask::Forfeit => {
                 let Some(loss) = super::forfeit_loss() else {
@@ -3220,66 +3447,6 @@ impl Panel {
         }
     }
 
-    /// The "기존" screens: both waiting screens, or the offer once the grass is full.
-    fn draw_classic(
-        &self,
-        loaded: &Loaded,
-        offer: &classic_wait::Offer,
-        content: &mut Canvas,
-        k: f64,
-    ) {
-        let art = loaded.classic_art.as_ref();
-        if self.gauge.pending {
-            offer.draw(
-                content,
-                &loaded.fonts,
-                self.language,
-                (
-                    art,
-                    loaded.assets.image(CLASSIC_ALERT).as_deref(),
-                    loaded.field_frame.as_deref(),
-                ),
-                k,
-            );
-            return;
-        }
-        let (backdrop, commands) = (
-            loaded.assets.image(CLASSIC_BACKDROP),
-            loaded.assets.image(CLASSIC_COMMANDS),
-        );
-        let waiting = classic_wait::Waiting {
-            progress: self.gauge.progress,
-            party_count: loaded.party.members.len(),
-            art,
-            backdrop: backdrop.as_deref(),
-            commands: commands.as_deref(),
-        };
-        waiting.draw_top(content, &loaded.fonts, self.language, k);
-        let mut lower = Canvas::new(content.width, (384.0 * k).round() as u32, 0xFF00_0000);
-        waiting.draw_bottom(&mut lower, &loaded.fonts, self.language, k);
-        let top = (content.width * (384.0 * k).round() as u32) as usize;
-        let end = (top + lower.pixels.len()).min(content.pixels.len());
-        content.pixels[top..end].copy_from_slice(&lower.pixels[..end - top]);
-    }
-
-    /// `WildBattleOffer`: 예 starts the battle (`startBattle`), 아니요 goes back to the menu (`openMainMenu`).
-    fn classic_answer(&mut self, answer: Option<classic_wait::Answer>) {
-        match answer {
-            Some(classic_wait::Answer::Yes) => {
-                if let Some(loaded) = &mut self.loaded {
-                    loaded.classic = None;
-                }
-                self.start_battle();
-            }
-            Some(classic_wait::Answer::No) => {
-                if let Some(loaded) = &mut self.loaded {
-                    loaded.classic = None;
-                }
-            }
-            None => {}
-        }
-    }
-
     /// A main menu entry.
     fn open_destination(&mut self, destination: Destination) {
         use pokeailday::analytics::display::{Display, Surface};
@@ -3311,6 +3478,7 @@ impl Panel {
             Destination::Bag => self.open_bag(),
             Destination::Lounge => self.open_lounge(),
             Destination::Account => self.open_settings(),
+            Destination::Pet => self.open_pet_page(),
             Destination::Storage => self.open_pc(),
             Destination::Store => self.open_menu_shop(),
             // `CommunicationMode.resolved`: a trade going on skips the chooser.
@@ -3325,6 +3493,90 @@ impl Panel {
                     ));
                 }
                 self.refresh();
+            }
+        }
+    }
+
+    /// 펫 (spec 2026-12-17-pet-menu-discoverability): its 새로 goes once it opens.
+    fn open_pet_page(&mut self) {
+        super::pet_page_seen();
+        let now = self.clock.elapsed().as_secs_f64();
+        if let Some(loaded) = &mut self.loaded {
+            loaded.menu.pet_new = false;
+            loaded.pet_page = Some(PetStage {
+                page: PetPage::new(now, super::random_seed() as u32),
+                display: Default::default(),
+                has_pet: false,
+                pose: StagePose {
+                    x: 0.0,
+                    facing: None,
+                    lift: 0.0,
+                },
+                figure: None,
+                ticking: false,
+            });
+        }
+        self.refresh();
+    }
+
+    fn pet_page_action(&mut self, action: Option<pet_page::Action>) {
+        let Some(action) = action else {
+            return;
+        };
+        match action {
+            pet_page::Action::Back => {
+                if let Some(loaded) = &mut self.loaded {
+                    loaded.pet_page = None;
+                }
+            }
+            pet_page::Action::Perform(item) => super::pet_page_perform(item),
+            pet_page::Action::SetScale(quarters) => super::pet_page_scale(quarters, None),
+            pet_page::Action::Resized { from, to } => super::pet_page_scale(to, Some(from)),
+        }
+        self.pet_page_after();
+    }
+
+    /// Reads the settings again (pinning restarts the walk from the middle) and draws.
+    fn pet_page_after(&mut self) {
+        let now = self.clock.elapsed().as_secs_f64();
+        if let Some(stage) = self.loaded.as_mut().and_then(|l| l.pet_page.as_mut())
+            && let Some((display, _)) = super::pet_page_state()
+            && display.pinned != stage.display.pinned
+        {
+            stage.page.restart_walk(now);
+        }
+        self.refresh();
+    }
+
+    /// Before drawing: the settings, the figure's place now and the figure for its facing and size (drawn again
+    /// only when one of them changed).
+    fn prepare_pet_page(&mut self, k: f64) {
+        let now = self.clock.elapsed().as_secs_f64();
+        let Some(stage) = self.loaded.as_mut().and_then(|l| l.pet_page.as_mut()) else {
+            return;
+        };
+        if let Some((display, has_pet)) = super::pet_page_state() {
+            (stage.display, stage.has_pet) = (display, has_pet);
+        }
+        let display = stage.display;
+        let walks = stage.has_pet && !display.pinned && animations_on();
+        stage.pose = stage.page.pose(&display, now, walks);
+        let screen = k * PetPage::stage_fit(&display);
+        let key = (stage.pose.facing, screen.to_bits(), display);
+        if !stage.has_pet {
+            stage.figure = None;
+        } else if stage.figure.as_ref().is_none_or(|(old, _)| *old != key) {
+            stage.figure = super::pet_page_figure(screen, stage.pose.facing).map(|i| (key, i));
+        }
+        let ticking = walks && self.open;
+        if ticking != stage.ticking {
+            stage.ticking = ticking;
+            if ticking {
+                // SAFETY: our own window's timer, killed when the pet stands or the page or panel closes.
+                unsafe { SetCoalescableTimer(self.window, TIMER_PET_PAGE, PET_PAGE_MS, None, 0) };
+            } else {
+                // SAFETY: our own timer.
+                unsafe { KillTimer(self.window, TIMER_PET_PAGE) };
             }
         }
     }
@@ -3739,6 +3991,11 @@ impl Panel {
                         .species
                         .iter()
                         .map(|s| format!("PokemonMenuIcons/menu-{}.png", s.dex)),
+                )
+                .chain(
+                    pokeailday::battle::unown::FORMS
+                        .iter()
+                        .map(|f| pokeailday::battle::unown::icon_file(201, Some(f))),
                 );
             let images: Vec<(String, Option<Image>)> = names
                 .map(|name| {
@@ -3860,14 +4117,21 @@ impl Panel {
             return;
         }
         loaded.trade_sequence_pending = true;
-        let dex = |p| pokeailday::ui::trade::species(snap, p).0;
-        let (sending, receiving) = (dex(&done.given), dex(&done.received));
+        // 219d5df6 and 79778d13: the battle's HGSS front sprite, in shiny colours for a shiny Pokémon.
+        let sheets = |p: &pokeailday::link::pokemon::GamePokemon| {
+            let dex = pokeailday::ui::trade::species(snap, p).0;
+            pokeailday::entry::front_sheets(dex, p.unown_form.as_deref(), p.shiny == Some(true))
+        };
+        let (sending, receiving) = (sheets(&done.given), sheets(&done.received));
         let window = window as usize;
         std::thread::spawn(move || {
             let root = super::starter::resource_root();
-            let sprite = |dex: u32| {
-                root.as_ref()
-                    .and_then(|r| Image::first_frame(&r.join("PokemonSprites"), dex))
+            let sprite = |sheets: Vec<String>| {
+                let root = root.as_ref()?;
+                sheets
+                    .iter()
+                    .find_map(|name| Image::load(&root.join(name)))
+                    .map(|sheet| pokeailday::entry::first_pose(&sheet))
             };
             let model = root.as_ref().and_then(|r| {
                 let bytes =
@@ -4086,7 +4350,9 @@ impl Panel {
         };
         loaded.assets.extend(files.images);
         loaded.party = Party::load(&loaded.assets, files.members);
+        loaded.party.egg = super::egg_state().0;
         loaded.summary = Summary::load(&loaded.assets, &files.details, self.language, true);
+        loaded.summary.unown_forms = super::unown_forms();
         loaded.details = files.details;
         loaded.learning = files.learning;
         loaded.shown = None;
@@ -4217,6 +4483,9 @@ impl Panel {
         if let Some(lounge::Action::Vend(item)) = action {
             self.vend(item);
         }
+        if let Some(lounge::Action::EggKeeper | lounge::Action::ReceiveEgg) = action {
+            self.egg_keeper(action == Some(lounge::Action::ReceiveEgg));
+        }
         match action {
             Some(lounge::Action::Open(pokeailday::lounge::field::Service::Shop)) => {
                 self.open_shop(None)
@@ -4236,28 +4505,139 @@ impl Panel {
         if let Some(loaded) = &mut self.loaded {
             match action {
                 Some(lounge::Action::Back | lounge::Action::Leave) => loaded.lounge = None,
-                Some(lounge::Action::Open(_) | lounge::Action::Heal | lounge::Action::Vend(_))
+                Some(
+                    lounge::Action::Open(_)
+                    | lounge::Action::Heal
+                    | lounge::Action::Vend(_)
+                    | lounge::Action::EggKeeper
+                    | lounge::Action::ReceiveEgg,
+                )
                 | None => {}
             }
         }
         self.lounge_timer();
     }
 
+    /// `redRewardRegion`: after beating Red the other region's case takes the main menu, unless 나중에 받기 put it
+    /// off since the panel opened. Its pictures are read on a worker first.
+    fn offer_red_reward(&mut self) {
+        let Some(loaded) = &mut self.loaded else {
+            return;
+        };
+        if loaded.red_reward.is_some() || loaded.red_reward_pending || !at_home(loaded) {
+            return;
+        }
+        let pending =
+            super::red_reward_pending().and_then(pokeailday::briefcase::Region::from_name);
+        let Some(region) = self.red_session.region(pending, false) else {
+            return;
+        };
+        loaded.red_reward_pending = true;
+        let region = region.name();
+        let paths = RedRewardScreen::new(region, true, 0.0).paths();
+        let window = self.window as usize;
+        std::thread::spawn(move || {
+            let root = resource_root();
+            let images = paths
+                .into_iter()
+                .map(|f| {
+                    let image = root.as_ref().and_then(|r| Image::load(&r.join(&f)));
+                    (f, image)
+                })
+                .collect();
+            let files = Box::into_raw(Box::new(RedRewardFiles { region, images }));
+            // SAFETY: the box goes to the UI thread; if the post fails it is reclaimed here.
+            unsafe {
+                if PostMessageW(window as HWND, WM_APP_PANEL_RED_REWARD, 0, files as isize) == 0 {
+                    drop(Box::from_raw(files));
+                }
+            }
+        });
+    }
+
+    /// The pictures arrived: the screen shows if the menu is still all there is.
+    fn red_reward_ready(&mut self, files: RedRewardFiles) {
+        let Some(loaded) = &mut self.loaded else {
+            return;
+        };
+        loaded.red_reward_pending = false;
+        loaded.assets.extend(files.images);
+        if !at_home(loaded) || super::red_reward_pending() != Some(files.region) {
+            return;
+        }
+        let now = self.clock.elapsed().as_secs_f64();
+        loaded.red_reward = Some(RefCell::new(RedRewardScreen::new(
+            files.region,
+            !animations_on(),
+            now,
+        )));
+        self.red_reward_timer();
+    }
+
+    fn red_reward_timer(&mut self) {
+        let animating = self
+            .loaded
+            .as_ref()
+            .and_then(|l| l.red_reward.as_ref())
+            .is_some_and(|s| s.borrow().animating());
+        if animating {
+            // SAFETY: our own window's timer, killed when the screen closes or the panel hides.
+            unsafe { SetCoalescableTimer(self.window, TIMER_RED_REWARD, RED_REWARD_MS, None, 0) };
+        } else {
+            // SAFETY: killing a timer that is not set is harmless.
+            unsafe { KillTimer(self.window, TIMER_RED_REWARD) };
+        }
+    }
+
+    /// 예 claims and saves, then the result shows; 나중에 받기 or a read result puts the menu back.
+    fn red_reward_outcome(&mut self, outcome: Option<red_reward::Outcome>) {
+        let Some(outcome) = outcome else {
+            return;
+        };
+        let region = self
+            .loaded
+            .as_ref()
+            .and_then(|l| l.red_reward.as_ref())
+            .map(|s| s.borrow().region);
+        match outcome {
+            red_reward::Outcome::Claim(species) => {
+                if let Some(region) = region {
+                    self.red_session.claiming(region);
+                }
+                let result = super::claim_red_reward(species, self.language)
+                    .unwrap_or(red_reward::RewardResult::Failed);
+                let joined = matches!(
+                    result,
+                    red_reward::RewardResult::Received {
+                        claim: red_reward::Claim::Party,
+                        ..
+                    }
+                );
+                if let Some(screen) = self.loaded.as_ref().and_then(|l| l.red_reward.as_ref()) {
+                    screen.borrow_mut().show(result);
+                }
+                if joined {
+                    // The party screens list the new member.
+                    self.rebuild_party();
+                }
+            }
+            red_reward::Outcome::Later | red_reward::Outcome::Close(_) => {
+                self.red_session.later();
+                if let Some(loaded) = &mut self.loaded {
+                    loaded.red_reward = None;
+                }
+                self.red_reward_timer();
+            }
+        }
+    }
+
     fn open_badges(&mut self) {
-        let Some(view) = super::badge_case(self.language) else {
+        let Some(model) = super::badge_case(self.language) else {
             return;
         };
         if let Some(loaded) = &mut self.loaded {
-            let b = &mut loaded.badges;
-            (
-                b.tier,
-                b.short_names,
-                b.leaders,
-                b.lead_level,
-                b.hint,
-                b.open,
-            ) = view;
-            b.reset();
+            loaded.badges.model = model;
+            loaded.badges.reset();
             loaded.in_badges = true;
         }
     }
@@ -4270,24 +4650,20 @@ impl Panel {
                     loaded.badges.reset();
                 }
             }
-            Some(badges::Action::Challenge(index)) => {
-                let Some(&badge) = pokeailday::battle::gym::GymBadge::ALL.get(index) else {
-                    return;
-                };
+            Some(badges::Action::Challenge(challenge)) => {
                 let language = self.language;
-                let rematch = self.loaded.as_ref().is_some_and(|l| index < l.badges.tier);
                 let title = language.t(
-                    if rematch {
+                    if challenge.rematch {
                         "{name}에게 재대결을 신청할까요?"
                     } else {
                         "{name}에게 도전할까요?"
                     },
-                    &[("name", &badge.leader_name(language))],
+                    &[("name", &challenge.name)],
                 );
                 if let Some(loaded) = &mut self.loaded {
                     let question =
                         Confirmation::new(&[title], language.s("도전한다"), language.s("그만둔다"));
-                    loaded.confirm = Some((question, Ask::Challenge(index)));
+                    loaded.confirm = Some((question, Ask::Challenge(challenge.command)));
                 }
             }
             None => {}
@@ -4573,6 +4949,15 @@ impl Panel {
 
     fn party_action(&mut self, action: Option<party::Action>) {
         match action {
+            // `HGSSEggSummaryView`: the egg's trainer memo.
+            Some(party::Action::Egg) => {
+                if let Some(watch) = super::egg_watch()
+                    && let Some(loaded) = &mut self.loaded
+                {
+                    loaded.egg_memo = Some(watch);
+                }
+                self.bounce(false);
+            }
             Some(party::Action::Back) => {
                 if let Some(loaded) = &mut self.loaded {
                     loaded.in_party = false;
@@ -4808,9 +5193,21 @@ impl Panel {
                     } else {
                         point
                     };
-                    let (answer, ask) = (question.click(&loaded.fonts, point), *ask);
+                    let (answer, ask) = (question.click(&loaded.fonts, point), ask.clone());
                     self.confirm_answer(answer, ask);
                 }
+            } else if loaded.hatch.is_some() {
+                if click {
+                    self.hatch_input(None, Some(point));
+                }
+            } else if loaded.egg_memo.is_some() {
+                if click && summary::EGG_BACK.contains(point) {
+                    loaded.egg_memo = None;
+                }
+            } else if let Some(screen) = loaded.red_reward.as_ref().filter(|_| at_home(loaded)) {
+                let now = self.clock.elapsed().as_secs_f64();
+                let outcome = screen.borrow_mut().pointer(point, click, now);
+                self.red_reward_outcome(outcome);
             } else if let Some(flow) = &mut loaded.nickname {
                 let now = self.clock.elapsed().as_secs_f64();
                 let outcome = flow.pointer(point, click, &loaded.fonts, self.korean, now);
@@ -4927,15 +5324,6 @@ impl Panel {
                     let action = award.click((point.0, point.1 - 384.0));
                     self.award_action(action);
                 }
-            } else if let Some(offer) = &mut loaded.classic {
-                if !click {
-                } else if self.gauge.pending {
-                    offer.can_battle = loaded.party.members.first().is_some_and(|m| m.hp > 0);
-                    let answer = offer.click(point, &loaded.fonts, self.language);
-                    self.classic_answer(answer);
-                } else if classic_wait::MENU.offset(0.0, 384.0).contains(point) {
-                    loaded.classic = None;
-                }
             } else if loaded.field.is_some() && loaded.transition.is_some() {
                 // Keys and clicks wait while the transition covers the meadow.
             } else if let Some(view) = &mut loaded.field {
@@ -4994,6 +5382,13 @@ impl Panel {
                     let action = screen.click(point, &loaded.fonts, self.language);
                     self.settings_action(action);
                 }
+            } else if let Some(stage) = &mut loaded.pet_page {
+                // SAFETY: reads the left button's state for this thread's input.
+                let held = unsafe { GetKeyState(i32::from(VK_LBUTTON)) } < 0;
+                let action = stage
+                    .page
+                    .pointer(point, held && !click, click, &stage.display);
+                self.pet_page_action(action);
             } else if let Some(view) = &mut loaded.pc {
                 if click && point.1 >= 384.0 {
                     let now = self.clock.elapsed().as_secs_f64();
@@ -5071,6 +5466,42 @@ impl Panel {
         self.refresh();
     }
 
+    /// Ctrl+/Ctrl−/Ctrl+0 (macOS `applyZoom`, 6c8b2e63): one whole-pixel step or the default size from the
+    /// top-left corner, as a browser zooms its page, pulled back inside the work area; nothing at a limit.
+    fn zoom_by(&mut self, steps: Option<i8>) {
+        let before = self.k();
+        let zoom = stepped_zoom(self.window, (self.zoom, self.dragged), self.dual(), steps);
+        let (old, dragged) = (self.zoom, self.dragged);
+        (self.zoom, self.dragged) = (zoom, false);
+        let k = self.k();
+        if (k - before).abs() < 1e-9 {
+            (self.zoom, self.dragged) = (old, dragged);
+            return;
+        }
+        let (w, h) = shell::size(self.dual());
+        let (w, h) = ((w * k).round() as i32, (h * k).round() as i32);
+        let mut frame = RECT::default();
+        let mut monitor = MONITORINFO {
+            cbSize: size_of::<MONITORINFO>() as u32,
+            ..Default::default()
+        };
+        // SAFETY: plain queries about our own window.
+        let known = unsafe {
+            GetWindowRect(self.window, &mut frame) != 0
+                && GetMonitorInfoW(
+                    MonitorFromRect(&frame, MONITOR_DEFAULTTONEAREST),
+                    &mut monitor,
+                ) != 0
+        };
+        let area = monitor.rcWork;
+        let at = known.then(|| POINT {
+            x: frame.left.min(area.right - w).max(area.left),
+            y: frame.top.min(area.bottom - h).max(area.top),
+        });
+        self.chrome = None;
+        self.draw(at);
+    }
+
     fn resized(&mut self, width: i32) {
         let zoom = zoom_for_width(self.window, width, self.dual());
         if (zoom - self.zoom).abs() > 1e-3 {
@@ -5100,53 +5531,6 @@ struct PartyFiles {
     details: Vec<summary::Data>,
     learning: Vec<Learning>,
     images: Vec<(String, Option<Image>)>,
-}
-
-/// `spriteView` for the "기존" screens: the desktop pet's first frame (the shiny sheet's for a shiny lead) and its
-/// evolutions' sizes, read on a worker.
-fn fetch_classic_art(window: usize, dex: u32, shiny: bool) {
-    std::thread::spawn(move || {
-        let art = super::sprite_folder().and_then(|folder| {
-            let data = pokeailday::battle::data::Data::load();
-            let chain: Vec<(f64, f64, f64)> = pokeailday::adventure::evolution_chain(&data, dex)
-                .into_iter()
-                .map_while(|d| {
-                    let image = Image::first_frame(&folder, d)?;
-                    Some((
-                        f64::from(image.width),
-                        f64::from(image.height),
-                        image.opaque_pixels() as f64,
-                    ))
-                })
-                .collect();
-            let shiny_frame = || {
-                let png = std::fs::read(folder.join(format!("{dex}-shiny.png"))).ok()?;
-                let sheet = std::fs::read(folder.join(format!("{dex}.json"))).ok()?;
-                pokeailday::sprite::first_frame(&png, &sheet).map(Image::from_bitmap)
-            };
-            let sprite = shiny
-                .then(shiny_frame)
-                .flatten()
-                .or_else(|| Image::first_frame(&folder, dex))?;
-            Some(classic_wait::Art::new(sprite, &chain))
-        });
-        let art = Box::into_raw(Box::new(art));
-        // SAFETY: the box goes to the UI thread; if the post fails it is reclaimed here.
-        unsafe {
-            if PostMessageW(window as HWND, WM_APP_PANEL_CLASSIC, 0, art as isize) == 0 {
-                drop(Box::from_raw(art));
-            }
-        }
-    });
-}
-
-/// The "기존" waiting screens' pictures: the battle backdrop, the command screen and the field "!".
-const CLASSIC_BACKDROP: &str = "HGSSBattlefieldArtwork/battlefield-general-0.png";
-const CLASSIC_COMMANDS: &str = "HGSSBattlePartyArtwork/command-backdrop.png";
-const CLASSIC_ALERT: &str = "MenuUIIcons/hgss-field-exclamation.png";
-
-fn classic_files() -> [String; 3] {
-    [CLASSIC_BACKDROP, CLASSIC_COMMANDS, CLASSIC_ALERT].map(String::from)
 }
 
 /// The shop's and BP counters' item pictures, read on a worker.
@@ -5219,7 +5603,13 @@ unsafe extern "system" fn panel_proc(
             let hit = PANEL.with(|slot| {
                 let guard = slot.try_borrow().ok()?;
                 let p = guard.as_ref()?;
-                Some(hit_test(p.window, p.zoom, p.dual(), x as i32, y as i32))
+                Some(hit_test(
+                    p.window,
+                    (p.zoom, p.dragged),
+                    p.dual(),
+                    x as i32,
+                    y as i32,
+                ))
             });
             if let Some(hit) = hit {
                 return hit as LRESULT;
@@ -5229,7 +5619,8 @@ unsafe extern "system" fn panel_proc(
             // SAFETY: for WM_SIZING, lparam points at the window rectangle being dragged.
             let rect = unsafe { &mut *(lparam as *mut RECT) };
             let dual = PANEL.with(|slot| slot.try_borrow().ok()?.as_ref().map(Panel::dual));
-            sizing(window, dual.unwrap_or(false), wparam as u32, rect);
+            sizing(window, dual.unwrap_or(false), wparam as u32, rect, false);
+            with_panel(|p| p.dragged = true);
             return 1;
         }
         WM_SIZE => {
@@ -5308,6 +5699,29 @@ unsafe extern "system" fn panel_proc(
             with_panel(Panel::lounge_frame);
             return 0;
         }
+        WM_TIMER if wparam == TIMER_PET_PAGE => {
+            with_panel(|p| {
+                if p.loaded.as_ref().is_some_and(|l| l.pet_page.is_some()) {
+                    p.refresh();
+                } else {
+                    // SAFETY: a stray tick after the page closed.
+                    unsafe { KillTimer(p.window, TIMER_PET_PAGE) };
+                }
+            });
+            return 0;
+        }
+        WM_APP_PANEL_PET => {
+            if !with_panel(|p| {
+                if let Some(stage) = p.loaded.as_mut().and_then(|l| l.pet_page.as_mut()) {
+                    stage.figure = None;
+                    p.pet_page_after();
+                }
+            }) {
+                // SAFETY: busy (a nested message): draw once the current handler returns.
+                unsafe { PostMessageW(window, message, wparam, lparam) };
+            }
+            return 0;
+        }
         WM_APP_PANEL_LOUNGE => {
             // SAFETY: the worker sent a `Box<LoungeFiles>` and gave up ownership; taken once borrowed.
             let taken = with_panel(|p| {
@@ -5327,23 +5741,6 @@ unsafe extern "system" fn panel_proc(
                 let files = *unsafe { Box::from_raw(lparam as *mut Vec<(String, Option<Image>)>) };
                 p.menu_shop_ready(files);
                 p.refresh();
-            });
-            if !taken {
-                // SAFETY: busy (a nested message): handle it once the current handler returns.
-                unsafe { PostMessageW(window, message, wparam, lparam) };
-            }
-            return 0;
-        }
-        WM_APP_PANEL_CLASSIC => {
-            // SAFETY: the worker sent a `Box<Option<classic_wait::Art>>` and gave up ownership; taken once borrowed.
-            let taken = with_panel(|p| {
-                let art = *unsafe { Box::from_raw(lparam as *mut Option<classic_wait::Art>) };
-                if let Some(loaded) = &mut p.loaded
-                    && loaded.classic.is_some()
-                {
-                    loaded.classic_art = art;
-                    p.refresh();
-                }
             });
             if !taken {
                 // SAFETY: busy (a nested message): handle it once the current handler returns.
@@ -5560,6 +5957,34 @@ unsafe extern "system" fn panel_proc(
             }
             return 0;
         }
+        WM_APP_PANEL_HATCH => {
+            // SAFETY: the worker sent a `Box<HatchFiles>` and gave up ownership; taken once borrowed.
+            let taken = with_panel(|p| {
+                let (images, timeline) = *unsafe { Box::from_raw(lparam as *mut HatchFiles) };
+                let now = p.clock.elapsed().as_secs_f64();
+                if let Some(scene) = p.loaded.as_mut().and_then(|l| l.hatch.as_mut()) {
+                    scene.ready(Assets::preloaded(images), timeline, !animations_on(), now);
+                }
+                p.hatch_timer();
+                p.refresh();
+            });
+            if !taken {
+                // SAFETY: busy (a nested message): handle it once the current handler returns.
+                unsafe { PostMessageW(window, message, wparam, lparam) };
+            }
+            return 0;
+        }
+        WM_TIMER if wparam == TIMER_HATCH => {
+            with_panel(|p| {
+                let now = p.clock.elapsed().as_secs_f64();
+                if let Some(scene) = p.loaded.as_mut().and_then(|l| l.hatch.as_mut()) {
+                    scene.advance(now);
+                }
+                p.hatch_timer();
+                p.refresh();
+            });
+            return 0;
+        }
         WM_TIMER if wparam == TIMER_EVOLUTION => {
             with_panel(|p| {
                 let now = p.clock.elapsed().as_secs_f64();
@@ -5609,6 +6034,26 @@ unsafe extern "system" fn panel_proc(
                 p.gains.retain(|g| now - g < 1.0);
                 p.refresh();
             });
+            return 0;
+        }
+        WM_TIMER if wparam == TIMER_RED_REWARD => {
+            with_panel(|p| {
+                p.red_reward_timer();
+                p.draw(None);
+            });
+            return 0;
+        }
+        WM_APP_PANEL_RED_REWARD => {
+            // SAFETY: the worker sent a `Box<RedRewardFiles>` and gave up ownership; taken once borrowed.
+            let taken = with_panel(|p| {
+                let files = *unsafe { Box::from_raw(lparam as *mut RedRewardFiles) };
+                p.red_reward_ready(files);
+                p.refresh();
+            });
+            if !taken {
+                // SAFETY: busy (a nested message): handle it once the current handler returns.
+                unsafe { PostMessageW(window, message, wparam, lparam) };
+            }
             return 0;
         }
         WM_TIMER if wparam == TIMER_AWARD => {
@@ -5679,13 +6124,85 @@ fn held_names(
 
 /// What a key or click on the meadow asks for.
 /// What `confirm` asks.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, PartialEq, Eq, Debug)]
 enum Ask {
-    Challenge(usize),
+    /// The badge case's battle, asked before it starts.
+    Challenge(pokeailday::adventure::Command),
     Forfeit,
     Penalty,
     /// 기권하시겠습니까? during a nearby battle.
     LinkForfeit,
+}
+
+/// `isRewardHome` with nothing else waiting on the player: the main menu is all the panel shows.
+fn at_home(l: &Loaded) -> bool {
+    l.lounge.is_none() && nothing_over(l)
+}
+
+/// No screen is up over the menu or the Lounge's field.
+fn nothing_over(l: &Loaded) -> bool {
+    !(l.hatch.is_some()
+        || l.in_party
+        || l.in_card
+        || l.in_badges
+        || l.in_bag
+        || l.confirm.is_some()
+        || l.transition.is_some()
+        || l.recovery.is_some()
+        || l.held.is_some()
+        || l.field.is_some()
+        || l.battle.is_some()
+        || l.learn.is_some()
+        || !l.notice.is_empty()
+        || l.nickname.is_some()
+        || l.evolution.is_some()
+        || l.relearner.is_some()
+        || l.machine.is_some()
+        || l.stone.is_some()
+        || l.shop.is_some()
+        || l.trade.is_some()
+        || l.award.is_some()
+        || l.link_battle.is_some()
+        || l.trade_sequence.is_some()
+        || l.communication.is_some()
+        || l.pc.is_some()
+        || l.settings.is_some()
+        || l.pet_page.is_some())
+}
+
+/// The Pet page with what it last read from the app: the settings, whether there is a Pokémon, where the figure
+/// stands and the figure drawn for that facing and size.
+struct PetStage {
+    page: PetPage,
+    display: pokeailday::save::Display,
+    has_pet: bool,
+    pose: StagePose,
+    figure: Option<(FigureKey, Image)>,
+    ticking: bool,
+}
+
+type FigureKey = (Option<bool>, u64, pokeailday::save::Display);
+
+/// The app changed the pet's settings (a menu, a shortcut): the Pet page shows them once the panel is free.
+pub(super) fn pet_display_changed() {
+    let window = PANEL_WINDOW.load(std::sync::atomic::Ordering::Relaxed);
+    if window != 0 {
+        // SAFETY: a post to our own panel window.
+        unsafe { PostMessageW(window as HWND, WM_APP_PANEL_PET, 0, 0) };
+    }
+}
+
+/// The badge case's command with the clock read now: the question may have waited across a slot's end.
+fn restamped(command: pokeailday::adventure::Command) -> pokeailday::adventure::Command {
+    use pokeailday::adventure::Command;
+    let clock = super::local_clock();
+    let at = (clock.weekday, clock.hour);
+    match command {
+        Command::RematchGym(badge, _) => Command::RematchGym(badge, at),
+        Command::RematchJohtoGym(badge, _) => Command::RematchJohtoGym(badge, at),
+        Command::StartJohtoBoss(boss, _) => Command::StartJohtoBoss(boss, clock.week_start()),
+        other => other,
+    }
 }
 
 enum FieldOutcome {
@@ -5773,11 +6290,37 @@ pub(super) fn encounter(gauge: Gauge) {
             p.gains.push(now);
         }
         p.gauge = gauge;
-        if p.loaded
-            .as_ref()
-            .is_some_and(|l| l.field.is_some() || l.classic.is_some())
-        {
+        if p.loaded.as_ref().is_some_and(|l| l.field.is_some()) {
             p.refresh();
+        }
+    });
+}
+
+/// Reads the hatch scene's pictures and timeline on a worker and posts them as a `Box<HatchFiles>`; `sprite` is the
+/// baby's front sheet, cropped to its first 80 × 80 pose.
+fn fetch_hatch(window: usize, sprite: String) {
+    std::thread::spawn(move || {
+        let Some(root) = resource_root() else {
+            return;
+        };
+        let mut images: Vec<(String, Option<Image>)> = egg_hatch::files()
+            .into_iter()
+            .map(|n| {
+                let image = fight::read(&root, &n);
+                (n, image)
+            })
+            .collect();
+        let front = fight::read(&root, &sprite).map(|i| i.crop(0, 0, 80, 80));
+        images.push((sprite, front));
+        let timeline = std::fs::read(root.join(egg_hatch::TIMELINE))
+            .ok()
+            .and_then(|b| egg_hatch::Timeline::parse(&b));
+        let files: *mut HatchFiles = Box::into_raw(Box::new((images, timeline)));
+        // SAFETY: the box goes to the UI thread; if the post fails it is reclaimed here.
+        unsafe {
+            if PostMessageW(window as HWND, WM_APP_PANEL_HATCH, 0, files as isize) == 0 {
+                drop(Box::from_raw(files));
+            }
         }
     });
 }

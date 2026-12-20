@@ -65,6 +65,27 @@ pub fn art_pixels(design: f64, ppp: f64) -> f64 {
     }
 }
 
+/// The pet scale's range and step (`PetDisplayPreferences.petScaleRange`, `petScaleStep`).
+pub const SCALE_RANGE: std::ops::RangeInclusive<f64> = 0.5..=3.0;
+pub const SCALE_STEP: f64 = 0.25;
+
+/// `PetPixelGrid.spriteUnit`: screen pixels per art pixel at pet `scale` on `screen` pixels per point (the DPI).
+/// Like `art_pixels` it lands on whole pixels, unless a neighbouring 25% step would draw the same size and sits
+/// nearer that whole pixel: then it draws its exact size, so every step looks different (macOS 2026-12-20: 75%
+/// went straight to 50% because it drew 100%'s picture).
+pub fn sprite_pixels(design: f64, scale: f64, screen: f64) -> f64 {
+    let exact = |scale: f64| design * scale * screen;
+    let whole = art_pixels(design, scale * screen);
+    let taken = [scale - SCALE_STEP, scale + SCALE_STEP]
+        .iter()
+        .any(|&next| {
+            SCALE_RANGE.contains(&next)
+                && art_pixels(design, next * screen) == whole
+                && (exact(next) - whole).abs() < (exact(scale) - whole).abs()
+        });
+    if taken { exact(scale) } else { whole }
+}
+
 /// `PetSurfaceMetrics.size(hasPokemon: true, mini:)`.
 pub fn surface(mini: bool) -> (f64, f64) {
     if mini {
@@ -104,6 +125,8 @@ pub struct Layout {
     pub shift: f64,
     /// The shown picture's body centre in image points, already mirrored; the fainted plate sits over it.
     pub body_x: Option<f64>,
+    /// Surface points that move the picture's top edge onto a screen pixel (`pixelNudgeY`); the plate stays put.
+    pub nudge_y: f64,
 }
 
 impl Layout {
@@ -163,7 +186,7 @@ impl Layout {
     }
 
     pub fn sprite_offset(&self) -> f64 {
-        self.sprite_drop() - self.nameplate().0
+        self.sprite_drop() - self.nameplate().0 + self.nudge_y
     }
 
     fn sprite_centre_y(&self) -> f64 {
@@ -454,6 +477,25 @@ mod tests {
         assert_eq!(jump_scale(1.0, 0.08, 0.4), (1.0, 1.0));
     }
 
+    /// `everyPetScaleStepDrawsItsOwnSize`: every 25% step draws a larger sprite than the one before, and the
+    /// default size stays on whole screen pixels.
+    #[test]
+    fn every_pet_scale_step_draws_its_own_size() {
+        for design in [1.0, 1.2, 1.5] {
+            for screen in [1.0, 1.25, 1.5, 2.0] {
+                let drawn: Vec<f64> = (2..=12)
+                    .map(|q| sprite_pixels(design, f64::from(q) / 4.0, screen))
+                    .collect();
+                assert!(
+                    drawn.windows(2).all(|w| w[0] < w[1]),
+                    "{design} {screen} {drawn:?}"
+                );
+            }
+        }
+        assert_eq!(sprite_pixels(1.0, 1.0, 2.0), 2.0);
+        assert_eq!(sprite_pixels(1.0, 0.75, 2.0), 1.5);
+    }
+
     #[test]
     fn the_dance_rises_once_every_0_36_s() {
         assert_eq!(dance_bounce(0.0), 0.0);
@@ -472,6 +514,7 @@ mod tests {
                 nameplate_height: 0.0,
                 shift: 0.0,
                 body_x: None,
+                nudge_y: 0.0,
             };
             assert_eq!(bare.nameplate(), (0.0, bare.surface().1));
             let named = Layout {
@@ -502,6 +545,7 @@ mod tests {
                 nameplate_height: 15.0,
                 shift,
                 body_x: Some(8.0),
+                nudge_y: 0.0,
             };
             let body = layout.on_surface(pt(8.0, 0.0)).x;
             let (centre, _) = layout.faint_badge(&tops).expect("a plate");

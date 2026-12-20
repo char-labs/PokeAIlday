@@ -192,6 +192,20 @@ pub fn refusal(name: &str, hp: u32, active: bool, language: Language) -> Option<
     Some(language.t(line, &[("name", name)]))
 }
 
+/// `cantSwitchMessage(for:activeID:trappedActive:)`: 77, 76, then 78 naming `held`, the active Pokémon held in
+/// on a voluntary switch (`playerSwitchTrapped`).
+pub fn shift_refusal(
+    name: &str,
+    hp: u32,
+    active: bool,
+    held: Option<&str>,
+    language: Language,
+) -> Option<String> {
+    refusal(name, hp, active, language).or_else(|| {
+        held.map(|held| language.t("{name|을/를} 돌아오게 할 수 없습니다!", &[("name", held)]))
+    })
+}
+
 impl Select {
     pub fn new() -> Select {
         Select {
@@ -376,5 +390,27 @@ mod tests {
         s.key(Key::Down);
         assert_eq!(s.selected, 2);
         assert_eq!(s.key(Key::Confirm), Some(SelectAction::Moves));
+    }
+
+    #[test]
+    fn shift_names_the_held_in_active_pokemon_last() {
+        let ko = Language::Korean;
+        assert_eq!(
+            shift_refusal("포니타", 20, false, Some("코뿌리"), ko).as_deref(),
+            Some("코뿌리를 돌아오게 할 수 없습니다!")
+        );
+        assert_eq!(
+            shift_refusal("포니타", 0, false, Some("코뿌리"), ko).as_deref(),
+            Some("포니타는 싸우기 위한 기력이 남아있지 않습니다!")
+        );
+        assert_eq!(
+            shift_refusal("코뿌리", 20, true, Some("코뿌리"), ko).as_deref(),
+            Some("코뿌리는 이미 배틀에 나가 있습니다")
+        );
+        assert_eq!(shift_refusal("포니타", 20, false, None, ko), None);
+        assert_eq!(
+            shift_refusal("Ponyta", 20, false, Some("Rhyhorn"), Language::English).as_deref(),
+            Some("Rhyhorn can’t be switched out!")
+        );
     }
 }

@@ -22,7 +22,7 @@ fn cures(item: &str, status: &str) -> bool {
         "iceHeal" => status == "freeze",
         "awakening" => status == "sleep",
         "paralyzeHeal" => status == "paralysis",
-        "fullHeal" => true,
+        "fullHeal" | "fullRestore" => true,
         _ => false,
     }
 }
@@ -73,6 +73,9 @@ pub fn can_use(item: &ItemData, pokemon: &PartyPokemon, max_hp: u32, slot: Optio
     }
     if pokemon.hp == 0 {
         return false;
+    }
+    if item.id == "fullRestore" {
+        return pokemon.hp < max_hp || pokemon.status.is_some();
     }
     if item.healing.is_some() {
         return pokemon.hp < max_hp;
@@ -138,9 +141,15 @@ pub fn apply(
         return Some(language.s("PP가 회복되었다."));
     }
     if let Some(amount) = item.healing {
-        pokemon.status = before_status;
+        // Full Restore also cures a status at full HP.
+        if item.id != "fullRestore" {
+            pokemon.status = before_status.clone();
+        }
         pokemon.hp = (pokemon.hp + amount).min(max_hp);
         let healed = (pokemon.hp - before_hp).to_string();
+        if pokemon.hp == before_hp {
+            return Some(language.t("{pokemon|은/는} 건강해졌다.", &[("pokemon", name)]));
+        }
         return Some(language.t(
             "{pokemon}의 HP가 {amount} 회복되었다.",
             &[("pokemon", name), ("amount", &healed)],

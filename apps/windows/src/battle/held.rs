@@ -52,6 +52,45 @@ pub fn attack_multiplier(cx: &Cx, pet: &Fighter, conditions: &Conds, special: bo
     }
 }
 
+/// `CalcMoveDamage` `sTypeEnhancingItems`: Metal Coat (`HOLD_EFFECT_STRENGTHEN_STEEL`) adds 20% to Steel moves.
+pub fn type_power(cx: &Cx, power: i64, pet: &Fighter, conditions: &Conds, kind: &str) -> i64 {
+    if kind == "steel" && is(cx, pet, conditions, "metal-coat") {
+        power * (100 + parameter(cx, "metal-coat")) / 100
+    } else {
+        power
+    }
+}
+
+/// `HOLD_EFFECT_FLINCH_CHANCE`: King's Rock makes a damaging move flinch 10% of the time when the move has flag
+/// bit 5 in `waza_tbl.narc`. Rolls only for a holder, so battles without the item keep their random sequence.
+pub fn kings_rock_flinches(
+    cx: &Cx,
+    pet: &Fighter,
+    conditions: &Conds,
+    move_id: Option<i64>,
+    random: &mut Random,
+) -> bool {
+    if !is(cx, pet, conditions, "kings-rock") {
+        return false;
+    }
+    rnd(random, 100) < parameter(cx, "kings-rock")
+        && KINGS_ROCK_MOVES.contains(&move_id.unwrap_or(0))
+}
+
+const KINGS_ROCK_MOVES: [i64; 202] = [
+    1, 2, 3, 4, 5, 6, 10, 11, 13, 15, 16, 17, 19, 20, 21, 22, 24, 25, 26, 27, 30, 31, 33, 35, 36,
+    37, 38, 42, 49, 55, 56, 57, 63, 64, 65, 66, 67, 69, 70, 75, 76, 80, 82, 83, 88, 89, 91, 98, 99,
+    101, 117, 120, 121, 127, 128, 129, 130, 131, 136, 140, 143, 149, 152, 153, 154, 155, 163, 165,
+    167, 173, 175, 177, 179, 183, 185, 198, 200, 205, 206, 210, 211, 216, 218, 222, 224, 225, 229,
+    233, 237, 238, 239, 245, 250, 251, 253, 255, 279, 280, 283, 284, 291, 292, 301, 307, 308, 309,
+    311, 314, 315, 318, 324, 325, 327, 328, 330, 331, 332, 333, 337, 338, 340, 341, 342, 344, 345,
+    348, 350, 351, 352, 354, 358, 359, 360, 362, 365, 369, 370, 371, 372, 376, 378, 386, 387, 389,
+    395, 396, 398, 399, 400, 401, 402, 403, 404, 406, 407, 408, 409, 410, 413, 414, 416, 418, 419,
+    420, 421, 422, 423, 424, 425, 426, 427, 428, 429, 430, 431, 434, 435, 436, 437, 438, 439, 440,
+    441, 442, 443, 444, 447, 449, 450, 451, 452, 453, 454, 457, 458, 459, 460, 462, 463, 465, 466,
+    467,
+];
+
 pub fn power(cx: &Cx, power: i64, pet: &Fighter, conditions: &Conds, special: bool) -> i64 {
     let item = if special {
         "wise-glasses"

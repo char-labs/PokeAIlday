@@ -33,6 +33,8 @@ pub struct GamePokemon {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub capture_ball: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unown_form: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub effort_values: Option<Vec<i64>>,
     /// Battle-only state and anything newer than this app.
     #[serde(flatten)]
@@ -114,8 +116,23 @@ pub struct Progression {
     pub pending_evolution: Option<PendingEvolution>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub remaining_tokens: Option<i64>,
+    /// 0-255; macOS reads a missing value as the friendship grown since Lv.5.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub friendship: Option<i64>,
+    /// `EvolutionStats`: the IVs, nature and effort values Tyrogue's evolution compares.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub evolution_stats: Option<EvolutionStats>,
     #[serde(flatten)]
     pub other: Map<String, Value>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EvolutionStats {
+    pub ivs: Vec<i64>,
+    pub nature: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub effort_values: Option<Vec<i64>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -207,6 +224,12 @@ pub fn to_game(p: &PartyPokemon, catalog: &Catalog, data: &Data) -> Option<GameP
             }),
             remaining_tokens: (growth.remaining_tokens > 0)
                 .then(|| i64::try_from(growth.remaining_tokens).unwrap_or(i64::MAX)),
+            friendship: p.friendship.map(i64::from),
+            evolution_stats: Some(EvolutionStats {
+                ivs: p.ivs.iter().map(|&v| i64::from(v)).collect(),
+                nature: p.nature.clone(),
+                effort_values: p.effort_values.map(|e| e.to_vec()),
+            }),
             other: Map::new(),
         },
         ability,
@@ -230,6 +253,7 @@ pub fn to_game(p: &PartyPokemon, catalog: &Catalog, data: &Data) -> Option<GameP
         status: p.status.clone(),
         shiny: p.shiny.then_some(true),
         capture_ball: p.capture_ball.clone(),
+        unown_form: p.unown_form.clone(),
         effort_values: p.effort_values.map(|e| e.to_vec()),
         other: Map::new(),
     })
@@ -294,6 +318,7 @@ pub fn from_game(g: &GamePokemon) -> Option<PartyPokemon> {
         }),
         shiny: g.shiny == Some(true),
         capture_ball: g.capture_ball.clone(),
+        unown_form: g.unown_form.clone(),
         effort_values: g
             .effort_values
             .as_ref()
@@ -304,6 +329,7 @@ pub fn from_game(g: &GamePokemon) -> Option<PartyPokemon> {
             .as_ref()
             .map(|e| e.target_species_name.clone()),
         evolution_stopped_at: None,
+        friendship: g.progression.friendship.map(|f| f.clamp(0, 255) as u8),
     })
 }
 

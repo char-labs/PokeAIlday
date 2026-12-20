@@ -1,5 +1,5 @@
-//! macOS `PartyPokemonSummaryView`: the HGSS summary on one DS screen per page (포켓몬 정보, 능력, 싸울 기술)
-//! with the touch-screen tabs, party slots, 회복·대표 buttons and 취소. Coordinates are the macOS points.
+//! macOS `PartyPokemonSummaryView`: the HGSS summary on one DS screen per page (포켓몬 정보, 능력, 싸울 기술, and
+//! Unown's 모은 모습) with the touch-screen tabs, party slots, 회복·대표 buttons and 취소. Coordinates are the macOS points.
 
 use super::Assets;
 use super::hgss::{self, Rect, WHITE};
@@ -27,9 +27,36 @@ pub enum Page {
     Condition,
     Stats,
     Moves,
+    /// Unown only (Johto stage 6): the forms caught, after the original three pages.
+    Forms,
 }
 
-const PAGES: [Page; 3] = [Page::Condition, Page::Stats, Page::Moves];
+const PAGES: [Page; 4] = [Page::Condition, Page::Stats, Page::Moves, Page::Forms];
+
+/// `formPanel`: covers the stat rows and the ability box; the 7×4 grid is centred under the title.
+const FORM_PANEL: Rect = Rect::new(8.0, 40.0, 284.0, 332.0);
+const FORM_CELL: (f64, f64) = (38.0, 64.0);
+const FORM_GRID: (f64, f64) = (8.0 + 142.0 - 3.5 * 38.0, 92.0);
+
+/// The forms page's cell for `index` of `unown::FORMS`.
+fn form_cell(index: usize) -> Rect {
+    Rect::new(
+        FORM_GRID.0 + (index % 7) as f64 * FORM_CELL.0,
+        FORM_GRID.1 + (index / 7) as f64 * FORM_CELL.1,
+        FORM_CELL.0,
+        FORM_CELL.1,
+    )
+}
+
+/// What a missing form's cell shows: its letter, and `!`/`?` only once A–Z are caught (dotted before).
+pub fn form_mark(form: &str, letters_done: bool) -> String {
+    match form {
+        "question" if letters_done => "?".into(),
+        "exclamation" if letters_done => "!".into(),
+        f if f.len() == 1 => f.to_uppercase(),
+        _ => "·".into(),
+    }
+}
 
 impl Page {
     fn heading(self, language: Language) -> String {
@@ -37,12 +64,13 @@ impl Page {
             Page::Condition => "포켓몬 정보",
             Page::Stats => "능력",
             Page::Moves => "싸울 기술",
+            Page::Forms => "모은 모습",
         })
     }
     fn artwork(self) -> &'static str {
         match self {
             Page::Condition => "summary-info-tabs",
-            Page::Stats => "summary-learn-info",
+            Page::Stats | Page::Forms => "summary-learn-info",
             Page::Moves => "summary-moves-tabs",
         }
     }
@@ -59,6 +87,8 @@ pub struct MoveRow {
 /// What the summary shows of one Pokémon, worked out on the panel's worker.
 pub struct Data {
     pub dex: u32,
+    /// Unown's form (`unown::file_key`).
+    pub form: Option<String>,
     pub name: String,
     pub species_name: String,
     pub types: Vec<String>,
@@ -78,6 +108,12 @@ pub struct Data {
 }
 
 impl Data {
+    /// The `HGSSPokemonEntry` front sheet (Unown by its form).
+    pub fn front_file(&self) -> String {
+        let key = crate::battle::unown::entry_key(self.dex, self.form.as_deref());
+        format!("HGSSPokemonEntry/{key}-front-male.png")
+    }
+
     pub fn new(
         catalog: &Catalog,
         species: &str,
@@ -104,6 +140,7 @@ impl Data {
             .and_then(|a| catalog.abilities.iter().find(|x| x.id == a.1));
         Data {
             dex: entry.map_or(0, |s| s.dex),
+            form: pokemon.unown_form.clone(),
             name: pokemon
                 .nickname
                 .clone()
@@ -238,6 +275,8 @@ pub struct Summary {
     pub is_active: bool,
     pub can_choose_active: bool,
     pub inspected: Option<Inspected>,
+    /// `TrainerGame.collectedUnownForms`, for an Unown's forms page.
+    pub unown_forms: Vec<String>,
     art: Vec<(String, Option<Rc<Image>>)>,
 }
 
@@ -265,10 +304,18 @@ fn type_art(kind: &str, language: Language) -> String {
 pub fn files(data: &[Data], language: Language) -> Vec<String> {
     let mut names: Vec<String> = ART.iter().map(|n| art_file(n)).collect();
     names.push(art_file("pc-button"));
+    names.extend([EGG_BASE.to_owned(), EGG_FRONT.to_owned()]);
     for d in data {
-        names.push(format!("HGSSPokemonEntry/{:03}-front-male.png", d.dex));
+        names.push(d.front_file());
         let kinds = d.types.iter().chain(d.moves.iter().map(|m| &m.kind));
         names.extend(kinds.map(|k| art_file(&type_art(k, language))));
+        if d.dex == crate::battle::unown::DEX {
+            names.extend(
+                crate::battle::unown::FORMS
+                    .iter()
+                    .map(|f| crate::battle::unown::icon_file(d.dex, Some(f))),
+            );
+        }
     }
     names.sort();
     names.dedup();
@@ -325,6 +372,7 @@ impl Summary {
             footer: None,
             is_active,
             can_choose_active: !is_active,
+            unown_forms: Vec::new(),
             art,
         }
     }
@@ -341,9 +389,14 @@ impl Summary {
         [true, true, !self.is_active && self.can_choose_active]
     }
 
-    fn turn(&mut self, step: i32) {
-        let index = PAGES.iter().position(|&p| p == self.page).unwrap_or(0) as i32;
-        self.page = PAGES[(index + step).clamp(0, 2) as usize];
+    /// `turnPage`: the forms page only for Unown.
+    fn turn(&mut self, step: i32, data: &Data) {
+        let pages: Vec<Page> = PAGES
+            .into_iter()
+            .filter(|&p| p != Page::Forms || data.dex == crate::battle::unown::DEX)
+            .collect();
+        let index = pages.iter().position(|&p| p == self.page).unwrap_or(0) as i32;
+        self.page = pages[(index + step).clamp(0, pages.len() as i32 - 1) as usize];
         self.footer = None;
     }
 
@@ -407,8 +460,8 @@ impl Summary {
                 }
             }
             Key::Cancel | Key::Back => return Some(Action::Back),
-            Key::Left => self.turn(-1),
-            Key::Right => self.turn(1),
+            Key::Left => self.turn(-1, data),
+            Key::Right => self.turn(1, data),
             Key::Active if self.footer_enabled()[2] => return Some(Action::ChooseActive),
             Key::Heal => return Some(Action::Heal),
             _ => {}
@@ -440,11 +493,11 @@ impl Summary {
             self.inspected = None;
             return None;
         }
-        if self.page == Page::Stats {
+        if matches!(self.page, Page::Stats | Page::Forms) {
             if ARROWS[0].contains(point) {
-                self.turn(-1);
+                self.turn(-1, data);
             } else if ARROWS[1].contains(point) {
-                self.turn(1);
+                self.turn(1, data);
             }
             return None;
         }
@@ -591,7 +644,8 @@ impl Summary {
             (316.0, y),
             k,
         );
-        if self.page == Page::Stats {
+        // ponytail: the forms page keeps the ◀ ▶ too (macOS has only the keys there), so a mouse can leave it.
+        if matches!(self.page, Page::Stats | Page::Forms) {
             let arrow = Style::new(Face::Secondary, 18.0, WHITE);
             for (rect, mark) in ARROWS.iter().zip(["◀", "▶"]) {
                 let x = rect.x + (rect.w - fonts.width(arrow, mark)) / 2.0;
@@ -603,8 +657,9 @@ impl Summary {
             Page::Condition => self.condition(canvas, fonts, language, data, k),
             Page::Stats => self.stats(canvas, fonts, language, data, k),
             Page::Moves => self.moves(canvas, fonts, language, data, k),
+            Page::Forms => self.forms(canvas, fonts, language, data, k),
         }
-        if self.page != Page::Stats {
+        if !matches!(self.page, Page::Stats | Page::Forms) {
             self.touch_screen(canvas, fonts, language, icons, current, k);
         }
         self.inspector(canvas, fonts, language, k);
@@ -847,7 +902,92 @@ impl Summary {
                 k,
             );
         }
+        self.profile_column(canvas, fonts, language, data, k);
+    }
 
+    /// 모은 모습: 7×4 cells over the stat rows; a caught form shows its icon, a missing one its letter.
+    fn forms(&self, canvas: &mut Canvas, fonts: &Fonts, language: Language, data: &Data, k: f64) {
+        use crate::battle::unown::{FORMS, LETTERS, icon_file};
+        hgss::fill_frame(
+            canvas,
+            FORM_PANEL,
+            hgss::RADIUS_PANEL,
+            1.0,
+            hgss::PAPER,
+            1.0,
+            k,
+        );
+        hgss::stroke_frame(
+            canvas,
+            FORM_PANEL,
+            hgss::RADIUS_PANEL,
+            1.0,
+            4.0,
+            hgss::SLATE,
+            1.0,
+            k,
+        );
+        let body = Style::new(Face::Regular, 22.0, INK);
+        let count = self.unown_forms.len().to_string();
+        let title = language.t(
+            "{name} {count}/28",
+            &[("name", &data.species_name), ("count", &count)],
+        );
+        let lh = fonts.line_height(body.face, body.size);
+        shadowed(
+            canvas,
+            fonts,
+            body,
+            INK_SHADOW,
+            &title,
+            (22.0, 48.0 + (32.0 - lh) / 2.0),
+            k,
+        );
+        let letters_done = LETTERS
+            .iter()
+            .all(|l| self.unown_forms.iter().any(|f| f == l));
+        for (i, form) in FORMS.iter().enumerate() {
+            let cell = form_cell(i);
+            let inner = Rect::new(cell.x + 1.0, cell.y + 1.0, cell.w - 2.0, cell.h - 2.0);
+            hgss::fill_rect(canvas, inner, INK_SHADOW, 0.12, k);
+            let caught = self.unown_forms.iter().any(|f| f == form);
+            if let Some(icon) = caught
+                .then(|| self.image(&icon_file(data.dex, Some(form))))
+                .flatten()
+            {
+                // 32×32 icons at ×2, centred on their drawn pixels; the transparent margin overlaps.
+                let (mx, my) = drawn_centre(icon);
+                let x = cell.x + cell.w / 2.0 - mx * 2.0;
+                let y = cell.y + cell.h / 2.0 - my * 2.0;
+                canvas.draw_picture(
+                    icon,
+                    (x * k, y * k),
+                    (
+                        f64::from(icon.width) * 2.0 * k,
+                        f64::from(icon.height) * 2.0 * k,
+                    ),
+                    1.0,
+                );
+            } else {
+                let mark = form_mark(form, letters_done);
+                let x = cell.x + (cell.w - fonts.width(body, &mark)) / 2.0;
+                let y = cell.y + (cell.h - lh) / 2.0;
+                text::draw(fonts, canvas, body, &mark, (x, y), k, 0.5);
+            }
+        }
+        self.profile_column(canvas, fonts, language, data, k);
+    }
+
+    /// The top screen's right half: name plate, level, picture, markings and held item.
+    fn profile_column(
+        &self,
+        canvas: &mut Canvas,
+        fonts: &Fonts,
+        language: Language,
+        data: &Data,
+        k: f64,
+    ) {
+        let body = Style::new(Face::Regular, 22.0, INK);
         // Name plate: ball, name and gender over the Lv. line.
         // `HGSSBallMark(pixelScale: 2)` is 20 points, centred in its 24-point frame.
         hgss::ball_mark(canvas, (326.0, 68.0), 2.0, k);
@@ -911,8 +1051,7 @@ impl Summary {
             k,
         );
 
-        if let Some(sheet) = self.image(&format!("HGSSPokemonEntry/{:03}-front-male.png", data.dex))
-        {
+        if let Some(sheet) = self.image(&data.front_file()) {
             let pose = sheet.crop(0, 0, 80, 80);
             canvas.draw_picture(&pose, (318.0 * k, 132.0 * k), (160.0 * k, 160.0 * k), 1.0);
         }
@@ -1070,6 +1209,105 @@ fn rect_path(r: Rect) -> Vec<(f64, f64)> {
     ]
 }
 
+/// The centre of an icon's drawn (non-transparent) pixels, in its own pixels (`drawnBounds.mid`).
+fn drawn_centre(image: &Image) -> (f64, f64) {
+    let (w, h) = (image.width as usize, image.height as usize);
+    let (mut x0, mut y0, mut x1, mut y1) = (w, h, 0, 0);
+    for (i, p) in image.pixels.iter().enumerate() {
+        if p >> 24 != 0 {
+            let (x, y) = (i % w.max(1), i / w.max(1));
+            (x0, y0, x1, y1) = (x0.min(x), y0.min(y), x1.max(x + 1), y1.max(y + 1));
+        }
+    }
+    if x1 <= x0 {
+        return (w as f64 / 2.0, h as f64 / 2.0);
+    }
+    ((x0 + x1) as f64 / 2.0, (y0 + y1) as f64 / 2.0)
+}
+
+pub const EGG_BASE: &str = "HGSSSummaryArtwork/summary-base.png";
+pub const EGG_FRONT: &str = "HGSSEggArtwork/egg-front.png";
+/// The egg memo's 돌아가기.
+pub const EGG_BACK: Rect = Rect {
+    x: 336.0,
+    y: 324.0,
+    w: 160.0,
+    h: 44.0,
+};
+
+/// `HGSSEggSummaryView`: an egg shows only the trainer memo, with the Egg Watch line (`watch`) on the paper's
+/// rows, its name plate and picture on the right, and 돌아가기 selected. Any key or a click on 돌아가기 closes it.
+pub fn draw_egg(
+    canvas: &mut Canvas,
+    fonts: &Fonts,
+    assets: &Assets,
+    language: Language,
+    watch: &str,
+    k: f64,
+) {
+    let full = Rect::new(0.0, 0.0, 512.0, 384.0);
+    hgss::fill_rect(canvas, full, hgss::PAPER, 1.0, k);
+    if let Some(base) = assets.image(EGG_BASE) {
+        canvas.draw_picture(&base, (0.0, 0.0), (512.0 * k, 384.0 * k), 1.0);
+    }
+    let light = Style::new(Face::Regular, 22.0, WHITE);
+    let ink = Style::new(Face::Regular, 22.0, INK);
+    let line_h = fonts.line_height(Face::Regular, 22.0);
+    let centred = |top: f64| top + (32.0 - line_h) / 2.0;
+    let heading = language.s("트레이너 메모");
+    shadowed(
+        canvas,
+        fonts,
+        light,
+        LABEL_SHADOW,
+        &heading,
+        (316.0, centred(16.0)),
+        k,
+    );
+    let mut memo = vec![
+        language.s("라운지에서 받은 알."),
+        String::new(),
+        language.s("“알 상태 관찰”"),
+    ];
+    memo.extend(watch.split('\n').map(str::to_owned));
+    // Each row's text sits on one of the paper's dotted lines (DS y 39, 55, 71…).
+    for (i, line) in memo.iter().enumerate() {
+        let bottom = 48.0 + 32.0 * (i as f64 + 1.0);
+        shadowed(
+            canvas,
+            fonts,
+            ink,
+            INK_SHADOW,
+            line,
+            (18.0, bottom - line_h),
+            k,
+        );
+    }
+    shadowed(
+        canvas,
+        fonts,
+        light,
+        LABEL_SHADOW,
+        &language.s("알"),
+        (324.0, centred(62.0)),
+        k,
+    );
+    if let Some(sheet) = assets.image(EGG_FRONT) {
+        // Two 80 × 80 frames side by side; the memo shows the first.
+        let frame = sheet.crop(0, 0, sheet.height, sheet.height);
+        canvas.draw_picture(&frame, (318.0 * k, 132.0 * k), (160.0 * k, 160.0 * k), 1.0);
+    }
+    hgss::button(
+        canvas,
+        fonts,
+        &language.s("돌아가기"),
+        EGG_BACK,
+        hgss::ButtonState::Selected,
+        false,
+        k,
+    );
+}
+
 /// Text with the HGSS 2-point drop shadow.
 fn shadowed(
     canvas: &mut Canvas,
@@ -1158,5 +1396,81 @@ mod tests {
         assert_eq!(kind, "노말 · 물리");
         assert_eq!(numbers, "위력 40   명중 100   PP 30/35");
         assert!(!description.is_empty());
+    }
+
+    /// Unown's summary adds 모은 모습 after 싸울 기술; a caught form draws its own icon, a missing one its letter.
+    #[test]
+    fn the_egg_memo_draws_the_watch_line() {
+        let (fonts, assets) = (
+            crate::ui::reference::fonts(),
+            crate::ui::reference::assets(),
+        );
+        let mut blank = Canvas::new(512, 384, 0);
+        draw_egg(
+            &mut blank,
+            &fonts,
+            &Assets::preloaded(Vec::new()),
+            Language::Korean,
+            "",
+            1.0,
+        );
+        let mut canvas = Canvas::new(512, 384, 0);
+        let line = "무엇이 태어날까?\n아직 태어나려면\n멀었다.";
+        draw_egg(&mut canvas, &fonts, &assets, Language::Korean, line, 1.0);
+        assert!(canvas.pixels != blank.pixels);
+        crate::ui::reference::save("summary-egg", &canvas);
+    }
+
+    #[test]
+    fn unown_turns_to_the_forms_page_and_draws_the_caught_forms() {
+        let (fonts, assets) = (
+            crate::ui::reference::fonts(),
+            crate::ui::reference::assets(),
+        );
+        let ko = Language::Korean;
+        let catalog = Catalog::load();
+        let id = "00000000-0000-0000-0000-0000000000FF".to_owned();
+        let Some(mut unown) = PartyPokemon::new(&catalog, "Unown", 5, id.clone(), 8) else {
+            panic!("Unown is in the catalog")
+        };
+        unown.unown_form = Some("k".into());
+        let data = Data::new(&catalog, "Unown", 5, 500, &unown, ko);
+        assert_eq!(data.front_file(), "HGSSPokemonEntry/201-k-front-male.png");
+        let Some(pidgey) = PartyPokemon::new(&catalog, "Pidgey", 5, id, 8) else {
+            panic!()
+        };
+        let other = Data::new(&catalog, "Pidgey", 5, 500, &pidgey, ko);
+        let mut screen = Summary::load(&assets, std::slice::from_ref(&data), ko, true);
+        screen.page = Page::Moves;
+        screen.key(Key::Right, &other, 1, 0);
+        assert_eq!(screen.page, Page::Moves);
+        screen.key(Key::Right, &data, 1, 0);
+        assert_eq!(screen.page, Page::Forms);
+        screen.key(Key::Right, &data, 1, 0);
+        assert_eq!(screen.page, Page::Forms);
+        screen.key(Key::Left, &data, 1, 0);
+        assert_eq!(screen.page, Page::Moves);
+
+        assert_eq!(form_mark("k", false), "K");
+        assert_eq!(form_mark("question", false), "·");
+        assert_eq!(form_mark("question", true), "?");
+        assert_eq!(form_mark("exclamation", true), "!");
+
+        screen.page = Page::Forms;
+        screen.unown_forms = vec!["k".into()];
+        let mut canvas = Canvas::new(512, 384, 0);
+        screen.draw(&mut canvas, &fonts, ko, &data, &[], 0, 1.0);
+        crate::ui::reference::save("summary-forms", &canvas);
+        let cell = |i: usize| {
+            let r = form_cell(i);
+            (r.y as usize + 2..(r.y + r.h) as usize - 2)
+                .flat_map(|y| (r.x as usize + 2..(r.x + r.w) as usize - 2).map(move |x| (x, y)))
+                .map(|(x, y)| canvas.pixels[y * 512 + x])
+                .collect::<Vec<u32>>()
+        };
+        // K (index 10) is the caught icon, J and L its neighbours' letters.
+        assert_ne!(cell(10), cell(9));
+        assert_ne!(cell(10), cell(11));
+        assert!(form_cell(27).y + form_cell(27).h <= FORM_PANEL.y + FORM_PANEL.h);
     }
 }

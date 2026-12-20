@@ -55,7 +55,7 @@ struct CrossPlatformFixtureTests {
 
     /// What `PokemonLegality.verified` keeps of each sample (nil when refused).
     @Test func legality() throws {
-        try check("legality.json", Self.samples().map(PokemonLegality.verified))
+        try check("legality.json", Self.samples().map { PokemonLegality.verified($0) })
     }
 
     private struct LegalityCase: Encodable {

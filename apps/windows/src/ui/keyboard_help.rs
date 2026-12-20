@@ -8,9 +8,10 @@ use crate::l10n::Language;
 /// (keys, action) rows. `mac` keeps the macOS key names, for comparing with macOS renders.
 pub fn rows(language: Language, mac: bool) -> Vec<(String, String)> {
     let (jump, zoom) = if mac {
-        ("M · ⌘1–9", "⌘+ · ⌘−")
+        ("M · ⌘1–9", "⌘+ · ⌘− · ⌘0")
     } else {
-        ("M · Ctrl+1–9", "Ctrl++ · Ctrl+−")
+        // "Ctrl++ · Ctrl+− · Ctrl+0" would run into the action column.
+        ("M · Ctrl+1–9", "Ctrl + / − / 0")
     };
     vec![
         (language.s("방향키 · 1–6"), language.s("항목 선택")),
@@ -28,7 +29,7 @@ pub fn rows(language: Language, mac: bool) -> Vec<(String, String)> {
             "← → · A · H".into(),
             language.s("상세 탭 / 대표 펫 / 회복 도구"),
         ),
-        (zoom.into(), language.s("데스크톱 포켓몬 크게 / 작게")),
+        (zoom.into(), language.s("화면 확대 / 축소 / 원래 크기")),
         ("? · F1".into(), language.s("키보드 안내 열기 / 닫기")),
     ]
 }
@@ -114,4 +115,30 @@ pub fn draw(
     // Measured against macOS (2026-12-12): this button sits 0.8 points above the grid it is drawn on.
     hgss::button_shifted(canvas, fonts, &label, back, state, false, k, -0.8);
     back
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 6c8b2e63: the zoom row names Ctrl with +, − or 0 for the panel, in Korean and English, and every key
+    /// column still ends before the action column (164 points in).
+    #[test]
+    fn the_zoom_row_names_the_panel_keys_and_fits() {
+        let fonts = crate::ui::reference::fonts();
+        for (language, action) in [
+            (Language::Korean, "화면 확대 / 축소 / 원래 크기"),
+            (Language::English, "Zoom in / out / reset"),
+        ] {
+            let rows = rows(language, false);
+            assert!(
+                rows.contains(&("Ctrl + / − / 0".into(), action.into())),
+                "{rows:?}"
+            );
+            for (keys, _) in &rows {
+                let width = fonts.width(Style::new(Face::Bold, 14.0, INK), keys);
+                assert!(width < 160.0, "{keys}: {width}");
+            }
+        }
+    }
 }

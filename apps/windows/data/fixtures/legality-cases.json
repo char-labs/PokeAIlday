@@ -87,6 +87,18 @@
       ],
       "nickname" : "피카",
       "progression" : {
+        "evolutionStats" : {
+          "ivs" : [
+            14,
+            2,
+            15,
+            4,
+            9,
+            19
+          ],
+          "nature" : "bashful"
+        },
+        "friendship" : 70,
         "learnedMoves" : [
 
         ],
@@ -214,6 +226,18 @@
       ],
       "nickname" : "피카",
       "progression" : {
+        "evolutionStats" : {
+          "ivs" : [
+            14,
+            2,
+            15,
+            4,
+            9,
+            19
+          ],
+          "nature" : "bashful"
+        },
+        "friendship" : 70,
         "learnedMoves" : [
 
         ],
@@ -342,6 +366,18 @@
         }
       ],
       "progression" : {
+        "evolutionStats" : {
+          "ivs" : [
+            13,
+            9,
+            1,
+            15,
+            22,
+            7
+          ],
+          "nature" : "quiet"
+        },
+        "friendship" : 70,
         "learnedMoves" : [
 
         ],
@@ -466,6 +502,18 @@
         }
       ],
       "progression" : {
+        "evolutionStats" : {
+          "ivs" : [
+            13,
+            9,
+            1,
+            15,
+            22,
+            7
+          ],
+          "nature" : "quiet"
+        },
+        "friendship" : 70,
         "learnedMoves" : [
 
         ],
@@ -593,6 +641,18 @@
         }
       ],
       "progression" : {
+        "evolutionStats" : {
+          "ivs" : [
+            13,
+            9,
+            1,
+            15,
+            22,
+            7
+          ],
+          "nature" : "quiet"
+        },
+        "friendship" : 70,
         "learnedMoves" : [
 
         ],
@@ -720,6 +780,18 @@
         }
       ],
       "progression" : {
+        "evolutionStats" : {
+          "ivs" : [
+            13,
+            9,
+            1,
+            15,
+            22,
+            7
+          ],
+          "nature" : "quiet"
+        },
+        "friendship" : 70,
         "learnedMoves" : [
 
         ],
@@ -858,6 +930,18 @@
         }
       ],
       "progression" : {
+        "evolutionStats" : {
+          "ivs" : [
+            26,
+            24,
+            7,
+            5,
+            5,
+            4
+          ],
+          "nature" : "hasty"
+        },
+        "friendship" : 0,
         "learnedMoves" : [
 
         ],
@@ -993,6 +1077,18 @@
         }
       ],
       "progression" : {
+        "evolutionStats" : {
+          "ivs" : [
+            26,
+            24,
+            7,
+            5,
+            5,
+            4
+          ],
+          "nature" : "hasty"
+        },
+        "friendship" : 0,
         "learnedMoves" : [
 
         ],
@@ -1131,6 +1227,18 @@
         }
       ],
       "progression" : {
+        "evolutionStats" : {
+          "ivs" : [
+            26,
+            24,
+            7,
+            5,
+            5,
+            4
+          ],
+          "nature" : "hasty"
+        },
+        "friendship" : 0,
         "learnedMoves" : [
 
         ],
@@ -1225,6 +1333,18 @@
       ],
       "nickname" : "가나다라마바사아자차카",
       "progression" : {
+        "evolutionStats" : {
+          "ivs" : [
+            1,
+            7,
+            30,
+            11,
+            25,
+            0
+          ],
+          "nature" : "brave"
+        },
+        "friendship" : 70,
         "learnedMoves" : [
 
         ],
@@ -1319,6 +1439,18 @@
       ],
       "nickname" : "가나다라마바사아자차",
       "progression" : {
+        "evolutionStats" : {
+          "ivs" : [
+            1,
+            7,
+            30,
+            11,
+            25,
+            0
+          ],
+          "nature" : "brave"
+        },
+        "friendship" : 70,
         "learnedMoves" : [
 
         ],
@@ -1410,6 +1542,18 @@
       ],
       "nickname" : "가나다라마바사아자차",
       "progression" : {
+        "evolutionStats" : {
+          "ivs" : [
+            1,
+            7,
+            30,
+            11,
+            25,
+            0
+          ],
+          "nature" : "brave"
+        },
+        "friendship" : 70,
         "learnedMoves" : [
 
         ],
@@ -1504,6 +1648,18 @@
         }
       ],
       "progression" : {
+        "evolutionStats" : {
+          "ivs" : [
+            1,
+            7,
+            30,
+            11,
+            25,
+            0
+          ],
+          "nature" : "brave"
+        },
+        "friendship" : 70,
         "learnedMoves" : [
 
         ],
@@ -1630,6 +1786,18 @@
       ],
       "nickname" : "피카",
       "progression" : {
+        "evolutionStats" : {
+          "ivs" : [
+            14,
+            2,
+            15,
+            4,
+            9,
+            19
+          ],
+          "nature" : "bashful"
+        },
+        "friendship" : 70,
         "learnedMoves" : [
 
         ],
@@ -1757,6 +1925,18 @@
       ],
       "nickname" : "피카",
       "progression" : {
+        "evolutionStats" : {
+          "ivs" : [
+            14,
+            2,
+            15,
+            4,
+            9,
+            19
+          ],
+          "nature" : "bashful"
+        },
+        "friendship" : 70,
         "learnedMoves" : [
 
         ],
@@ -1881,6 +2061,18 @@
       ],
       "nickname" : "피카",
       "progression" : {
+        "evolutionStats" : {
+          "ivs" : [
+            14,
+            2,
+            15,
+            4,
+            9,
+            19
+          ],
+          "nature" : "bashful"
+        },
+        "friendship" : 70,
         "learnedMoves" : [
 
         ],
@@ -2008,6 +2200,18 @@
       ],
       "nickname" : "피카",
       "progression" : {
+        "evolutionStats" : {
+          "ivs" : [
+            14,
+            2,
+            15,
+            4,
+            9,
+            19
+          ],
+          "nature" : "bashful"
+        },
+        "friendship" : 70,
         "learnedMoves" : [
 
         ],
@@ -2135,6 +2339,18 @@
       ],
       "nickname" : "피카",
       "progression" : {
+        "evolutionStats" : {
+          "ivs" : [
+            14,
+            2,
+            15,
+            4,
+            9,
+            19
+          ],
+          "nature" : "bashful"
+        },
+        "friendship" : 70,
         "learnedMoves" : [
 
         ],
@@ -2262,6 +2478,18 @@
       ],
       "nickname" : "피카",
       "progression" : {
+        "evolutionStats" : {
+          "ivs" : [
+            14,
+            2,
+            15,
+            4,
+            9,
+            19
+          ],
+          "nature" : "bashful"
+        },
+        "friendship" : 70,
         "learnedMoves" : [
 
         ],
@@ -2386,6 +2614,18 @@
       ],
       "nickname" : "피카",
       "progression" : {
+        "evolutionStats" : {
+          "ivs" : [
+            14,
+            2,
+            15,
+            4,
+            9,
+            19
+          ],
+          "nature" : "bashful"
+        },
+        "friendship" : 70,
         "learnedMoves" : [
 
         ],
@@ -2512,6 +2752,18 @@
       ],
       "nickname" : "피카",
       "progression" : {
+        "evolutionStats" : {
+          "ivs" : [
+            14,
+            2,
+            15,
+            4,
+            9,
+            19
+          ],
+          "nature" : "bashful"
+        },
+        "friendship" : 70,
         "learnedMoves" : [
 
         ],
@@ -2636,6 +2888,18 @@
       ],
       "nickname" : "피카",
       "progression" : {
+        "evolutionStats" : {
+          "ivs" : [
+            14,
+            2,
+            15,
+            4,
+            9,
+            19
+          ],
+          "nature" : "bashful"
+        },
+        "friendship" : 70,
         "learnedMoves" : [
 
         ],
@@ -2763,6 +3027,18 @@
       ],
       "nickname" : "피카",
       "progression" : {
+        "evolutionStats" : {
+          "ivs" : [
+            14,
+            2,
+            15,
+            4,
+            9,
+            19
+          ],
+          "nature" : "bashful"
+        },
+        "friendship" : 70,
         "learnedMoves" : [
 
         ],
@@ -2839,6 +3115,18 @@
       ],
       "nickname" : "피카",
       "progression" : {
+        "evolutionStats" : {
+          "ivs" : [
+            14,
+            2,
+            15,
+            4,
+            9,
+            19
+          ],
+          "nature" : "bashful"
+        },
+        "friendship" : 70,
         "learnedMoves" : [
 
         ],
@@ -2979,6 +3267,18 @@
       ],
       "nickname" : "피카",
       "progression" : {
+        "evolutionStats" : {
+          "ivs" : [
+            14,
+            2,
+            15,
+            4,
+            9,
+            19
+          ],
+          "nature" : "bashful"
+        },
+        "friendship" : 70,
         "learnedMoves" : [
 
         ],
@@ -3106,6 +3406,18 @@
       ],
       "nickname" : "피카",
       "progression" : {
+        "evolutionStats" : {
+          "ivs" : [
+            14,
+            2,
+            15,
+            4,
+            9,
+            19
+          ],
+          "nature" : "bashful"
+        },
+        "friendship" : 70,
         "learnedMoves" : [
 
         ],
@@ -3230,6 +3542,18 @@
       ],
       "nickname" : "피카",
       "progression" : {
+        "evolutionStats" : {
+          "ivs" : [
+            14,
+            2,
+            15,
+            4,
+            9,
+            19
+          ],
+          "nature" : "bashful"
+        },
+        "friendship" : 70,
         "learnedMoves" : [
 
         ],
@@ -3358,6 +3682,18 @@
         }
       ],
       "progression" : {
+        "evolutionStats" : {
+          "ivs" : [
+            13,
+            9,
+            1,
+            15,
+            22,
+            7
+          ],
+          "nature" : "quiet"
+        },
+        "friendship" : 70,
         "learnedMoves" : [
 
         ],
@@ -3481,6 +3817,18 @@
         }
       ],
       "progression" : {
+        "evolutionStats" : {
+          "ivs" : [
+            29,
+            1,
+            13,
+            16,
+            4,
+            14
+          ],
+          "nature" : "docile"
+        },
+        "friendship" : 70,
         "learnedMoves" : [
 
         ],
@@ -3601,6 +3949,18 @@
         }
       ],
       "progression" : {
+        "evolutionStats" : {
+          "ivs" : [
+            29,
+            1,
+            13,
+            16,
+            4,
+            14
+          ],
+          "nature" : "docile"
+        },
+        "friendship" : 70,
         "learnedMoves" : [
 
         ],
@@ -3724,6 +4084,18 @@
         }
       ],
       "progression" : {
+        "evolutionStats" : {
+          "ivs" : [
+            29,
+            1,
+            13,
+            16,
+            4,
+            14
+          ],
+          "nature" : "docile"
+        },
+        "friendship" : 70,
         "learnedMoves" : [
 
         ],
@@ -3847,6 +4219,18 @@
         }
       ],
       "progression" : {
+        "evolutionStats" : {
+          "ivs" : [
+            29,
+            1,
+            13,
+            16,
+            4,
+            14
+          ],
+          "nature" : "docile"
+        },
+        "friendship" : 70,
         "learnedMoves" : [
 
         ],
@@ -3967,6 +4351,18 @@
         }
       ],
       "progression" : {
+        "evolutionStats" : {
+          "ivs" : [
+            29,
+            1,
+            13,
+            16,
+            4,
+            14
+          ],
+          "nature" : "docile"
+        },
+        "friendship" : 70,
         "learnedMoves" : [
 
         ],
@@ -4090,6 +4486,18 @@
         }
       ],
       "progression" : {
+        "evolutionStats" : {
+          "ivs" : [
+            29,
+            1,
+            13,
+            16,
+            4,
+            14
+          ],
+          "nature" : "docile"
+        },
+        "friendship" : 70,
         "learnedMoves" : [
 
         ],
@@ -4225,6 +4633,18 @@
         }
       ],
       "progression" : {
+        "evolutionStats" : {
+          "ivs" : [
+            29,
+            1,
+            13,
+            16,
+            4,
+            14
+          ],
+          "nature" : "docile"
+        },
+        "friendship" : 70,
         "learnedMoves" : [
 
         ],
@@ -4360,6 +4780,18 @@
         }
       ],
       "progression" : {
+        "evolutionStats" : {
+          "ivs" : [
+            29,
+            1,
+            13,
+            16,
+            4,
+            14
+          ],
+          "nature" : "docile"
+        },
+        "friendship" : 70,
         "learnedMoves" : [
 
         ],
@@ -4483,6 +4915,18 @@
         }
       ],
       "progression" : {
+        "evolutionStats" : {
+          "ivs" : [
+            29,
+            1,
+            13,
+            16,
+            4,
+            14
+          ],
+          "nature" : "docile"
+        },
+        "friendship" : 70,
         "learnedMoves" : [
 
         ],
@@ -4609,6 +5053,18 @@
       ],
       "nickname" : "피카",
       "progression" : {
+        "evolutionStats" : {
+          "ivs" : [
+            14,
+            2,
+            15,
+            4,
+            9,
+            19
+          ],
+          "nature" : "bashful"
+        },
+        "friendship" : 70,
         "learnedMoves" : [
 
         ],
@@ -4736,6 +5192,18 @@
       ],
       "nickname" : "피카",
       "progression" : {
+        "evolutionStats" : {
+          "ivs" : [
+            14,
+            2,
+            15,
+            4,
+            9,
+            19
+          ],
+          "nature" : "bashful"
+        },
+        "friendship" : 70,
         "learnedMoves" : [
 
         ],
@@ -4863,6 +5331,18 @@
       ],
       "nickname" : "피카",
       "progression" : {
+        "evolutionStats" : {
+          "ivs" : [
+            14,
+            2,
+            15,
+            4,
+            9,
+            19
+          ],
+          "nature" : "bashful"
+        },
+        "friendship" : 70,
         "learnedMoves" : [
 
         ],
@@ -4991,6 +5471,18 @@
       ],
       "nickname" : "피카",
       "progression" : {
+        "evolutionStats" : {
+          "ivs" : [
+            14,
+            2,
+            15,
+            4,
+            9,
+            19
+          ],
+          "nature" : "bashful"
+        },
+        "friendship" : 70,
         "learnedMoves" : [
 
         ],
@@ -5122,6 +5614,18 @@
       ],
       "nickname" : "피카",
       "progression" : {
+        "evolutionStats" : {
+          "ivs" : [
+            14,
+            2,
+            15,
+            4,
+            9,
+            19
+          ],
+          "nature" : "bashful"
+        },
+        "friendship" : 70,
         "learnedMoves" : [
 
         ],
@@ -5246,6 +5750,18 @@
       ],
       "nickname" : "피카",
       "progression" : {
+        "evolutionStats" : {
+          "ivs" : [
+            14,
+            2,
+            15,
+            4,
+            9,
+            19
+          ],
+          "nature" : "bashful"
+        },
+        "friendship" : 70,
         "learnedMoves" : [
 
         ],
@@ -5331,6 +5847,18 @@
         }
       ],
       "progression" : {
+        "evolutionStats" : {
+          "ivs" : [
+            1,
+            7,
+            30,
+            11,
+            25,
+            0
+          ],
+          "nature" : "brave"
+        },
+        "friendship" : 70,
         "learnedMoves" : [
 
         ],
@@ -5399,6 +5927,18 @@
         }
       ],
       "progression" : {
+        "evolutionStats" : {
+          "ivs" : [
+            20,
+            24,
+            0,
+            29,
+            21,
+            22
+          ],
+          "nature" : "lonely"
+        },
+        "friendship" : 70,
         "learnedMoves" : [
 
         ],
@@ -5483,6 +6023,18 @@
         }
       ],
       "progression" : {
+        "evolutionStats" : {
+          "ivs" : [
+            1,
+            7,
+            30,
+            11,
+            25,
+            0
+          ],
+          "nature" : "brave"
+        },
+        "friendship" : 70,
         "learnedMoves" : [
 
         ],
@@ -5551,6 +6103,18 @@
         }
       ],
       "progression" : {
+        "evolutionStats" : {
+          "ivs" : [
+            20,
+            24,
+            0,
+            29,
+            21,
+            22
+          ],
+          "nature" : "lonely"
+        },
+        "friendship" : 70,
         "learnedMoves" : [
 
         ],
@@ -5632,6 +6196,18 @@
         }
       ],
       "progression" : {
+        "evolutionStats" : {
+          "ivs" : [
+            1,
+            7,
+            30,
+            11,
+            25,
+            0
+          ],
+          "nature" : "brave"
+        },
+        "friendship" : 70,
         "learnedMoves" : [
 
         ],
@@ -5737,6 +6313,18 @@
         }
       ],
       "progression" : {
+        "evolutionStats" : {
+          "ivs" : [
+            13,
+            9,
+            1,
+            15,
+            22,
+            7
+          ],
+          "nature" : "quiet"
+        },
+        "friendship" : 70,
         "learnedMoves" : [
 
         ],
@@ -5863,6 +6451,18 @@
         }
       ],
       "progression" : {
+        "evolutionStats" : {
+          "ivs" : [
+            13,
+            9,
+            1,
+            15,
+            22,
+            7
+          ],
+          "nature" : "quiet"
+        },
+        "friendship" : 70,
         "learnedMoves" : [
 
         ],

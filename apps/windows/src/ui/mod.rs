@@ -7,9 +7,9 @@ pub mod badges;
 pub mod bag;
 pub mod battle;
 pub mod battle_party;
-pub mod classic_wait;
 pub mod communication;
 pub mod confirm;
+pub mod egg_hatch;
 pub mod entrance;
 pub mod evolution;
 pub mod field;
@@ -26,9 +26,13 @@ pub mod link_battle;
 pub mod machine;
 pub mod main_menu;
 pub mod naming;
+pub mod nearby_blocks;
+pub mod options;
 pub mod party;
 pub mod pc;
+pub mod pet_page;
 pub mod recovery;
+pub mod red_reward;
 pub mod relearner;
 pub mod settings;
 pub mod shell;
@@ -346,11 +350,24 @@ mod tests {
         ours
     }
 
+    /// The keeper's egg takes the slot after the members; Enter on it opens its memo, and it draws.
+    #[test]
+    fn the_egg_takes_the_next_party_slot() {
+        let plain = party_panel(|_| {});
+        let with_egg = party_panel(|p| p.egg = true);
+        assert!(plain.pixels != with_egg.pixels);
+        let mut screen = party::Party::load(&reference::assets(), Vec::new());
+        screen.egg = true;
+        assert_eq!(screen.key(keys::Key::Confirm), Some(party::Action::Egg));
+        reference::save("party-egg", &with_egg);
+    }
+
     fn party_panel(setup: impl Fn(&mut party::Party)) -> Canvas {
         let (fonts, assets) = (reference::fonts(), reference::assets());
         let member = party::Member {
             name: "파이리".into(),
             dex: 4,
+            form: None,
             level: 5,
             hp: 20,
             max_hp: 20,
@@ -421,6 +438,7 @@ mod tests {
             let member = party::Member {
                 name: "파이리".into(),
                 dex: 4,
+                form: None,
                 level: 5,
                 hp: 20,
                 max_hp: 20,
@@ -1323,6 +1341,7 @@ mod tests {
         let member = |name: &str, dex: u32, level: u32, hp: u32, max_hp: u32| party::Member {
             name: name.into(),
             dex,
+            form: None,
             level,
             hp,
             max_hp,
@@ -1743,6 +1762,7 @@ mod tests {
         let card = party::Member {
             name: "파이리".into(),
             dex: 0,
+            form: None,
             level: 30,
             hp: 63,
             max_hp: 63,
@@ -1792,6 +1812,7 @@ mod tests {
         let card = |name: &str, level: u32| party::Member {
             name: name.into(),
             dex: 0,
+            form: None,
             level,
             hp: 1,
             max_hp: 1,
@@ -1837,6 +1858,7 @@ mod tests {
         let card = |name: &str, level: u32| party::Member {
             name: name.into(),
             dex: 0,
+            form: None,
             level,
             hp: 1,
             max_hp: 1,
@@ -1859,34 +1881,39 @@ mod tests {
         assert!(count <= 64, "{count} pixels differ in {bounds:?}");
     }
 
+    /// The case for `t` on a Saturday at `hour`, with Korean species names.
+    fn reference_badges(t: crate::battle::Trainer, hour: u32) -> badges::Model {
+        let data = crate::battle::Data::load();
+        let cx = crate::battle::Cx {
+            d: &data,
+            lang: crate::l10n::Language::Korean,
+            link: false,
+            mirrored: false,
+            foe: None,
+        };
+        let name = |s: &str| {
+            data.catalog
+                .species(s)
+                .map_or_else(|| s.to_owned(), |x| x.korean.clone())
+        };
+        let clock = badges::Clock {
+            now: 1_766_174_400,
+            weekday: 7,
+            hour,
+            second_of_day: hour * 3_600,
+            date: (2026, 12, 19),
+        };
+        badges::Model::of(&t, &cx, &name, clock)
+    }
+
     #[test]
     fn badge_case_matches_the_macos_render() {
         let (fonts, assets) = (reference::fonts(), reference::assets());
         let language = crate::l10n::Language::Korean;
         // `WindowsReferenceExport.w6badges`: no badges, Charmander Lv. 5 leads, so Brock's ace is in coral.
         let mut case = badges::Badges::load(&assets);
-        case.short_names = [
-            "그레이",
-            "블루",
-            "오렌지",
-            "레인보우",
-            "핑크",
-            "골드",
-            "크림슨",
-            "그린",
-        ]
-        .map(String::from)
-        .to_vec();
-        case.leaders = vec![badges::Leader {
-            schedule: None,
-            name: "웅".into(),
-            city: "회색시티".into(),
-            count: 2,
-            ace: "롱스톤".into(),
-            ace_level: 14,
-            prize: 1680,
-        }];
-        case.lead_level = 5;
+        case.model = reference_badges(crate::battle::Trainer::new(Vec::new()), 20);
+        case.model.lead_level = 5;
         let content = |c: &Canvas| Canvas {
             width: 512,
             height: 384,
@@ -1932,24 +1959,13 @@ mod tests {
         let (fonts, assets) = (reference::fonts(), reference::assets());
         let language = crate::l10n::Language::Korean;
         let mut case = badges::Badges::load(&assets);
-        case.tier = 8;
-        case.short_names = vec![String::new(); 8];
-        case.leaders = vec![
-            badges::Leader {
-                name: "웅".into(),
-                city: "회색시티".into(),
-                count: 6,
-                ace: "롱스톤".into(),
-                ace_level: 61,
-                prize: 6840,
-                schedule: Some("재대결 토요일 18~24시".into()),
-            };
-            8
-        ];
-        case.lead_level = 70;
+        let mut beaten = crate::battle::Trainer::new(Vec::new());
+        beaten.badges = 8;
         case.selection = Some(0);
-        for (name, open) in [("rematch-closed", None), ("rematch-open", Some(0))] {
-            case.open = open;
+        // Brock's slot is Saturday 18–24.
+        for (name, hour) in [("rematch-closed", 13), ("rematch-open", 20)] {
+            case.model = reference_badges(beaten.clone(), hour);
+            case.model.lead_level = 70;
             let mut canvas = Canvas::new(512, 384, 0xFFFF_FFFF);
             case.draw(&mut canvas, &fonts, language, "", 1.0);
             let Some(folder) = std::env::var_os("BADGES_PNG") else {
@@ -1984,6 +2000,7 @@ mod tests {
             money: 5_000,
             dex_count: 1,
             badges: 0,
+            johto: None,
             started: Some((2026, 12, 3)),
             link: (0, 0),
         };
@@ -2034,7 +2051,7 @@ mod tests {
         let (fonts, assets) = (reference::fonts(), reference::assets());
         let mut card = trainer_card::TrainerCard::load(&assets);
         card.shows_badges = true;
-        let draw = |badges: usize| {
+        let draw = |badges: usize, johto: Option<usize>| {
             let data = trainer_card::CardData {
                 id_text: String::new(),
                 name: String::new(),
@@ -2042,6 +2059,7 @@ mod tests {
                 money: 0,
                 dex_count: 0,
                 badges,
+                johto,
                 started: None,
                 link: (0, 0),
             };
@@ -2056,16 +2074,25 @@ mod tests {
             );
             inner
         };
-        let (none, three) = (draw(0), draw(3));
-        // The cell's 48 × 48 corner: (144 + 96·column, 68 + 80·row).
-        let differs = |column: usize, row: usize| {
-            let (x0, y0) = (144 + 96 * column, 68 + 80 * row);
-            (y0..y0 + 48).any(|y| {
-                (x0..x0 + 48).any(|x| none.pixels[y * 512 + x] != three.pixels[y * 512 + x])
-            })
+        let (none, three) = (draw(0, None), draw(3, None));
+        // The cell's 48 × 48 corner: (144 + 96·column, top + 80·row).
+        let differs = |a: &Canvas, b: &Canvas, column: usize, y: usize| {
+            let (x0, y0) = (144 + 96 * column, y);
+            (y0..y0 + 48)
+                .any(|y| (x0..x0 + 48).any(|x| a.pixels[y * 512 + x] != b.pixels[y * 512 + x]))
         };
-        assert!(differs(0, 0) && differs(1, 0) && differs(2, 0));
-        assert!(!differs(3, 0) && !differs(0, 1));
+        assert!(differs(&none, &three, 0, 68) && differs(&none, &three, 2, 68));
+        assert!(!differs(&none, &three, 3, 68) && !differs(&none, &three, 0, 148));
+
+        // `HGSSTrainerCardScreen`'s Johto row: two Johto badges on the top strip (y 36), the Kanto row at y 212.
+        let (open, two) = (draw(8, Some(0)), draw(8, Some(2)));
+        assert!(differs(&open, &two, 0, 36) && differs(&open, &two, 1, 36));
+        assert!(!differs(&open, &two, 2, 36));
+        assert!(!differs(&open, &two, 0, 212), "the Kanto row is unchanged");
+        assert!(
+            differs(&draw(0, Some(0)), &open, 0, 212),
+            "Kanto badges sit below"
+        );
     }
 
     #[test]
