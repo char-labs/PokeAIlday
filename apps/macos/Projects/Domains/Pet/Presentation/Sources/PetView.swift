@@ -120,6 +120,8 @@ public struct PetView: View {
     @State var encounterAnswerCursor = 0
     @State var showsPartySummary = false
     @State var selectedRecoveryItem: InventoryItem?
+    /// The HP rising on a battle party card, drawn on that Pokémon's battle bar too (2026-12-20 user decision).
+    @State var battleRisingHP: (id: UUID, hp: Int)?
     @State var bagRecoveryOnly = false
     /// The bag was opened from a wild encounter's commands; closing it returns to that encounter.
     @State var bagReturnsToEncounter = false

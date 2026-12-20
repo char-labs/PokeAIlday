@@ -24,11 +24,13 @@ struct LocalDefeatTests {
         json["battle"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(battle))
         return try JSONDecoder().decode(TrainerGame.self, from: JSONSerialization.data(withJSONObject: json))
     }
+    /// HGSS CalcMoneyLoss: highest party level × 4 × sBadgePenalty[min(badges, 8)], capped at the wallet
+    /// (2026-12-20 user decision: back from the app's doubled loss to the original).
     @Test func moneyLossMatchesEveryBadgeFactorAndCapsWallet() {
         for (badges, factor) in [2,4,6,9,12,16,20,25,30].enumerated() {
-            #expect(LocalDefeatPolicy.moneyLoss(highestLevel: 42, badges: badges, money: 999999) == 42 * 8 * factor)
+            #expect(LocalDefeatPolicy.moneyLoss(highestLevel: 42, badges: badges, money: 999999) == 42 * 4 * factor)
         }
-        #expect(LocalDefeatPolicy.moneyLoss(highestLevel: 42, badges: 16, money: 999999) == 42 * 240)
+        #expect(LocalDefeatPolicy.moneyLoss(highestLevel: 42, badges: 16, money: 999999) == 42 * 120)
         #expect(LocalDefeatPolicy.moneyLoss(highestLevel: 100, badges: 8, money: 19) == 19)
         #expect(LocalDefeatPolicy.moneyLoss(highestLevel: 100, badges: 8, money: 0) == 0)
     }
@@ -42,7 +44,7 @@ struct LocalDefeatTests {
             var pages: [LocalBattleStep] = []
             trainer.performLocalCommand(.strike(slot: 0)) { pages.append($0) }
             #expect(trainer.battle == nil && trainer.pendingEncounter == nil)
-            #expect(trainer.money == 4200)
+            #expect(trainer.money == 4600) // Lv.50 × 4 × 2 (CalcMoneyLoss)
             #expect(trainer.inventory == inventory && trainer.earnedGymBadges.isEmpty)
             #expect(trainer.pokemon.allSatisfy { $0.hp == $0.maxHP && $0.status == nil && $0.battleSubstitute != true && $0.moves.allSatisfy { $0.pp == $0.maxPP } })
             // The fainted lead loses 5 friendship to a foe 30+ levels higher (FAINT_LARGE); the rest of its growth is unchanged.
@@ -91,7 +93,7 @@ struct LocalDefeatTests {
         var pages: [LocalBattleStep] = []
         trainer.performLocalCommand(.strike(slot: 0)) { pages.append($0) }
         #expect(trainer.battle == nil && trainer.earnedGymBadges.isEmpty)
-        #expect(trainer.money == 3400)
+        #expect(trainer.money == 4200) // Lv.100 × 4 × 2 (CalcMoneyLoss)
         #expect(pages.contains { $0.message.contains("공격의 반동") })
         #expect(pages.contains { $0.defeatStage == .blackout })
         #expect(!pages.contains { $0.experienceAward != nil || $0.pokemonTransition != nil })

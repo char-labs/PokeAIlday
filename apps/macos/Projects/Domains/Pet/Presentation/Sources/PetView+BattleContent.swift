@@ -94,6 +94,16 @@ extension PetView {
         }
     }
 
+    /// While a battle party card's HP rises for the Pokémon on the field, its battle bar rises with it; HGSS scrolls
+    /// that bar only after the next input (2026-12-20 user decision, spec 2026-12-04-battle-party-hp-restore).
+    func withRisingHP(_ frame: BattleAnimationFrame) -> BattleAnimationFrame {
+        guard selectedRecoveryItem != nil, let rising = battleRisingHP, frame.player.id == rising.id else { return frame }
+        var frame = frame
+        frame.player.hp = rising.hp
+        if frame.playerHUDPokemon?.id == rising.id { frame.playerHUDPokemon?.hp = rising.hp }
+        return frame
+    }
+
     @ViewBuilder var battleContent: some View {
         if let battle = store.online?.pvpBattle, let owner = store.online?.invitationOwnerID {
             PvpBattlePanel(battle: battle, owner: owner, inventory: battle.inventory,
@@ -120,7 +130,7 @@ extension PetView {
             let displayedStepID = battleSteps.first?.id
             VStack(spacing: 0) {
                 BattleFrameReader(feed: frames) {
-                    let sceneFrame = entranceFrame ?? currentLocalPlaybackFrame ?? localDialogueFrame ?? battleFrame ?? canonicalBattleFrame(player: pet, opponent: opponent)
+                    let sceneFrame = withRisingHP(entranceFrame ?? currentLocalPlaybackFrame ?? localDialogueFrame ?? battleFrame ?? canonicalBattleFrame(player: pet, opponent: opponent))
                     let _ = frames.shownHP.note(sceneFrame, step: entranceFrame == nil ? displayedStepID : nil,
                         source: entranceFrame != nil ? .entrance : displayedStepID == nil ? .idle : .page)
                     HGSSBattleScene(frame: sceneFrame,

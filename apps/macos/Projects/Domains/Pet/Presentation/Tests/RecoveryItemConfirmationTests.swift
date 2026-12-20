@@ -159,11 +159,15 @@ struct RecoveryItemConfirmationTests {
         let store = try FakeRecoveryStore(party: [pet], item: .potion,
             battle: HGSSBattleFixture.pokemon("Rattata", level: 5, moves: ["Tackle"]))
         var uses = 0
+        var risen: [Int] = []
         let bundle = Bundle(for: RecoveryConfirmationResources.self)
         let view = RecoveryItemPanel(store: store, item: .potion, selectedPokemonID: .constant(pet.id),
             sprite: { _ in Color.clear }, onBack: {}, onUse: { id, slot in
                 #expect(id == pet.id && slot == nil)
                 uses += 1
+            }, onRisingHP: { id, hp in
+                #expect(id == pet.id)
+                if let hp { risen.append(hp) }
             }, pending: .init(id: pet.id))
             .frame(width: 512, height: 384).background(HGSS.aqua).environment(\.hgssAssetBundle, bundle)
         let host = NSHostingView(rootView: view)
@@ -184,6 +188,8 @@ struct RecoveryItemConfirmationTests {
         try enter() // Ignored while the HP is still rising.
         try await Task.sleep(for: .milliseconds(600)) // 20 HP at one a frame.
         #expect(uses == 0)
+        // 2026-12-20 user decision: the battle bar above rises with the card, one HP a frame, not after the input.
+        #expect(risen.first == pet.maxHP - 19 && risen.last == pet.maxHP && risen.count == 20)
         host.layoutSubtreeIfNeeded()
         let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
         host.cacheDisplay(in: host.bounds, to: bitmap)

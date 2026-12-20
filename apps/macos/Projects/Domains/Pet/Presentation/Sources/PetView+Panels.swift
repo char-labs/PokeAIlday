@@ -573,8 +573,9 @@ extension PetView {
             RecoveryItemPanel(store: store, item: item, selectedPokemonID: $selectedPartyID,
                 sprite: { menuIconView($0) },
                 // HGSS returns from the battle party screen to the bag, not to the command menu.
-                onBack: { selectedRecoveryItem = nil; if store.game.battle != nil { battleMenu = "bag" } },
-                onUse: { useRecovery(item, pokemonID: $0, moveSlot: $1) })
+                onBack: { selectedRecoveryItem = nil; battleRisingHP = nil; if store.game.battle != nil { battleMenu = "bag" } },
+                onUse: { useRecovery(item, pokemonID: $0, moveSlot: $1) },
+                onRisingHP: { id, hp in battleRisingHP = hp.map { (id, $0) } })
         }
     }
 }

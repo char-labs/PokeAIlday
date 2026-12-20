@@ -24,6 +24,9 @@ struct RecoveryItemPanel<Sprite: View>: View {
     let sprite: (String) -> Sprite
     let onBack: () -> Void
     let onUse: (UUID, Int?) -> Void
+    /// The HP a battle use shows while it rises on the card (nil when the panel lets go), so the battle bar above
+    /// rises with it (2026-12-20 user decision; HGSS scrolls that bar only after the input).
+    var onRisingHP: ((UUID, Int?) -> Void)? = nil
     @State private var moveCursor = 0
     @State private var moveSelection = false
     @State private var displayed: [GamePokemon] = []
@@ -283,13 +286,16 @@ struct RecoveryItemPanel<Sprite: View>: View {
         message = effect.message
         displayed[index].status = effect.pokemon.status
         while displayed[index].hp < effect.pokemon.hp {
-            do { try await Task.sleep(for: .seconds(1.0 / 60)) } catch { return }
+            do { try await Task.sleep(for: .seconds(1.0 / 60)) } catch { onRisingHP?(id, nil); return }
             guard store.game.pokemon.contains(where: { $0.id == id }), displayed.indices.contains(index),
-                  displayed[index].id == id else { cancelStaleTarget(); return }
+                  displayed[index].id == id else { onRisingHP?(id, nil); cancelStaleTarget(); return }
             displayed[index].hp += 1
+            onRisingHP?(id, displayed[index].hp)
         }
         onNextInput = {
             onNextInput = nil
+            // The use line that follows shows the saved, full bar, so the preview lets go here.
+            onRisingHP?(id, nil)
             guard store.game.pokemon.contains(where: { $0.id == id }) else { cancelStaleTarget(); return }
             onUse(id, nil)
         }
