@@ -19,9 +19,15 @@ extension TrainerGame {
         let (opponents, items) = johtoBossParty(boss, random: &random)
         beginTrainerBattle(id: boss.rawValue, name: boss.name, opponents: opponents, seed: seed, random: random, onStep: onStep)
         guard battle != nil else { return }
-        bossTrainerItems = items > 0 ? Array(repeating: true, count: items) : nil
+        setTrainerItems(gymID: boss.rawValue, rulesVersion: "kanto-gym-v1", count: items)
         if !metSpecialTrainers.contains(boss.rawValue) { metSpecialTrainers.append(boss.rawValue) }
         if boss == .silver { lastSilverBattleAt = now }
+    }
+
+    /// One flag per trainer item, emptied when used; nil when the trainer has none.
+    private mutating func setTrainerItems(gymID: String, rulesVersion: String, count: Int) {
+        let items = Self.trainerItemCount(gymID: gymID, rulesVersion: rulesVersion, count: count)
+        bossTrainerItems = items > 0 ? Array(repeating: true, count: items) : nil
     }
 
     private mutating func beginTrainerBattle(id: String, name: String, opponents: [GamePokemon], seed: UInt64,
@@ -54,6 +60,7 @@ extension TrainerGame {
         battle = next
         message = next.log
         resetLocalEncounterGauge()
+        setTrainerItems(gymID: id, rulesVersion: rulesVersion, count: 0) // Johto bosses set their count afterwards.
     }
 
     /// A nearby battle on a scratch game: the requester's party is `pokemon`, the accepter's is the trainer side.
@@ -257,7 +264,7 @@ extension TrainerGame {
             prepareLocalBattleContext(&current)
             if let replacement = LocalCombat.opponentSwitchIndex(in: &current, facing: pokemon[index]) {
                 switchLocalOpponent(in: &current, to: replacement, playerIndex: index, playerSlot: slot, onStep: onStep)
-            } else if useOpponentFullRestore(in: &current, playerIndex: index, playerSlot: slot, onStep: onStep) {
+            } else if useOpponentItem(in: &current, playerIndex: index, playerSlot: slot, onStep: onStep) {
             } else {
                 LocalCombat.turn(player: &pokemon[index], battle: &current, slot: slot, onStep: onStep)
             }

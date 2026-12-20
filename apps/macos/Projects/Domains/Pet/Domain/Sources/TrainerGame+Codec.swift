@@ -13,7 +13,7 @@ extension TrainerGame {
         case analyticsProfile, analyticsMilestones, starterPokemonID, encounterDesktopUnits, dailyTokenGrowth, tokenGrowthWindows
         case storage
         case nicknameOfferID
-        case hasAnnouncedEvolutionStones, hasReceivedExpShare
+        case hasAnnouncedEvolutionStones, hasReceivedExpShare, hasReceivedJohtoGymMachines
         case starterRegion, hasReceivedRedReward
         case metSpecialTrainers, defeatedSpecialTrainers, earnedJohtoBadges, lastSilverBattleAt, bossTrainerItems
         case trainer, adventureStartedAt
@@ -65,6 +65,12 @@ extension TrainerGame {
         defeatedSpecialTrainers = try values.decodeIfPresent([String].self, forKey: .defeatedSpecialTrainers) ?? []
         earnedGymBadges = try values.decodeIfPresent([EarnedGymBadge].self, forKey: .earnedGymBadges) ?? []
         earnedJohtoBadges = try values.decodeIfPresent([EarnedJohtoBadge].self, forKey: .earnedJohtoBadges) ?? []
+        // Saves from before every Johto leader gave a TM (2026-12-20) lack the key: pay those TMs once.
+        if try values.decodeIfPresent(Bool.self, forKey: .hasReceivedJohtoGymMachines) != true {
+            for earned in earnedJohtoBadges where JohtoGym.machinesAddedLater.contains(earned.badge) {
+                inventory.add(JohtoGym.technicalMachine(for: earned.badge))
+            }
+        }
         lastSilverBattleAt = try values.decodeIfPresent(Date.self, forKey: .lastSilverBattleAt)
         bossTrainerItems = try values.decodeIfPresent([Bool].self, forKey: .bossTrainerItems)
         hasReceivedExpShare = try values.decodeIfPresent(Bool.self, forKey: .hasReceivedExpShare) ?? false
@@ -154,6 +160,7 @@ extension TrainerGame {
         try values.encode(inventory, forKey: .inventory)
         if hasAnnouncedEvolutionStones { try values.encode(true, forKey: .hasAnnouncedEvolutionStones) }
         if hasReceivedExpShare { try values.encode(true, forKey: .hasReceivedExpShare) }
+        if !earnedJohtoBadges.isEmpty { try values.encode(true, forKey: .hasReceivedJohtoGymMachines) }
         try values.encodeIfPresent(starterRegion, forKey: .starterRegion)
         if hasReceivedRedReward { try values.encode(true, forKey: .hasReceivedRedReward) }
         if !metSpecialTrainers.isEmpty { try values.encode(metSpecialTrainers, forKey: .metSpecialTrainers) }

@@ -21,6 +21,7 @@ extension InventoryItem {
     }
 
     private var localizedEffectDescription: String {
+        if self == .fullRestore { return L10n.t("포켓몬 1마리의 HP를 모두 회복하고 상태 이상을 치료한다.") }
         if let hp = healingAmount {
             return hp == .max ? L10n.t("포켓몬 1마리의 HP를 모두 회복한다.") : L10n.t("포켓몬 1마리의 HP를 {hp} 회복한다.", ["hp": "\(hp)"])
         }

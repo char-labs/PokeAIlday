@@ -2696,6 +2696,10 @@
    "name": "Max Potion",
    "description": "A spray-type medicine for wounds. It completely restores the HP of a single Pokémon."
   },
+  "fullRestore": {
+   "name": "Full Restore",
+   "description": "A medicine that fully restores the HP and heals any status problems of a single Pokémon."
+  },
   "antidote": {
    "name": "Antidote",
    "description": "A spray-type medicine. It lifts the effect of poison from one Pokémon."

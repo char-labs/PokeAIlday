@@ -659,10 +659,9 @@ extension TrainerGame {
                     if first {
                         earnedJohtoBadges.append(EarnedJohtoBadge(badge: badge, earnedAt: now))
                         rewards.append(L10n.t("{badge|을/를} 받았다!", ["badge": badge.displayName]))
-                        if let machine = JohtoGym.technicalMachine(for: badge) {
-                            inventory.add(machine)
-                            rewards.append(L10n.t("{item|을/를} 받았다!", ["item": machine.displayName]))
-                        }
+                        let machine = JohtoGym.technicalMachine(for: badge)
+                        inventory.add(machine)
+                        rewards.append(L10n.t("{item|을/를} 받았다!", ["item": machine.displayName]))
                         if badge == .rising { rewards.append(L10n.t("성도의 관장들도 재대결을 기다린다는 소문이 들린다…")) }
                     }
                     message = ([win, prizeLine] + rewards).joined(separator: "\n")
@@ -730,26 +729,38 @@ extension TrainerGame {
 }
 
 extension TrainerGame {
+    /// How many Full Restores the trainer carries: the Elite Four, Lance and Silver `count` (trainers.json at
+    /// pret/pokeheartgold e1d5a46), Red four, a Johto leader's rematch three. A Johto leader's first battle has two in
+    /// place of the original potions, harder after Kanto (user decision 2026-12-20).
+    static func trainerItemCount(gymID: String, rulesVersion: String, count: Int) -> Int {
+        if JohtoGymBadge(rawValue: gymID) != nil { return rulesVersion == JohtoGym.rematchRulesVersion ? 3 : 2 }
+        if gymID == SpecialTrainer.red.rawValue { return 4 }
+        return JohtoBoss(rawValue: gymID) == nil ? 0 : count
+    }
+
     /// HGSS trainer AI item use (`ov10_022206B0`): a Full Restore when the active Pokémon is above 0 and below a quarter
     /// of its HP. Slot `i` past the first is tried only while the usable Pokémon number at most `items - i`, so two
     /// Full Restores keep the second for the last Pokémon. The used slot is emptied.
-    static func opponentFullRestoreSlot(in battle: BattleState, items: [Bool]?) -> Int? {
-        guard battle.link == nil, let gym = battle.gym, JohtoBoss(rawValue: gym.gymId) != nil, let items,
-              battle.wild.hp > 0, battle.wild.hp < battle.wild.maxHP / 4 else { return nil }
+    static func opponentItemSlot(in battle: BattleState, items: [Bool]?) -> Int? {
+        guard battle.link == nil, let gym = battle.gym, let items, battle.wild.hp > 0, battle.wild.hp < battle.wild.maxHP / 4,
+              items.count == trainerItemCount(gymID: gym.gymId, rulesVersion: gym.rulesVersion, count: items.count)
+        else { return nil }
         let usable = 1 + gym.remainingOpponents.filter { $0.hp > 0 }.count
         return items.indices.first { items[$0] && ($0 == 0 || usable <= items.count - $0) }
     }
 
     /// Uses the item in place of the opponent's move, then runs the player's action alone.
-    mutating func useOpponentFullRestore(in current: inout BattleState, playerIndex: Int, playerSlot: Int?, onStep: (LocalBattleStep) -> Void) -> Bool {
-        guard let slot = Self.opponentFullRestoreSlot(in: current, items: bossTrainerItems), let boss = JohtoBoss(rawValue: current.gym?.gymId ?? "") else { return false }
+    mutating func useOpponentItem(in current: inout BattleState, playerIndex: Int, playerSlot: Int?, onStep: (LocalBattleStep) -> Void) -> Bool {
+        guard let slot = Self.opponentItemSlot(in: current, items: bossTrainerItems), let gym = current.gym else { return false }
+        let trainer = JohtoBoss(rawValue: gym.gymId).map { "\($0.className) \($0.name)" }
+            ?? JohtoGymBadge(rawValue: gym.gymId)?.leaderName ?? SpecialTrainer(rawValue: gym.gymId)?.name ?? ""
         bossTrainerItems?[slot] = false
         let before = current.wild.hp
         current.wild.hp = current.wild.maxHP
         current.wild.status = nil
         for key in ["confusion", "sleep", "toxic"] { current.opponentConditions?.removeValue(forKey: key) }
         onStep(.init(player: pokemon[playerIndex], opponent: current.wild,
-            message: L10n.t("{trainer|은/는} {item|을/를} 사용했다!", ["trainer": "\(boss.className) \(boss.name)", "item": L10n.t("풀회복약")]),
+            message: L10n.t("{trainer|은/는} {item|을/를} 사용했다!", ["trainer": trainer, "item": InventoryItem.fullRestore.displayName]),
             gymID: current.gym?.gymId, initialPlayerHP: pokemon[playerIndex].hp, initialOpponentHP: before))
         LocalCombat.playerTurnWhileOpponentSwitches(player: &pokemon[playerIndex], battle: &current, slot: playerSlot, onStep: onStep)
         return true

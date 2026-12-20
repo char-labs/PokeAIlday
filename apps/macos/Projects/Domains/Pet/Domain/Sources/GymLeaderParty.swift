@@ -6,9 +6,11 @@ public struct GymLeaderParty: Equatable, Sendable {
         public let level: Int
         /// Fixed move IDs; empty means `levelUpMoves(for:)` picks them.
         public let moves: [Int]
+        /// Held item (Johto first battles only).
+        public let item: String?
 
-        public init(_ species: String, _ level: Int, moves: [Int] = []) {
-            self.species = species; self.level = level; self.moves = moves
+        public init(_ species: String, _ level: Int, moves: [Int] = [], item: String? = nil) {
+            self.species = species; self.level = level; self.moves = moves; self.item = item
         }
     }
 

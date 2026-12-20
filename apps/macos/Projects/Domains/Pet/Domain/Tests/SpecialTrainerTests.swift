@@ -86,6 +86,7 @@ struct SpecialTrainerTests {
         battle.wild.hp = 1
         for index in 0..<5 { battle.gym?.remainingOpponents[index].hp = 1 }
         game.battle = battle
+        game.bossTrainerItems = nil // Red's Full Restores: TrainerItemPolicyTests.
         for _ in 0..<6 { game.performLocalCommand(.strike(slot: 0)) }
         #expect(game.battle == nil)
     }
@@ -238,6 +239,7 @@ struct SpecialTrainerTests {
             battle.wild.hp = 1
             for index in 0..<5 { battle.gym?.remainingOpponents[index].hp = 1 }
             game.battle = battle
+            game.bossTrainerItems = nil // Red's Full Restores: TrainerItemPolicyTests.
             let inventory = game.inventory, badges = game.earnedGymBadges, money = game.money
             var defeated = Set<UUID>()
             for _ in 0..<6 {

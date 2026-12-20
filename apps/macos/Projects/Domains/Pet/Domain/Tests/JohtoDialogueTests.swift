@@ -50,8 +50,10 @@ struct JohtoDialogueTests {
         let win = try #require(steps.firstIndex { $0.message == L10n.t("{leaderName}에게 승리했다!", ["leaderName": JohtoGymBadge.zephyr.leaderName]) })
         let tail = Array(steps[win...])
         #expect(tail.map(\.message) == [tail[0].message] + script.lose + [L10n.t("상금으로 {prize}원을 손에 넣었다!", ["prize": "\(JohtoGym.prize(for: .zephyr))"])]
-            + script.reaction + [L10n.t("{badge|을/를} 받았다!", ["badge": JohtoGymBadge.zephyr.displayName])])
-        #expect(tail.map(\.trainerAppearance) == [nil, .entering, .standing, .fieldDialogue, .fieldDialogue, .fieldDialogue, .fieldDialogue])
+            + script.reaction + [L10n.t("{badge|을/를} 받았다!", ["badge": JohtoGymBadge.zephyr.displayName]),
+                                 L10n.t("{item|을/를} 받았다!", ["item": InventoryItem.tm40.displayName])])
+        #expect(tail.map(\.trainerAppearance) == [nil, .entering, .standing, .fieldDialogue, .fieldDialogue, .fieldDialogue, .fieldDialogue,
+                                                   .fieldDialogue])
     }
 
     @Test func aRematchLeavesOutTheBadgePages() {

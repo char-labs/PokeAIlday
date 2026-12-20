@@ -133,7 +133,10 @@ extension TrainerGame {
         }
         guard pokemon[index].hp > 0 else { return false }
         if let healingAmount = item.healingAmount {
-            guard pokemon[index].hp < pokemon[index].maxHP, inventory.consume(item) else { return false }
+            // Full Restore also cures a status at full HP.
+            guard pokemon[index].hp < pokemon[index].maxHP || item == .fullRestore && pokemon[index].status != nil,
+                  inventory.consume(item) else { return false }
+            if item == .fullRestore { pokemon[index].status = nil }
             let amount = healingAmount == .max ? pokemon[index].maxHP : healingAmount
             pokemon[index].hp = min(pokemon[index].maxHP, pokemon[index].hp + amount)
             return true
@@ -173,7 +176,7 @@ extension TrainerGame {
         if after.hp != before.hp {
             return L10n.t("{pokemon}의 HP가 {amount} 회복되었다.", ["pokemon": name, "amount": "\(after.hp - before.hp)"])
         }
-        switch item == .fullHeal ? nil : before.status {
+        switch item == .fullHeal || item == .fullRestore ? nil : before.status {
         case .poison: return L10n.t("{pokemon}의 독은 깨끗이 사라졌다.", ["pokemon": name])
         case .paralysis: return L10n.t("{pokemon}의 마비가 풀렸다.", ["pokemon": name])
         case .burn: return L10n.t("{pokemon}의 화상이 나았다.", ["pokemon": name])

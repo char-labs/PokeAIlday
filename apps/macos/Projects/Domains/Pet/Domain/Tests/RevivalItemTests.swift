@@ -57,6 +57,31 @@ struct RevivalItemTests {
         }
     }
 
+    /// Full Restore (HGSS item_data.csv: 3,000; scrcmd_mart.c: sold from six badges) restores all HP and cures
+    /// the status, so it also works at full HP on a Pokémon with a status (user request 2026-12-20).
+    @Test func fullRestoreHealsHPAndStatusAndIsSoldFromSixBadges() throws {
+        let offer = try #require(StoreCatalog.offer(for: .fullRestore))
+        #expect(offer.price == 3_000 && offer.requiredBadgeTier == 6)
+        #expect(L10n.with(.korean) { InventoryItem.fullRestore.displayName } == "회복약")
+        #expect(L10n.with(.korean) { InventoryItem.maxPotion.displayName } == "풀회복약")
+        try L10n.with(.english) {
+            #expect(InventoryItem.fullRestore.displayName == "Full Restore")
+            var hurt = try fixture(activeHP: 50, stock: [.fullRestore: 2])
+            hurt.pokemon[0].status = .poison
+            hurt.performLocalCommand(.useItem(.fullRestore, on: nil, moveSlot: nil))
+            #expect(hurt.active?.hp == 99 && hurt.active?.status == nil)
+            #expect(hurt.message == "BULBASAUR’s HP was restored by 49 point(s).")
+            #expect(hurt.active?.localRecoveryReason(.fullRestore) != nil) // Full HP, no status: no effect.
+
+            var burned = try fixture(activeHP: 99, stock: [.fullRestore: 1])
+            burned.pokemon[0].status = .burn
+            #expect(burned.active?.localRecoveryReason(.fullRestore) == nil)
+            burned.performLocalCommand(.useItem(.fullRestore, on: nil, moveSlot: nil))
+            #expect(burned.active?.status == nil && burned.inventory.quantity(of: .fullRestore) == 0)
+            #expect(burned.message == "BULBASAUR became healthy.")
+        }
+    }
+
     /// HGSS PP items work on a fainted Pokémon and on any move short of full PP, even by fewer points than they restore.
     @Test func ppItemsRestoreAFaintedPokemonsMovesByAnyMissingAmount() throws {
         var game = try fixture(activeHP: 0, stock: [.ether: 2, .ppUp: 1])

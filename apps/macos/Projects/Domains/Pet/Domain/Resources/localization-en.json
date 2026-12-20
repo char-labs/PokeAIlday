@@ -942,7 +942,7 @@
  "내 파트너들과 함께\n챔피언이 되겠어!": "With my partners,\nI’m going to be the Champion!",
  "{trainerClass} {leaderName|이/가} 승부를 걸어왔다!": "You are challenged by\n{trainerClass} {leaderName}!",
  "{trainerClass} {leaderName|은/는}\n{pokemon|을/를} 내보냈다!": "{trainerClass} {leaderName} sent\nout {pokemon}!",
- "풀회복약": "Full Restore",
+ "포켓몬 1마리의 HP를 모두 회복하고 상태 이상을 치료한다.": "Fully restores the HP and heals any status problems of a single Pokémon.",
  "{trainer|은/는} {item|을/를} 사용했다!": "{trainer} used a {item}!",
  "성도의 관장들도 재대결을 기다린다는 소문이 들린다…": "Word is that the Johto Gym Leaders are waiting for rematches too…",
  "새 조련사": "Bird Keeper",

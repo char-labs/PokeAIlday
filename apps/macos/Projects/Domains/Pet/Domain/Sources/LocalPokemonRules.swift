@@ -71,6 +71,7 @@ extension GamePokemon {
             return moves[slot].pp < moves[slot].maxPP ? nil : "FULL_PP"
         }
         if hp <= 0 { return "FAINTED" }
+        if item == .fullRestore { return hp < maxHP || status != nil ? nil : "FULL_HP" }
         if item.healingAmount != nil { return hp < maxHP ? nil : "FULL_HP" }
         return status.map { item.cures($0) } == true ? nil : "NO_MATCHING_STATUS"
     }

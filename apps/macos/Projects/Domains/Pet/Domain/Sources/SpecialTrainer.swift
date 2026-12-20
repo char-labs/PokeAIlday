@@ -22,12 +22,12 @@ public enum SpecialTrainer: String, Sendable, CaseIterable {
     }
 
     /// pret/pokeheartgold trainers 261 and 260. Nature and ability slot follow trainer_data.c's
-    /// fixed personality. All twelve have difficulty 250 (30 IVs) and maximum friendship.
+    /// fixed personality. All twelve have difficulty 250 (30 IVs) and maximum friendship; Red's are 6V (user decision 2026-12-20).
     func party(random: inout LocalBattleRandom) -> [GamePokemon] {
         func member(_ species: String, _ level: Int, _ nature: String, _ slot: Int, _ moves: [Int], item: String? = nil) -> GamePokemon {
             var pet = GamePokemon(species: species, level: level)
             pet.progression.friendship = 255 // HGSS TrMon_FrustrationCheckAndSetFriendship
-            pet.refreshLocalStats(random: &random, initialIVs: Array(repeating: 30, count: 6), initialNature: nature, initialAbilitySlot: slot)
+            pet.refreshLocalStats(random: &random, initialIVs: Array(repeating: self == .red ? 31 : 30, count: 6), initialNature: nature, initialAbilitySlot: slot)
             pet.heldItem = item
             pet.moves = moves.map { id in
                 var move = LocalMoveCatalog.data.moves.first { $0.moveId == id }!

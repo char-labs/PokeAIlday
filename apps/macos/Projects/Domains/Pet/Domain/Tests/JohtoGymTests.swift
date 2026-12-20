@@ -52,13 +52,13 @@ struct JohtoGymTests {
         #expect(skip.battle == nil)
     }
 
-    /// Spec 2026-12-17-johto-generation item 5: levels 47–62 in gym order, and the confirmed species.
+    /// Spec 2026-12-17-johto-generation item 5: levels 50–65 in gym order (+3, user decisions 2026-12-20), and the confirmed species.
     @Test func firstPartiesMatchTheSpecTable() {
         func names(_ badge: JohtoGymBadge) -> [String] { JohtoGym.firstMembers(for: badge).map(\.species) }
         #expect(names(.zephyr) == ["Pidgeotto", "Noctowl", "Dodrio", "Pidgeot"])
         #expect(names(.rising) == ["Dragonair", "Gyarados", "Aerodactyl", "Charizard", "Dragonite", "Kingdra"])
         let levels = JohtoGymBadge.allCases.flatMap { JohtoGym.firstMembers(for: $0).map(\.level) }
-        #expect(levels.min() == 47 && levels.max() == 62)
+        #expect(levels.min() == 50 && levels.max() == 65)
         let aces = JohtoGymBadge.allCases.map { JohtoGym.firstMembers(for: $0).map(\.level).max()! }
         #expect(aces == aces.sorted())
         for badge in JohtoGymBadge.allCases {
@@ -67,7 +67,7 @@ struct JohtoGymTests {
             #expect(party.allSatisfy { $0.moves.count == 4 && $0.moves.allSatisfy { $0.supported != false } })
             #expect(party.allSatisfy { $0.serverStats?.nature == "hardy" })
         }
-        #expect(JohtoGym.prize(for: .zephyr) == 50 * 4 * 30 && JohtoGym.prize(for: .rising) == 62 * 4 * 30)
+        #expect(JohtoGym.prize(for: .zephyr) == 53 * 4 * 30 && JohtoGym.prize(for: .rising) == 65 * 4 * 30)
     }
 
     /// pret trainers 712–719 with the replacements approved 2026-12-18.
@@ -76,7 +76,7 @@ struct JohtoGymTests {
         #expect(names(.zephyr) == ["Dodrio", "Noctowl", "Fearow", "Murkrow", "Pidgeotto", "Pidgeot"])
         #expect(names(.glacier) == ["Jynx", "Dewgong", "Cloyster", "Sneasel", "Lapras", "Piloswine"])
         #expect(names(.rising) == ["Gyarados", "Dragonair", "Aerodactyl", "Kingdra", "Charizard", "Dragonite"])
-        #expect(JohtoGym.rematchMembers(for: .mineral).map(\.level) == [52, 56, 52, 50, 52, 62])
+        #expect(JohtoGym.rematchMembers(for: .mineral).map(\.level) == [55, 59, 55, 53, 55, 65])
         for badge in JohtoGymBadge.allCases {
             var random = LocalBattleRandom(state: 1)
             let party = JohtoGym.rematchParty(for: badge, random: &random)
@@ -113,6 +113,7 @@ struct JohtoGymTests {
         #expect(game.earnedGymBadges == kanto && game.gymBadgeTier == tier)
         #expect(game.rematchUnlocked && game.nextJohtoGym(johto: true) == .hive)
         #expect(game.revealedSpecialTrainers == [.green])
+        #expect(game.inventory.quantity(of: .tm40) == 1) // Falkner: Aerial Ace in place of TM51 Roost
 
         // Morty gives TM30.
         game.earnedJohtoBadges = JohtoGymBadge.allCases.prefix(3).map { .init(badge: $0, earnedAt: .distantPast) }
@@ -143,5 +144,28 @@ struct JohtoGymTests {
         try knockOut(&game, now: saturdayNight)
         #expect(game.money == money + JohtoGym.rematchPrize(for: .zephyr))
         #expect(game.inventory == inventory && game.earnedJohtoBadges.count == 8)
+    }
+
+    /// Every leader gives a TM: the original's when the app has it, otherwise the user-approved one (2026-12-20).
+    @Test func everyLeaderGivesATechnicalMachine() {
+        let machines = JohtoGymBadge.allCases.map(JohtoGym.technicalMachine(for:))
+        #expect(machines == [.tm40, .tm81, .tm68, .tm30, .tm31, .tm23, .tm13, .tm59])
+        let kanto = GymBadge.allCases.map(LocalGymPrizePolicy.technicalMachine(for:))
+        #expect(Set(machines).count == 8 && Set(machines).isDisjoint(with: kanto))
+    }
+
+    /// Saves that beat Falkner, Bugsy, Whitney, Chuck or Pryce before they gave a TM get each one once, on load.
+    @Test func earlierWinsGetTheNewMachinesOnceOnLoad() throws {
+        let old = game(johto: 5) // Falkner to Chuck
+        var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(old)) as? [String: Any])
+        json.removeValue(forKey: "hasReceivedJohtoGymMachines")
+        let loaded = try JSONDecoder().decode(TrainerGame.self, from: JSONSerialization.data(withJSONObject: json))
+        for item in [InventoryItem.tm40, .tm81, .tm68, .tm31] { #expect(loaded.inventory.quantity(of: item) == 1) }
+        #expect(loaded.inventory.quantity(of: .tm30) == 0 && loaded.inventory.quantity(of: .tm13) == 0)
+        let again = try JSONDecoder().decode(TrainerGame.self, from: JSONEncoder().encode(loaded))
+        #expect(again.inventory.quantity(of: .tm40) == 1)
+        // A new adventure's later wins are not paid twice.
+        let fresh = try JSONDecoder().decode(TrainerGame.self, from: JSONEncoder().encode(game(johto: 5)))
+        #expect(fresh.inventory.quantity(of: .tm40) == 0)
     }
 }

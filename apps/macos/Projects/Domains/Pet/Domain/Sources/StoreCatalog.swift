@@ -40,6 +40,8 @@ public enum StoreCatalog {
         .init(item: .superPotion, price: 700, requiredBadgeTier: 2, requiredPetLevel: 8),
         .init(item: .hyperPotion, price: 1_200, requiredBadgeTier: 3, requiredPetLevel: 15),
         .init(item: .maxPotion, price: 2_500, requiredBadgeTier: 5, requiredPetLevel: 25),
+        // HGSS scrcmd_mart.c: Full Restore from six badges, 3,000 in item_data.csv (user request 2026-12-20).
+        .init(item: .fullRestore, price: 3_000, requiredBadgeTier: 6, requiredPetLevel: 25),
         .init(item: .antidote, price: 100, requiredBadgeTier: 0, requiredPetLevel: 5),
         .init(item: .burnHeal, price: 250, requiredBadgeTier: 0, requiredPetLevel: 5),
         .init(item: .iceHeal, price: 250, requiredBadgeTier: 0, requiredPetLevel: 5),

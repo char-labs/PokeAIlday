@@ -44,7 +44,7 @@ struct JohtoBossTests {
         #expect(game.revealedSpecialTrainers == [.green])
     }
 
-    /// Spec item 6 table: levels 58–64 for the four, 68–75 for Lance, in the original send-out order.
+    /// Spec item 6 table: levels 61–67 for the four, 69–76 for Lance (+3/+1, user decisions 2026-12-20), in the original send-out order.
     @Test func leaguePartiesMatchTheSpecTable() {
         for boss in JohtoBoss.league {
             var random = LocalBattleRandom(state: 1)
@@ -52,10 +52,9 @@ struct JohtoBossTests {
             #expect(party.allSatisfy { $0.moves.count == 4 && $0.moves.allSatisfy { $0.supported != false } })
         }
         let levels = JohtoBoss.league.dropLast().flatMap { JohtoBoss.eliteParty($0).map(\.level) }
-        #expect(levels.min() == 58 && levels.max() == 64)
+        #expect(levels.min() == 61 && levels.max() == 67)
         #expect(JohtoBoss.eliteParty(.lance).map(\.species) == ["Gyarados", "Dragonite", "Dragonite", "Aerodactyl", "Charizard", "Dragonite"])
-        #expect(JohtoBoss.eliteParty(.lance).map(\.level) == [68, 72, 72, 70, 70, 75])
-        #expect(JohtoBoss.eliteParty(.will).first?.ivs == 30)
+        #expect(JohtoBoss.eliteParty(.lance).map(\.level) == [69, 73, 73, 71, 71, 76])
     }
 
     /// ov10_022206B0: below a quarter HP; a later slot only while usable Pokémon ≤ items − slot.
@@ -66,23 +65,23 @@ struct JohtoBossTests {
         battle.gym = GymChallenge(gymId: "will", remainingOpponents: [foe, foe, foe], opponentCount: 4)
         var items: [Bool]? = [true, true]
         battle.wild.hp = battle.wild.maxHP / 4
-        #expect(TrainerGame.opponentFullRestoreSlot(in: battle, items: items) == nil)
+        #expect(TrainerGame.opponentItemSlot(in: battle, items: items) == nil)
         battle.wild.hp = battle.wild.maxHP / 4 - 1
-        #expect(TrainerGame.opponentFullRestoreSlot(in: battle, items: items) == 0)
+        #expect(TrainerGame.opponentItemSlot(in: battle, items: items) == 0)
         items = [false, true]
-        #expect(TrainerGame.opponentFullRestoreSlot(in: battle, items: items) == nil)
+        #expect(TrainerGame.opponentItemSlot(in: battle, items: items) == nil)
         for index in 0..<3 { battle.gym?.remainingOpponents[index].hp = 0 }
-        #expect(TrainerGame.opponentFullRestoreSlot(in: battle, items: items) == 1)
+        #expect(TrainerGame.opponentItemSlot(in: battle, items: items) == 1)
         // Lance: the second at three usable, the third at two, the fourth at one.
         items = [false, true, true, true]
         battle.gym?.remainingOpponents[0].hp = 1; battle.gym?.remainingOpponents[1].hp = 1
-        #expect(TrainerGame.opponentFullRestoreSlot(in: battle, items: items) == 1)
+        #expect(TrainerGame.opponentItemSlot(in: battle, items: items) == 1)
         items = [false, false, true, true]
-        #expect(TrainerGame.opponentFullRestoreSlot(in: battle, items: items) == nil)
+        #expect(TrainerGame.opponentItemSlot(in: battle, items: items) == nil)
         battle.gym?.remainingOpponents[1].hp = 0
-        #expect(TrainerGame.opponentFullRestoreSlot(in: battle, items: items) == 2)
+        #expect(TrainerGame.opponentItemSlot(in: battle, items: items) == 2)
         battle.wild.hp = 0
-        #expect(TrainerGame.opponentFullRestoreSlot(in: battle, items: items) == nil)
+        #expect(TrainerGame.opponentItemSlot(in: battle, items: items) == nil)
     }
 
     @Test func theEliteFourUsesAFullRestoreInPlaceOfItsMove() throws {
@@ -96,7 +95,7 @@ struct JohtoBossTests {
         game.battle = battle
         var messages: [String] = []
         game.performLocalCommand(.strike(slot: 0), now: now, seed: 1) { messages.append($0.message) }
-        #expect(messages.first == L10n.t("{trainer|은/는} {item|을/를} 사용했다!", ["trainer": "\(JohtoBoss.will.className) \(JohtoBoss.will.name)", "item": L10n.t("풀회복약")]))
+        #expect(messages.first == L10n.t("{trainer|은/는} {item|을/를} 사용했다!", ["trainer": "\(JohtoBoss.will.className) \(JohtoBoss.will.name)", "item": InventoryItem.fullRestore.displayName]))
         #expect(game.bossTrainerItems == [false, true])
     }
 
@@ -108,14 +107,14 @@ struct JohtoBossTests {
         game.performLocalCommand(.startJohtoBoss(.will), now: now, seed: 1)
         var battle = try #require(game.battle)
         game.bossTrainerItems = nil
-        // The lead (Xatu Lv.58) faints last, as when the AI switched it out and back in. HGSS CalcPrizeMoney still uses
-        // the last member of the trainer's party (Xatu Lv.62), like the badge case card.
+        // The lead (Xatu Lv.61) faints last, as when the AI switched it out and back in. HGSS CalcPrizeMoney still uses
+        // the last member of the trainer's party (Xatu Lv.65), like the badge case card.
         battle.gym?.remainingOpponents = []
         battle.wild.hp = 1
         game.battle = battle
         for _ in 0..<8 where game.battle != nil { game.performLocalCommand(.strike(slot: 0), now: now) }
         #expect(game.battle == nil)
-        #expect(game.money - money == 62 * 4 * 30)
+        #expect(game.money - money == 65 * 4 * 30)
         #expect(game.money - money == game.johtoBossPrize(.will))
         #expect(game.hasDefeated(JohtoBoss.will) && game.nextLeagueBoss(johto: true) == .koga)
         let decoded = try JSONDecoder().decode(TrainerGame.self, from: JSONEncoder().encode(game))

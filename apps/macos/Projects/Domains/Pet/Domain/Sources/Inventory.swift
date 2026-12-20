@@ -42,6 +42,8 @@ public enum InventoryItem: String, CaseIterable, Codable, Sendable, Identifiable
     case superPotion
     case hyperPotion
     case maxPotion
+    /// HGSS Full Restore (Korean 회복약): all HP and the status.
+    case fullRestore
     /// HGSS vending drinks, sold at the Lounge Mart's drink cooler.
     case freshWater, sodaPop, lemonade
     case antidote
@@ -76,7 +78,7 @@ public enum InventoryItem: String, CaseIterable, Codable, Sendable, Identifiable
     public var category: InventoryCategory {
         switch self {
         case .pokeBall, .greatBall, .ultraBall, .masterBall: .balls
-        case .potion, .superPotion, .hyperPotion, .maxPotion, .freshWater, .sodaPop, .lemonade,
+        case .potion, .superPotion, .hyperPotion, .maxPotion, .fullRestore, .freshWater, .sodaPop, .lemonade,
              .antidote, .burnHeal, .iceHeal, .awakening, .paralyzeHeal, .fullHeal, .revive, .revivalHerb: .medicine
         case .ether, .maxEther, .ppUp: .pp
         case .fireStone, .waterStone, .thunderStone, .leafStone, .moonStone, .sunStone, .heartScale, .expShare: .items
@@ -195,6 +197,7 @@ public enum InventoryItem: String, CaseIterable, Codable, Sendable, Identifiable
         case .superPotion: "좋은상처약"
         case .hyperPotion: "고급상처약"
         case .maxPotion: "풀회복약"
+        case .fullRestore: "회복약"
         case .antidote: "해독제"
         case .burnHeal: "화상치료제"
         case .iceHeal: "얼음상태치료제"
@@ -243,7 +246,7 @@ public enum InventoryItem: String, CaseIterable, Codable, Sendable, Identifiable
         case .potion: 20
         case .superPotion: 50
         case .hyperPotion: 200
-        case .maxPotion: .max
+        case .maxPotion, .fullRestore: .max
         // hp_restore_param in pret/pokeheartgold item_data.csv.
         case .freshWater: 50
         case .sodaPop: 60
@@ -267,7 +270,7 @@ public enum InventoryItem: String, CaseIterable, Codable, Sendable, Identifiable
         case .iceHeal: status == .freeze
         case .awakening: status == .sleep
         case .paralyzeHeal: status == .paralysis
-        case .fullHeal: true
+        case .fullHeal, .fullRestore: true
         default: false
         }
     }
