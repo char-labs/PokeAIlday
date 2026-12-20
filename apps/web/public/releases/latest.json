@@ -1,6 +1,6 @@
 {
-  "version": "0.4.2",
-  "build": 57,
+  "version": "0.4.3",
+  "build": 58,
   "downloadPage": {
     "ko": "https://pokeailday.vercel.app/#download",
     "en": "https://pokeailday.vercel.app/en/#download"
@@ -10,9 +10,9 @@
     "en": "Johto is open: meet all 251 Pokémon and challenge the Johto Gyms, the Elite Four and Lance. A new adventure starts with a partner from Kanto or Johto. An Egg from the Lounge hatches while you work with AI. To trade Johto Pokémon, both players need to update. The game screen and your pet look sharper. The download is about a third smaller, and the game screen keeps the size you drag it to. Losing a battle now costs half as much money. Full Restores are on sale at the Poké Mart from six Badges."
   },
   "artifact": {
-    "url": "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.4.2/pokeAIlday.dmg",
-    "bytes": 32021835,
-    "sha256": "6f0dc5541aa8c7a2a330289a707b4968c0981b63f1c6ed4532e7479e9f1c624a",
-    "edSignature": "ASDsDqW/Kq5PsxGx2ouJCa+2SF/m6M/eHv/LPdCz5EqT68ZNPelrMK3aNBHXwf+FT+82zAgboaRYQp4bC22rBQ=="
+    "url": "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.4.3/pokeAIlday.dmg",
+    "bytes": 32042211,
+    "sha256": "c94e50eceb18daacd382e64b87c100b05a5aa50a5fe5739ac812abafb5f49e1b",
+    "edSignature": "eCYxHNAE5kzdd+zkRvpKoVqT51O3fhyswywiXj1eONQ8BodsgkB0KCO4hmlUM/4sQMnoMdqnqA6asHIOoDwUDA=="
   }
 }

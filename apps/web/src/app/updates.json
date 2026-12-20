@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.4.3",
+    "date": "2026-12-20",
+    "notes": {
+      "ko": "성도의 희귀·초희귀 포켓몬은 관동 배지 8개를 모은 뒤 성도 배지를 얻을수록 나와요. 라이코·앤테이·스이쿤을 만나는 확률이 낮아졌어요. 알이 부화하려면 AI 작업이 더 많이 필요해요. 이미 받은 알은 그대로예요. PC의 지닌 포켓몬 칸에 알이 보여요.",
+      "en": "Rare and very rare Johto Pokémon appear as you earn Johto Badges after the eighth Kanto Badge. Raikou, Entei and Suicune appear less often. Eggs need more AI work to hatch; Eggs you already have keep their progress. The Egg now shows in the party tray of the PC."
+    }
+  },
+  {
     "version": "0.4.2",
     "date": "2026-12-20",
     "notes": {
