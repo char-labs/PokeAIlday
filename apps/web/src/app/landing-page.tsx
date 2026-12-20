@@ -11,7 +11,7 @@ import SiteNotice from "./site-notice";
 import { siteUrl } from "./site";
 const repository = "https://github.com/char-labs/pokeAIlday";
 const releaseDmgUrl =
-  "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.4.0/pokeAIlday.dmg";
+  "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.4.1/pokeAIlday.dmg";
 // Empty until the Windows build ships; set it (or POKEAILDAY_WINDOWS_URL) to turn the in-development slot into a download.
 const releaseWindowsUrl = "";
 const githubReleaseAsset =
