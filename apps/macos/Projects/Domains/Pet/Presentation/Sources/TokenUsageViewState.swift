@@ -28,6 +28,8 @@ public protocol TokenUsageViewState: AnyObject, Observable {
     func exportLocalSave()
     func retryLocalSave()
     func importLocalSave()
+    /// Backs up and removes the local save, then relaunches the app with its settings cleared.
+    func resetLocalAdventure()
     var notificationStatus: String { get }
     var notificationRoute: GameNotificationRoute? { get }
     func consumeNotificationRoute()

@@ -194,11 +194,17 @@ extension PetView {
             case .nearby(let option):
                 if let preferences = store.tradeCenter?.preferences { option.set(preferences, !option.value(preferences)) }
             case .update: onCheckUpdates(true)
+            case .reset: askToResetData()
             case nil: break
             }
         default: return false
         }
         return true
+    }
+
+    func askToResetData() {
+        confirmationCursor = 0
+        gameConfirmation = .resetData
     }
 
     var focusedSettingsRow: LocalSettingsRow? {
@@ -233,6 +239,9 @@ extension PetView {
                 }
                 AppUpdateSettingsRow(isFocused: focusedSettingsRow == .update) { onCheckUpdates(true) }
                     .id(LocalSettingsRow.update.line)
+                Button(L10n.t("데이터 초기화")) { settingsCursor = LocalSettingsRow.all.count - 1; askToResetData() }
+                    .buttonStyle(HGSSButtonStyle(selected: focusedSettingsRow == .reset))
+                    .id(LocalSettingsRow.reset.line)
             }
         } else {
         // GitHub, account deletion, device sessions and PvP stay hidden in local v0.1.0.

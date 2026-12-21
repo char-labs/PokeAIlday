@@ -353,6 +353,8 @@ final class FakeRecoveryStore: TokenUsageViewState {
     func chooseBattleLearnedMove(pokemonID: UUID, moveID: Int, replacing slot: Int) {}
     func exportLocalSave() {}
     func retryLocalSave() {}
+    private(set) var resetCount = 0
+    func resetLocalAdventure() { resetCount += 1 }
     func importLocalSave() {}
     var notificationStatus: String { "" }
     var notificationRoute: GameNotificationRoute? { nil }

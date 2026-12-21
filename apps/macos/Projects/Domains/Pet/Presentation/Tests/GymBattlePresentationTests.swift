@@ -816,7 +816,7 @@ struct GymBattlePresentationTests {
             ($0.documentView?.frame.height ?? 0) > $0.contentView.bounds.height
         })
         let top = list.contentView.bounds
-        // Down to 업데이트 확인, the last control.
+        // Down to 데이터 초기화, the last control.
         for _ in 1..<LocalSettingsRow.all.count { try await press(125) }
         // The list scrolls with an animation; a busy run needs longer than one settle for it to end.
         func scrolled(_ done: (CGFloat) -> Bool) async throws -> CGFloat {
@@ -829,6 +829,15 @@ struct GymBattlePresentationTests {
         for _ in 1..<LocalSettingsRow.all.count { try await press(126) }
         let back = try await scrolled { abs($0 - top.minY) < 1 }
         #expect(abs(back - top.minY) < 1, "the list stopped at \(back), not \(top.minY)")
+        // Spec 2026-12-21-local-data-reset: 데이터 초기화 asks twice, each time starting on 그만둔다.
+        for _ in 1..<LocalSettingsRow.all.count { try await press(125) }
+        try await press(36); try await press(126); try await press(36) // 초기화한다 on the first question.
+        try await press(36) // 그만둔다 on the second.
+        #expect(store.resetCount == 0)
+        try await press(36); try await press(36) // 그만둔다 on the first question.
+        #expect(store.resetCount == 0)
+        try await press(36); try await press(126); try await press(36); try await press(126); try await press(36)
+        #expect(store.resetCount == 1)
     }
 
     /// Spec 2026-12-11-lounge-usage-analytics: choosing 라운지 on the menu records one visit.

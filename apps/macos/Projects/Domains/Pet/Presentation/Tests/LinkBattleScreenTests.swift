@@ -596,6 +596,7 @@ final class FakeLinkStore: TokenUsageViewState {
     func chooseBattleLearnedMove(pokemonID: UUID, moveID: Int, replacing slot: Int) {}
     func exportLocalSave() {}
     func retryLocalSave() {}
+    func resetLocalAdventure() {}
     func importLocalSave() {}
     var notificationStatus: String { "" }
     var notificationRoute: GameNotificationRoute? { nil }

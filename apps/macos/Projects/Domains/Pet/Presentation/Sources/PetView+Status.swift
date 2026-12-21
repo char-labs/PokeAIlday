@@ -274,6 +274,17 @@ extension PetView {
                     // The defeat pages play on the battle screen, then the panel returns to the menu as after a blackout.
                     close(); battleMenu = "main"; store.forfeitGym()
                 }
+        case .resetData:
+            return HGSSConfirmationPanel(title: L10n.t("데이터를 초기화할까요?"),
+                details: [L10n.t("포켓몬·아이템·배지와 앱 설정을 모두 지우고 앱을 다시 시작해요.")],
+                cancelTitle: L10n.t("그만둔다"), confirmTitle: L10n.t("초기화한다"), cursor: $confirmationCursor, onCancel: close) {
+                    confirmationCursor = 0; gameConfirmation = .resetDataFinal
+                }
+        case .resetDataFinal:
+            return HGSSConfirmationPanel(title: L10n.t("정말 처음부터 다시 시작할까요?"), details: [L10n.t("게임 안에서는 되돌릴 수 없어요.")],
+                cancelTitle: L10n.t("그만둔다"), confirmTitle: L10n.t("초기화한다"), cursor: $confirmationCursor, onCancel: close) {
+                    close(); store.resetLocalAdventure()
+                }
         }
     }
 

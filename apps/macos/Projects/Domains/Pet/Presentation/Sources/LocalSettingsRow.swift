@@ -8,6 +8,8 @@ enum LocalSettingsRow: Equatable {
     case lounge
     case nearby(NearbyOption)
     case update
+    /// Erases the adventure and the app's settings after two confirmations (spec 2026-12-21-local-data-reset).
+    case reset
 
     var language: LanguagePreference? {
         if case .language(let option) = self { return option }
@@ -22,11 +24,12 @@ enum LocalSettingsRow: Equatable {
         case .lounge: "lounge"
         case .nearby(let option): option.rawValue
         case .update: "update"
+        case .reset: "reset"
         }
     }
 
     static var all: [LocalSettingsRow] { [.notifications] + LanguagePreference.all.map(Self.language)
-        + [.lounge] + NearbyOption.allCases.map(Self.nearby) + [.update] }
+        + [.lounge] + NearbyOption.allCases.map(Self.nearby) + [.update, .reset] }
 }
 
 enum NearbyOption: String, CaseIterable {

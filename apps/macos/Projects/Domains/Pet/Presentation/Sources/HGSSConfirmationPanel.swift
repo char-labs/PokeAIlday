@@ -5,6 +5,9 @@ enum GameConfirmation {
     case challenge(title: String, start: () -> Void)
     case forfeit
     case forfeitPenalty
+    /// Spec 2026-12-21-local-data-reset: asked twice before the save and settings are erased.
+    case resetData
+    case resetDataFinal
 }
 
 /// A question in the HGSS field message box, with the choice window above its right end as YES/NO opens:
