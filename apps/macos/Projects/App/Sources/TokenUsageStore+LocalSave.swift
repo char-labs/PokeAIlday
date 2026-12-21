@@ -80,6 +80,7 @@ extension TokenUsageStore {
         game = next
         observeGrowthNotifications(next)
         events.forEach(analytics.record)
+        observeFirstActivity(events: events, game: next)
         if previousClears != next.defeatedSpecialTrainers || previousBadges != next.earnedGymBadges.map(\.badge.rawValue) {
             recordClears(previousClears: previousClears, previousBadges: previousBadges)
         }

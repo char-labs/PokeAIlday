@@ -169,6 +169,8 @@ final class TokenUsageStore: TokenUsageViewState {
     @ObservationIgnored var onOpenAppUpdate: (() -> Void)?
     var notificationMessage: String?
     @ObservationIgnored var notificationTask: Task<Void, Never>?
+    /// `app_quit` reason a quit path set just before terminating (spec 2026-12-21-first-activity-guide-and-quit-analytics).
+    @ObservationIgnored var quitReason: String?
     @ObservationIgnored var rematchRetryTask: Task<Void, Never>?
     var appliedAgentTokens = 0
     private var migrationMarker: LegacySaveMigrationMarker?
@@ -235,7 +237,7 @@ final class TokenUsageStore: TokenUsageViewState {
                 self.analytics.identify(profile)
             }
             self.analytics.record(AnalyticsEvent(name: "startup_result",
-                properties: ["result": .string(connectionIssue == nil ? "ok" : "recoveredFromBackup")]))
+                properties: Self.agentFolderProperties().merging(["result": .string(connectionIssue == nil ? "ok" : "recoveredFromBackup")]) { $1 }))
             recordClears()
             guidePokemonID = AdventureOnboardingPolicy.guideID(storedID: defaults.string(forKey: "local-first-pokemon-guide-id"), ownedIDs: game.pokemon.map(\.id))
         } catch {
@@ -244,7 +246,7 @@ final class TokenUsageStore: TokenUsageViewState {
             // Let a later launch retry migrating a save this launch could not open.
             if let marker = migrationMarker, marker.created { Keychain.delete(key: marker.key) }
             self.analytics.record(AnalyticsEvent(name: "startup_result",
-                properties: ["result": .string("blocked"), "reason": .string(Self.saveFailureCode(error))]))
+                properties: Self.agentFolderProperties().merging(["result": .string("blocked"), "reason": .string(Self.saveFailureCode(error))]) { $1 }))
             switch error {
             case LocalGameSaveStore.Failure.unsupportedVersion, LocalGameSaveStore.Failure.unknownSaveKey:
                 connectionIssue = L10n.t("더 새로운 앱에서 만든 저장본입니다. 최신 앱으로 열어 주세요. 원본은 보존했습니다.")
@@ -295,7 +297,9 @@ final class TokenUsageStore: TokenUsageViewState {
             }
         }
         (notificationTransport as? SystemGameNotificationTransport)?.onOpen = { [weak self] id in
-            if id == Self.appUpdateNoticeID { self?.onOpenAppUpdate?() } else { self?.gameNotifications.open(id) }
+            guard let self else { return }
+            if id == Self.appUpdateNoticeID { self.onOpenAppUpdate?() }
+            else if !self.openFirstActivityNotice(id: id) { self.gameNotifications.open(id) }
         }
         gameNotifications.onOpen = { [weak self] route in Task { await self?.openGameNotification(route) } }
         if let onlineSession { onlineSession.start(); return }

@@ -25,6 +25,7 @@ extension TokenUsageStore {
         process.standardOutput = FileHandle.nullDevice; process.standardError = FileHandle.nullDevice
         // shortcut: if the helper cannot start the save is already gone, so the app still quits and opens fresh by hand.
         try? process.run()
+        quitReason = "dataReset"
         NSApp.terminate(nil)
     }
 

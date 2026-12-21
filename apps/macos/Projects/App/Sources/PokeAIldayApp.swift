@@ -90,11 +90,14 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         // A second instance or the disk-image installer may exit without ever opening a local profile.
-        guard petPanel != nil, tokenUsageStore.hasPendingLocalSave else { return .terminateNow }
+        guard petPanel != nil else { return .terminateNow }
         if !waitingToQuit {
             waitingToQuit = true
+            let reason = tokenUsageStore.quitReason ?? (updates.isApplyingUpdate ? "update" : "other")
+            tokenUsageStore.recordAppEvent(AnalyticsEvent(name: "app_quit", properties: ["quitReason": .string(reason)]))
             Task {
                 while tokenUsageStore.hasPendingLocalSave { try? await Task.sleep(for: .milliseconds(20)) }
+                await tokenUsageStore.flushAnalytics(timeout: .seconds(1))
                 sender.reply(toApplicationShouldTerminate: true)
             }
         }
@@ -140,6 +143,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
         // windows (the game panel or a clicked pet), never another app's.
         quitShortcutMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             guard AppQuitShortcut.matches(event) else { return event }
+            MainActor.assumeIsolated { self.tokenUsageStore.quitReason = "shortcut" }
             NSApp.terminate(nil)
             return nil
         }
@@ -148,6 +152,8 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
             DistributedNotificationCenter.default().addObserver(self, selector: #selector(screenLockChanged(_:)),
                 name: Notification.Name(name), object: nil, suspensionBehavior: .deliverImmediately)
         }
+        NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(systemWillPowerOff(_:)),
+            name: NSWorkspace.willPowerOffNotification, object: nil)
         tokenUsageStore.start()
         // The static feed only offers optional updates, so the local profile shares the same update flow.
         tokenUsageStore.setAppUpdateBlocked(updates.state.blocksGameplay)
@@ -274,6 +280,9 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
     private func recordUpdateStarted() {
         if let event = updateAnalytics.started(updates.state, defaults: .standard) { tokenUsageStore.recordAppEvent(event) }
     }
+
+    /// Shutdown, restart and log out all post this before the app is asked to quit.
+    @objc private func systemWillPowerOff(_ notification: Notification) { tokenUsageStore.quitReason = "systemShutdown" }
 
     @objc private func screenLockChanged(_ notification: Notification) {
         // Never resume discovery on the strength of a distributed notification alone.

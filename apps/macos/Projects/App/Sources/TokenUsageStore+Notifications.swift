@@ -67,6 +67,51 @@ extension TokenUsageStore {
         }
     }
 
+    /// Spec 2026-12-21-first-activity-guide-and-quit-analytics: one-time notices after the starter until the first
+    /// activity growth. The system delivers them even while the app is closed.
+    static let firstActivityNotices: [(id: String, after: TimeInterval, code: String)] = [
+        ("first-activity-30m", 30 * 60, "30m"), ("first-activity-1d", 24 * 3600, "1d"),
+    ]
+    private static let firstActivityPendingKey = "first-activity-notices-pending"
+
+    func observeFirstActivity(events: [AnalyticsEvent], game next: TrainerGame) {
+        if events.contains(where: { $0.name == "starter_selected" }), let starter = next.pokemon.first {
+            scheduleFirstActivityNotices(for: starter)
+        } else if defaults.bool(forKey: Self.firstActivityPendingKey),
+                  events.contains(where: { $0.name == "growth_applied" && $0.properties["source"] == .string("activity") }) {
+            defaults.removeObject(forKey: Self.firstActivityPendingKey)
+            notificationTransport.remove(ids: Self.firstActivityNotices.map(\.id))
+        }
+    }
+
+    /// Only when notifications are already allowed: this guide never asks for permission.
+    private func scheduleFirstActivityNotices(for starter: GamePokemon) {
+        let title = L10n.t("아직 Claude Code·Codex 작업이 보이지 않아요")
+        let body = L10n.t("터미널에서 Claude Code나 Codex로 작업하면 {name|이/가} 경험치를 얻어요. Claude·ChatGPT 앱을 써도 자라요.",
+                          ["name": PokemonDisplayName.name(of: starter)])
+        let previous = notificationTask
+        notificationTask = Task { [weak self] in
+            await previous?.value
+            guard let self, await self.notificationTransport.permission() == .allowed else { return }
+            self.defaults.set(true, forKey: Self.firstActivityPendingKey)
+            for notice in Self.firstActivityNotices {
+                do {
+                    try await self.notificationTransport.deliver(GameNotice(id: notice.id, title: title, body: body, after: notice.after))
+                } catch {
+                    Logger(subsystem: "com.pokeailday.macos", category: "Notifications").error("first activity notice failed: \(String(describing: error), privacy: .public)")
+                }
+            }
+        }
+    }
+
+    /// Returns false for any other notice.
+    func openFirstActivityNotice(id: String) -> Bool {
+        guard let notice = Self.firstActivityNotices.first(where: { $0.id == id }) else { return false }
+        analytics.record(AnalyticsEvent(name: "activity_guide_opened", properties: ["notice": .string(notice.code)]))
+        NotificationCenter.default.post(name: PetMenuCommand.openPanelNotification, object: nil)
+        return true
+    }
+
     func refreshNotificationPermission(request: Bool = false) async {
         await gameNotifications.refreshPermission(requestIfNeeded: request)
         if isLocalOnly { queueRematchNotifications() }

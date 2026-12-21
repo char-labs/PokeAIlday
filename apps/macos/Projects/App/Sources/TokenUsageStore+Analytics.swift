@@ -5,6 +5,28 @@ import PetPresentation
 extension TokenUsageStore {
     func recordAppEvent(_ event: AnalyticsEvent) { analytics.record(event) }
 
+    /// Waits until the analytics queue has stored what was recorded, or `timeout` passes, so a quit keeps `app_quit`.
+    func flushAnalytics(timeout: Duration) async {
+        let flushed = FlushSignal()
+        analytics.flush { Task { @MainActor in flushed.done = true } }
+        let deadline = ContinuousClock.now + timeout
+        while !flushed.done, ContinuousClock.now < deadline { try? await Task.sleep(for: .milliseconds(20)) }
+    }
+
+    /// Spec 2026-12-21-first-activity-guide-and-quit-analytics: whether this Mac has Claude Code or Codex records.
+    /// Yes or no only; no path leaves the app.
+    static func agentFolderProperties(home: URL = FileManager.default.homeDirectoryForCurrentUser,
+                                      defaults: UserDefaults = .standard) -> [String: AnalyticsEvent.Value] {
+        func exists(_ path: String) -> Bool { FileManager.default.fileExists(atPath: home.appending(path: path).path) }
+        // `AgentHomeDiscovery` keeps the homes it found on running agents under this key.
+        let discovered = defaults.dictionary(forKey: "agentHomeFolders") as? [String: [String]] ?? [:]
+        return [
+            "claudeCodeFound": .bool(exists(".claude/projects") || !(discovered["claude"] ?? []).isEmpty),
+            "codexFound": .bool(exists(".codex/sessions") || exists("Library/Application Support/orca/codex-runtime-home/home/sessions")
+                || !(discovered["codex"] ?? []).isEmpty),
+        ]
+    }
+
     func recordDailyTokenGrowth(_ day: DailyTokenGrowth) {
         let label = day.dayLabel
         for entry in day.entries {
@@ -71,6 +93,7 @@ extension TokenUsageStore {
 
     /// `pet_menu_used`: which pet control, and from where (spec 2026-12-17-pet-menu-discoverability).
     func recordPetMenu(item: String, from: String) {
+        if item == "quit" { quitReason = "menu" }
         analytics.record(AnalyticsEvent(name: "pet_menu_used", properties: ["item": .string(item), "from": .string(from)]))
     }
 
@@ -160,3 +183,6 @@ extension AnalyticsEvent {
         ]
     }
 }
+
+@MainActor
+private final class FlushSignal { var done = false }

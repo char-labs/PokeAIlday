@@ -2057,5 +2057,7 @@
   "{pokemon|을/를} 받았다!\n{box|으로/로} 전송되었다!": "You received {pokemon}!\nIt was transferred to {box}!",
   "파티와 PC 박스가 모두 가득 찼어요.\n자리를 비우면 다음에 받을 수 있어요.": "Your party and PC Boxes are full.\nMake room and you can take it next time.",
   "지금은 선물을 받을 수 없어요.": "You can’t take the gift right now.",
-  "저장하지 못해서 받지 않았어요.\n선물은 그대로 기다리고 있어요.": "Couldn’t save, so nothing was received.\nThe gift is still waiting for you."
+  "저장하지 못해서 받지 않았어요.\n선물은 그대로 기다리고 있어요.": "Couldn’t save, so nothing was received.\nThe gift is still waiting for you.",
+  "아직 Claude Code·Codex 작업이 보이지 않아요": "No Claude Code or Codex work yet",
+  "터미널에서 Claude Code나 Codex로 작업하면 {name|이/가} 경험치를 얻어요. Claude·ChatGPT 앱을 써도 자라요.": "Work with Claude Code or Codex in a terminal and {name} gains Exp. Points. Using the Claude or ChatGPT app counts too."
 }

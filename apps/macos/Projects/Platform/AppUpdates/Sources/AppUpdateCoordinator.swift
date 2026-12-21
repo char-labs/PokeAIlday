@@ -125,7 +125,7 @@ public final class AppUpdateCoordinator: ObservableObject {
         if panelVisible { notifiedBuild = build; return }
         if await announce(policy) { notifiedBuild = build }
     }
-    private var isApplyingUpdate: Bool {
+    public var isApplyingUpdate: Bool {
         [.downloading, .validating, .extracting, .preparing, .installing, .relaunched].contains(state.stage)
     }
     func requireUpdate(from data: Data) {

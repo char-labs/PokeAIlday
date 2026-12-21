@@ -54,6 +54,9 @@ enum AnalyticsValueLabel {
         "profileOrigin": ["newAdventure": "새 모험", "existingSave": "기존 세이브"],
         "environment": ["development": "개발", "production": "운영"],
         "loginItemStatus": ["enabled": "등록됨", "requiresApproval": "승인 필요", "failed": "실패"],
+        "quitReason": ["menu": "메뉴", "shortcut": "⌘Q", "systemShutdown": "시스템 종료", "update": "업데이트",
+                       "dataReset": "데이터 초기화", "other": "기타"],
+        "notice": ["30m": "30분 뒤", "1d": "다음 날"],
         "failedStage": ["checking": "확인", "downloading": "다운로드", "validating": "검증",
                         "extracting": "압축 해제", "preparing": "저장 준비", "installing": "설치"],
     ]

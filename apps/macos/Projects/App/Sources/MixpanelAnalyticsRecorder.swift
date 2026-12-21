@@ -8,7 +8,7 @@ final class MixpanelAnalyticsRecorder: AnalyticsRecorder {
     static let tokenInfoKey = "PokeAIldayMixpanelToken"
     static let serverURLInfoKey = "PokeAIldayMixpanelServerURL"
     static let metricDefinitionVersion = 1
-    static let eventSchemaVersion = 5
+    static let eventSchemaVersion = 6
     static let isQARun = ProcessInfo.processInfo.environment["POKEAILDAY_ANALYTICS_QA"] == "1"
 
     private static let lastEventTimeKey = "analytics-last-event-time"
@@ -115,4 +115,7 @@ final class MixpanelAnalyticsRecorder: AnalyticsRecorder {
         registerPetSettings()
         mixpanel.track(event: event.name, properties: properties)
     }
+
+    /// The SDK runs a flush after every earlier `track` on the same queue, so completion means they are stored.
+    func flush(completion: @escaping @Sendable () -> Void) { mixpanel.flush(completion: completion) }
 }
