@@ -27,7 +27,7 @@ PokeAIlday에서 키우는 대표 펫을 GitHub 프로필에 띄울 수 있어�
 
 ```markdown
 <!-- pokeailday-pet:start -->
-[![PokeAIlday에서 키우는 내 대표 펫](./pokeailday-pet.gif)](https://pokeailday.com/)
+[![PokeAIlday에서 키우는 내 대표 펫](./pokeailday-pet.gif)](https://pokeailday.com/#github-pet)
 <!-- pokeailday-pet:end -->
 ```
 

@@ -40,7 +40,7 @@ GitHub 프로필 README에 PokeAIlday에서 키운 대표 펫이 걷고, 뛰고,
 
    ```markdown
    <!-- pokeailday-pet:start -->
-   [![PokeAIlday에서 키우는 내 대표 펫](./pokeailday-pet.gif)](https://pokeailday.com/)
+   [![PokeAIlday에서 키우는 내 대표 펫](./pokeailday-pet.gif)](https://pokeailday.com/#github-pet)
    <!-- pokeailday-pet:end -->
    ```
 
@@ -61,9 +61,13 @@ GitHub 프로필 README에 PokeAIlday에서 키운 대표 펫이 걷고, 뛰고,
 - 연결된 아이디, 마지막 반영 시각, 미리보기.
 - **지금 반영**, **자동 반영 끄기/켜기**, **GIF로 저장**(파일로 받기, README 코드 복사), **프로필에서 제거**(README 블록과 GIF를 지운다. Git 기록에는 남는다고 안내), **연결 해제**(Keychain의 토큰을 지우고 GitHub 설치 관리 페이지 링크를 보인다).
 
+### 6. 웹 사용 가이드
+
+2026-12-21 사용자 요청("웹 페이지(pokeailday.com)에도 사용 가이드를 이해하기 쉽고 장황하지 않게 작성하여 UI도 추가 작업해줘. 기존 디자인시스템을 사용해야해", 위치는 랜딩 섹션으로 답함). 랜딩의 가이드 섹션 다음에 `#github-pet` 섹션을 둔다. 걷는 펫이 들어간 README 미리보기와 짧은 세 단계(메뉴에서 연결, 코드 붙여 넣기, 저장소 고르기), 그다음은 자동이라는 한 줄, 공개되는 정보를 한·영으로 보인다. 기존 `apps/web/DESIGN.md` 규칙을 따르고 정적 페이지로만 만든다(서버 없음). 앱에 기능이 나오기 전에는 "다음 버전부터"로 표시한다. README 블록의 링크는 `https://pokeailday.com/#github-pet`이다.
+
 ### 비목표
 
-경험치 표시, README 편집기(위치, 제목, 문구 바꾸기), 첫 진화 뒤 먼저 제안하기, 별명 표시, 정적 PNG, 웹 랜딩 `#github-pet` 섹션, 실제 작업 상태 반영(작업 시간이 밖에 드러난다), PokeAIlday 서버를 거치는 방식, 이용 분석 이벤트.
+경험치 표시, README 편집기(위치, 제목, 문구 바꾸기), 첫 진화 뒤 먼저 제안하기, 별명 표시, 정적 PNG, 실제 작업 상태 반영(작업 시간이 밖에 드러난다), PokeAIlday 서버를 거치는 방식, 이용 분석 이벤트.
 
 ## 제약과 남은 결정
 

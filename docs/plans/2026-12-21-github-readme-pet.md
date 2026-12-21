@@ -15,7 +15,7 @@
 - 새 의존성 없음. macOS 14.0.
 - Client ID는 git에 두지 않는다. 빌드 설정 `POKEAILDAY_GITHUB_APP_CLIENT_ID`(기본값 빈 문자열, `Config/Analytics.xcconfig`)를 Info.plist 키 `PokeAIldayGitHubClientID`로 넣고, 값은 Git 제외 `build/owner-build.xcconfig`에 있다. 비어 있으면 연결 기능을 숨기고 **GIF로 저장**만 보인다.
 - GitHub App slug `pokeailday`. 설치 URL `https://github.com/apps/pokeailday/installations/new`. 커밋 작성자 `pokeailday[bot] <371698300+pokeailday[bot]@users.noreply.github.com>`, 메시지 `chore: update PokeAIlday pet`.
-- 저장소 `<login>/<login>`, 파일 `pokeailday-pet.gif`(맨 위 폴더), README 블록 표식 `<!-- pokeailday-pet:start -->` / `<!-- pokeailday-pet:end -->`, 링크 `https://pokeailday.com/`, 대체 텍스트 한국어 `PokeAIlday에서 키우는 내 대표 펫`, 영어 `My PokeAIlday pet`.
+- 저장소 `<login>/<login>`, 파일 `pokeailday-pet.gif`(맨 위 폴더), README 블록 표식 `<!-- pokeailday-pet:start -->` / `<!-- pokeailday-pet:end -->`, 링크 `https://pokeailday.com/#github-pet`, 대체 텍스트 한국어 `PokeAIlday에서 키우는 내 대표 펫`, 영어 `My PokeAIlday pet`.
 - 공개 상태 = 파티 1번(`game.pokemon.first`)의 `appearanceName`, `isShiny`, `progression.profile.level`, 앱 언어. 경험치는 넣지 않는다. 변경 뒤 60초 동안 더 바뀌지 않으면 올린다.
 - 사용자가 **GitHub 연결**을 누르기 전에는 네트워크를 쓰지 않는다. GitHub로 보내는 것은 GIF와 README 블록뿐이다.
 - 사용자 문구는 해요체, 한·영 `localization-*.json`에 함께 넣는다(`ux-writing.md`, `localization.md`).
@@ -160,3 +160,12 @@
 - [ ] **Step 3: 실제 확인**(`pokeailday-app-qa` 스킬, 격리 홈): 사용자 본인 계정으로 연결은 사용자 승인 후에만 한다. 처음 연결, 게시, 레벨업 뒤 1분 안 자동 반영, 블록을 옮긴 README 유지, 제거, 연결 해제, 밝은·어두운 테마의 프로필 화면.
 - [ ] **Step 4:** 설명서 상태와 검증 기록을 갱신하고 커밋 `docs: record the GitHub profile pet contracts`.
 - [ ] **Step 5:** `make macos-test` 전체를 돌리고 결과를 보고한다. 설치된 앱을 `open -g`로 다시 띄운다.
+
+### Task 9: 웹 랜딩 `#github-pet` 섹션
+
+**Files:** Modify `apps/web/src/app/landing-page.tsx`, `apps/web/src/app/messages.ts`, `apps/web/src/app/globals.css`, `apps/web/DESIGN.md`, `apps/web/PRODUCT.md`. Create `apps/web/src/app/github-pet-preview.tsx`.
+
+- 가이드 섹션 다음, 헤더 섹션 메뉴에 항목. 한·영 문구는 `messages.ts`.
+- 틀은 다른 섹션과 겹치지 않게: 넓은 README 미리보기 창(창 크림, 이중 테두리, 걷기·점프·춤 CSS `steps()` 애니메이션, 모션 감소에서 정지) 아래에 세 단계 가로 줄, 그 아래 한 줄 안내.
+- 검증: `pnpm --dir apps/web build`(정적 빌드), 기존 Playwright 시험, `impeccable shot`으로 라이트·밤, 390px·1280px 확인, `impeccable detect --changed`.
+- 커밋 `feat(web): add the GitHub profile pet guide section`. 배포하지 않는다(앱 출시 때 함께).
