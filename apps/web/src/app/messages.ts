@@ -76,6 +76,31 @@ const ko = {
   openAppBody:
     "설치했나요? 이 탭에서 앱을 열면 방문과 첫 실행이 사용 통계에 연결돼요. Finder에서 바로 열어도 시작할 수 있어요.",
   openInstalledApp: "PokeAIlday 열기",
+  githubPetTitle: "GitHub 프로필에도 펫이 살아요",
+  githubPetBody:
+    "대표 펫이 프로필 README에서 걷고, 뛰고, 춤춰요. 한 번만 연결하면 그다음은 앱이 알아서 바꿔요.",
+  githubPetSoon: "다음 앱 업데이트부터 쓸 수 있어요.",
+  githubPetPath: "내아이디 / README.md",
+  githubPetPreviewLabel: "GitHub 프로필 README에서 피카츄가 걷다가 뛰고 춤추는 미리보기",
+  githubPetNameplate: "피카츄 Lv.12",
+  githubPetSteps: [
+    {
+      title: "펫 메뉴에서 연결",
+      body: "펫을 우클릭하고 「GitHub 프로필에 펫 올리기」에서 「GitHub 연결」을 눌러요.",
+    },
+    {
+      title: "코드 붙여 넣기",
+      body: "8자리 코드는 이미 복사돼 있어요. 열린 GitHub 화면에 붙여 넣고 Authorize를 눌러요.",
+    },
+    {
+      title: "저장소 고르기",
+      body: "처음 한 번만 해요. 내 프로필 저장소(아이디/아이디)를 고르고 Install을 눌러요.",
+    },
+  ],
+  githubPetAuto:
+    "그다음은 손댈 일이 없어요. 대표 펫이 바뀌거나 레벨이 오르면 1분 안에 프로필 그림도 바뀌어요.",
+  githubPetPrivacy:
+    "올라가는 건 펫 그림, 이름, 레벨뿐이에요. 대화, 코드, 토큰 기록은 올라가지 않아요.",
   faqTitle: "출발 전에 궁금한 점",
   faqTokensQuestion: "ChatGPT나 Claude를 웹에서 써도 포켓몬이 자라나요?",
   faqTokensAnswer:
@@ -256,6 +281,31 @@ const en: SiteCopy = {
   openAppBody:
     "Installed? Open the app from this tab to link your visit and first launch in our usage stats. You can also start from Finder.",
   openInstalledApp: "Open PokeAIlday",
+  githubPetTitle: "Your pet lives on your GitHub profile too",
+  githubPetBody:
+    "Your lead Pokémon walks, hops and dances in your profile README. Connect once and the app keeps it up to date.",
+  githubPetSoon: "Available from the next app update.",
+  githubPetPath: "your-id / README.md",
+  githubPetPreviewLabel: "Preview: Pikachu walks, hops and dances in a GitHub profile README",
+  githubPetNameplate: "Pikachu Lv.12",
+  githubPetSteps: [
+    {
+      title: "Connect from the pet menu",
+      body: "Right-click your pet, open “Show my pet on GitHub” and choose “Connect GitHub”.",
+    },
+    {
+      title: "Paste the code",
+      body: "The 8-character code is already copied. Paste it on the GitHub page and press Authorize.",
+    },
+    {
+      title: "Pick your repository",
+      body: "Only the first time. Choose your profile repository (your-id/your-id) and press Install.",
+    },
+  ],
+  githubPetAuto:
+    "After that there is nothing to do. When your lead Pokémon changes or levels up, your profile picture updates within a minute.",
+  githubPetPrivacy:
+    "Only the pet's picture, name and level go up. Your conversations, code and token history stay on your Mac.",
   faqTitle: "Before you set off",
   faqTokensQuestion:
     "Will using ChatGPT or Claude on the web help my Pokémon grow?",
