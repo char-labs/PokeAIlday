@@ -24,7 +24,7 @@
  "브라우저에 이 코드를 붙여 넣어 주세요. 이미 복사해 뒀어요.": "Paste this code in the browser. It's already copied.",
  "{repo} 저장소가 없어요. GitHub에서 만들고 돌아와 주세요.": "There's no {repo} repository. Create it on GitHub, then come back.",
  "{repo} 저장소에 PokeAIlday 앱을 설치하고 돌아와 주세요.": "Install the PokeAIlday app on {repo}, then come back.",
- "{repo}에 올라가 있어요.": "Showing on {repo}.",
+ "{login} 프로필에 올라가 있어요.": "Showing on {login}'s profile.",
  "마지막 반영 {time}": "Last updated {time}",
  "GitHub에 반영하는 중이에요.": "Updating GitHub…",
  "제거해도 지난 커밋에는 남아요.": "Removing it keeps it in earlier commits.",

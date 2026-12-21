@@ -55,7 +55,7 @@ struct GitHubPetPage: View {
         "브라우저에 이 코드를 붙여 넣어 주세요. 이미 복사해 뒀어요.",
         "{repo} 저장소가 없어요. GitHub에서 만들고 돌아와 주세요.",
         "{repo} 저장소에 PokeAIlday 앱을 설치하고 돌아와 주세요.",
-        "{repo}에 올라가 있어요.", "마지막 반영 {time}", "GitHub에 반영하는 중이에요.",
+        "{login} 프로필에 올라가 있어요.", "마지막 반영 {time}", "GitHub에 반영하는 중이에요.",
         "제거해도 지난 커밋에는 남아요.",
     ]
 
@@ -77,6 +77,7 @@ struct GitHubPetPage: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: HGSS.ds(2)) {
+            VStack(alignment: .leading, spacing: HGSS.ds(1)) {
             ForEach(lines, id: \.self) { line in
                 Text(line).font(HGSS.font(13)).foregroundStyle(HGSS.ink).fixedSize(horizontal: false, vertical: true)
             }
@@ -88,15 +89,29 @@ struct GitHubPetPage: View {
                 Text(message).font(HGSS.font(13, bold: true)).foregroundStyle(HGSS.coral)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            }
             Spacer(minLength: 0)
-            ForEach(Array(actions.enumerated()), id: \.offset) { index, action in
-                if action == .autoPublish {
-                    HGSSSwitchRow(title: L10n.t(action.titleKey), isOn: autoPublish, isFocused: cursor == index) { onAction(action) }
-                } else {
-                    Button { onAction(action) } label: {
-                        HGSSOptionRow(title: L10n.t(action.titleKey), isFocused: cursor == index) { EmptyView() }
+            // The switch takes a whole line; the other buttons go two to a line so six of them fit the window.
+            ForEach(Array(actions.enumerated()).filter { $0.element == .autoPublish }, id: \.offset) { index, action in
+                HGSSSwitchRow(title: L10n.t(action.titleKey), isOn: autoPublish, isFocused: cursor == index) { onAction(action) }
+            }
+            let buttons = Array(actions.enumerated()).filter { $0.element != .autoPublish }
+            ForEach(Array(stride(from: 0, to: buttons.count, by: 2)), id: \.self) { start in
+                HStack(spacing: HGSS.ds(2)) {
+                    ForEach(buttons[start..<min(start + 2, buttons.count)], id: \.offset) { index, action in
+                        // Half-width lines: a smaller, centred title than the options list so longer English fits.
+                        Button { onAction(action) } label: {
+                            Text(L10n.t(action.titleKey)).font(HGSS.font(14, bold: true)).foregroundStyle(HGSS.ink)
+                                .lineLimit(1).hgssFit()
+                                .padding(.horizontal, HGSS.ds(2))
+                                .frame(maxWidth: .infinity, minHeight: HGSS.ds(14))
+                                .contentShape(Rectangle())
+                                .hgssOptionFocus(cursor == index)
+                        }
+                        .buttonStyle(.plain)
+                        .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.plain)
+                    if start + 1 == buttons.count { Color.clear.frame(maxWidth: .infinity, maxHeight: 0) }
                 }
             }
         }
@@ -120,8 +135,8 @@ struct GitHubPetPage: View {
         case .needsProfileRepo(let login): return [L10n.t("{repo} 저장소가 없어요. GitHub에서 만들고 돌아와 주세요.", ["repo": repo(login)])]
         case .needsInstall(let login): return [L10n.t("{repo} 저장소에 PokeAIlday 앱을 설치하고 돌아와 주세요.", ["repo": repo(login)])]
         case .connected(let login, let last, let failure, _):
-            let when = last.map { L10n.t("마지막 반영 {time}", ["time": $0.formatted(date: .abbreviated, time: .shortened)]) }
-            return [L10n.t("{repo}에 올라가 있어요.", ["repo": repo(login)])] + [when, failure].compactMap { $0 }
+            let when = last.map { L10n.t("마지막 반영 {time}", ["time": $0.formatted(date: .numeric, time: .shortened)]) }
+            return [L10n.t("{login} 프로필에 올라가 있어요.", ["login": login])] + [when, failure].compactMap { $0 }
                 + (cursor < actions.count && actions[cursor] == .remove ? [L10n.t("제거해도 지난 커밋에는 남아요.")] : [])
         case .working: return [L10n.t("GitHub에 반영하는 중이에요.")]
         }
