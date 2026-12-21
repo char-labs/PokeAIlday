@@ -6,6 +6,7 @@
 
 ## 명시된 승인·설계·검토 상태
 
+- [첫날 활동 안내 알림과 리텐션 진단 계측](2026-12-21-first-activity-guide-and-quit-analytics.md) — Implemented (2026-12-21 테스트, 실제 앱 알림·종료 이벤트 전송 확인 남음) — 스타터 뒤 활동 성장이 없으면 30분·24시간 뒤 알림, `app_quit` 종료 이유, `startup_result`의 Claude Code·Codex 기록 폴더 유무.
 - [설정에서 데이터 초기화](2026-12-21-local-data-reset.md) — Implementing (2026-12-21 테스트 통과, 실제 앱 확인 남음) — 두 번 물은 뒤 세이브 한 부를 남기고 세이브·앱 설정을 지워 새 모험으로 다시 시작한다.
 - [성도 희귀·초희귀는 관동 배지 8개 뒤 성도 배지로 열기](2026-12-20-johto-rare-by-johto-badges.md) — Implemented (2026-12-20 테스트, 실제 앱 확인 남음) — 성도 일반·준희귀는 관동 배지, 성도 희귀·초희귀는 관동 8개 뒤 성도 배지 수로 연다.
 - [통신 화면 밖에서 받는 근처 신청](2026-12-18-nearby-invitations.md) — Implemented (두 Mac 알림·장시간 전력 확인 남음)
