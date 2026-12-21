@@ -2,6 +2,7 @@ import AppUpdates
 import AppKit
 import Combine
 import DesktopPetWindow
+import GitHubProfilePet
 import PetDomain
 import PetPresentation
 import SwiftUI
@@ -55,7 +56,20 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
     private var updateAnalyticsSubscription: AnyCancellable?
     private var staleUpdateTimer: Timer?
     private var loginItemSubscription: AnyCancellable?
+    private var githubPet: GitHubPetCoordinator?
+    private var githubPetSubscription: AnyCancellable?
     private var crashDiagnostics: CrashDiagnosticSubscriber?
+
+    /// The GitHub profile pet follows the first party slot (spec 2026-12-21-github-readme-pet-gif).
+    private func startGitHubPet() {
+        let clientID = Bundle.main.object(forInfoDictionaryKey: "PokeAIldayGitHubClientID") as? String ?? ""
+        let gif = ProfilePetGIF(sprite: { [spriteLoader] in spriteLoader.image(for: $0) }, assetBundle: .main)
+        let coordinator = GitHubPetCoordinator(clientID: clientID) { try gif.render($0, language: $1) }
+        tokenUsageStore.githubPet = coordinator
+        githubPet = coordinator
+        coordinator.start()
+        githubPetSubscription = tokenUsageStore.gameChanges.sink { [weak coordinator] in coordinator?.gameChanged($0) }
+    }
 
     private static func updateFetch() -> (AppUpdateIdentity) async throws -> AppUpdatePolicy {
         #if DEBUG
@@ -181,6 +195,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
         staleUpdateTimer = Timer.scheduledTimer(withTimeInterval: 900, repeats: true) { [weak self] _ in
             Task { @MainActor in await self?.updates.checkIfStale() }
         }
+        startGitHubPet()
         loginItemSubscription = tokenUsageStore.gameChanges.map { !$0.pokemon.isEmpty }.removeDuplicates().sink { [weak self] hasStarter in
             guard let self, let event = LoginItem.registerOnce(hasStarter: hasStarter, eligible: Self.canRegisterLoginItem,
                 defaults: .standard, register: LoginItem.registerMainApp) else { return }

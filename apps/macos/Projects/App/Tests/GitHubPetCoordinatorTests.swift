@@ -1,0 +1,100 @@
+import Foundation
+import GitHubProfilePet
+import PetDomain
+import Testing
+import PetPresentation
+
+/// Spec 2026-12-21-github-readme-pet-gif §4: the public pet follows the game by itself, once things settle.
+@MainActor
+struct GitHubPetCoordinatorTests {
+    private actor FakePublisher: GitHubPetPublishing {
+        var gifs: [String] = []
+        func publish(gif: Data, language: AppLanguage, mode: PublishMode) async -> PublishOutcome {
+            gifs.append(String(decoding: gif, as: UTF8.self))
+            return .published
+        }
+        func remove() async -> PublishOutcome { .published }
+    }
+
+    private final class MemoryTokens: GitHubTokenStore, @unchecked Sendable {
+        var tokens: GitHubTokens? = GitHubTokens(access: "a", accessExpiry: .distantFuture, refresh: "r", refreshExpiry: .distantFuture)
+        func load() -> GitHubTokens? { tokens }
+        func save(_ tokens: GitHubTokens) throws { self.tokens = tokens }
+        func delete() { tokens = nil }
+    }
+
+    private let quiet: Duration = .milliseconds(40)
+    private let settle: Duration = .milliseconds(200)
+
+    private func coordinator(_ publisher: FakePublisher, clientID: String = "client", tokens: MemoryTokens = MemoryTokens())
+        -> GitHubPetCoordinator {
+        let defaults = UserDefaults(suiteName: "github-pet-\(UUID())")!
+        defaults.set("ash", forKey: GitHubPetCoordinator.loginKey)
+        return GitHubPetCoordinator(clientID: clientID, publisher: publisher, tokens: tokens, defaults: defaults,
+                                    quietPeriod: quiet) { pet, _ in Data("\(pet.name)-\(pet.progression.profile.level)".utf8) }
+    }
+
+    /// A new GamePokemon each time, as after a battle: only what the GIF shows should matter.
+    private func pet(_ species: String, level: Int) -> GamePokemon { GamePokemon(species: species, level: level) }
+
+    @Test func aChangeWaitsForTheQuietPeriod() async throws {
+        let publisher = FakePublisher()
+        let sync = coordinator(publisher)
+        sync.petChanged(pet("Pikachu", level: 5))
+        #expect(await publisher.gifs.isEmpty)
+        try await Task.sleep(for: settle)
+        #expect(await publisher.gifs == ["Pikachu-5"])
+    }
+
+    @Test func rapidChangesPublishOnlyTheLast() async throws {
+        let publisher = FakePublisher()
+        let sync = coordinator(publisher)
+        sync.petChanged(pet("Pikachu", level: 5))
+        sync.petChanged(pet("Pikachu", level: 6))
+        sync.petChanged(pet("Pikachu", level: 7))
+        try await Task.sleep(for: settle)
+        #expect(await publisher.gifs == ["Pikachu-7"])
+    }
+
+    @Test func experienceOnlyChangesPublishNothing() async throws {
+        let publisher = FakePublisher()
+        let sync = coordinator(publisher)
+        sync.petChanged(pet("Pikachu", level: 5))
+        try await Task.sleep(for: settle)
+        sync.petChanged(pet("Pikachu", level: 5))
+        try await Task.sleep(for: settle)
+        #expect(await publisher.gifs == ["Pikachu-5"])
+    }
+
+    @Test func offlineChangesPublishOnceOnRecovery() async throws {
+        let publisher = FakePublisher()
+        let sync = coordinator(publisher)
+        sync.setOnline(false)
+        sync.petChanged(pet("Pikachu", level: 5))
+        sync.petChanged(pet("Eevee", level: 9))
+        try await Task.sleep(for: settle)
+        #expect(await publisher.gifs.isEmpty)
+        sync.setOnline(true)
+        try await Task.sleep(for: settle)
+        #expect(await publisher.gifs == ["Eevee-9"])
+    }
+
+    @Test func autoPublishOffPublishesNothing() async throws {
+        let publisher = FakePublisher()
+        let sync = coordinator(publisher)
+        sync.setGitHubAutoPublish(false)
+        sync.petChanged(pet("Pikachu", level: 5))
+        try await Task.sleep(for: settle)
+        #expect(await publisher.gifs.isEmpty)
+    }
+
+    @Test func noClientIDMeansNoNetwork() async throws {
+        let publisher = FakePublisher()
+        let sync = coordinator(publisher, clientID: "")
+        #expect(!sync.githubAvailable)
+        sync.petChanged(pet("Pikachu", level: 5))
+        sync.publishGitHubNow()
+        try await Task.sleep(for: settle)
+        #expect(await publisher.gifs.isEmpty)
+    }
+}

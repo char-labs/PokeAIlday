@@ -1,0 +1,268 @@
+import AppKit
+import GitHubProfilePet
+import Network
+import Observation
+import PetDomain
+import PetPresentation
+
+/// What the coordinator needs from `GitHubPetPublisher`; a recording fake in tests.
+protocol GitHubPetPublishing: Sendable {
+    func publish(gif: Data, language: AppLanguage, mode: PublishMode) async -> PublishOutcome
+    func remove() async -> PublishOutcome
+}
+
+extension GitHubPetPublisher: GitHubPetPublishing {}
+
+/// The GitHub tokens as JSON in the app's Keychain item.
+struct KeychainGitHubTokenStore: GitHubTokenStore {
+    static let key = "github-profile-pet-tokens"
+
+    func load() -> GitHubTokens? {
+        Keychain.read(key: Self.key).flatMap { try? JSONDecoder().decode(GitHubTokens.self, from: Data($0.utf8)) }
+    }
+
+    func save(_ tokens: GitHubTokens) throws {
+        try Keychain.write(String(decoding: try JSONEncoder().encode(tokens), as: UTF8.self), key: Self.key)
+    }
+
+    func delete() { Keychain.delete(key: Self.key) }
+}
+
+/// Keeps the GitHub profile pet in step with the first party slot (spec 2026-12-21-github-readme-pet-gif §2–5):
+/// one device login, then every change of what the GIF shows is published after a quiet minute, with no server.
+@MainActor @Observable
+final class GitHubPetCoordinator: GitHubPetViewState {
+    static let loginKey = "github-pet-login"
+    static let publishedKey = "github-pet-published"
+    static let lastPublishedKey = "github-pet-last-published"
+    static let lastFailureKey = "github-pet-last-failure"
+    static let autoPublishKey = "github-pet-auto-publish"
+    static let appSlug = "pokeailday"
+
+    let githubAvailable: Bool
+    private(set) var githubStatus: GitHubPetStatus = .disconnected
+    private(set) var githubMessage: String?
+
+    @ObservationIgnored private let client: GitHubClient?
+    @ObservationIgnored private let publisher: (any GitHubPetPublishing)?
+    @ObservationIgnored private let tokens: GitHubTokenStore
+    @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private let quietPeriod: Duration
+    @ObservationIgnored private let render: @MainActor (GamePokemon, AppLanguage) throws -> Data
+    @ObservationIgnored private var pet: GamePokemon?
+    @ObservationIgnored private var online = true
+    @ObservationIgnored private var pending: Task<Void, Never>?
+    @ObservationIgnored private var login: Task<Void, Never>?
+    @ObservationIgnored private var observers: [NSObjectProtocol] = []
+    @ObservationIgnored private var pathMonitor: NWPathMonitor?
+
+    /// `publisher` overrides the real one built from `clientID` (tests); an empty `clientID` turns the feature off.
+    init(clientID: String, publisher: (any GitHubPetPublishing)? = nil, tokens: GitHubTokenStore = KeychainGitHubTokenStore(),
+         defaults: UserDefaults = .standard, quietPeriod: Duration = PublicPet.quietPeriod,
+         render: @escaping @MainActor (GamePokemon, AppLanguage) throws -> Data) {
+        let available = !clientID.isEmpty
+        let client = available ? GitHubClient(clientID: clientID, transport: URLSession.shared) : nil
+        githubAvailable = available
+        self.client = client
+        self.publisher = available ? publisher ?? client.map { GitHubPetPublisher(client: $0, tokens: tokens) } : nil
+        self.tokens = tokens
+        self.defaults = defaults
+        self.quietPeriod = quietPeriod
+        self.render = render
+        published = defaults.data(forKey: Self.publishedKey).flatMap { try? JSONDecoder().decode(PublicPet.self, from: $0) }
+        if available, tokens.load() != nil, defaults.string(forKey: Self.loginKey) != nil { githubStatus = connectedStatus() }
+    }
+
+    /// Re-checks the repo when the user comes back from the browser, and publishes what changed while offline.
+    func start() {
+        guard githubAvailable else { return }
+        observers.append(NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification,
+                                                                object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.returnedFromBrowser() }
+        })
+        let monitor = NWPathMonitor()
+        monitor.pathUpdateHandler = { [weak self] path in
+            let online = path.status == .satisfied
+            Task { @MainActor in self?.setOnline(online) }
+        }
+        monitor.start(queue: .global(qos: .utility))
+        pathMonitor = monitor
+    }
+
+    func gameChanged(_ game: TrainerGame) { petChanged(game.pokemon.first) }
+
+    func petChanged(_ pet: GamePokemon?) {
+        self.pet = pet
+        scheduleAutomaticPublish()
+    }
+
+    func setOnline(_ online: Bool) {
+        self.online = online
+        if online { scheduleAutomaticPublish() }
+    }
+
+    // MARK: GitHubPetViewState
+
+    func connectGitHub() {
+        guard let client else { return }
+        login?.cancel()
+        githubMessage = nil
+        githubStatus = .working
+        login = Task {
+            do {
+                let code = try await client.startDeviceLogin()
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(code.userCode, forType: .string)
+                NSWorkspace.shared.open(code.verificationURL)
+                githubStatus = .waitingForCode(userCode: code.userCode)
+                let fresh = try await client.pollToken(code)
+                try tokens.save(fresh)
+                defaults.set(try await client.login(token: fresh.access), forKey: Self.loginKey)
+                await publish(.firstOrManual)
+            } catch is CancellationError {
+            } catch let error as GitHubError {
+                githubStatus = .disconnected
+                githubMessage = switch error {
+                case .expired: L10n.t("코드 시간이 지났어요. 다시 연결해 주세요.")
+                case .denied: L10n.t("GitHub에서 연결을 거절했어요.")
+                default: L10n.t("GitHub에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.")
+                }
+            } catch {
+                githubStatus = .disconnected
+                githubMessage = L10n.t("GitHub에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.")
+            }
+        }
+    }
+
+    func recheckGitHub() { Task { await publish(.firstOrManual) } }
+
+    func publishGitHubNow() { Task { await publish(.firstOrManual) } }
+
+    func setGitHubAutoPublish(_ on: Bool) {
+        defaults.set(on, forKey: Self.autoPublishKey)
+        if case .connected = githubStatus { githubStatus = connectedStatus() }
+        if on { scheduleAutomaticPublish() } else { pending?.cancel() }
+    }
+
+    func removeFromGitHub() {
+        guard let publisher else { return }
+        pending?.cancel()
+        githubStatus = .working
+        Task {
+            let outcome = await publisher.remove()
+            // Off, or the next change would put the GIF back without its README block.
+            defaults.set(false, forKey: Self.autoPublishKey)
+            published = nil
+            apply(outcome, mode: .firstOrManual)
+        }
+    }
+
+    func disconnectGitHub() {
+        login?.cancel()
+        pending?.cancel()
+        tokens.delete()
+        published = nil
+        for key in [Self.loginKey, Self.lastPublishedKey, Self.lastFailureKey] { defaults.removeObject(forKey: key) }
+        githubStatus = .disconnected
+        githubMessage = L10n.t("앱 설치는 GitHub 설정의 Applications에서 지울 수 있어요.")
+    }
+
+    func saveProfileGIF() {
+        guard let pet, let gif = try? render(pet, L10n.language) else {
+            githubMessage = L10n.t("GIF를 만들지 못했어요.")
+            return
+        }
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = ReadmePetBlock.gifPath
+        panel.allowedContentTypes = [.gif]
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            try gif.write(to: url)
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(ReadmePetBlock.image(language: L10n.language), forType: .string)
+            githubMessage = L10n.t("GIF를 프로필 저장소에 올리고, 복사한 줄을 README에 붙여 넣어 주세요.")
+        } catch {
+            githubMessage = L10n.t("GIF를 저장하지 못했어요.")
+        }
+    }
+
+    // MARK: Publishing
+
+    private var autoPublish: Bool { defaults.object(forKey: Self.autoPublishKey) as? Bool ?? true }
+
+    /// The last published state, kept in memory too because `gameChanges` fires on every token tick.
+    @ObservationIgnored private var published: PublicPet? {
+        didSet { defaults.set(published.flatMap { try? JSONEncoder().encode($0) }, forKey: Self.publishedKey) }
+    }
+
+    private func connectedStatus() -> GitHubPetStatus {
+        .connected(login: defaults.string(forKey: Self.loginKey) ?? "", lastPublished: defaults.object(forKey: Self.lastPublishedKey) as? Date,
+                   lastFailure: defaults.string(forKey: Self.lastFailureKey), autoPublish: autoPublish)
+    }
+
+    /// A change of what the GIF shows waits out the quiet period; a newer change restarts the wait.
+    private func scheduleAutomaticPublish() {
+        guard githubAvailable, autoPublish, online, case .connected = githubStatus, let pet,
+              PublicPet.needsPublish(current: PublicPet(pet: pet, language: L10n.language), published: published) else { return }
+        pending?.cancel()
+        pending = Task { [quietPeriod] in
+            guard (try? await Task.sleep(for: quietPeriod)) != nil else { return }
+            await self.publish(.automatic)
+        }
+    }
+
+    private func publish(_ mode: PublishMode) async {
+        guard let publisher, let pet else { return }
+        let language = L10n.language
+        let current = PublicPet(pet: pet, language: language)
+        // shortcut: renders on the main actor (well under a second, once a quiet minute at most); move off it if it shows.
+        guard let gif = try? render(pet, language) else { return }
+        if mode == .firstOrManual { githubStatus = .working }
+        let outcome = await publisher.publish(gif: gif, language: language, mode: mode)
+        if outcome == .published || outcome == .unchanged { published = current }
+        apply(outcome, mode: mode)
+    }
+
+    private func apply(_ outcome: PublishOutcome, mode: PublishMode) {
+        let previous = githubStatus
+        switch outcome {
+        case .published, .unchanged:
+            if outcome == .published { defaults.set(Date(), forKey: Self.lastPublishedKey) }
+            defaults.removeObject(forKey: Self.lastFailureKey)
+            githubStatus = connectedStatus()
+        case .needsReconnect:
+            defaults.removeObject(forKey: Self.loginKey)
+            githubStatus = .disconnected
+            githubMessage = L10n.t("GitHub 연결이 끊겼어요. 다시 연결해 주세요.")
+        case .needsProfileRepo(let login):
+            githubStatus = .needsProfileRepo(login: login)
+            if mode == .firstOrManual, previous != githubStatus {
+                open("https://github.com/new?name=\(login)&visibility=public")
+            }
+        case .needsInstall(let login):
+            githubStatus = .needsInstall(login: login)
+            if mode == .firstOrManual, previous != githubStatus { open("https://github.com/apps/\(Self.appSlug)/installations/new") }
+        case .failed(let error):
+            defaults.set(Self.failureText(error), forKey: Self.lastFailureKey)
+            githubStatus = connectedStatus()
+        }
+    }
+
+    private func returnedFromBrowser() {
+        switch githubStatus {
+        case .needsProfileRepo, .needsInstall: Task { await publish(.firstOrManual) }
+        default: break
+        }
+    }
+
+    private func open(_ address: String) {
+        if let url = URL(string: address) { NSWorkspace.shared.open(url) }
+    }
+
+    static func failureText(_ error: GitHubError) -> String {
+        switch error {
+        case .forbidden: L10n.t("저장소에 쓸 수 없어요. 브랜치 보호 설정을 확인해 주세요.")
+        default: L10n.t("반영하지 못했어요. 잠시 뒤 다시 해 볼게요.")
+        }
+    }
+}

@@ -22,6 +22,10 @@ public struct PublicPet: Codable, Equatable, Sendable {
     /// The first party slot, fainted or not; nil with an empty party.
     public init?(game: TrainerGame, language: AppLanguage) {
         guard let pet = game.pokemon.first else { return nil }
+        self.init(pet: pet, language: language)
+    }
+
+    public init(pet: GamePokemon, language: AppLanguage) {
         self.init(appearanceName: pet.appearanceName, isShiny: pet.isShiny,
                   level: pet.progression.profile.level, language: language.rawValue)
     }

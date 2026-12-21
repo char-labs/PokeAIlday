@@ -163,6 +163,8 @@ final class TokenUsageStore: TokenUsageViewState {
     var tradeCenter: TradeCenter? { isLocalOnly ? localTradeCenter : nil }
     @ObservationIgnored private lazy var localLinkBattleCenter = makeLinkBattleCenter()
     var linkBattleCenter: LinkBattleCenter? { isLocalOnly ? localLinkBattleCenter : nil }
+    /// Set once at launch by the app delegate (`GitHubPetCoordinator`).
+    @ObservationIgnored var githubPet: (any GitHubPetViewState)?
     var notificationStatus = L10n.t("알림 권한 확인 중")
     var notificationRoute: GameNotificationRoute?
     /// A click on the app update notice: the app opens the panel and shows the update.

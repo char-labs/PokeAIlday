@@ -36,6 +36,8 @@ let project = Project(
                 "PokeAIldayReleaseFeedURL": .string("https://pokeailday.com/releases/latest.json"),
                 "PokeAIldayMixpanelToken": .string("$(POKEAILDAY_MIXPANEL_TOKEN)"),
                 "PokeAIldayMixpanelServerURL": .string("$(POKEAILDAY_MIXPANEL_SERVER_URL)"),
+                // Empty unless an ignored xcconfig sets it; then the GitHub profile pet stays off (no requests).
+                "PokeAIldayGitHubClientID": .string("$(POKEAILDAY_GITHUB_APP_CLIENT_ID)"),
                 "LSUIElement": .boolean(true),
                 // Nearby trade (spec 2026-11-22-local-network-trade) finds other Macs over Bonjour.
                 "NSLocalNetworkUsageDescription": .string("앱 실행 중 같은 네트워크에 트레이너 이름·모습·ID를 알리고 교환과 대전 신청을 받습니다."),
@@ -94,14 +96,15 @@ let project = Project(
             product: .unitTests,
             bundleId: "com.pokeailday.macos.sync-client-tests",
             deploymentTargets: .macOS("14.0"),
-            sources: ["Sources/GameSyncClient.swift", "Sources/PendingPvpAction.swift", "Sources/PokemonSpriteLoader.swift", "Sources/GameSyncPayloads.swift", "Sources/JSONValue.swift", "Sources/Keychain.swift", "Sources/LocalSaveKey.swift", "Sources/TokenUsageStore*.swift", "Sources/OnlineGameSession*.swift", "Sources/AnalyticsEvent.swift", "Sources/AnalyticsRecorder.swift", "Sources/DisabledAnalyticsRecorder.swift", "Sources/AnalyticsTransition.swift", "Sources/AnalyticsDisplayTracker.swift", "Sources/AnalyticsValueLabel.swift", "Sources/AppUpdateAnalytics.swift", "Sources/LoginItem.swift", "Sources/AnalyticsClockCheck.swift", "Sources/CrashDiagnosticAnalytics.swift", "Tests/**"],
+            sources: ["Sources/GameSyncClient.swift", "Sources/PendingPvpAction.swift", "Sources/PokemonSpriteLoader.swift", "Sources/GameSyncPayloads.swift", "Sources/JSONValue.swift", "Sources/Keychain.swift", "Sources/LocalSaveKey.swift", "Sources/TokenUsageStore*.swift", "Sources/OnlineGameSession*.swift", "Sources/AnalyticsEvent.swift", "Sources/AnalyticsRecorder.swift", "Sources/DisabledAnalyticsRecorder.swift", "Sources/AnalyticsTransition.swift", "Sources/AnalyticsDisplayTracker.swift", "Sources/AnalyticsValueLabel.swift", "Sources/AppUpdateAnalytics.swift", "Sources/LoginItem.swift", "Sources/AnalyticsClockCheck.swift", "Sources/CrashDiagnosticAnalytics.swift", "Sources/GitHubPetCoordinator.swift", "Tests/**"],
             dependencies: [
                 .project(target: "TokenUsageTracking", path: "../Platform/TokenUsageTracking"),
                 .project(target: "GameNotifications", path: "../Platform/GameNotifications"),
                 .project(target: "LocalTrade", path: "../Platform/LocalTrade"),
                 .project(target: "AppUpdates", path: "../Platform/AppUpdates"),
                 .project(target: "PetDomain", path: "../Domains/Pet/Domain"),
-                .project(target: "PetPresentation", path: "../Domains/Pet/Presentation")
+                .project(target: "PetPresentation", path: "../Domains/Pet/Presentation"),
+                .project(target: "GitHubProfilePet", path: "../Platform/GitHubProfilePet")
             ]
         )
     ]
