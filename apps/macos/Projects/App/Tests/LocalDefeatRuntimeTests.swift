@@ -40,7 +40,7 @@ struct LocalDefeatRuntimeTests {
             store.useMove(at: 0)
             let committed = store.game
             #expect(committed.battle == nil && committed.active?.hp == committed.active?.maxHP)
-            #expect(committed.money == before.money - 80)
+            #expect(committed.money == before.money - 40) // Lv.5 × 4 × 2 (CalcMoneyLoss, restored 7498659c)
             #expect(store.localBattleSteps.compactMap(\.defeatStage) == [.sceneFade, .blackout, .exitFade, .rescue, .rescueExit, .recovered])
             #expect(store.localBattleSteps.last?.defeatStage == .recovered)
             #expect(!store.localBattleSteps.contains { $0.message == "모두 회복되었다!" })
