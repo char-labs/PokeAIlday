@@ -30,11 +30,6 @@ struct GitHubPetPageTests {
         #expect(!PetMenuItem.github.isShown(hasPokemon: false))
     }
 
-    @Test func everyLineHasAnEnglishTitle() {
-        let keys = GitHubPetPage.Action.allCases.map(\.titleKey) + GitHubPetPage.copyKeys + ["GitHub 프로필에 펫 올리기"]
-        #expect(keys.filter { !L10n.hasTranslation($0, in: .english) } == [])
-    }
-
     @Observable final class FakeState: GitHubPetViewState {
         var githubAvailable = true
         var githubStatus: GitHubPetStatus

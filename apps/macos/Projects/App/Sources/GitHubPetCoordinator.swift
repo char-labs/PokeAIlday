@@ -154,6 +154,7 @@ final class GitHubPetCoordinator: GitHubPetViewState {
             defaults.set(false, forKey: Self.autoPublishKey)
             published = nil
             apply(outcome, mode: .firstOrManual)
+            if outcome == .published { githubMessage = L10n.t("제거해도 지난 커밋에는 남아요.") }
         }
     }
 

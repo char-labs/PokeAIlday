@@ -24,7 +24,7 @@ struct GitHubPetCoordinatorTests {
     }
 
     private let quiet: Duration = .milliseconds(40)
-    private let settle: Duration = .milliseconds(200)
+    private let settle: Duration = .seconds(1) // generous: tests run at background QoS
 
     private func coordinator(_ publisher: FakePublisher, clientID: String = "client", tokens: MemoryTokens = MemoryTokens())
         -> GitHubPetCoordinator {
@@ -96,5 +96,14 @@ struct GitHubPetCoordinatorTests {
         sync.publishGitHubNow()
         try await Task.sleep(for: settle)
         #expect(await publisher.gifs.isEmpty)
+    }
+
+    @Test func removingTurnsAutoUpdateOffAndSaysOldCommitsKeepIt() async throws {
+        let sync = coordinator(FakePublisher())
+        sync.removeFromGitHub()
+        try await Task.sleep(for: settle)
+        #expect(sync.githubMessage == L10n.t("제거해도 지난 커밋에는 남아요."))
+        guard case .connected(_, _, _, let autoPublish) = sync.githubStatus else { Issue.record("\(sync.githubStatus)"); return }
+        #expect(!autoPublish)
     }
 }

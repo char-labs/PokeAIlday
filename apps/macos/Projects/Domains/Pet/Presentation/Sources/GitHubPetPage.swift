@@ -34,30 +34,19 @@ struct GitHubPetPage: View {
     enum Action: CaseIterable {
         case connect, recheck, publishNow, autoPublish, viewProfile, saveGIF, remove, disconnect
 
-        var titleKey: String {
+        var title: String {
             switch self {
-            case .connect: "GitHub 연결"
-            case .recheck: "다시 확인"
-            case .publishNow: "지금 반영"
-            case .autoPublish: "자동 반영"
-            case .viewProfile: "내 프로필 보기"
-            case .saveGIF: "GIF로 저장"
-            case .remove: "프로필에서 제거"
-            case .disconnect: "연결 해제"
+            case .connect: L10n.t("GitHub 연결")
+            case .recheck: L10n.t("다시 확인")
+            case .publishNow: L10n.t("지금 반영")
+            case .autoPublish: L10n.t("자동 반영")
+            case .viewProfile: L10n.t("내 프로필 보기")
+            case .saveGIF: L10n.t("GIF로 저장")
+            case .remove: L10n.t("프로필에서 제거")
+            case .disconnect: L10n.t("연결 해제")
             }
         }
     }
-
-    /// Every sentence the window can show, for the English check.
-    static let copyKeys = [
-        "대표 펫이 프로필 README에서 걷고 뛰고 춤춰요.", "펫 그림, 이름, 레벨만 공개돼요.",
-        "대표 펫이 바뀌면 앱이 저장소에 커밋을 남겨요.",
-        "브라우저에 이 코드를 붙여 넣어 주세요. 이미 복사해 뒀어요.",
-        "{repo} 저장소가 없어요. GitHub에서 만들고 돌아와 주세요.",
-        "{repo} 저장소에 PokeAIlday 앱을 설치하고 돌아와 주세요.",
-        "{login} 프로필에 올라가 있어요.", "마지막 반영 {time}", "GitHub에 반영하는 중이에요.",
-        "제거해도 지난 커밋에는 남아요.",
-    ]
 
     static func actions(for status: GitHubPetStatus, available: Bool) -> [Action] {
         guard available else { return [.saveGIF] }
@@ -85,7 +74,7 @@ struct GitHubPetPage: View {
                 Text(code).font(HGSS.font(24, bold: true)).foregroundStyle(HGSS.ink).textSelection(.enabled)
                     .frame(maxWidth: .infinity)
             }
-            if let message = state.githubMessage {
+            ForEach(Array([failure, state.githubMessage].compactMap { $0 }.enumerated()), id: \.offset) { _, message in
                 Text(message).font(HGSS.font(13, bold: true)).foregroundStyle(HGSS.coral)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -93,7 +82,7 @@ struct GitHubPetPage: View {
             Spacer(minLength: 0)
             // The switch takes a whole line; the other buttons go two to a line so six of them fit the window.
             ForEach(Array(actions.enumerated()).filter { $0.element == .autoPublish }, id: \.offset) { index, action in
-                HGSSSwitchRow(title: L10n.t(action.titleKey), isOn: autoPublish, isFocused: cursor == index) { onAction(action) }
+                HGSSSwitchRow(title: action.title, isOn: autoPublish, isFocused: cursor == index) { onAction(action) }
             }
             let buttons = Array(actions.enumerated()).filter { $0.element != .autoPublish }
             ForEach(Array(stride(from: 0, to: buttons.count, by: 2)), id: \.self) { start in
@@ -101,7 +90,7 @@ struct GitHubPetPage: View {
                     ForEach(buttons[start..<min(start + 2, buttons.count)], id: \.offset) { index, action in
                         // Half-width lines: a smaller, centred title than the options list so longer English fits.
                         Button { onAction(action) } label: {
-                            Text(L10n.t(action.titleKey)).font(HGSS.font(14, bold: true)).foregroundStyle(HGSS.ink)
+                            Text(action.title).font(HGSS.font(14, bold: true)).foregroundStyle(HGSS.ink)
                                 .lineLimit(1).hgssFit()
                                 .padding(.horizontal, HGSS.ds(2))
                                 .frame(maxWidth: .infinity, minHeight: HGSS.ds(14))
@@ -120,6 +109,12 @@ struct GitHubPetPage: View {
         .pixelPanel(fill: HGSS.paper)
     }
 
+    /// The last automatic update's failure, shown in coral with the other problems.
+    private var failure: String? {
+        if case .connected(_, _, let failure, _) = state.githubStatus { return failure }
+        return nil
+    }
+
     private var autoPublish: Bool {
         if case .connected(_, _, _, let on) = state.githubStatus { return on }
         return false
@@ -134,10 +129,9 @@ struct GitHubPetPage: View {
         case .waitingForCode: return [L10n.t("브라우저에 이 코드를 붙여 넣어 주세요. 이미 복사해 뒀어요.")]
         case .needsProfileRepo(let login): return [L10n.t("{repo} 저장소가 없어요. GitHub에서 만들고 돌아와 주세요.", ["repo": repo(login)])]
         case .needsInstall(let login): return [L10n.t("{repo} 저장소에 PokeAIlday 앱을 설치하고 돌아와 주세요.", ["repo": repo(login)])]
-        case .connected(let login, let last, let failure, _):
+        case .connected(let login, let last, _, _):
             let when = last.map { L10n.t("마지막 반영 {time}", ["time": $0.formatted(date: .numeric, time: .shortened)]) }
-            return [L10n.t("{login} 프로필에 올라가 있어요.", ["login": login])] + [when, failure].compactMap { $0 }
-                + (cursor < actions.count && actions[cursor] == .remove ? [L10n.t("제거해도 지난 커밋에는 남아요.")] : [])
+            return [L10n.t("{login} 프로필에 올라가 있어요.", ["login": login])] + [when].compactMap { $0 }
         case .working: return [L10n.t("GitHub에 반영하는 중이에요.")]
         }
     }

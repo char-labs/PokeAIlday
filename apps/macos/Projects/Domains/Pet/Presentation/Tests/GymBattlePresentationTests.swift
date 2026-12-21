@@ -765,7 +765,7 @@ struct GymBattlePresentationTests {
         #expect(store.petMenuUses == ["pin/page"])
         try await press(123) // ← is off: already off.
         #expect(store.petMenuUses == ["pin/page"])
-        for _ in 0..<5 { try await press(125) } // The four rows below, then 돌아가기.
+        for _ in 0..<6 { try await press(125) } // The five rows below, then 돌아가기.
         try await press(36)
         try await press(36) // The menu cursor is on 펫: the page again, on 펫 고정.
         try await press(124)
