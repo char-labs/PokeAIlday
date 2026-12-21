@@ -57,6 +57,7 @@ let project = Project(
                 .project(target: "AppUpdates", path: "../Platform/AppUpdates"),
                 .project(target: "GameNotifications", path: "../Platform/GameNotifications"),
                 .project(target: "LocalTrade", path: "../Platform/LocalTrade"),
+                .project(target: "GitHubProfilePet", path: "../Platform/GitHubProfilePet"),
                 .project(target: "PetDomain", path: "../Domains/Pet/Domain"),
                 .project(target: "PetPresentation", path: "../Domains/Pet/Presentation"),
                 .project(target: "DesktopPetWindow", path: "../Platform/DesktopPetWindow"),

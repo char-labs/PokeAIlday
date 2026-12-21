@@ -72,7 +72,7 @@ else
 	cd apps/macos && tuist generate --no-open && xcodebuild -workspace PokeAIlday.xcworkspace -scheme PetPresentation -destination 'platform=macOS' -only-testing:PetPresentationTests/HGSSClonePictureSnapshotTests -only-testing:PetPresentationTests/HGSSMovePaletteTracksTests test
 	cd apps/macos && xcodebuild -workspace PokeAIlday.xcworkspace -scheme GameSyncClientTests -destination 'platform=macOS' test
 	cd apps/macos && xcodebuild -workspace PokeAIlday.xcworkspace -scheme DesktopPetWindow -destination 'platform=macOS' test
-	cd apps/macos && xcodebuild -workspace PokeAIlday.xcworkspace -scheme PetDomain -destination 'platform=macOS' test && xcodebuild -workspace PokeAIlday.xcworkspace -scheme TokenUsageTracking -destination 'platform=macOS' test && xcodebuild -workspace PokeAIlday.xcworkspace -scheme PetPresentation -destination 'platform=macOS' test && xcodebuild -workspace PokeAIlday.xcworkspace -scheme AppUpdates -destination 'platform=macOS' test && xcodebuild -workspace PokeAIlday.xcworkspace -scheme GameNotifications -destination 'platform=macOS' test
+	cd apps/macos && xcodebuild -workspace PokeAIlday.xcworkspace -scheme PetDomain -destination 'platform=macOS' test && xcodebuild -workspace PokeAIlday.xcworkspace -scheme TokenUsageTracking -destination 'platform=macOS' test && xcodebuild -workspace PokeAIlday.xcworkspace -scheme PetPresentation -destination 'platform=macOS' test && xcodebuild -workspace PokeAIlday.xcworkspace -scheme AppUpdates -destination 'platform=macOS' test && xcodebuild -workspace PokeAIlday.xcworkspace -scheme GameNotifications -destination 'platform=macOS' test && xcodebuild -workspace PokeAIlday.xcworkspace -scheme GitHubProfilePet -destination 'platform=macOS' test
 
 endif
 
