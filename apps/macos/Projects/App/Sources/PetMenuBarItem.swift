@@ -12,13 +12,39 @@ final class PetMenuBarItem: NSObject, NSMenuDelegate {
     init(hasPokemon: @escaping () -> Bool) {
         self.hasPokemon = hasPokemon
         super.init()
-        let image = NSImage(systemSymbolName: "pawprint.fill", accessibilityDescription: "PokeAIlday")
-        image?.isTemplate = true
-        statusItem.button?.image = image
+        statusItem.button?.image = Self.pokeBallImage()
         let menu = NSMenu()
         menu.delegate = self
         menu.autoenablesItems = false
         statusItem.menu = menu
+    }
+
+    private static func pokeBallImage() -> NSImage {
+        let image = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { bounds in
+            NSColor.black.set()
+            func circle(_ inset: CGFloat) -> NSBezierPath {
+                NSBezierPath(ovalIn: bounds.insetBy(dx: inset, dy: inset))
+            }
+
+            // Leave a transparent gap around the button and above the band.
+            let button = circle(6.75)
+            button.lineWidth = 1.5
+            button.stroke()
+
+            let shell = circle(1)
+            shell.append(circle(5))
+            shell.windingRule = .evenOdd
+            shell.addClip()
+            NSRect(x: 1, y: 10, width: 16, height: 7).fill()
+            NSRect(x: 1, y: 8, width: 16, height: 1).fill()
+            let rim = circle(1.75)
+            rim.lineWidth = 1.5
+            rim.stroke()
+            return true
+        }
+        image.isTemplate = true
+        image.accessibilityDescription = "PokeAIlday"
+        return image
     }
 
     /// Rebuilt on every open so titles follow the language and checks follow the right-click menu and settings.
