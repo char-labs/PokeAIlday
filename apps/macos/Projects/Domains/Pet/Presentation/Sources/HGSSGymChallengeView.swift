@@ -831,7 +831,9 @@ struct HGSSGymChallengeView: View {
     private var challengeHint: String {
         if !signedIn { return L10n.t("로그인이 필요해요.") }
         if busy { return L10n.t("처리 중…") }
-        if game.battle != nil || game.pendingEncounter != nil || game.pendingCapturedPokemon != nil { return L10n.t("진행 중인 조우를 먼저 마쳐 주세요.") }
+        if game.battle != nil { return L10n.t("진행 중인 배틀을 먼저 마쳐 주세요.") }
+        if game.pendingEncounter != nil { return L10n.t("야생 포켓몬 조우를 먼저 마쳐 주세요.") }
+        if game.pendingCapturedPokemon != nil { return L10n.t("놓아줄 포켓몬을 먼저 골라 주세요.") }
         if game.active == nil { return L10n.t("대표 포켓몬을 선택해 주세요.") }
         if (game.active?.hp ?? 0) <= 0 { return L10n.t("포켓몬을 먼저 회복해 주세요.") }
         return L10n.t("사용할 수 있는 기술이 필요해요.")
