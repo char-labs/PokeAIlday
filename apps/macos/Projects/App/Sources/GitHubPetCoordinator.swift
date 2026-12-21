@@ -99,12 +99,16 @@ final class GitHubPetCoordinator: GitHubPetViewState {
     static let lastFailureKey = "github-pet-last-failure"
     static let autoPublishKey = "github-pet-auto-publish"
     static let miniKey = "github-pet-mini"
+    static let scaleKey = "github-pet-scale"
     static let appSlug = "pokeailday"
 
     let githubAvailable: Bool
     private(set) var githubStatus: GitHubPetStatus = .disconnected
     private(set) var githubMessage: String?
     private(set) var githubMini: Bool
+    /// The GIF's size, 1× or 2× (spec §1.8); kept on this Mac.
+    private(set) var githubPetScale: Int
+    private(set) var githubUninstallLogin: String?
 
     @ObservationIgnored private let client: GitHubClient?
     @ObservationIgnored private let publisher: (any GitHubPetPublishing)?
@@ -148,7 +152,8 @@ final class GitHubPetCoordinator: GitHubPetViewState {
         self.appVersion = appVersion
         self.render = render
         githubMini = defaults.bool(forKey: Self.miniKey)
-        shownLook = Self.look(mini: githubMini, in: defaults)
+        githubPetScale = defaults.object(forKey: Self.scaleKey) as? Int ?? ProfilePetGIF.defaultScale
+        shownLook = Self.look(mini: githubMini, scale: githubPetScale, in: defaults)
         published = defaults.data(forKey: Self.publishedKey).flatMap { try? JSONDecoder().decode(Shown.self, from: $0) }
         if available, tokens.load() != nil, defaults.string(forKey: Self.loginKey) != nil { githubStatus = connectedStatus() }
         observers.append(NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification,
@@ -191,6 +196,7 @@ final class GitHubPetCoordinator: GitHubPetViewState {
         guard let client else { return }
         login?.cancel()
         githubMessage = nil
+        githubUninstallLogin = nil
         githubStatus = .working
         login = Task {
             do {
@@ -231,14 +237,14 @@ final class GitHubPetCoordinator: GitHubPetViewState {
     }
 
     /// The desktop pet's 이름 표시 and 경험치 표시 switches also show or hide the README pet's name and level.
-    private static func look(mini: Bool, in defaults: UserDefaults) -> ProfilePetLook {
-        ProfilePetLook(mini: mini, showsName: defaults.object(forKey: PetDisplayPreferences.showsNameKey) as? Bool ?? true,
+    private static func look(mini: Bool, scale: Int, in defaults: UserDefaults) -> ProfilePetLook {
+        ProfilePetLook(mini: mini, scale: scale, showsName: defaults.object(forKey: PetDisplayPreferences.showsNameKey) as? Bool ?? true,
                        showsLevel: defaults.object(forKey: PetDisplayPreferences.showsExperienceKey) as? Bool ?? true)
     }
 
     /// A flipped switch republishes the same pet without or with its name or level.
     private func displaySwitchesChanged() {
-        let look = Self.look(mini: githubMini, in: defaults)
+        let look = Self.look(mini: githubMini, scale: githubPetScale, in: defaults)
         guard look != shownLook else { return }
         shownLook = look
         scheduleAutomaticPublish()
@@ -258,6 +264,15 @@ final class GitHubPetCoordinator: GitHubPetViewState {
         if on { scheduleAutomaticPublish() } else { cancelPending() }
     }
 
+    /// A new size is a new picture: with auto update on it publishes after the quiet period like any other change.
+    func setGitHubPetScale(_ scale: Int) {
+        guard scale != githubPetScale, ProfilePetGIF.scales.contains(scale) else { return }
+        githubPetScale = scale
+        shownLook.scale = scale
+        defaults.set(scale, forKey: Self.scaleKey)
+        scheduleAutomaticPublish()
+    }
+
     func removeFromGitHub() {
         guard let publisher else { return }
         cancelPending()
@@ -272,14 +287,46 @@ final class GitHubPetCoordinator: GitHubPetViewState {
         }
     }
 
-    func disconnectGitHub() {
+    func askToDisconnectGitHub() {
+        guard case .connected(let login, _, _, _) = githubStatus else { return }
+        githubMessage = nil
+        githubStatus = .confirmingDisconnect(login: login)
+    }
+
+    func cancelGitHubDisconnect() {
+        guard case .confirmingDisconnect = githubStatus else { return }
+        githubStatus = connectedStatus()
+    }
+
+    /// Removing the pet first works like 「프로필에서 제거」; if that fails the account stays connected so it can retry.
+    func disconnectGitHub(removingPet: Bool) {
+        guard removingPet, let publisher else { return finishDisconnect(petRemoved: false) }
+        cancelPending()
+        githubStatus = .working
+        Task {
+            let outcome = await publisher.remove()
+            // Unchanged: the user had already taken it off the profile.
+            guard outcome == .published || outcome == .unchanged else {
+                apply(outcome, mode: .firstOrManual)
+                if case .connected = githubStatus { githubMessage = L10n.t("펫을 지우지 못해서 연결은 그대로 두었어요.") }
+                return
+            }
+            finishDisconnect(petRemoved: true)
+        }
+    }
+
+    /// Forgets the login on this Mac. The GitHub App installation stays on GitHub, which only the user can remove there.
+    private func finishDisconnect(petRemoved: Bool) {
+        let account = defaults.string(forKey: Self.loginKey)
         login?.cancel()
         cancelPending()
         tokens.delete()
         published = nil
         for key in [Self.loginKey, Self.lastPublishedKey, Self.lastFailureKey] { defaults.removeObject(forKey: key) }
+        githubUninstallLogin = account
         githubStatus = .disconnected
-        githubMessage = L10n.t("앱 설치는 GitHub 설정의 Applications에서 지울 수 있어요.")
+        githubMessage = petRemoved ? L10n.t("프로필에서 펫을 지웠어요. 지난 커밋에는 남아요.")
+            : L10n.t("프로필의 펫은 그대로 남아 있어요. 다시 연결해 「프로필에서 제거」로 지울 수 있어요.")
     }
 
     func saveProfileGIF() {

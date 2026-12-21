@@ -100,6 +100,14 @@ struct GitHubPetPublisherTests {
         #expect(github.writes.isEmpty)
     }
 
+    /// GitHub returns an empty content for a file over 1 MB, which the smooth GIF can be; its blob SHA still tells.
+    @Test func anIdenticalGifWithoutItsContentMakesNoCommit() async {
+        let github = FakeGitHub()
+        github.files["pokeailday-pet.gif"] = (Data(), "8b9c3412c3c6ad8750d1997cc64be08c7dda5535") // git hash-object of `gif`
+        #expect(await publisher(github, MemoryTokenStore(fresh)).publish(gif: gif, language: .korean, mode: .automatic) == .unchanged)
+        #expect(github.writes.isEmpty)
+    }
+
     @Test func aConflictIsRetriedOnce() async {
         let github = FakeGitHub()
         github.putStatus = [409]

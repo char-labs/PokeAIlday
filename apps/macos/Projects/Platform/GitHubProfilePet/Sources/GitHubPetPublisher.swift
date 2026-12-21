@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import PetDomain
 
@@ -100,11 +101,18 @@ public actor GitHubPetPublisher {
         return fresh
     }
 
+    /// The SHA Git gives a file with these bytes.
+    static func blobSHA(_ content: Data) -> String {
+        Insecure.SHA1.hash(data: Data("blob \(content.count)\0".utf8) + content).map { String(format: "%02x", $0) }.joined()
+    }
+
     /// Replaces a file with what `next` makes of its current bytes (nil: leave it), re-reading once on a conflict.
     private func write(token: String, login: String, path: String, _ next: (Data?) -> Data?) async throws -> Bool {
         for attempt in 0..<2 {
             let current = try await client.file(token: token, login: login, path: path)
             guard let content = next(current?.content) else { return false }
+            // GitHub returns no content for a file over 1 MB, so the same GIF is recognised by its blob SHA instead.
+            if current?.sha == Self.blobSHA(content) { return false }
             do {
                 try await client.put(token: token, login: login, path: path, content: content, sha: current?.sha)
                 return true

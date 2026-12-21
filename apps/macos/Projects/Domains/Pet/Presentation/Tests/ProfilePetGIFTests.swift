@@ -67,9 +67,11 @@ struct ProfilePetGIFTests {
     }
 
     @Test func theGIFLoopsForeverSmoothlyUnderThreeMegabytes() async throws {
-        // Gyarados is the largest first frame, so the heaviest GIF.
-        let pet = GamePokemon(species: "Gyarados", level: 30)
-        let data = try await gif().render(pet, language: .korean)
+        // Gyarados is the largest first frame and Lv.100 the widest nameplate, so the heaviest GIF.
+        let renderer = gif()
+        let pet = GamePokemon(species: "Gyarados", level: 100)
+        #expect(PetNameplate.nameImage("갸라도스 Lv.100") != nil)
+        let data = try await renderer.render(pet, language: .korean)
         #expect(data.count < 3 * 1_048_576, "\(data.count) bytes")
         let source = try #require(CGImageSourceCreateWithData(data as CFData, nil))
         // 2026-12-22 user report: 10 frames a second looked choppy. Like the desktop pet's 30 a second, every frame
@@ -81,11 +83,28 @@ struct ProfilePetGIFTests {
         let properties = try #require(CGImageSourceCopyProperties(source, nil) as? [CFString: Any])
         let gifProperties = try #require(properties[kCGImagePropertyGIFDictionary] as? [CFString: Any])
         #expect(gifProperties[kCGImagePropertyGIFLoopCount] as? Int == 0)
+        #expect(data.prefix(6) == Data("GIF89a".utf8))
         let first = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
         #expect(first.width <= 830)
         // The corner is transparent so the GIF sits on GitHub's light and dark themes alike.
         let rep = NSBitmapImageRep(cgImage: first)
         #expect((rep.colorAt(x: 0, y: 0)?.alphaComponent ?? 1) == 0)
+    }
+
+    /// Spec §1.8: the small size halves the canvas and draws the pet at whole pixels; 3× is not offered and falls back to 2×.
+    @Test func theSmallSizeHalvesTheCanvas() async throws {
+        let pet = GamePokemon(species: "Gyarados", level: 100)
+        let renderer = gif()
+        for mini in [false, true] {
+            let small = try renderer.layout(pet, look: ProfilePetLook(mini: mini, scale: 1))
+            let normal = try renderer.layout(pet, look: ProfilePetLook(mini: mini))
+            #expect(small.canvas.width == 320 && normal.canvas.width == 640 && small.canvas.height < normal.canvas.height)
+            #expect(small.spriteScale == 1 && small.speed * 2 == normal.speed)
+        }
+        #expect(try renderer.layout(pet, look: ProfilePetLook(scale: 3)).canvas.width == 640)
+        let data = try await renderer.render(pet, language: .korean, look: ProfilePetLook(scale: 1))
+        let source = try #require(CGImageSourceCreateWithData(data as CFData, nil))
+        #expect(try #require(CGImageSourceCreateImageAtIndex(source, 0, nil)).width == 320)
     }
 
     @Test func danceAndJumpFramesDifferFromWalkFrames() throws {

@@ -175,13 +175,17 @@ extension PetView {
     }
 
     var gitHubActions: [GitHubPetPage.Action] {
-        store.githubPet.map { GitHubPetPage.actions(for: $0.githubStatus, available: $0.githubAvailable) } ?? []
+        store.githubPet.map {
+            GitHubPetPage.actions(for: $0.githubStatus, available: $0.githubAvailable, uninstall: $0.githubUninstallLogin != nil)
+        } ?? []
     }
 
     /// 돌아가기's cursor stop: under the options, or under the GitHub window's buttons.
     var petPageBackIndex: Int { showsGitHubPet ? gitHubActions.count : PetPage.backIndex }
 
     func closeGitHubPet() {
+        // A disconnect question does not outlive the window.
+        if let state = store.githubPet, case .confirmingDisconnect = state.githubStatus { state.cancelGitHubDisconnect() }
         showsGitHubPet = false
         petPageCursor = PetPage.Row.allCases.firstIndex(of: .github) ?? 0
     }
@@ -199,9 +203,21 @@ extension PetView {
         case .viewProfile:
             if case .connected(let login, _, _, _) = state.githubStatus,
                let url = URL(string: "https://github.com/\(login)") { NSWorkspace.shared.open(url) }
+        case .gifSize: state.setGitHubPetScale(state.githubPetScale == 1 ? 2 : 1)
         case .saveGIF: state.saveProfileGIF()
         case .remove: state.removeFromGitHub()
-        case .disconnect: state.disconnectGitHub()
+        case .disconnect:
+            // Connected, the pet is on the profile: ask whether it goes too. The question's buttons start at the top.
+            if case .connected = state.githubStatus { state.askToDisconnectGitHub() } else { state.disconnectGitHub(removingPet: false) }
+            petPageCursor = 0
+        case .removePetAndDisconnect, .keepPetAndDisconnect:
+            state.disconnectGitHub(removingPet: action == .removePetAndDisconnect)
+            petPageCursor = 0
+        case .cancelDisconnect:
+            state.cancelGitHubDisconnect()
+            petPageCursor = 0
+        case .uninstallApp:
+            if let url = URL(string: GitHubPetPage.installationsPage) { NSWorkspace.shared.open(url) }
         }
     }
 
@@ -229,7 +245,8 @@ extension PetView {
 }
 
 extension PetView {
-    /// ↑/↓ walk the GitHub window's buttons, then 돌아가기; Enter presses one, and 돌아가기 returns to the options.
+    /// ↑/↓ walk the GitHub window's lines and buttons, then 돌아가기; Enter presses one (돌아가기 returns to the options),
+    /// and ←/→ pick a GIF size.
     func handleGitHubPetKey(_ key: GameKey) -> Bool {
         let actions = gitHubActions
         switch key {
@@ -238,6 +255,10 @@ extension PetView {
         case .confirm:
             guard actions.indices.contains(petPageCursor) else { closeGitHubPet(); return true }
             performGitHub(actions[petPageCursor])
+        case .left, .right:
+            guard actions.indices.contains(petPageCursor), let state = store.githubPet,
+                  let scale = GitHubPetPage.scale(for: key, on: actions[petPageCursor]) else { return false }
+            state.setGitHubPetScale(scale)
         default: return false
         }
         return true

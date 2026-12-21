@@ -10,11 +10,17 @@ import PetPresentation
 struct GitHubPetCoordinatorTests {
     private actor FakePublisher: GitHubPetPublishing {
         var gifs: [String] = []
+        var removals = 0
+        var removeOutcome = PublishOutcome.published
+        func setRemoveOutcome(_ outcome: PublishOutcome) { removeOutcome = outcome }
         func publish(gif: Data, language: AppLanguage, mode: PublishMode) async -> PublishOutcome {
             gifs.append(String(decoding: gif, as: UTF8.self))
             return .published
         }
-        func remove() async -> PublishOutcome { .published }
+        func remove() async -> PublishOutcome {
+            removals += 1
+            return removeOutcome
+        }
     }
 
     private final class MemoryTokens: GitHubTokenStore, @unchecked Sendable {
@@ -33,7 +39,8 @@ struct GitHubPetCoordinatorTests {
         defaults.set("ash", forKey: GitHubPetCoordinator.loginKey)
         return GitHubPetCoordinator(clientID: clientID, publisher: publisher, tokens: tokens, defaults: defaults,
                                     quietPeriod: quiet, appVersion: appVersion) { pet, _, look in
-            Data("\(pet.name)-\(pet.progression.profile.level)\(look.mini ? "-mini" : "")\(look.showsName ? "" : "-noname")".utf8)
+            let size = look.scale == 2 ? "" : "@\(look.scale)x"
+            return Data("\(pet.name)-\(pet.progression.profile.level)\(look.mini ? "-mini" : "")\(look.showsName ? "" : "-noname")\(size)".utf8)
         }
     }
 
@@ -47,6 +54,20 @@ struct GitHubPetCoordinatorTests {
         #expect(await publisher.gifs.isEmpty)
         try await Task.sleep(for: settle)
         #expect(await publisher.gifs == ["Pikachu-5"])
+    }
+
+    /// Spec §1.8: choosing the small size publishes the same pet again at 1×, after the quiet period.
+    @Test func aSizeChangePublishesAgain() async throws {
+        let publisher = FakePublisher()
+        let sync = coordinator(publisher)
+        sync.petChanged(pet("Pikachu", level: 5))
+        try await Task.sleep(for: settle)
+        sync.setGitHubPetScale(1)
+        #expect(sync.githubPetScale == 1)
+        try await Task.sleep(for: settle)
+        #expect(await publisher.gifs == ["Pikachu-5", "Pikachu-5@1x"])
+        sync.setGitHubPetScale(3) // not offered: wider than a README column
+        #expect(sync.githubPetScale == 1)
     }
 
     @Test func rapidChangesPublishOnlyTheLast() async throws {
@@ -99,6 +120,53 @@ struct GitHubPetCoordinatorTests {
         sync.publishGitHubNow()
         try await Task.sleep(for: settle)
         #expect(await publisher.gifs.isEmpty)
+    }
+
+    /// Spec §5: 연결 해제 asks first; keeping the pet only forgets the login and points to the app installation.
+    @Test func disconnectingAsksAndKeepingThePetOnlyForgetsTheLogin() async throws {
+        let publisher = FakePublisher()
+        let sync = coordinator(publisher)
+        sync.askToDisconnectGitHub()
+        #expect(sync.githubStatus == .confirmingDisconnect(login: "ash"))
+        sync.cancelGitHubDisconnect()
+        guard case .connected = sync.githubStatus else { Issue.record("\(sync.githubStatus)"); return }
+        sync.askToDisconnectGitHub()
+        sync.disconnectGitHub(removingPet: false)
+        #expect(sync.githubStatus == .disconnected && sync.githubUninstallLogin == "ash")
+        #expect(sync.githubMessage == L10n.t("프로필의 펫은 그대로 남아 있어요. 다시 연결해 「프로필에서 제거」로 지울 수 있어요."))
+        #expect(await publisher.removals == 0)
+    }
+
+    @Test func removingThePetFirstThenDisconnects() async throws {
+        let publisher = FakePublisher()
+        let sync = coordinator(publisher)
+        sync.disconnectGitHub(removingPet: true)
+        try await Task.sleep(for: settle)
+        #expect(await publisher.removals == 1)
+        #expect(sync.githubStatus == .disconnected && sync.githubUninstallLogin == "ash")
+        #expect(sync.githubMessage == L10n.t("프로필에서 펫을 지웠어요. 지난 커밋에는 남아요."))
+    }
+
+    /// The user already took the pet off the profile by hand: nothing to remove is not a failure.
+    @Test func removingAPetThatIsAlreadyGoneStillDisconnects() async throws {
+        let publisher = FakePublisher()
+        await publisher.setRemoveOutcome(.unchanged)
+        let sync = coordinator(publisher)
+        sync.disconnectGitHub(removingPet: true)
+        try await Task.sleep(for: settle)
+        #expect(sync.githubStatus == .disconnected && sync.githubUninstallLogin == "ash")
+    }
+
+    /// If the pet cannot be removed, the account stays connected so the user can try again.
+    @Test func aFailedRemovalKeepsTheConnection() async throws {
+        let publisher = FakePublisher()
+        await publisher.setRemoveOutcome(.failed(.forbidden))
+        let sync = coordinator(publisher)
+        sync.disconnectGitHub(removingPet: true)
+        try await Task.sleep(for: settle)
+        guard case .connected = sync.githubStatus else { Issue.record("\(sync.githubStatus)"); return }
+        #expect(sync.githubUninstallLogin == nil)
+        #expect(sync.githubMessage == L10n.t("펫을 지우지 못해서 연결은 그대로 두었어요."))
     }
 
     @Test func removingTurnsAutoUpdateOffAndSaysOldCommitsKeepIt() async throws {
