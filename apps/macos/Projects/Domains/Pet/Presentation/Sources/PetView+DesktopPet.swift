@@ -291,11 +291,8 @@ extension PetView {
         let dancing = !fainted && store.isAgentActive && !reduceMotion
         let jump = reduceMotion ? nil : jump.flatMap { Date() < $0.end ? $0 : nil }
         return TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !dancing && jump == nil)) { context in
-            let phase = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 0.36) / 0.36
-            let jumping = jump.map { context.date < $0.end } ?? false
-            // The dance pauses in the air so the jump's own squash and stretch reads clearly.
-            let bounce = dancing && !jumping ? (1 - cos(phase * 2 * .pi)) / 2 : 0
-            let squash = jump?.scale(at: context.date) ?? CGSize(width: 1, height: 1)
+            let pose = PetSpritePose.pose(at: context.date, dancing: dancing, jump: jump)
+            let bounce = pose.bounce, squash = pose.squash
             Group {
                 if let image {
                     Image(nsImage: image)

@@ -1,0 +1,88 @@
+import AppKit
+import Foundation
+import ImageIO
+import PetDomain
+import Testing
+@testable import PetPresentation
+
+/// Spec 2026-12-21-github-readme-pet-gif §1: the GitHub profile GIF walks, hops and dances like the desktop pet.
+@MainActor
+struct ProfilePetGIFTests {
+    private final class Anchor {}
+    private var bundle: Bundle { Bundle(for: Anchor.self) }
+    private let range: CGFloat = 400, speed: CGFloat = 60
+    private var leg: TimeInterval { Double(range / speed) }
+
+    private func gif() -> ProfilePetGIF {
+        let bundle = bundle
+        // The tests' bundle holds the shiny first frames; the app passes its sprite loader for the normal ones.
+        return ProfilePetGIF(sprite: { ShinyPetSprite.image(name: $0, bundle: bundle) }, assetBundle: bundle)
+    }
+
+    @Test func theLoopEndsWhereItStarts() {
+        let duration = ProfilePetTimeline.duration(range: range, speed: speed)
+        let start = ProfilePetTimeline.frame(at: 0, range: range, speed: speed)
+        #expect(start.x == 0 && start.right && !start.dancing && start.lift == 0)
+        #expect(ProfilePetTimeline.frame(at: duration, range: range, speed: speed) == start)
+        let last = ProfilePetTimeline.frame(at: duration - 0.01, range: range, speed: speed)
+        #expect(last.x < 1 && !last.right)
+    }
+
+    @Test func theFirstJumpComesWithinTwoSeconds() {
+        let lifts = stride(from: 0.0, to: 2, by: 0.02).map { ProfilePetTimeline.frame(at: $0, range: range, speed: speed).lift }
+        #expect(lifts.contains { $0 > 0 })
+    }
+
+    @Test func theDanceHappensAtTheRightEnd() {
+        let dance = ProfilePetTimeline.frame(at: leg + 1, range: range, speed: speed)
+        #expect(dance.dancing && dance.x == range && !dance.right)
+        #expect(!ProfilePetTimeline.frame(at: leg / 2, range: range, speed: speed).dancing)
+        // A second hop on the way back.
+        let back = stride(from: leg + 2, to: 2 * leg + 2, by: 0.02).map { ProfilePetTimeline.frame(at: $0, range: range, speed: speed).lift }
+        #expect(back.contains { $0 > 0 })
+    }
+
+    /// The desktop dance (0.36 s bounce, paused in the air) and the jump's squash, now shared with the GIF.
+    @Test func thePoseMatchesTheDesktopFormula() {
+        let quarter = PetSpritePose.pose(at: Date(timeIntervalSinceReferenceDate: 0.09), dancing: true, jump: nil)
+        #expect(abs(quarter.bounce - 0.5) < 0.0001 && quarter.squash == CGSize(width: 1, height: 1))
+        #expect(PetSpritePose.pose(at: Date(timeIntervalSinceReferenceDate: 0.09), dancing: false, jump: nil).bounce == 0)
+        let jump = PetJump(start: Date(timeIntervalSinceReferenceDate: 0), crouch: 0.08, air: 0.4)
+        let air = PetSpritePose.pose(at: Date(timeIntervalSinceReferenceDate: 0.2), dancing: true, jump: jump)
+        #expect(air.bounce == 0 && air.squash == jump.scale(at: Date(timeIntervalSinceReferenceDate: 0.2)))
+    }
+
+    @Test func theGIFLoopsForeverAndStaysUnderOneMegabyte() throws {
+        // Gyarados is the largest first frame, so the heaviest GIF.
+        let pet = GamePokemon(species: "Gyarados", level: 30)
+        let data = try gif().render(pet, language: .korean)
+        #expect(data.count < 1_048_576)
+        let source = try #require(CGImageSourceCreateWithData(data as CFData, nil))
+        #expect(CGImageSourceGetCount(source) > 50)
+        let properties = try #require(CGImageSourceCopyProperties(source, nil) as? [CFString: Any])
+        let gifProperties = try #require(properties[kCGImagePropertyGIFDictionary] as? [CFString: Any])
+        #expect(gifProperties[kCGImagePropertyGIFLoopCount] as? Int == 0)
+        let first = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
+        #expect(first.width <= 830)
+        // The corner is transparent so the GIF sits on GitHub's light and dark themes alike.
+        let rep = NSBitmapImageRep(cgImage: first)
+        #expect((rep.colorAt(x: 0, y: 0)?.alphaComponent ?? 1) == 0)
+    }
+
+    @Test func danceAndJumpFramesDifferFromWalkFrames() throws {
+        let pet = GamePokemon(species: "Pikachu", level: 12)
+        let renderer = gif()
+        let layout = try renderer.layout(pet)
+        let walkTime = 0.5
+        let jumpTime = try #require(stride(from: 0.0, to: 2, by: 0.02).first {
+            ProfilePetTimeline.frame(at: $0, range: layout.range, speed: layout.speed).lift > 10
+        })
+        let legTime = Double(layout.range / layout.speed)
+        func pixels(_ t: TimeInterval) throws -> Data {
+            let image = try #require(renderer.frame(pet, layout: layout, at: t, language: .korean))
+            return try #require(image.dataProvider?.data as Data?)
+        }
+        #expect(try pixels(legTime + 0.09) != pixels(legTime + 0.18)) // the dance bobs
+        #expect(try pixels(jumpTime) != pixels(walkTime))
+    }
+}

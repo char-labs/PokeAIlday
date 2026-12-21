@@ -1,0 +1,124 @@
+import AppKit
+import ImageIO
+import PetDomain
+import UniformTypeIdentifiers
+
+/// The GitHub profile GIF's staged loop (spec 2026-12-21-github-readme-pet-gif §1): walk right with a hop, dance at
+/// the right end, walk back with a second hop. Distances are in GIF pixels, heights in desktop points.
+enum ProfilePetTimeline {
+    struct Frame: Equatable {
+        let x: CGFloat
+        let right: Bool
+        let dancing: Bool
+        let lift: CGFloat
+        let jump: PetJump?
+    }
+
+    static let firstHop: TimeInterval = 1
+    /// Six bobs of the desktop dance.
+    static let dance: TimeInterval = 6 * PetSpritePose.dancePeriod
+
+    static func duration(range: CGFloat, speed: CGFloat) -> TimeInterval { 2 * Double(range / speed) + dance }
+
+    static func frame(at time: TimeInterval, range: CGFloat, speed: CGFloat) -> Frame {
+        let leg = Double(range / speed)
+        let t = time.truncatingRemainder(dividingBy: duration(range: range, speed: speed))
+        let (x, right, dancing, hop): (CGFloat, Bool, Bool, TimeInterval?) =
+            t < leg ? (CGFloat(t) * speed, true, false, firstHop)
+            : t < leg + dance ? (range, false, true, nil)
+            : (range - CGFloat(t - leg - dance) * speed, false, false, leg + dance + leg / 2)
+        let jump = hop.map { PetJump(start: Date(timeIntervalSinceReferenceDate: $0), crouch: PetStageWalk.crouch, air: PetStageWalk.air) }
+            .flatMap { t >= $0.start.timeIntervalSinceReferenceDate && Date(timeIntervalSinceReferenceDate: t) < $0.end ? $0 : nil }
+        return Frame(x: x, right: right, dancing: dancing,
+                     lift: PetStageWalk.lift(jump, at: Date(timeIntervalSinceReferenceDate: t)), jump: jump)
+    }
+}
+
+public enum ProfilePetGIFError: Error { case missingSprite, encodeFailed }
+
+/// Draws the public pet's GIF for the GitHub profile README: its desktop sprite at 2×, its name and level under it,
+/// on a transparent canvas so it sits on GitHub's light and dark themes alike.
+@MainActor public struct ProfilePetGIF {
+    struct Layout {
+        let image: CGImage
+        let plate: CGImage?
+        let range: CGFloat
+        let speed: CGFloat
+        let canvas: CGSize
+    }
+
+    /// Pixel art doubled; the walk keeps the desktop pace of 30 pt a second.
+    private static let scale: CGFloat = 2
+    /// Narrower than a README column (about 830 px) so GitHub never shrinks the pixels.
+    private static let width: CGFloat = 640
+    private static let framesPerSecond: Double = 10
+    private static let margin: CGFloat = 8
+
+    private let sprite: (String) -> NSImage?
+    private let assetBundle: Bundle
+
+    /// `sprite` gives a species' normal first frame (the app's sprite loader); shiny frames come from `assetBundle`.
+    public init(sprite: @escaping (String) -> NSImage?, assetBundle: Bundle) {
+        self.sprite = sprite
+        self.assetBundle = assetBundle
+    }
+
+    public func render(_ pet: GamePokemon, language: AppLanguage) throws -> Data {
+        let layout = try layout(pet, language: language)
+        let count = Int((ProfilePetTimeline.duration(range: layout.range, speed: layout.speed) * Self.framesPerSecond).rounded())
+        let data = NSMutableData()
+        guard let gif = CGImageDestinationCreateWithData(data, UTType.gif.identifier as CFString, count, nil) else {
+            throw ProfilePetGIFError.encodeFailed
+        }
+        CGImageDestinationSetProperties(gif, [kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFLoopCount: 0]] as CFDictionary)
+        let delay = [kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFDelayTime: 1 / Self.framesPerSecond]] as CFDictionary
+        for index in 0..<count {
+            guard let image = frame(pet, layout: layout, at: Double(index) / Self.framesPerSecond, language: language) else {
+                throw ProfilePetGIFError.encodeFailed
+            }
+            CGImageDestinationAddImage(gif, image, delay)
+        }
+        guard CGImageDestinationFinalize(gif) else { throw ProfilePetGIFError.encodeFailed }
+        return data as Data
+    }
+
+    func layout(_ pet: GamePokemon, language: AppLanguage = .korean) throws -> Layout {
+        let shiny = pet.isShiny ? ShinyPetSprite.image(name: pet.appearanceName, bundle: assetBundle) : nil
+        guard let image = (shiny ?? sprite(pet.appearanceName))?.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
+            throw ProfilePetGIFError.missingSprite
+        }
+        let label = "\(PokemonDisplayName.name(of: pet, language: language)) Lv.\(pet.progression.profile.level)"
+        let plate = PetNameplate.nameImage(label)?.cgImage(forProposedRect: nil, context: nil, hints: nil)
+        let spriteSize = CGSize(width: CGFloat(image.width) * Self.scale, height: CGFloat(image.height) * Self.scale)
+        let plateSize = CGSize(width: CGFloat(plate?.width ?? 0) * Self.scale, height: CGFloat(plate?.height ?? 0) * Self.scale)
+        let body = max(spriteSize.width, plateSize.width)
+        let rise = (PetStageWalk.hopHeight + DesktopPetLayout.danceRise) * Self.scale
+        return Layout(image: image, plate: plate, range: Self.width - body - 2 * Self.margin,
+                      speed: PetStageWalk.speed * Self.scale,
+                      canvas: CGSize(width: Self.width, height: (spriteSize.height + plateSize.height + rise + 2 * Self.margin).rounded(.up)))
+    }
+
+    func frame(_ pet: GamePokemon, layout: Layout, at time: TimeInterval, language: AppLanguage) -> CGImage? {
+        let step = ProfilePetTimeline.frame(at: time, range: layout.range, speed: layout.speed)
+        let pose = PetSpritePose.pose(at: Date(timeIntervalSinceReferenceDate: time), dancing: step.dancing, jump: step.jump)
+        guard let context = CGContext(data: nil, width: Int(layout.canvas.width), height: Int(layout.canvas.height),
+                                      bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        context.interpolationQuality = .none
+        let scale = Self.scale
+        let spriteWidth = CGFloat(layout.image.width) * scale, spriteHeight = CGFloat(layout.image.height) * scale
+        let plateWidth = CGFloat(layout.plate?.width ?? 0) * scale, plateHeight = CGFloat(layout.plate?.height ?? 0) * scale
+        let centre = Self.margin + step.x + max(spriteWidth, plateWidth) / 2
+        if let plate = layout.plate {
+            context.draw(plate, in: CGRect(x: (centre - plateWidth / 2).rounded(), y: Self.margin, width: plateWidth, height: plateHeight))
+        }
+        // Around the feet: rise, tilt with the bob, squash, and face the walking direction.
+        let mirrored = DesktopPetLayout.mirrorsSprite(species: pet.appearanceName, miniIcon: false, walkingRight: step.right)
+        let bob = DesktopPetLayout.danceRise * pose.bounce
+        context.translateBy(x: centre, y: Self.margin + plateHeight + ((step.lift + bob) * scale).rounded())
+        context.rotate(by: -CGFloat(DesktopPetLayout.tilt * Double(pose.bounce) * (mirrored ? -1 : 1)) * .pi / 180)
+        context.scaleBy(x: pose.squash.width * (mirrored ? -1 : 1), y: pose.squash.height)
+        context.draw(layout.image, in: CGRect(x: -spriteWidth / 2, y: 0, width: spriteWidth, height: spriteHeight))
+        return context.makeImage()
+    }
+}

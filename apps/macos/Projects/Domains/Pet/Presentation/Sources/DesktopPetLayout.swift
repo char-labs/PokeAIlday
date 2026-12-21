@@ -54,7 +54,8 @@ struct DesktopPetLayout {
 
     /// The active pet's dance (`desktopPetSprite`): it rises this far and tilts up to `tilt` degrees.
     static let tilt = 4.0
-    var bounce: CGFloat { mini ? 3 : 6 }
+    static let danceRise: CGFloat = 6
+    var bounce: CGFloat { mini ? Self.danceRise / 2 : Self.danceRise }
 
     var canvas: CGSize { PetSurfaceMetrics.canvas(mini: mini) }
     var surface: CGSize { PetSurfaceMetrics.size(hasPokemon: true, mini: mini) }
