@@ -113,6 +113,20 @@ class PreflightTests(unittest.TestCase):
         self.assertEqual(len(problems), 1)
         self.assertIn("en", problems[0])
 
+    def test_flags_missing_github_client_id(self):
+        home = self.root / "home"
+        owner = "home/Library/Application Support/PokeAIlday-release/analytics.xcconfig"
+        self.assertEqual(len(preflight.github_client_id_missing(self.root, home)), 1)
+        self.write("build/owner-build.xcconfig", "POKEAILDAY_GITHUB_APP_CLIENT_ID =\n")
+        self.assertEqual(len(preflight.github_client_id_missing(self.root, home)), 1)
+        self.write(owner, "POKEAILDAY_GITHUB_APP_CLIENT_ID = Iv1.abc\n")
+        self.assertEqual(preflight.github_client_id_missing(self.root, home), [])
+        # build-dmg.sh reads the owner file only without a local build/analytics.xcconfig.
+        self.write("build/analytics.xcconfig", "POKEAILDAY_MIXPANEL_TOKEN_RELEASE = t\n")
+        self.assertEqual(len(preflight.github_client_id_missing(self.root, home)), 1)
+        self.write("build/owner-build.xcconfig", "POKEAILDAY_GITHUB_APP_CLIENT_ID = Iv1.abc\n")
+        self.assertEqual(preflight.github_client_id_missing(self.root, home), [])
+
     def test_notary_profile(self):
         ok = lambda *a, **k: subprocess.CompletedProcess(a, 0, "", "")
         missing = lambda *a, **k: subprocess.CompletedProcess(

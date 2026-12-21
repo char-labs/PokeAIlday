@@ -20,6 +20,8 @@
 세이브와 백업은 `LocalSaveCipher`로 봉인하고, 읽을 때 합법성 검사(아이템 종류별 최대 99개 등)를 거친다.
 상세 설계와 키 운영 문서는 저장소 밖에서 관리한다.
 제품 분석은 `AnalyticsRecorder` 경계 뒤에 있다. 시작 시 세이브에 분석 프로필을 저장하고, 로컬 저장이 성공한 뒤에만 이벤트를 Mixpanel SDK 큐(`~/Library/Caches/compokeaildaymacosanalytics_MPDB.sqlite`. SDK가 번들 ID 기반 instance 이름의 점을 뺀다)에 넣는다. Debug 빌드는 `POKEAILDAY_MIXPANEL_SERVER_URL`로 전송 주소를 바꿀 수 있다([전송 검증](../qa/2026-11-11-analytics-delivery.md)). 화면 표시 이벤트는 `PetView`가 `TokenUsageViewState.recordDisplay(_:)`로 보고하고, 최초 1회 표시는 세이브의 표시 마커를 저장으로 소비한 뒤에 기록한다. 프로젝트 토큰이 없는 빌드는 아무것도 보내지 않는다. 토큰 주입과 결정은 [지표 계측 계획](../plans/2026-11-11-product-value-metrics-instrumentation.md)을 따른다.
+
+GitHub 프로필 펫은 서버 없이 앱이 GitHub API를 직접 부른다. 사용자가 펫 메뉴에서 기기 코드로 연결한 뒤에만, 첫 파티 슬롯의 GIF(`pokeailday-pet.gif`)와 README 블록을 `<아이디>/<아이디>` 저장소에 쓴다. 보내는 것은 펫 그림, 종 이름, 레벨, 이로치 여부뿐이며 세이브·토큰 사용 기록·대화는 보내지 않는다. 토큰은 키체인 `github-profile-pet-tokens`에 두고, GitHub App Client ID는 Git 제외 xcconfig(`POKEAILDAY_GITHUB_APP_CLIENT_ID`)로 넣는다. Client ID가 빈 빌드는 네트워크 요청을 하지 않고 **GIF로 저장**만 연다([명세](../specs/2026-12-21-github-readme-pet-gif.md)).
 명령은 게임 복사본에 적용하고 저장 성공 후 UI에 발행한다. 실패 시 원본 상태를 유지한다.
 
 CLI 토큰·데스크톱 활동 적립, 야생 조우의 최초 표시 기록, 야생 배틀 시작은 저장본 인코딩·검증·암호화와 직전 정상본 검증을 백그라운드에서 수행한다. 새 본문과 백업은 같은 볼륨의 임시 디렉터리에 쓴다. 메인 스레드에서는 게임 상태 버전을 확인하고 백업과 본문을 원자적으로 차례로 교체한 뒤 상태를 공개한다. 준비 중 파티 변경·교환 등 다른 저장이 먼저 끝나면 예전 결과를 폐기한다. 활동은 남겨 둔 누적값으로 다시 처리하며 배틀 시작은 같은 조우에 한해 재시도한다. 앱 종료나 업데이트를 요청하면 진행 중인 로컬 저장이 끝날 때까지 기다린다.

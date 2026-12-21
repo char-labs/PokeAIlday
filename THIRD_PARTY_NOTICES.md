@@ -42,6 +42,7 @@ the absence of `REUSE.toml` alone does not invalidate an otherwise documented li
 - Files: `apps/macos/Projects/App/Resources/PokemonSprites/{1...151}.png` and matching `.json` frame metadata.
 - The recorded import source is the local `pokerogue-assets-beta/images/pokemon` asset directory; see the [original import plan](docs/plans/2026-11-01-pokeailday-migration-and-kanto-data.md) and [asset inventory](apps/macos/Projects/App/Resources/ASSET_SOURCES.md).
 - The recorded import does not identify an upstream revision or establish a redistribution license for these files. They are excluded from the project's MIT grant. Their original provenance and applicable permissions must be resolved before public asset distribution. Do not infer licensing from the source directory name or from a related game's source-code license.
+- The GitHub profile pet feature draws the first frame of one of these sprites into a GIF that the app writes to the user's own GitHub profile repository (`pokeailday-pet.gif`) when the user connects it. The same limitations apply to that copy.
 
 ## Item images from PokeAPI/sprites
 

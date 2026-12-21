@@ -106,6 +106,21 @@ def notary_profile_missing(profile: str, run=subprocess.run) -> List[str]:
             f"xcrun notarytool store-credentials {profile} --apple-id <Apple ID> --team-id <team>"]
 
 
+GITHUB_CLIENT_ID = re.compile(r"^\s*POKEAILDAY_GITHUB_APP_CLIENT_ID\s*=\s*\S", re.MULTILINE)
+
+
+def github_client_id_missing(root: Path, home: Path = Path.home()) -> List[str]:
+    """The release build's GitHub App Client ID, from the files build-dmg.sh hands to xcodebuild."""
+    local = root / "build/analytics.xcconfig"
+    files = [local, root / "build/owner-build.xcconfig"]
+    if not local.is_file():
+        files.append(home / "Library/Application Support/PokeAIlday-release/analytics.xcconfig")
+    if any(GITHUB_CLIENT_ID.search(path.read_text()) for path in files if path.is_file()):
+        return []
+    return ["POKEAILDAY_GITHUB_APP_CLIENT_ID is empty (set it in build/owner-build.xcconfig or "
+            "~/Library/Application Support/PokeAIlday-release/analytics.xcconfig; the GitHub profile pet would be off)"]
+
+
 def check(root: Path) -> List[str]:
     problems = []
     if git(root, "-C", ASSETS, "rev-parse", "HEAD") != git(root, "rev-parse", ":" + ASSETS):
@@ -120,6 +135,7 @@ def check(root: Path) -> List[str]:
     problems += version_news_missing(root)
     problems += feed_notes_too_long(root)
     problems += web_version_stale(root)
+    problems += github_client_id_missing(root)
     problems += notary_profile_missing(os.environ.get("POKEAILDAY_NOTARY_PROFILE", "pokeailday"))
     if git(root, "status", "--porcelain"):
         problems.append("working tree has uncommitted changes")
