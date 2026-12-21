@@ -23,6 +23,8 @@ public protocol TokenUsageViewState: AnyObject, Observable {
     var tradeCenter: TradeCenter? { get }
     /// Nearby battle over the local network; nil where it is not available.
     var linkBattleCenter: LinkBattleCenter? { get }
+    /// The GitHub profile pet; nil in previews and tests.
+    var githubPet: (any GitHubPetViewState)? { get }
     func advanceLocalBattleDialogue()
     func chooseBattleLearnedMove(pokemonID: UUID, moveID: Int, replacing slot: Int)
     func exportLocalSave()
@@ -157,4 +159,8 @@ public struct SpriteDisplayMetrics {
         self.size = size
         self.opaquePixels = opaquePixels
     }
+}
+
+public extension TokenUsageViewState {
+    var githubPet: (any GitHubPetViewState)? { nil }
 }

@@ -67,7 +67,8 @@ extension PetView {
         case .account: return store.online == nil ? "" : L10n.t("연결 상태를 확인해 주세요.")
         case .storage: return store.online == nil ? L10n.t("포켓몬을 선택해 주세요.") : L10n.t("PC 보관함은 로컬 모험에서 쓸 수 있어요.")
         case .trade: return L10n.t("교환은 로컬 모험에서 쓸 수 있어요.")
-        case .pet: return L10n.t("바탕화면의 펫을 우클릭해도 바꿀 수 있어요.")
+        case .pet: return showsGitHubPet ? L10n.t("GitHub 프로필 README에 대표 펫을 올려요.")
+            : L10n.t("바탕화면의 펫을 우클릭해도 바꿀 수 있어요.")
         case .trainerCard: return store.online == nil ? L10n.t("카드를 클릭하면 뒤집혀요.") : L10n.t("트레이너 카드는 로컬 모험에서 쓸 수 있어요.")
         }
     }
@@ -192,13 +193,14 @@ extension PetView {
             if selectedRecoveryItem == nil && !usesItemCanvas && !usesSummaryCanvas && !usesBattleSurface && !usesStarterCanvas && !usesTrainerCanvas && !usesStorageCanvas && !usesLoungeCanvas {
             HGSSPromptBar(text: popoverPrompt, backSelected: (usesPartyCanvas && partyBackSelected) ||
                 (!showsMainMenu && destination == .badges && badgeFocus == .back) ||
-                (!showsMainMenu && destination == .pet && petPageCursor == PetPage.backIndex),
+                (!showsMainMenu && destination == .pet && petPageCursor == petPageBackIndex),
                 buttonHeight: showsMainMenu ? HGSS.Metrics.menuButtonHeight : HGSS.Metrics.buttonHeight,
                 onBack: showsMainMenu ? nil : {
                     if selectedRecoveryItem != nil { selectedRecoveryItem = nil }
                     else if showsPartySummary { showsPartySummary = false }
                     else if isPartyFlowOpen { closePartyFlow() }
                     else if destination == .badges { openMainMenu() }
+                    else if destination == .pet, showsGitHubPet { closeGitHubPet() }
                     else { showsMainMenu = true }
             })
             .padding(4)

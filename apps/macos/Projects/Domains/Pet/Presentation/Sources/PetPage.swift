@@ -8,7 +8,7 @@ import SwiftUI
 struct PetPage: View {
     /// The page's lines, top to bottom, one cursor stop each; `backIndex` is 돌아가기.
     enum Row: CaseIterable {
-        case pin, mini, name, experience, size
+        case pin, mini, name, experience, size, github
 
         var item: PetMenuItem {
             switch self {
@@ -17,6 +17,7 @@ struct PetPage: View {
             case .name: .name
             case .experience: .experience
             case .size: .larger
+            case .github: .github
             }
         }
 
@@ -38,6 +39,8 @@ struct PetPage: View {
     let onPress: (Row, PetMenuItem) -> Void
     /// A finished slider drag, with the size it started from.
     let onResize: (Double) -> Void
+    /// The GitHub window in place of the options while it is open; the stage pet walks under it.
+    var github: AnyView?
 
     @AppStorage(PetDisplayPreferences.walkingKey) private var allowsWalking = false
     @AppStorage(PetDisplayPreferences.miniPetKey) private var usesMini = false
@@ -49,7 +52,7 @@ struct PetPage: View {
     var body: some View {
         HStack(spacing: HGSS.ds(6)) {
             stage
-            options
+            if let github { github } else { options }
         }
         .padding(.horizontal, HGSS.ds(6))
         .padding(.vertical, HGSS.ds(4))
@@ -73,7 +76,7 @@ struct PetPage: View {
                 // transparent margins may pass the stage edge, so the walk spans the stage less the wider of 60% of
                 // the window and the EXP bar (with a small margin), which must stay whole.
                 let body = max(figureSize.width * 0.6, PetNameplate.barWidth + HGSS.ds(4))
-                PetStageWalk(walks: allowsWalking, fit: fit, range: max(0, room.width - body * fit)) { right, jump in
+                PetStageWalk(walks: allowsWalking || github != nil, fit: fit, range: max(0, room.width - body * fit)) { right, jump in
                     // scaleEffect leaves the layout size alone, so scale about the centre of the full-size frame.
                     // Pixels snapped for the stage and panel scale too, so the art stays even (2026-12-19).
                     AnyView(figure(right, jump, fit * panelPixels)
@@ -96,6 +99,11 @@ struct PetPage: View {
             ForEach(Array(Row.allCases.enumerated()), id: \.offset) { index, row in
                 if row == .size {
                     sizeLine(focused: cursor == index)
+                } else if row == .github {
+                    Button { onPress(row, row.item) } label: {
+                        HGSSOptionRow(title: row.title, isFocused: cursor == index) { EmptyView() }
+                    }
+                    .buttonStyle(.plain)
                 } else {
                     HGSSSwitchRow(title: row.title, isOn: isOn(row), isFocused: cursor == index) { onPress(row, row.item) }
                 }
@@ -130,7 +138,7 @@ struct PetPage: View {
         case .mini: usesMini
         case .name: showsName
         case .experience: showsExperience
-        case .size: false
+        case .size, .github: false
         }
     }
 }
@@ -138,7 +146,7 @@ struct PetPage: View {
 extension PetPage {
     /// What ← (`right == false`) or → does on a line: a switch turns off or on, the size steps down or up.
     static func item(for row: Row, right: Bool) -> (item: PetMenuItem, turnsOn: Bool?) {
-        row == .size ? (right ? .larger : .smaller, nil) : (row.item, right)
+        row == .size ? (right ? .larger : .smaller, nil) : (row.item, row == .github ? nil : right)
     }
 }
 
@@ -152,18 +160,53 @@ extension PetView {
     var petPage: some View {
         PetPage(figure: { AnyView(petFigure(walkingRight: $0, jump: $1, screenPixels: $2)) },
                 figureSize: PetSurfaceMetrics.size(hasPokemon: true, scale: petScale, mini: usesMiniPet),
-                cursor: petPageCursor) { row, item in
+                cursor: petPageCursor, onPress: { row, item in
             petPageCursor = PetPage.Row.allCases.firstIndex(of: row) ?? 0
             performPetMenu(item, from: .page)
-        } onResize: { previous in
+        }, onResize: { previous in
             petPageCursor = PetPage.Row.allCases.firstIndex(of: .size) ?? 0
             recordPetResize(from: previous)
+        }, github: showsGitHubPet ? store.githubPet.map { state in
+            AnyView(GitHubPetPage(state: state, cursor: petPageCursor) { action in
+                petPageCursor = gitHubActions.firstIndex(of: action) ?? 0
+                performGitHub(action)
+            })
+        } : nil)
+    }
+
+    var gitHubActions: [GitHubPetPage.Action] {
+        store.githubPet.map { GitHubPetPage.actions(for: $0.githubStatus, available: $0.githubAvailable) } ?? []
+    }
+
+    /// 돌아가기's cursor stop: under the options, or under the GitHub window's buttons.
+    var petPageBackIndex: Int { showsGitHubPet ? gitHubActions.count : PetPage.backIndex }
+
+    func closeGitHubPet() {
+        showsGitHubPet = false
+        petPageCursor = PetPage.Row.allCases.firstIndex(of: .github) ?? 0
+    }
+
+    func performGitHub(_ action: GitHubPetPage.Action) {
+        guard let state = store.githubPet else { return }
+        switch action {
+        case .connect: state.connectGitHub()
+        case .recheck: state.recheckGitHub()
+        case .publishNow: state.publishGitHubNow()
+        case .autoPublish:
+            if case .connected(_, _, _, let on) = state.githubStatus { state.setGitHubAutoPublish(!on) }
+        case .viewProfile:
+            if case .connected(let login, _, _, _) = state.githubStatus,
+               let url = URL(string: "https://github.com/\(login)") { NSWorkspace.shared.open(url) }
+        case .saveGIF: state.saveProfileGIF()
+        case .remove: state.removeFromGitHub()
+        case .disconnect: state.disconnectGitHub()
         }
     }
 
     /// ↑/↓ walk the lines, then 돌아가기. Enter flips a switch, grows the size or goes back; ←/→ set a switch off/on
     /// (changing only what is not already so) and step the size.
     func handlePetPageKey(_ key: GameKey) -> Bool {
+        if showsGitHubPet { return handleGitHubPetKey(key) }
         let rows = PetPage.Row.allCases
         let row = rows.indices.contains(petPageCursor) ? rows[petPageCursor] : nil
         switch key {
@@ -177,6 +220,22 @@ extension PetView {
         case .confirm:
             guard let row else { openMainMenu(); return true }
             performPetMenu(row.item, from: .page)
+        default: return false
+        }
+        return true
+    }
+}
+
+extension PetView {
+    /// ↑/↓ walk the GitHub window's buttons, then 돌아가기; Enter presses one, and 돌아가기 returns to the options.
+    func handleGitHubPetKey(_ key: GameKey) -> Bool {
+        let actions = gitHubActions
+        switch key {
+        case .up, .down:
+            petPageCursor = GameListNavigation.move(key, index: petPageCursor, selectable: Array(0...actions.count))
+        case .confirm:
+            guard actions.indices.contains(petPageCursor) else { closeGitHubPet(); return true }
+            performGitHub(actions[petPageCursor])
         default: return false
         }
         return true

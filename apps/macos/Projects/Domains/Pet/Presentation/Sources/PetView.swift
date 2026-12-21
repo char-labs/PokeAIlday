@@ -208,6 +208,8 @@ public struct PetView: View {
     @State var settingsCursor = 0
     /// The pet page cursor: a `PetPage.Row` index, then `PetPage.backIndex` for 돌아가기.
     @State var petPageCursor = 0
+    /// The 펫 page shows its GitHub window instead of its options (spec 2026-12-21-github-readme-pet-gif).
+    @State var showsGitHubPet = false
     /// The badge case slot under the arrow keys; nil follows the current challenge.
     @State var badgeSelection: Int?
     @State var badgeFocus = BadgeCaseFocus.badges
@@ -533,6 +535,7 @@ public struct PetView: View {
         bagRecoveryOnly = false
         battleCursor = 0
         petPageCursor = 0
+        showsGitHubPet = false
         if target == .pet { petPageSeen = true }
         // Every menu entry opens the screen fresh, even when it is the screen that was already open.
         storeCategory = .balls; bagCategory = .medicine; shopNotice = nil

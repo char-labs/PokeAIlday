@@ -74,6 +74,7 @@ extension PetView {
             else if showsPartySummary { showsPartySummary = false }
             else if destination == .battle && battleMenu != "main" { battleMenu = "main"; battleCursor = 0 }
             else if destination.isLoungeService { returnToLounge() }
+            else if destination == .pet, showsGitHubPet { closeGitHubPet() }
             else { showsMainMenu = true; menuCursor = PopoverDestination.menuOrder.firstIndex(of: destination) ?? 0 }
             return true
         }
