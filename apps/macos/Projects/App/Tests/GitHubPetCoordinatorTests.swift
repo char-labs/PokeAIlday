@@ -24,15 +24,15 @@ struct GitHubPetCoordinatorTests {
         func delete() { tokens = nil }
     }
 
-    private let quiet: Duration = .milliseconds(40)
     private let settle: Duration = .seconds(1) // generous: tests run at background QoS
 
     private func coordinator(_ publisher: FakePublisher, clientID: String = "client", tokens: MemoryTokens = MemoryTokens(),
-                             defaults: UserDefaults = UserDefaults(suiteName: "github-pet-\(UUID())")!)
+                             defaults: UserDefaults = UserDefaults(suiteName: "github-pet-\(UUID())")!,
+                             quiet: Duration = .milliseconds(40), appVersion: String = "1")
         -> GitHubPetCoordinator {
         defaults.set("ash", forKey: GitHubPetCoordinator.loginKey)
         return GitHubPetCoordinator(clientID: clientID, publisher: publisher, tokens: tokens, defaults: defaults,
-                                    quietPeriod: quiet) { pet, _, look in
+                                    quietPeriod: quiet, appVersion: appVersion) { pet, _, look in
             Data("\(pet.name)-\(pet.progression.profile.level)\(look.mini ? "-mini" : "")\(look.showsName ? "" : "-noname")".utf8)
         }
     }
@@ -177,5 +177,44 @@ struct GitHubPetCoordinatorTests {
         defaults.set(false, forKey: PetDisplayPreferences.showsNameKey)
         try await Task.sleep(for: settle)
         #expect(await publisher.gifs == ["Pikachu-5", "Pikachu-5-noname"])
+    }
+
+    /// 2026-12-22 user report: the name was switched off before the app started, so the README kept the old GIF.
+    @Test func aSwitchFlippedWhileTheAppWasClosedPublishesAtTheNextLaunch() async throws {
+        let defaults = UserDefaults(suiteName: "github-pet-\(UUID())")!
+        var first: GitHubPetCoordinator? = coordinator(FakePublisher(), defaults: defaults)
+        first?.petChanged(pet("Pikachu", level: 5))
+        try await Task.sleep(for: settle)
+        first = nil
+        defaults.set(false, forKey: PetDisplayPreferences.showsNameKey)
+        let publisher = FakePublisher()
+        let second = coordinator(publisher, defaults: defaults)
+        second.petChanged(pet("Pikachu", level: 5))
+        try await Task.sleep(for: settle)
+        #expect(await publisher.gifs == ["Pikachu-5-noname"])
+    }
+
+    /// Token ticks report the same pet every few seconds; they must not restart the quiet period.
+    @Test func ticksOfTheSamePetDoNotPostponeThePublish() async throws {
+        let publisher = FakePublisher()
+        let sync = coordinator(publisher, quiet: .seconds(2)) // far longer than a tick, even at background QoS
+        let end = ContinuousClock.now + .seconds(3)
+        while ContinuousClock.now < end {
+            sync.petChanged(pet("Pikachu", level: 5))
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        #expect(await publisher.gifs == ["Pikachu-5"])
+    }
+
+    /// 2026-12-22 user request: an app update that draws the pet differently reaches the README by itself.
+    @Test func anAppUpdatePublishesOnceWithoutTheUser() async throws {
+        let defaults = UserDefaults(suiteName: "github-pet-\(UUID())")!
+        for (version, expected) in [("1", 1), ("1", 0), ("2", 1)] {
+            let publisher = FakePublisher()
+            let sync = coordinator(publisher, defaults: defaults, appVersion: version)
+            sync.petChanged(pet("Pikachu", level: 5))
+            try await Task.sleep(for: settle)
+            #expect(await publisher.gifs.count == expected)
+        }
     }
 }

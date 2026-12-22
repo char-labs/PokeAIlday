@@ -50,7 +50,7 @@ public enum ProfilePetGIFError: Error { case missingSprite, encodeFailed }
 
 /// What the README pet shows: the mini pet or the full sprite, and its name and level as the desktop pet's
 /// 이름 표시 and 경험치 표시 switches have them (2026-12-22 user request).
-public struct ProfilePetLook: Equatable, Sendable {
+public struct ProfilePetLook: Codable, Equatable, Sendable {
     public var mini: Bool
     public var showsName: Bool
     public var showsLevel: Bool

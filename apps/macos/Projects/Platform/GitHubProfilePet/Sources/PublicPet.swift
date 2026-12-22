@@ -29,10 +29,4 @@ public struct PublicPet: Codable, Equatable, Sendable {
         self.init(appearanceName: pet.appearanceName, isShiny: pet.isShiny,
                   level: pet.progression.profile.level, language: language.rawValue)
     }
-
-    /// Nothing to publish without a pet; the last GIF stays on the profile.
-    public static func needsPublish(current: PublicPet?, published: PublicPet?) -> Bool {
-        guard let current else { return false }
-        return current != published
-    }
 }

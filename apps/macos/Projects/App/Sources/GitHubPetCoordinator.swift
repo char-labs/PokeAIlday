@@ -111,6 +111,7 @@ final class GitHubPetCoordinator: GitHubPetViewState {
     @ObservationIgnored private let tokens: GitHubTokenStore
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let quietPeriod: Duration
+    @ObservationIgnored private let appVersion: String
     /// Draws the GIF: the pet, the language of its name, and whether it is the mini pet.
     @ObservationIgnored private let render: @MainActor (GamePokemon, AppLanguage, ProfilePetLook) async throws -> Data
     @ObservationIgnored private var pet: GamePokemon?
@@ -134,6 +135,7 @@ final class GitHubPetCoordinator: GitHubPetViewState {
     /// `publisher` overrides the real one built from `clientID` (tests); an empty `clientID` turns the feature off.
     init(clientID: String, publisher: (any GitHubPetPublishing)? = nil, tokens: GitHubTokenStore = GitHubPetCoordinator.defaultTokenStore(),
          defaults: UserDefaults = .standard, quietPeriod: Duration = PublicPet.quietPeriod,
+         appVersion: String = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "",
          render: @escaping @MainActor (GamePokemon, AppLanguage, ProfilePetLook) async throws -> Data) {
         let available = !clientID.isEmpty
         let client = available ? GitHubClient(clientID: clientID, transport: URLSession.shared) : nil
@@ -143,10 +145,11 @@ final class GitHubPetCoordinator: GitHubPetViewState {
         self.tokens = tokens
         self.defaults = defaults
         self.quietPeriod = quietPeriod
+        self.appVersion = appVersion
         self.render = render
         githubMini = defaults.bool(forKey: Self.miniKey)
         shownLook = Self.look(mini: githubMini, in: defaults)
-        published = defaults.data(forKey: Self.publishedKey).flatMap { try? JSONDecoder().decode(PublicPet.self, from: $0) }
+        published = defaults.data(forKey: Self.publishedKey).flatMap { try? JSONDecoder().decode(Shown.self, from: $0) }
         if available, tokens.load() != nil, defaults.string(forKey: Self.loginKey) != nil { githubStatus = connectedStatus() }
         observers.append(NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification,
                                                                 object: defaults, queue: .main) { [weak self] _ in
@@ -238,7 +241,6 @@ final class GitHubPetCoordinator: GitHubPetViewState {
         let look = Self.look(mini: githubMini, in: defaults)
         guard look != shownLook else { return }
         shownLook = look
-        published = nil
         scheduleAutomaticPublish()
     }
 
@@ -247,19 +249,18 @@ final class GitHubPetCoordinator: GitHubPetViewState {
         defaults.set(on, forKey: Self.miniKey)
         githubMini = on
         shownLook.mini = on
-        published = nil
         scheduleAutomaticPublish()
     }
 
     func setGitHubAutoPublish(_ on: Bool) {
         defaults.set(on, forKey: Self.autoPublishKey)
         if case .connected = githubStatus { githubStatus = connectedStatus() }
-        if on { scheduleAutomaticPublish() } else { pending?.cancel() }
+        if on { scheduleAutomaticPublish() } else { cancelPending() }
     }
 
     func removeFromGitHub() {
         guard let publisher else { return }
-        pending?.cancel()
+        cancelPending()
         githubStatus = .working
         Task {
             let outcome = await publisher.remove()
@@ -273,7 +274,7 @@ final class GitHubPetCoordinator: GitHubPetViewState {
 
     func disconnectGitHub() {
         login?.cancel()
-        pending?.cancel()
+        cancelPending()
         tokens.delete()
         published = nil
         for key in [Self.loginKey, Self.lastPublishedKey, Self.lastFailureKey] { defaults.removeObject(forKey: key) }
@@ -314,8 +315,20 @@ final class GitHubPetCoordinator: GitHubPetViewState {
 
     private var autoPublish: Bool { defaults.object(forKey: Self.autoPublishKey) as? Bool ?? true }
 
+    /// Everything the GIF shows. Stored with its look, so a switch flipped while the app was closed is noticed too.
+    private struct Shown: Codable, Equatable {
+        let pet: PublicPet
+        let look: ProfilePetLook
+        /// An update may draw the pet differently, so each version checks its GIF once (same bytes: no commit).
+        let appVersion: String
+    }
+
+    private func shown(_ pet: GamePokemon, language: AppLanguage) -> Shown {
+        Shown(pet: PublicPet(pet: pet, language: language), look: shownLook, appVersion: appVersion)
+    }
+
     /// The last published state, kept in memory too because `gameChanges` fires on every token tick.
-    @ObservationIgnored private var published: PublicPet? {
+    @ObservationIgnored private var published: Shown? {
         didSet { defaults.set(published.flatMap { try? JSONEncoder().encode($0) }, forKey: Self.publishedKey) }
     }
 
@@ -324,22 +337,35 @@ final class GitHubPetCoordinator: GitHubPetViewState {
                    lastFailure: defaults.string(forKey: Self.lastFailureKey), autoPublish: autoPublish)
     }
 
-    /// A change of what the GIF shows waits out the quiet period; a newer change restarts the wait.
-    private func scheduleAutomaticPublish() {
-        guard githubAvailable, autoPublish, online, case .connected = githubStatus, let pet,
-              PublicPet.needsPublish(current: PublicPet(pet: pet, language: L10n.language), published: published) else { return }
+    /// What `pending` is about to publish.
+    @ObservationIgnored private var scheduled: Shown?
+
+    private func cancelPending() {
         pending?.cancel()
+        scheduled = nil
+    }
+
+    /// A change of what the GIF shows waits out the quiet period; a newer change restarts the wait, but another
+    /// report of the same state (every token tick) does not.
+    private func scheduleAutomaticPublish() {
+        guard githubAvailable, autoPublish, online, case .connected = githubStatus, let pet else { return }
+        let current = shown(pet, language: L10n.language)
+        guard current != scheduled else { return }
+        cancelPending()
+        guard current != published else { return }
+        scheduled = current
         pending = Task { [quietPeriod] in
             guard (try? await Task.sleep(for: quietPeriod)) != nil else { return }
             await self.publish(.automatic)
+            if !Task.isCancelled { scheduled = nil }
         }
     }
 
     private func publish(_ mode: PublishMode) async {
         guard let publisher, let pet else { return }
         let language = L10n.language
-        let current = PublicPet(pet: pet, language: language)
-        guard let gif = try? await render(pet, language, shownLook) else { return }
+        let current = shown(pet, language: language)
+        guard let gif = try? await render(pet, language, current.look) else { return }
         if mode == .firstOrManual { githubStatus = .working }
         let outcome = await publisher.publish(gif: gif, language: language, mode: mode)
         if outcome == .published || outcome == .unchanged { published = current }
