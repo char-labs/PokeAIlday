@@ -70,6 +70,19 @@ struct GitHubPetCoordinatorTests {
         #expect(sync.githubPetScale == 1)
     }
 
+    /// 2026-12-22 user report: right after connecting, the profile still showed another Mac's pet because GitHub serves
+    /// the old picture for up to 5 minutes. The app says so, in place of a leftover 「코드를 복사했어요.」.
+    @Test func aManualPublishSaysTheProfileMayLag() async throws {
+        let publisher = FakePublisher()
+        let sync = coordinator(publisher)
+        sync.setGitHubAutoPublish(false)
+        sync.petChanged(pet("Pikachu", level: 5))
+        sync.publishGitHubNow()
+        try await Task.sleep(for: settle)
+        #expect(await publisher.gifs == ["Pikachu-5"])
+        #expect(sync.githubMessage == L10n.t("새 그림은 최대 5분 뒤에 프로필에 보여요."))
+    }
+
     @Test func rapidChangesPublishOnlyTheLast() async throws {
         let publisher = FakePublisher()
         let sync = coordinator(publisher)

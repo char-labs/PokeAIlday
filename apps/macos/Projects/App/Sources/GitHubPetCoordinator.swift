@@ -425,6 +425,8 @@ final class GitHubPetCoordinator: GitHubPetViewState {
         case .published, .unchanged:
             if outcome == .published { defaults.set(Date(), forKey: Self.lastPublishedKey) }
             defaults.removeObject(forKey: Self.lastFailureKey)
+            // GitHub serves the old picture for up to 5 minutes (max-age=300, whatever the URL's query says).
+            if mode == .firstOrManual { githubMessage = outcome == .published ? L10n.t("새 그림은 최대 5분 뒤에 프로필에 보여요.") : nil }
             githubStatus = connectedStatus()
         case .needsReconnect:
             defaults.removeObject(forKey: Self.loginKey)

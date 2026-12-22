@@ -98,6 +98,8 @@ struct GitHubPetPageTests {
                 return state
             }()),
             ("small", { let state = FakeState(.disconnected); state.githubPetScale = 1; return state }()),
+            ("connected-now", FakeState(.connected(login: "a-rather-long-login", lastPublished: Date(timeIntervalSince1970: 1_800_000_000),
+                                                   lastFailure: nil, autoPublish: true), message: L10n.t("새 그림은 최대 5분 뒤에 프로필에 보여요."))),
             ("connected", FakeState(.connected(login: "a-rather-long-login", lastPublished: Date(timeIntervalSince1970: 1_800_000_000),
                                                lastFailure: L10n.t("반영하지 못했어요. 잠시 뒤 다시 해 볼게요."), autoPublish: true))),
         ] }
