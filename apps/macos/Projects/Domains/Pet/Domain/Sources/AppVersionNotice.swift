@@ -51,6 +51,15 @@ public enum AppVersionNotice {
     static var newsByVersion: [String: [String]] {
         [
             // 0.4.4 shows Johto badges on the menu icon and award screen; the TV keeps the Johto news (2026-12-21 user decision).
+            // GitHub and README are named here on purpose (2026-12-22 user decision).
+            "0.4.5": [
+                L10n.t("관동과 성도의 새 소식을 한자리에!\n포켓몬 뉴스 시간입니다!"),
+                L10n.t("오늘의 소식! 이제 GitHub README에\n대표 파트너를 연결할 수 있대요!"),
+                L10n.t("짜잔! 여러분의 프로필에서 파트너가\n걷고, 뛰고, 춤까지 춘대요!"),
+                L10n.t("파트너가 자라면 프로필 속 모습도\n알아서 바뀐다니, 정말 멋지죠?"),
+                L10n.t("여러분의 파트너도 README에서\n자랑해 보는 건 어떠세요?"),
+                L10n.t("다음 소식도 기대해 주세요!\n이상, 포켓몬 뉴스였습니다!"),
+            ],
             "0.4.4": [
                 L10n.t("관동과 성도의 새 소식을 한자리에!\n포켓몬 뉴스 시간입니다!"),
                 L10n.t("큰 소식입니다! 성도 지방으로 가는\n길이 드디어 열렸대요!"),
@@ -242,6 +251,12 @@ public enum AppVersionNotice {
         case "0.1.11":
             [
                 L10n.t("파티에서 포켓몬을 고르고 '대표 펫으로'를 누르면 순서를 바꾸지 않고 대표 펫을 정할 수 있어요."),
+            ]
+        case "0.4.5":
+            [
+                L10n.t("GitHub 프로필에 대표 펫을 띄울 수 있어요. 펫 메뉴의 'GitHub 프로필에 펫 올리기'에서 연결해 주세요."),
+                L10n.t("설정의 '데이터 초기화'로 게임을 처음부터 다시 시작할 수 있어요."),
+                L10n.t("메뉴 막대 아이콘이 몬스터볼로 바뀌었어요."),
             ]
         case "0.4.4":
             // What's New keeps the 0.4.0-0.4.2 notes; 0.4.4 changes go to the GitHub release and the web (2026-12-21 user decision).

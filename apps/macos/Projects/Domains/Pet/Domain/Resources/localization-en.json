@@ -1,4 +1,11 @@
 {
+ "GitHub 프로필에 대표 펫을 띄울 수 있어요. 펫 메뉴의 'GitHub 프로필에 펫 올리기'에서 연결해 주세요.": "Show your lead Pokémon on your GitHub profile. Connect it from 'Show my pet on GitHub' in the pet menu.",
+ "설정의 '데이터 초기화'로 게임을 처음부터 다시 시작할 수 있어요.": "Start the game over with 'Reset Data' in Settings.",
+ "메뉴 막대 아이콘이 몬스터볼로 바뀌었어요.": "The menu bar icon is now a Poké Ball.",
+ "오늘의 소식! 이제 GitHub README에\n대표 파트너를 연결할 수 있대요!": "Today's news! You can now link your\npartner to your GitHub README!",
+ "짜잔! 여러분의 프로필에서 파트너가\n걷고, 뛰고, 춤까지 춘대요!": "Ta-da! Your partner will walk, hop\nand even dance on your profile!",
+ "파트너가 자라면 프로필 속 모습도\n알아서 바뀐다니, 정말 멋지죠?": "As your partner grows, so does the\none on your profile. Isn't that great?",
+ "여러분의 파트너도 README에서\n자랑해 보는 건 어떠세요?": "Why not show off your own partner\nin your README, too?",
  "코드 시간이 지났어요. 다시 연결해 주세요.": "The code expired. Connect again.",
  "GitHub에서 연결을 거절했어요.": "GitHub declined the connection.",
  "GitHub에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.": "Couldn't reach GitHub. Check your internet connection.",
