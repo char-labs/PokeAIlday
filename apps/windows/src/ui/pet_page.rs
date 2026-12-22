@@ -361,7 +361,7 @@ impl PetPage {
             1.0,
         );
 
-        self.draw_stage(canvas, display, figure, pose, k);
+        self.draw_stage(canvas, figure, pose, k);
 
         // The options window.
         hgss::fill_frame(
@@ -423,14 +423,7 @@ impl PetPage {
     }
 
     /// The stage: paper fading to aqua, the figure standing `FLOOR` points above the bottom, clipped to the frame.
-    fn draw_stage(
-        &self,
-        canvas: &mut Canvas,
-        display: &Display,
-        figure: Option<&Image>,
-        pose: StagePose,
-        k: f64,
-    ) {
+    fn draw_stage(&self, canvas: &mut Canvas, figure: Option<&Image>, pose: StagePose, k: f64) {
         let (w, h) = ((STAGE.w * k).round() as u32, (STAGE.h * k).round() as u32);
         let mut layer = Canvas::new(w, h, 0);
         for row in 0..h {
@@ -446,10 +439,10 @@ impl PetPage {
             );
         }
         if let Some(figure) = figure {
-            let fit = Self::stage_fit(display);
-            let (fw, fh) = figure_size(display);
-            let x = STAGE.w / 2.0 - fw * fit / 2.0 + pose.x;
-            let y = STAGE.h - FLOOR - fh * fit - pose.lift;
+            // Its drawn size: small scales can grow the surface past `figure_size`.
+            let (fw, fh) = (f64::from(figure.width) / k, f64::from(figure.height) / k);
+            let x = (STAGE.w - fw) / 2.0 + pose.x;
+            let y = STAGE.h - FLOOR - fh - pose.lift;
             // On whole screen pixels, so the figure's art pixels stay even.
             let at = ((x * k).round(), (y * k).round());
             let size = (f64::from(figure.width), f64::from(figure.height));

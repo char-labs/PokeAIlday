@@ -55,14 +55,9 @@ pub fn design(image: (f64, f64), chain: &[(f64, f64, f64)]) -> f64 {
 }
 
 /// `PetPixelGrid.pixels`: screen pixels per art pixel at `ppp` screen pixels per point (DPI and the pet's scale),
-/// whole from 1.5 up so the art stays sharp, unsnapped below where rounding would change the size too much.
+/// whole and at least one, so a 96 DPI display draws even pixels too (macOS `3ab7c3b2`).
 pub fn art_pixels(design: f64, ppp: f64) -> f64 {
-    let pixels = design * ppp;
-    if pixels >= 1.5 {
-        pixels.round()
-    } else {
-        pixels
-    }
+    (design * ppp).round().max(1.0)
 }
 
 /// The pet scale's range and step (`PetDisplayPreferences.petScaleRange`, `petScaleStep`).
@@ -138,8 +133,19 @@ impl Layout {
         canvas(self.mini)
     }
 
+    /// `PetSurfaceMetrics.size`, grown only when art on whole pixels (with its plate) would be cut
+    /// (Windows only, user decision 2026-12-23).
     pub fn surface(&self) -> (f64, f64) {
-        surface(self.mini)
+        let (base, fit) = (surface(self.mini), self.fit());
+        let under = if self.nameplate_height > 0.0 {
+            FOOT_GAP + self.nameplate_height + BOTTOM_MARGIN
+        } else {
+            2.0 * self.sprite_drop()
+        };
+        (
+            base.0.max(self.image.0 * fit),
+            base.1.max(self.image.1 * fit + under),
+        )
     }
 
     fn sprite_drop(&self) -> f64 {
@@ -392,13 +398,29 @@ mod tests {
         for dpi in [96.0, 120.0, 144.0, 168.0, 192.0, 288.0] {
             for quarters in 2..=12 {
                 let ppp = dpi / 96.0 * f64::from(quarters) / 4.0;
-                let points = 80.0 * super::art_pixels(charmeleon, ppp) / ppp;
+                let layout = Layout {
+                    mini: false,
+                    image: (80.0, 80.0),
+                    image_scale: super::art_pixels(charmeleon, ppp) / ppp / (112.0 / 80.0),
+                    foot_row: 80.0,
+                    nameplate_height: super::nameplate_height(true, true),
+                    shift: 0.0,
+                    body_x: None,
+                    nudge_y: 0.0,
+                };
+                let (w, h) = layout.surface();
+                let (a, b) = (
+                    layout.on_surface(pt(0.0, 0.0)),
+                    layout.on_surface(pt(80.0, 80.0)),
+                );
                 assert!(
-                    points <= super::surface(false).0,
-                    "{dpi} {quarters}: {points}"
+                    a.x >= 0.0 && a.y >= 0.0 && b.x <= w && b.y <= h,
+                    "{dpi} {quarters}: {a:?} {b:?} in {w} x {h}"
                 );
             }
         }
+        // 50% at 96 DPI: 80 px of art on what was a 72 px surface.
+        assert_eq!(super::art_pixels(charmeleon, 0.5), 1.0);
     }
 
     use super::*;
