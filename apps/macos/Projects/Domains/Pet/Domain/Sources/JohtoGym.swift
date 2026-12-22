@@ -327,5 +327,6 @@ extension TrainerGame {
     public func canRematch(_ badge: JohtoGymBadge, at date: Date, calendar: Calendar = .current,
                            johto: Bool = JohtoRelease.isEnabled) -> Bool {
         johtoRematchUnlocked(johto: johto) && JohtoGym.isOpen(badge, at: date, calendar: calendar)
+            && !hasWonRematch(badge.rawValue, on: date, calendar: calendar)
     }
 }

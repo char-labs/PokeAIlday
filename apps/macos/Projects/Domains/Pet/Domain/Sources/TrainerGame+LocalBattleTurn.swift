@@ -639,6 +639,7 @@ extension TrainerGame {
                     }
                     presentVictory(message, entersOn: 1)
                 }
+                if gym.isRematch { rematchWins[gym.gymId] = now }
                 if gym.rulesVersion == GymRematch.rulesVersion, let badge = gym.badge {
                     // A rematch pays the prize only; the badge, TM and first-win rewards stay with the first battle.
                     recoverLocalBattleParty(current)

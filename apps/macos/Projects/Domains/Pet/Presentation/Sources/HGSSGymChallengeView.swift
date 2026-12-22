@@ -543,7 +543,7 @@ struct HGSSGymChallengeView: View {
         let caption = !cleared ? L10n.t("다음 관장")
             : !rematch ? L10n.t("이긴 관장")
             : open ? L10n.t("지금 재대결할 수 있어요")
-            : L10n.t("재대결 {weekday} {hours}", Self.scheduleArguments(badge))
+            : rematchCaption(badge.rawValue, GymRematch.schedule(for: badge))
         let prize = rematch ? GymRematch.prize(for: badge) : LocalGymPrizePolicy.amount(for: badge)
         let opponent = Opponent(
             portrait: Self.trimmed("leader-\(badge.rawValue)") { HGSSGymLeaderSpriteStore.image(gymId: badge.rawValue, tick: 0, bundle: assetBundle) },
@@ -561,11 +561,10 @@ struct HGSSGymChallengeView: View {
         let members = JohtoGym.members(for: badge, rematch: rematch)
         let top = members.map(\.level).max()
         let open = rematch && challengeAction != nil
-        let schedule = JohtoGym.schedule(for: badge)
         let caption = !cleared ? L10n.t("다음 관장")
             : !rematch ? L10n.t("이긴 관장")
             : open ? L10n.t("지금 재대결할 수 있어요")
-            : L10n.t("재대결 {weekday} {hours}", Self.scheduleArguments(weekday: schedule.weekday, slot: schedule.slot))
+            : rematchCaption(badge.rawValue, JohtoGym.schedule(for: badge))
         let prize = rematch ? JohtoGym.rematchPrize(for: badge) : JohtoGym.prize(for: badge)
         let index = JohtoGymBadge.allCases.firstIndex(of: badge) ?? 0
         let opponent = Opponent(
@@ -578,9 +577,11 @@ struct HGSSGymChallengeView: View {
         return opponentCard(opponent)
     }
 
-    static func scheduleArguments(_ badge: GymBadge) -> KeyValuePairs<String, String> {
-        let schedule = GymRematch.schedule(for: badge)
-        return scheduleArguments(weekday: schedule.weekday, slot: schedule.slot)
+    /// After today's win the card names next week's day, so the same weekday does not read as still open.
+    private func rematchCaption(_ badgeID: String, _ schedule: (weekday: Int, slot: GymRematch.Slot)) -> String {
+        game.hasWonRematch(badgeID, on: now)
+            ? L10n.t("다음 재대결 다음 주 {weekday}", ["weekday": Self.weekdayName(schedule.weekday)])
+            : L10n.t("재대결 {weekday} {hours}", Self.scheduleArguments(weekday: schedule.weekday, slot: schedule.slot))
     }
 
     static func scheduleArguments(weekday: Int, slot: GymRematch.Slot) -> KeyValuePairs<String, String> {

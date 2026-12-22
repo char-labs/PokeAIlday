@@ -178,6 +178,12 @@ extension TrainerGame {
     /// Opens once all eight badges are won (Giovanni last), on the leader's weekday and slot.
     public func canRematch(_ badge: GymBadge, at date: Date, calendar: Calendar = .current) -> Bool {
         rematchUnlocked && GymRematch.isOpen(badge, at: date, calendar: calendar)
+            && !hasWonRematch(badge.rawValue, on: date, calendar: calendar)
+    }
+
+    /// A leader's window is one slot on one weekday, so a win that day closes it until next week (2026-12-22 user decision).
+    public func hasWonRematch(_ badgeID: String, on date: Date, calendar: Calendar = .current) -> Bool {
+        rematchWins[badgeID].map { calendar.isDate($0, inSameDayAs: date) } ?? false
     }
 
     public var rematchUnlocked: Bool { !serverAuthority && gymBadgeTier == GymBadge.allCases.count }

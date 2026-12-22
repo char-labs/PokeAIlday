@@ -59,6 +59,8 @@ public struct TrainerGame: Codable, Equatable, Sendable {
     public internal(set) var earnedGymBadges: [EarnedGymBadge] = []
     /// Johto stage 5: badges from the eight Johto Gyms, kept apart so the Kanto eight-badge rules stay unchanged.
     public internal(set) var earnedJohtoBadges: [EarnedJohtoBadge] = []
+    /// When each leader's rematch was last won, by badge raw value; one win per rematch window (`hasWonRematch`).
+    public internal(set) var rematchWins: [String: Date] = [:]
     /// When the last Silver battle started; one a week (`canBattleSilver`).
     public internal(set) var lastSilverBattleAt: Date?
     /// The current boss's bag (trainers.json `items`): true while that slot's Full Restore is unused. Set when a

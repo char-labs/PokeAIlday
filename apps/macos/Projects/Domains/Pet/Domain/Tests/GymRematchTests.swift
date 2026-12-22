@@ -110,9 +110,14 @@ struct GymRematchTests {
         #expect(game.money == money + GymRematch.prize(for: .boulder))
         #expect(game.inventory == inventory && game.earnedGymBadges.count == 8)
         #expect(game.message.hasPrefix(L10n.t("{leaderName}에게 승리했다!\n상금으로 {prize}원을 손에 넣었다!", ["leaderName": GymBadge.boulder.leaderName, "prize": "\(GymRematch.prize(for: .boulder))"])))
-        // The same slot allows another rematch, as HGSS does not limit it either.
-        game.performLocalCommand(.rematchGym(.boulder), now: saturdayNight, seed: 2)
-        #expect(game.battle != nil)
+        // One win per window (2026-12-22 user decision; HGSS does not limit it), kept across a relaunch.
+        game = try JSONDecoder().decode(TrainerGame.self, from: JSONEncoder().encode(game))
+        #expect(!game.canRematch(.boulder, at: date(hour: 23, minute: 59)))
+        game.performLocalCommand(.rematchGym(.boulder), now: date(hour: 21), seed: 2)
+        #expect(game.battle == nil)
+        // Another leader and next Saturday stay open.
+        #expect(game.canRematch(.rainbow, at: date(day: 29, hour: 12)))
+        #expect(game.canRematch(.boulder, at: date(day: 35, hour: 18)))
     }
 
     @Test func losingARematchKeepsTheMoney() throws {
@@ -125,6 +130,7 @@ struct GymRematchTests {
         for _ in 0..<10 where game.battle != nil { game.performLocalCommand(.strike(slot: 0), now: saturdayNight, seed: 3) }
         #expect(game.battle == nil && game.money == 50_000)
         #expect(game.pokemon[0].hp == game.pokemon[0].maxHP)
+        #expect(game.canRematch(.boulder, at: saturdayNight)) // Only a win closes the window.
     }
 }
 

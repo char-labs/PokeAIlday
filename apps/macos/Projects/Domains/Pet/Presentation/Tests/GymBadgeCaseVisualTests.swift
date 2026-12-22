@@ -1,7 +1,7 @@
 import AppKit
 import CoreText
 import Foundation
-import PetDomain
+@testable import PetDomain
 import SwiftUI
 import Testing
 @testable import PetPresentation
@@ -294,7 +294,10 @@ struct GymBadgeCaseVisualTests {
         #expect(game.canRematch(.boulder, at: saturdayNight) && !game.canRematch(.boulder, at: monday))
         let output = FileManager.default.temporaryDirectory.appendingPathComponent("poke-badge-case-frames", isDirectory: true)
         try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
-        for (name, now) in [("open", saturdayNight), ("closed", monday)] {
+        var won = game
+        won.rematchWins["boulder"] = saturdayNight
+        #expect(!won.canRematch(.boulder, at: saturdayNight))
+        for (name, game, now) in [("open", game, saturdayNight), ("closed", game, monday), ("won", won, saturdayNight)] {
             let view = HGSSGymChallengeView(game: game, signedIn: true, busy: false, selection: 0, now: now, johto: false, onStart: { _ in })
                 .padding(8).frame(width: 492).background(HGSS.aqua)
                 .environment(\.hgssAssetBundle, bundle)

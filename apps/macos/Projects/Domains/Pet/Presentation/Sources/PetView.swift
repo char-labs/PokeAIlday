@@ -579,7 +579,9 @@ public struct PetView: View {
             badgeSelection = HGSSGymChallengeView.base(of: .johto, game: store.game)
                 .map { $0 + (JohtoGymBadge.allCases.firstIndex(of: badge) ?? 0) }
             if !store.game.canRematch(badge, at: Date()) {
-                routeMessage = L10n.t("오늘의 재대결 시간이 지났어요. 배지에서 다음 일정을 확인해 주세요.")
+                routeMessage = store.game.hasWonRematch(badge.rawValue, on: Date())
+                    ? L10n.t("오늘의 재대결은 이미 이겼어요. 다음 주에 다시 도전할 수 있어요.")
+                    : L10n.t("오늘의 재대결 시간이 지났어요. 배지에서 다음 일정을 확인해 주세요.")
             }
         case .gymRematch:
             guard let badge = route.badge, store.game.rematchUnlocked else { openMainMenu(); return }
@@ -587,7 +589,9 @@ public struct PetView: View {
             navigate(to: .badges)
             badgeSelection = GymBadge.allCases.firstIndex(of: badge)
             if !store.game.canRematch(badge, at: Date()) {
-                routeMessage = L10n.t("오늘의 재대결 시간이 지났어요. 배지에서 다음 일정을 확인해 주세요.")
+                routeMessage = store.game.hasWonRematch(badge.rawValue, on: Date())
+                    ? L10n.t("오늘의 재대결은 이미 이겼어요. 다음 주에 다시 도전할 수 있어요.")
+                    : L10n.t("오늘의 재대결 시간이 지났어요. 배지에서 다음 일정을 확인해 주세요.")
             }
         case .encounter:
             destination = .battle

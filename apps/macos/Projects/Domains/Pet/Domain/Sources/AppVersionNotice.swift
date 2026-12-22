@@ -257,6 +257,7 @@ public enum AppVersionNotice {
                 L10n.t("GitHub 프로필에 대표 펫을 띄울 수 있어요. 펫 메뉴의 'GitHub 프로필에 펫 올리기'에서 연결해 주세요."),
                 L10n.t("설정의 '데이터 초기화'로 게임을 처음부터 다시 시작할 수 있어요."),
                 L10n.t("메뉴 막대 아이콘이 몬스터볼로 바뀌었어요."),
+                L10n.t("관장 재대결에서 이긴 뒤에도 계속 다시 도전할 수 있던 문제를 고쳤어요. 이기면 다음 주에 다시 도전할 수 있어요."),
             ]
         case "0.4.4":
             // What's New keeps the 0.4.0-0.4.2 notes; 0.4.4 changes go to the GitHub release and the web (2026-12-21 user decision).

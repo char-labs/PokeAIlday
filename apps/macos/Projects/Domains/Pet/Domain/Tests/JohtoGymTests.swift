@@ -144,6 +144,10 @@ struct JohtoGymTests {
         try knockOut(&game, now: saturdayNight)
         #expect(game.money == money + JohtoGym.rematchPrize(for: .zephyr))
         #expect(game.inventory == inventory && game.earnedJohtoBadges.count == 8)
+        // One win per window, on its own: Brock shares Falkner's Saturday evening.
+        #expect(!game.canRematch(JohtoGymBadge.zephyr, at: saturdayNight, johto: true))
+        #expect(game.canRematch(GymBadge.boulder, at: saturdayNight))
+        #expect(game.canRematch(JohtoGymBadge.zephyr, at: saturdayNight.addingTimeInterval(7 * 86_400), johto: true))
     }
 
     /// Every leader gives a TM: the original's when the app has it, otherwise the user-approved one (2026-12-20).
