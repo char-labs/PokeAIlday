@@ -146,6 +146,27 @@ struct GymLeaderVisualTests {
         }
     }
 
+    /// ov12_0225D890: the enemy trainer leaves 5 px per frame and is gone at x >= 296; the line stays in the window.
+    @Test func aTrainerSlidesOutAfterAMidBattleLine() {
+        let player = GamePokemon(species: "Charmeleon", level: 25), foe = GamePokemon(species: "Xatu", level: 65)
+        func step(_ appearance: LocalBattleStep.TrainerAppearance) -> LocalBattleStep {
+            LocalBattleStep(player: player, opponent: foe, message: "대사", gymID: "will", trainerAppearance: appearance)
+        }
+        func waiting(_ step: LocalBattleStep, completed: Bool) -> BattleAnimationFrame {
+            LocalBattleDialoguePresentation.frame(step: step, completed: completed, pendingFaints: [], reducedMotion: false)
+        }
+        // From page to page the trainer never moves, before or after the new page's playback has begun.
+        #expect(waiting(step(.entering), completed: true).opponentTrainer?.x == 224)
+        #expect(waiting(step(.standing), completed: false).opponentTrainer?.x == 224)
+        #expect(waiting(step(.leaving), completed: false).opponentTrainer?.x == 224)
+        let xs = (0...LocalTrainerVictoryPresentation.exitFrames).map {
+            LocalTrainerVictoryPresentation.frame(step: step(.leaving), tick: $0)
+        }
+        #expect(xs[1].opponentTrainer?.x == 229 && xs[14].opponentTrainer?.x == 294 && xs[15].opponentTrainer == nil)
+        #expect(xs.allSatisfy { $0.message == "대사" && $0.opponentOpacity == 1 })
+        #expect(waiting(step(.leaving), completed: true).opponentTrainer == nil)
+    }
+
     @Test func fieldDialogueShowsTheSpeakerBeforeEitherPokemonAppears() throws {
         let player = GamePokemon(species: "Blastoise", level: 80)
         let opponent = GamePokemon(species: "Pikachu", level: 88)

@@ -229,7 +229,7 @@ struct SpecialTrainerTests {
         game.battle?.gym?.remainingOpponents.removeAll()
         func comments(_ game: inout TrainerGame) -> [String] {
             var lines: [String] = []
-            game.finishLocalTurn(now: .distantPast) { if $0.trainerAppearance != nil { lines.append($0.message) } }
+            game.finishLocalTurn(now: .distantPast) { if $0.trainerAppearance == .entering { lines.append($0.message) } }
             return lines
         }
         let half = try #require(game.battle?.wild.maxHP) / 2

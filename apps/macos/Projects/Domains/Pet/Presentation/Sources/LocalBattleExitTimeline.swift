@@ -4,6 +4,8 @@ import PetDomain
 enum LocalTrainerVictoryPresentation {
     // HGSS ov12_0225D990: solo enemy starts at (336, 50) and slides left 5 DS pixels per VBlank to x=224 (ov07_022377DC, enemy row, posIn=1).
     static let slideFrames = 23
+    // ov12_0225D890: the enemy leaves right 5 DS pixels per VBlank and is gone at x >= 296.
+    static let exitFrames = 15
 
     static func frame(step: LocalBattleStep, tick: Int) -> BattleAnimationFrame {
         var frame = LocalBattleIdlePresentation.frame(player: step.player, opponent: step.opponent, opponentCaptured: step.opponentCaptured)
@@ -14,6 +16,11 @@ enum LocalTrainerVictoryPresentation {
                 frame.opponentHUDX = -256
                 frame.playerOpacity = 0
                 frame.playerHUDX = 256
+            }
+            if appearance == .leaving {
+                let x = CGFloat(224 + 5 * max(0, tick))
+                if x < 296 { frame.opponentTrainer = (id, 0, x, 50) }
+                return frame
             }
             let slideTick = appearance.slidesIn ? min(slideFrames, max(0, tick)) : slideFrames
             // The pre-battle lines stand on the platform like a leader's intro; 224 is the victory position.

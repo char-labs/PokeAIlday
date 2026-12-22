@@ -97,6 +97,21 @@ extension PetView {
         }
     }
 
+    /// The opening lines are read but the trainer's entrance has not drawn its first frame yet.
+    var awaitsTrainerEntrance: Bool {
+        guard let opponent = battleGame.battle?.wild, store.gymEntranceOpponentID == opponent.id else { return false }
+        return entranceFrame == nil && battleSteps.first?.startsBattle != false && !enteredOpponents.contains(enteredOpponentKey(opponent))
+    }
+
+    /// Until then the field stays empty: both Pokémon and their HP bars showed for one frame (user report 2026-12-22).
+    private func beforeEntrance(_ frame: BattleAnimationFrame, hidden: Bool) -> BattleAnimationFrame {
+        var frame = withRisingHP(frame)
+        guard hidden else { return frame }
+        frame.opponentOpacity = 0; frame.opponentHUDX = -256
+        frame.playerOpacity = 0; frame.playerHUDX = 256
+        return frame
+    }
+
     /// While a battle party card's HP rises for the Pokémon on the field, its battle bar rises with it; HGSS scrolls
     /// that bar only after the next input (2026-12-20 user decision, spec 2026-12-04-battle-party-hp-restore).
     func withRisingHP(_ frame: BattleAnimationFrame) -> BattleAnimationFrame {
@@ -133,7 +148,7 @@ extension PetView {
             let displayedStepID = battleSteps.first?.id
             VStack(spacing: 0) {
                 BattleFrameReader(feed: frames) {
-                    let sceneFrame = withRisingHP(entranceFrame ?? currentLocalPlaybackFrame ?? localDialogueFrame ?? battleFrame ?? canonicalBattleFrame(player: pet, opponent: opponent))
+                    let sceneFrame = beforeEntrance(entranceFrame ?? currentLocalPlaybackFrame ?? localDialogueFrame ?? battleFrame ?? canonicalBattleFrame(player: pet, opponent: opponent), hidden: awaitsTrainerEntrance)
                     let _ = frames.shownHP.note(sceneFrame, step: entranceFrame == nil ? displayedStepID : nil,
                         source: entranceFrame != nil ? .entrance : displayedStepID == nil ? .idle : .page)
                     HGSSBattleScene(frame: sceneFrame,
@@ -343,6 +358,7 @@ extension PetView {
     private var battleMessage: String {
         if let gymLeaderFrame, !gymLeaderFrame.message.isEmpty { return gymLeaderFrame.message }
         if let entranceFrame { return entranceFrame.message }
+        if awaitsTrainerEntrance { return "" }
         if let step = battleSteps.first {
             if step.trainerAppearance?.slidesIn == true { return (currentLocalPlaybackFrame ?? localDialogueFrame)?.message ?? "" }
             // Confusion and residual pages show their message only at the original point in the subscript.

@@ -404,9 +404,13 @@ extension TrainerGame {
         default: return
         }
         current.gym = gym
-        for line in pages {
-            onStep(.init(player: active, opponent: current.wild, message: line, gymID: gym.gymId, trainerAppearance: .entering))
+        // subscript_0041: TrainerSlideIn, the whole message, TrainerSlideOut. Only the first page brings the trainer in.
+        guard let last = pages.last else { return }
+        func page(_ text: String, _ appearance: LocalBattleStep.TrainerAppearance) {
+            onStep(.init(player: active, opponent: current.wild, message: text, gymID: gym.gymId, trainerAppearance: appearance))
         }
+        for (index, line) in pages.enumerated() { page(line, index == 0 ? .entering : .standing) }
+        page(last, .leaving)
     }
 
     /// The Johto script for this battle: the rematch leaves out the Badge pages; Silver follows the badge stage.

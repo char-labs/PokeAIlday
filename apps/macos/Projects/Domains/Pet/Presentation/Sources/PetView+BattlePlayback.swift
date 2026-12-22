@@ -247,6 +247,12 @@ extension PetView {
             return await playLocalTicks(LocalTrainerVictoryPresentation.slideFrames, keepBusyBetweenHits: keepBusyBetweenHits,
                 nanosecondsPerTick: 16_666_667) { LocalTrainerVictoryPresentation.frame(step: step, tick: $0) }
         }
+        if step.trainerAppearance == .leaving {
+            defer { if !Task.isCancelled, battleSteps.first?.id == step.id { advanceBattleDialogue() } }
+            guard !reduceMotion else { return }
+            return await playLocalTicks(LocalTrainerVictoryPresentation.exitFrames, keepBusyBetweenHits: keepBusyBetweenHits,
+                nanosecondsPerTick: 16_666_667) { LocalTrainerVictoryPresentation.frame(step: step, tick: $0) }
+        }
         if let timeline = LocalWeatherTimeline(step: step, reducedMotion: reduceMotion, pendingFaints: pendingLocalFaintIDs) {
             return await playLocalTicks(timeline.duration, keepBusyBetweenHits: keepBusyBetweenHits, frame: timeline.frame(at:))
         }
@@ -406,6 +412,6 @@ extension PetView {
     }
 
     var isBattlePlaying: Bool {
-        !battleSteps.isEmpty || frames.live.remote || frames.live.entrance || store.online?.battlePresentation != nil || linkBattleHoldsCommands
+        !battleSteps.isEmpty || frames.live.remote || frames.live.entrance || awaitsTrainerEntrance || store.online?.battlePresentation != nil || linkBattleHoldsCommands
     }
 }

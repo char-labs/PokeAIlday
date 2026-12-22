@@ -46,7 +46,7 @@ struct JohtoDialogueTests {
         for _ in 0..<8 where game.battle != nil { game.performLocalCommand(.strike(slot: 0), now: now) { steps.append($0) } }
         #expect(game.battle == nil)
         // TRMSG_LAST_POKE once; the last Pokémon falls before it reaches half HP on its own.
-        #expect(steps.filter { $0.message == script.last[0] }.count == 1)
+        #expect(steps.filter { $0.message == script.last[0] && $0.trainerAppearance == .entering }.count == 1)
         let win = try #require(steps.firstIndex { $0.message == L10n.t("{leaderName}에게 승리했다!", ["leaderName": JohtoGymBadge.zephyr.leaderName]) })
         let tail = Array(steps[win...])
         #expect(tail.map(\.message) == [tail[0].message] + script.lose + [L10n.t("상금으로 {prize}원을 손에 넣었다!", ["prize": "\(JohtoGym.prize(for: .zephyr))"])]
@@ -81,12 +81,36 @@ struct JohtoDialogueTests {
         game.bossTrainerItems = nil
         let half = JohtoBoss.will.script(player: "", silverStage: 0, champion: false).half
         var messages: [String] = []
-        game.performLocalCommand(.strike(slot: 0), now: now, seed: 1) { messages.append($0.message) }
+        game.performLocalCommand(.strike(slot: 0), now: now, seed: 1) { if $0.trainerAppearance != .leaving { messages.append($0.message) } }
         #expect(messages.filter { half.contains($0) } == half)
         var decoded = try JSONDecoder().decode(TrainerGame.self, from: JSONEncoder().encode(game))
         messages = []
         decoded.performLocalCommand(.strike(slot: 0), now: now, seed: 2) { messages.append($0.message) }
         #expect(!messages.contains { half.contains($0) })
+    }
+
+    /// subscript_0041: TrainerSlideIn, every page of the message, TrainerSlideOut. The trainer comes in once and leaves once,
+    /// however many pages the line has (2026-12-22 user report: the Elite Four flickered while the pages were clicked through).
+    @Test(arguments: [(JohtoBoss.will, false), (.koga, false), (.lance, true), (.bruno, false)])
+    func aMidBattleLineBringsTheTrainerInOnce(boss: JohtoBoss, half: Bool) throws {
+        var game = game(johto: 8)
+        try giveLead(&game, move: 150)
+        game.leagueWins = JohtoBoss.league.firstIndex(of: boss)
+        game.performLocalCommand(.startJohtoBoss(boss), now: now, seed: 1)
+        var battle = try #require(game.battle)
+        battle.gym?.remainingOpponents = []
+        if half {
+            battle.gym?.lastOpponentDialogue = .appeared
+            battle.wild.hp = battle.wild.maxHP / 2
+        }
+        game.battle = battle
+        game.bossTrainerItems = nil
+        let script = boss.script(player: game.trainer?.name ?? "", silverStage: 0, champion: false)
+        let pages = half ? script.half : script.last
+        var steps: [LocalBattleStep] = []
+        game.performLocalCommand(.strike(slot: 0), now: now, seed: 1) { if $0.trainerAppearance != nil { steps.append($0) } }
+        #expect(steps.map(\.message) == pages + [try #require(pages.last)])
+        #expect(steps.map(\.trainerAppearance) == [.entering] + pages.dropFirst().map { _ in .standing } + [.leaving])
     }
 
     @Test func silverFollowsTheBadgeStageAndSpeaksWhenHeWins() throws {
