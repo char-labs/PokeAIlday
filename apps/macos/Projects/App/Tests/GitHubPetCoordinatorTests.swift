@@ -16,7 +16,11 @@ struct GitHubPetCoordinatorTests {
         var ownedByAnother = false
         func loseOwnership() { ownedByAnother = true }
         func setRemoveOutcome(_ outcome: PublishOutcome) { removeOutcome = outcome }
+        /// Answers given before the normal ones, as while the user still installs the app on GitHub. A lone `needsInstall` repeats.
+        var setup: [PublishOutcome] = []
+        func setSetup(_ outcomes: [PublishOutcome]) { setup = outcomes }
         func publish(gif: Data, language: AppLanguage, mode: PublishMode) async -> PublishOutcome {
+            if !setup.isEmpty { return setup.count == 1 && setup[0] == .needsInstall(login: "ash") ? setup[0] : setup.removeFirst() }
             if mode == .firstOrManual { ownedByAnother = false }
             if ownedByAnother { return .takenOver }
             gifs.append(String(decoding: gif, as: UTF8.self))
@@ -110,6 +114,46 @@ struct GitHubPetCoordinatorTests {
         sync.petChanged(pet("Pikachu", level: 7))
         try await Task.sleep(for: settle)
         #expect(await publisher.gifs == ["Pikachu-6", "Pikachu-7"])
+    }
+
+    private func waitingCoordinator(_ publisher: FakePublisher, opened: @escaping @MainActor (URL) -> Void) -> GitHubPetCoordinator {
+        let defaults = UserDefaults(suiteName: "github-pet-\(UUID())")!
+        defaults.set("ash", forKey: GitHubPetCoordinator.loginKey)
+        defaults.set(false, forKey: GitHubPetCoordinator.autoPublishKey)
+        let sync = GitHubPetCoordinator(clientID: "client", publisher: publisher, tokens: MemoryTokens(), defaults: defaults,
+                                        setupCheckInterval: .milliseconds(40), openURL: opened) { _, _, _ in Data("gif".utf8) }
+        sync.petChanged(pet("Pikachu", level: 5))
+        return sync
+    }
+
+    /// 2026-12-23 user report: the app was installed on GitHub, but the page kept asking for it. The game panel never
+    /// activates the app, so it must notice by itself, past a network error and without opening the browser again.
+    @Test func anInstallationIsNoticedWithoutComingBackToTheApp() async throws {
+        let publisher = FakePublisher()
+        await publisher.setSetup([.needsProfileRepo(login: "ash"), .needsProfileRepo(login: "ash"), .needsInstall(login: "ash"),
+                                  .needsInstall(login: "ash"), .failed(.malformed), .published])
+        var opened: [String] = []
+        let sync = waitingCoordinator(publisher) { opened.append($0.path) }
+        sync.publishGitHubNow()
+        try await Task.sleep(for: settle)
+        guard case .connected(_, _, let failure, _) = sync.githubStatus else { Issue.record("\(sync.githubStatus)"); return }
+        #expect(failure == nil)
+        #expect(opened == ["/new", "/apps/pokeailday/installations/new"])
+        #expect(await publisher.gifs.isEmpty, "connected, so the checks stopped")
+    }
+
+    @Test func disconnectingStopsLookingForTheInstallation() async throws {
+        let publisher = FakePublisher()
+        await publisher.setSetup([.needsInstall(login: "ash")])
+        let sync = waitingCoordinator(publisher) { _ in }
+        sync.publishGitHubNow()
+        try await Task.sleep(for: settle)
+        #expect(sync.githubStatus == .needsInstall(login: "ash"))
+        sync.disconnectGitHub(removingPet: false)
+        await publisher.setSetup([])
+        try await Task.sleep(for: settle)
+        #expect(sync.githubStatus == .disconnected)
+        #expect(await publisher.gifs.isEmpty)
     }
 
     /// The ID in the README block is random and stays the same on this Mac.

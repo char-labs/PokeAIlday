@@ -115,6 +115,8 @@ struct GitHubClientTests {
         ])
         #expect(try await client(transport).profileRepoInstalled(token: "t", login: "ash"))
         #expect(transport.requests[2].url?.absoluteString.hasPrefix("https://api.github.com/user/installations/8/repositories") == true)
+        // A cached list would hide an app installed within the last 60 seconds (2026-12-23 user report).
+        #expect(transport.requests.allSatisfy { $0.cachePolicy == .reloadIgnoringLocalCacheData })
         #expect(try await client(FakeTransport([(200, #"{"installations":[]}"#)])).profileRepoInstalled(token: "t", login: "ash") == false)
     }
 

@@ -135,6 +135,8 @@ public struct GitHubClient: Sendable {
     private func api(_ path: String, token: String, method: String = "GET", body: [String: Any]? = nil) throws -> URLRequest {
         var request = URLRequest(url: URL(string: "https://api.github.com/\(path)")!)
         request.httpMethod = method
+        // GitHub allows 60 seconds of caching, which would hide an app installed or a README edited just now.
+        request.cachePolicy = .reloadIgnoringLocalCacheData
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         request.setValue("2022-11-28", forHTTPHeaderField: "X-GitHub-Api-Version")
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")

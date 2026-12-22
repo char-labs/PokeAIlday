@@ -119,12 +119,18 @@ final class GitHubPetCoordinator: GitHubPetViewState {
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let quietPeriod: Duration
     @ObservationIgnored private let appVersion: String
+    @ObservationIgnored private let setupCheckInterval: Duration
+    @ObservationIgnored private let openURL: @MainActor (URL) -> Void
     /// Draws the GIF: the pet, the language of its name, and whether it is the mini pet.
     @ObservationIgnored private let render: @MainActor (GamePokemon, AppLanguage, ProfilePetLook) async throws -> Data
     @ObservationIgnored private var pet: GamePokemon?
     @ObservationIgnored private var online = true
     @ObservationIgnored private var pending: Task<Void, Never>?
     @ObservationIgnored private var login: Task<Void, Never>?
+    /// Checks for the profile repo and the app installation while the user makes them in the browser.
+    @ObservationIgnored private var setupWait: Task<Void, Never>?
+    /// The last GIF drawn, so the setup checks do not draw the same one again.
+    @ObservationIgnored private var rendered: (shown: Shown, gif: Data)?
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
     @ObservationIgnored private var pathMonitor: NWPathMonitor?
     /// What the GIF shows besides the pet; `displaySwitchesChanged` follows the desktop switches.
@@ -151,6 +157,7 @@ final class GitHubPetCoordinator: GitHubPetViewState {
     init(clientID: String, publisher: (any GitHubPetPublishing)? = nil, tokens: GitHubTokenStore = GitHubPetCoordinator.defaultTokenStore(),
          defaults: UserDefaults = .standard, quietPeriod: Duration = PublicPet.quietPeriod,
          appVersion: String = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "",
+         setupCheckInterval: Duration = .seconds(5), openURL: @escaping @MainActor (URL) -> Void = { NSWorkspace.shared.open($0) },
          render: @escaping @MainActor (GamePokemon, AppLanguage, ProfilePetLook) async throws -> Data) {
         let available = !clientID.isEmpty
         let client = available ? GitHubClient(clientID: clientID, transport: URLSession.shared) : nil
@@ -161,6 +168,8 @@ final class GitHubPetCoordinator: GitHubPetViewState {
         self.defaults = defaults
         self.quietPeriod = quietPeriod
         self.appVersion = appVersion
+        self.setupCheckInterval = setupCheckInterval
+        self.openURL = openURL
         self.render = render
         githubMini = defaults.bool(forKey: Self.miniKey)
         githubPetScale = defaults.object(forKey: Self.scaleKey) as? Int ?? ProfilePetGIF.defaultScale
@@ -333,6 +342,7 @@ final class GitHubPetCoordinator: GitHubPetViewState {
     private func finishDisconnect(petRemoved: Bool) {
         let account = defaults.string(forKey: Self.loginKey)
         login?.cancel()
+        setupWait?.cancel()
         cancelPending()
         tokens.delete()
         published = nil
@@ -422,13 +432,22 @@ final class GitHubPetCoordinator: GitHubPetViewState {
         }
     }
 
-    private func publish(_ mode: PublishMode) async {
+    /// `checkingSetup`: one of the checks of `waitForSetup`, which leaves the screen alone until something changed.
+    private func publish(_ mode: PublishMode, checkingSetup: Bool = false) async {
         guard let publisher, let pet else { return }
+        if !checkingSetup { setupWait?.cancel() }
         let language = L10n.language
         let current = shown(pet, language: language)
-        guard let gif = try? await render(pet, language, current.look) else { return }
-        if mode == .firstOrManual { githubStatus = .working }
+        let drawn = rendered?.shown == current ? rendered?.gif : try? await render(pet, language, current.look)
+        guard let gif = drawn else { return }
+        rendered = (current, gif)
+        if mode == .firstOrManual, !checkingSetup { githubStatus = .working }
         let outcome = await publisher.publish(gif: gif, language: language, mode: mode)
+        if checkingSetup {
+            // Disconnected or checked by hand meanwhile; or a network error, which the next check may not meet.
+            guard !Task.isCancelled, isWaitingForSetup else { return }
+            if case .failed = outcome { return }
+        }
         if outcome == .published || outcome == .unchanged {
             published = current
             // This Mac owns the profile pet again, so it follows the pet again.
@@ -438,6 +457,28 @@ final class GitHubPetCoordinator: GitHubPetViewState {
             }
         }
         apply(outcome, mode: mode)
+        if !checkingSetup, mode == .firstOrManual { waitForSetup() }
+    }
+
+    private var isWaitingForSetup: Bool {
+        switch githubStatus {
+        case .needsProfileRepo, .needsInstall: true
+        default: false
+        }
+    }
+
+    /// Clicking the game panel does not activate the app (`.nonactivatingPanel`), so coming back from the browser is
+    /// often not noticed. The app looks by itself for 10 minutes; after that 「다시 확인」 or an activation starts it again.
+    private func waitForSetup(checkNow: Bool = false) {
+        guard isWaitingForSetup else { return }
+        setupWait?.cancel()
+        setupWait = Task { [setupCheckInterval] in
+            if checkNow { await publish(.firstOrManual, checkingSetup: true) }
+            for _ in 0..<120 {
+                guard (try? await Task.sleep(for: setupCheckInterval)) != nil, isWaitingForSetup else { return }
+                await publish(.firstOrManual, checkingSetup: true)
+            }
+        }
     }
 
     private func apply(_ outcome: PublishOutcome, mode: PublishMode) {
@@ -473,15 +514,10 @@ final class GitHubPetCoordinator: GitHubPetViewState {
         }
     }
 
-    private func returnedFromBrowser() {
-        switch githubStatus {
-        case .needsProfileRepo, .needsInstall: Task { await publish(.firstOrManual) }
-        default: break
-        }
-    }
+    private func returnedFromBrowser() { waitForSetup(checkNow: true) }
 
     private func open(_ address: String) {
-        if let url = URL(string: address) { NSWorkspace.shared.open(url) }
+        if let url = URL(string: address) { openURL(url) }
     }
 
     static func failureText(_ error: GitHubError) -> String {
