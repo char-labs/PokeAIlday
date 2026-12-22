@@ -27,13 +27,13 @@ struct GitHubPetCoordinatorTests {
     private let quiet: Duration = .milliseconds(40)
     private let settle: Duration = .seconds(1) // generous: tests run at background QoS
 
-    private func coordinator(_ publisher: FakePublisher, clientID: String = "client", tokens: MemoryTokens = MemoryTokens())
+    private func coordinator(_ publisher: FakePublisher, clientID: String = "client", tokens: MemoryTokens = MemoryTokens(),
+                             defaults: UserDefaults = UserDefaults(suiteName: "github-pet-\(UUID())")!)
         -> GitHubPetCoordinator {
-        let defaults = UserDefaults(suiteName: "github-pet-\(UUID())")!
         defaults.set("ash", forKey: GitHubPetCoordinator.loginKey)
         return GitHubPetCoordinator(clientID: clientID, publisher: publisher, tokens: tokens, defaults: defaults,
-                                    quietPeriod: quiet) { pet, _, mini in
-            Data("\(pet.name)-\(pet.progression.profile.level)\(mini ? "-mini" : "")".utf8)
+                                    quietPeriod: quiet) { pet, _, look in
+            Data("\(pet.name)-\(pet.progression.profile.level)\(look.mini ? "-mini" : "")\(look.showsName ? "" : "-noname")".utf8)
         }
     }
 
@@ -151,5 +151,31 @@ struct GitHubPetCoordinatorTests {
         #expect(cached.load()?.access == "b" && keychain.writes == 1 && keychain.reads == 1)
         cached.delete()
         #expect(cached.load() == nil && keychain.stored == nil)
+    }
+
+    /// 2026-12-22 user request: Debug builds keep the tokens in a file only the user can read, not the Keychain.
+    @Test func theDebugTokenFileRoundTripsWithOwnerOnlyAccess() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("github-\(UUID())/github-tokens.json")
+        let store = FileGitHubTokenStore(url: url)
+        #expect(store.load() == nil)
+        let tokens = GitHubTokens(access: "a", accessExpiry: .distantFuture, refresh: "r", refreshExpiry: .distantFuture)
+        try store.save(tokens)
+        #expect(store.load() == tokens)
+        let permissions = try FileManager.default.attributesOfItem(atPath: url.path)[.posixPermissions] as? Int
+        #expect(permissions == 0o600)
+        store.delete()
+        #expect(store.load() == nil)
+    }
+
+    /// 2026-12-22 user request: turning the desktop pet's 이름 표시 off republishes the GIF without the name.
+    @Test func turningTheNameOffPublishesAgain() async throws {
+        let publisher = FakePublisher()
+        let defaults = UserDefaults(suiteName: "github-pet-\(UUID())")!
+        let sync = coordinator(publisher, defaults: defaults)
+        sync.petChanged(pet("Pikachu", level: 5))
+        try await Task.sleep(for: settle)
+        defaults.set(false, forKey: PetDisplayPreferences.showsNameKey)
+        try await Task.sleep(for: settle)
+        #expect(await publisher.gifs == ["Pikachu-5", "Pikachu-5-noname"])
     }
 }

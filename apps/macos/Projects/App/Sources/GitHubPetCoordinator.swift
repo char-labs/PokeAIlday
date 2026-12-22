@@ -28,6 +28,32 @@ struct KeychainGitHubTokenStore: GitHubTokenStore {
     func delete() { Keychain.delete(key: Self.key) }
 }
 
+/// The tokens as JSON in a file only the user can read. Debug builds use it instead of the Keychain: each Debug
+/// build is signed anew, so the Keychain asked for the login password after every build (2026-12-22 user request).
+struct FileGitHubTokenStore: GitHubTokenStore {
+    let url: URL
+
+    /// `~/Library/Application Support/<bundle ID>/github-tokens.json`, under the isolated home in QA.
+    static func appSupport() -> FileGitHubTokenStore {
+        let support = (try? FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
+                                                     appropriateFor: nil, create: true))
+            ?? FileManager.default.temporaryDirectory
+        return FileGitHubTokenStore(url: support.appendingPathComponent("\(Bundle.main.bundleIdentifier ?? "com.pokeailday.macos")/github-tokens.json"))
+    }
+
+    func load() -> GitHubTokens? {
+        (try? Data(contentsOf: url)).flatMap { try? JSONDecoder().decode(GitHubTokens.self, from: $0) }
+    }
+
+    func save(_ tokens: GitHubTokens) throws {
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONEncoder().encode(tokens).write(to: url, options: .atomic)
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+    }
+
+    func delete() { try? FileManager.default.removeItem(at: url) }
+}
+
 /// Keeps the tokens in memory after the first Keychain read. Every Keychain read of an app whose signature changed
 /// since the item was saved (each Debug build, each update of the ad-hoc signed app) asks for the login password,
 /// so the publisher must not read it on every publish (2026-12-22 user report).
@@ -86,18 +112,29 @@ final class GitHubPetCoordinator: GitHubPetViewState {
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let quietPeriod: Duration
     /// Draws the GIF: the pet, the language of its name, and whether it is the mini pet.
-    @ObservationIgnored private let render: @MainActor (GamePokemon, AppLanguage, Bool) async throws -> Data
+    @ObservationIgnored private let render: @MainActor (GamePokemon, AppLanguage, ProfilePetLook) async throws -> Data
     @ObservationIgnored private var pet: GamePokemon?
     @ObservationIgnored private var online = true
     @ObservationIgnored private var pending: Task<Void, Never>?
     @ObservationIgnored private var login: Task<Void, Never>?
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
     @ObservationIgnored private var pathMonitor: NWPathMonitor?
+    /// What the GIF shows besides the pet; `displaySwitchesChanged` follows the desktop switches.
+    @ObservationIgnored private var shownLook = ProfilePetLook()
+
+    /// Release builds keep the tokens in the Keychain; Debug builds in a file (see `FileGitHubTokenStore`).
+    nonisolated static func defaultTokenStore() -> any GitHubTokenStore {
+        #if DEBUG
+        FileGitHubTokenStore.appSupport()
+        #else
+        CachedGitHubTokenStore(KeychainGitHubTokenStore())
+        #endif
+    }
 
     /// `publisher` overrides the real one built from `clientID` (tests); an empty `clientID` turns the feature off.
-    init(clientID: String, publisher: (any GitHubPetPublishing)? = nil, tokens: GitHubTokenStore = CachedGitHubTokenStore(KeychainGitHubTokenStore()),
+    init(clientID: String, publisher: (any GitHubPetPublishing)? = nil, tokens: GitHubTokenStore = GitHubPetCoordinator.defaultTokenStore(),
          defaults: UserDefaults = .standard, quietPeriod: Duration = PublicPet.quietPeriod,
-         render: @escaping @MainActor (GamePokemon, AppLanguage, Bool) async throws -> Data) {
+         render: @escaping @MainActor (GamePokemon, AppLanguage, ProfilePetLook) async throws -> Data) {
         let available = !clientID.isEmpty
         let client = available ? GitHubClient(clientID: clientID, transport: URLSession.shared) : nil
         githubAvailable = available
@@ -108,8 +145,13 @@ final class GitHubPetCoordinator: GitHubPetViewState {
         self.quietPeriod = quietPeriod
         self.render = render
         githubMini = defaults.bool(forKey: Self.miniKey)
+        shownLook = Self.look(mini: githubMini, in: defaults)
         published = defaults.data(forKey: Self.publishedKey).flatMap { try? JSONDecoder().decode(PublicPet.self, from: $0) }
         if available, tokens.load() != nil, defaults.string(forKey: Self.loginKey) != nil { githubStatus = connectedStatus() }
+        observers.append(NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification,
+                                                                object: defaults, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.displaySwitchesChanged() }
+        })
     }
 
     /// Re-checks the repo when the user comes back from the browser, and publishes what changed while offline.
@@ -185,10 +227,26 @@ final class GitHubPetCoordinator: GitHubPetViewState {
         githubMessage = L10n.t("코드를 복사했어요.")
     }
 
+    /// The desktop pet's 이름 표시 and 경험치 표시 switches also show or hide the README pet's name and level.
+    private static func look(mini: Bool, in defaults: UserDefaults) -> ProfilePetLook {
+        ProfilePetLook(mini: mini, showsName: defaults.object(forKey: PetDisplayPreferences.showsNameKey) as? Bool ?? true,
+                       showsLevel: defaults.object(forKey: PetDisplayPreferences.showsExperienceKey) as? Bool ?? true)
+    }
+
+    /// A flipped switch republishes the same pet without or with its name or level.
+    private func displaySwitchesChanged() {
+        let look = Self.look(mini: githubMini, in: defaults)
+        guard look != shownLook else { return }
+        shownLook = look
+        published = nil
+        scheduleAutomaticPublish()
+    }
+
     /// The pet changes look, so the GIF is published again even though its name and level did not change.
     func setGitHubMini(_ on: Bool) {
         defaults.set(on, forKey: Self.miniKey)
         githubMini = on
+        shownLook.mini = on
         published = nil
         scheduleAutomaticPublish()
     }
@@ -226,7 +284,7 @@ final class GitHubPetCoordinator: GitHubPetViewState {
     func saveProfileGIF() {
         guard let pet else { return }
         Task {
-            guard let gif = try? await render(pet, L10n.language, githubMini) else {
+            guard let gif = try? await render(pet, L10n.language, shownLook) else {
                 githubMessage = L10n.t("GIF를 만들지 못했어요.")
                 return
             }
@@ -281,7 +339,7 @@ final class GitHubPetCoordinator: GitHubPetViewState {
         guard let publisher, let pet else { return }
         let language = L10n.language
         let current = PublicPet(pet: pet, language: language)
-        guard let gif = try? await render(pet, language, githubMini) else { return }
+        guard let gif = try? await render(pet, language, shownLook) else { return }
         if mode == .firstOrManual { githubStatus = .working }
         let outcome = await publisher.publish(gif: gif, language: language, mode: mode)
         if outcome == .published || outcome == .unchanged { published = current }

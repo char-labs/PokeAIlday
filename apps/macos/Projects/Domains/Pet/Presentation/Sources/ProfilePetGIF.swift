@@ -48,12 +48,37 @@ enum ProfilePetTimeline {
 
 public enum ProfilePetGIFError: Error { case missingSprite, encodeFailed }
 
-/// Draws the public pet's GIF for the GitHub profile README: its desktop sprite at 2×, its name and level under it,
+/// What the README pet shows: the mini pet or the full sprite, and its name and level as the desktop pet's
+/// 이름 표시 and 경험치 표시 switches have them (2026-12-22 user request).
+public struct ProfilePetLook: Equatable, Sendable {
+    public var mini: Bool
+    public var showsName: Bool
+    public var showsLevel: Bool
+
+    public init(mini: Bool = false, showsName: Bool = true, showsLevel: Bool = true) {
+        self.mini = mini
+        self.showsName = showsName
+        self.showsLevel = showsLevel
+    }
+}
+
+/// Draws the public pet's GIF for the GitHub profile README: its desktop sprite at 1.5× (the mini icon at 2×), its
+/// name and level under it as the desktop switches have them,
 /// on a transparent canvas so it sits on GitHub's light and dark themes alike.
 @MainActor public struct ProfilePetGIF {
+    /// A line of text under the pet, drawn at `scale` GIF pixels per font pixel.
+    struct Plate: @unchecked Sendable {
+        let image: CGImage
+        let scale: CGFloat
+        var size: CGSize { CGSize(width: CGFloat(image.width) * scale, height: CGFloat(image.height) * scale) }
+    }
+
     struct Layout: @unchecked Sendable {
         let image: CGImage
-        let plate: CGImage?
+        /// GIF pixels per sprite pixel.
+        let spriteScale: CGFloat
+        /// Top to bottom: the name and level on one line, or on two for the mini pet.
+        let plates: [Plate]
         let range: CGFloat
         let speed: CGFloat
         let canvas: CGSize
@@ -63,8 +88,13 @@ public enum ProfilePetGIFError: Error { case missingSprite, encodeFailed }
         let bobRise: CGFloat
     }
 
-    /// Pixel art doubled; the walk keeps the desktop pace of 30 pt a second.
+    /// GIF pixels per desktop point for the walk pace (30 pt a second) and the text.
     nonisolated private static let scale: CGFloat = 2
+    /// The full sprite at 0.75 of 2× (2026-12-22 user request: the pet looked too big); the mini icon stays at 2×.
+    nonisolated static let fullSpriteScale: CGFloat = 1.5
+    nonisolated static let miniSpriteScale: CGFloat = 2
+    /// The mini pet's name and level are each at most this share of the icon's width.
+    nonisolated static let miniLabelShare: CGFloat = 0.75
     /// Narrower than a README column (about 830 px) so GitHub never shrinks the pixels.
     nonisolated private static let width: CGFloat = 640
     /// About 33 frames a second, near the desktop pet's 30: browsers floor shorter GIF delays to 0.1 s, and a
@@ -85,8 +115,8 @@ public enum ProfilePetGIFError: Error { case missingSprite, encodeFailed }
     }
 
     /// Lays out the sprite and nameplate here (AppKit text), then draws and encodes the frames off the main actor.
-    public func render(_ pet: GamePokemon, language: AppLanguage, mini: Bool = false) async throws -> Data {
-        let layout = try layout(pet, language: language, mini: mini)
+    public func render(_ pet: GamePokemon, language: AppLanguage, look: ProfilePetLook = ProfilePetLook()) async throws -> Data {
+        let layout = try layout(pet, language: language, look: look)
         return try await Task.detached(priority: .utility) { try Self.encode(layout) }.value
     }
 
@@ -108,7 +138,8 @@ public enum ProfilePetGIFError: Error { case missingSprite, encodeFailed }
         return data as Data
     }
 
-    func layout(_ pet: GamePokemon, language: AppLanguage = .korean, mini: Bool = false) throws -> Layout {
+    func layout(_ pet: GamePokemon, language: AppLanguage = .korean, look: ProfilePetLook = ProfilePetLook()) throws -> Layout {
+        let mini = look.mini
         let name = pet.appearanceName
         let picture = mini
             ? (pet.isShiny ? ShinyPetSprite.menuIcon(name: name, bundle: assetBundle) : nil) ?? menuIcon(name)
@@ -116,16 +147,23 @@ public enum ProfilePetGIFError: Error { case missingSprite, encodeFailed }
         guard let image = picture?.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
             throw ProfilePetGIFError.missingSprite
         }
-        let label = "\(PokemonDisplayName.name(of: pet, language: language)) Lv.\(pet.progression.profile.level)"
-        let plate = PetNameplate.nameImage(label)?.cgImage(forProposedRect: nil, context: nil, hints: nil)
-        let spriteSize = CGSize(width: CGFloat(image.width) * Self.scale, height: CGFloat(image.height) * Self.scale)
-        let plateSize = CGSize(width: CGFloat(plate?.width ?? 0) * Self.scale, height: CGFloat(plate?.height ?? 0) * Self.scale)
-        let body = max(spriteSize.width, plateSize.width)
+        let spriteScale = mini ? Self.miniSpriteScale : Self.fullSpriteScale
+        let spriteSize = CGSize(width: CGFloat(image.width) * spriteScale, height: CGFloat(image.height) * spriteScale)
+        let lines = [look.showsName ? PokemonDisplayName.name(of: pet, language: language) : nil,
+                     look.showsLevel ? "Lv.\(pet.progression.profile.level)" : nil].compactMap { $0 }
+        // The mini pet's text goes one item a line at 1×, shrunk further only when a long name is still too wide.
+        let plates = (mini ? lines : [lines.joined(separator: " ")]).compactMap { line -> Plate? in
+            guard let text = PetNameplate.nameImage(line)?.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
+            let room = spriteSize.width * Self.miniLabelShare
+            return Plate(image: text, scale: mini ? min(1, room / CGFloat(text.width)) : Self.scale)
+        }
+        let platesHeight = plates.reduce(0) { $0 + $1.size.height }
+        let body = plates.reduce(spriteSize.width) { max($0, $1.size.width) }
         let bobRise = mini ? DesktopPetLayout.danceRise / 2 : DesktopPetLayout.danceRise
-        let rise = (PetStageWalk.hopHeight + bobRise) * Self.scale
-        return Layout(image: image, plate: plate, range: Self.width - body - 2 * Self.margin,
+        let rise = (PetStageWalk.hopHeight + bobRise) * spriteScale
+        return Layout(image: image, spriteScale: spriteScale, plates: plates, range: Self.width - body - 2 * Self.margin,
                       speed: PetStageWalk.speed * Self.scale,
-                      canvas: CGSize(width: Self.width, height: (spriteSize.height + plateSize.height + rise + 2 * Self.margin).rounded(.up)),
+                      canvas: CGSize(width: Self.width, height: (spriteSize.height + platesHeight + rise + 2 * Self.margin).rounded(.up)),
                       mirrored: (DesktopPetLayout.mirrorsSprite(species: name, miniIcon: mini, walkingRight: true),
                                  DesktopPetLayout.mirrorsSprite(species: name, miniIcon: mini, walkingRight: false)),
                       bobRise: bobRise)
@@ -138,13 +176,19 @@ public enum ProfilePetGIFError: Error { case missingSprite, encodeFailed }
                                       bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
                                       bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
         context.interpolationQuality = .none
-        let scale = Self.scale
+        let scale = layout.spriteScale
         let spriteWidth = CGFloat(layout.image.width) * scale, spriteHeight = CGFloat(layout.image.height) * scale
-        let plateWidth = CGFloat(layout.plate?.width ?? 0) * scale, plateHeight = CGFloat(layout.plate?.height ?? 0) * scale
-        let centre = Self.margin + step.x + max(spriteWidth, plateWidth) / 2
-        if let plate = layout.plate {
-            context.draw(plate, in: CGRect(x: (centre - plateWidth / 2).rounded(), y: Self.margin, width: plateWidth, height: plateHeight))
+        let centre = Self.margin + step.x + layout.plates.reduce(spriteWidth) { max($0, $1.size.width) } / 2
+        // Bottom line first; each line centred under the pet. A shrunk line is smoothed rather than dropping pixels.
+        var plateHeight: CGFloat = 0
+        for plate in layout.plates.reversed() {
+            let size = plate.size
+            context.interpolationQuality = plate.scale == plate.scale.rounded() ? .none : .high
+            context.draw(plate.image, in: CGRect(x: (centre - size.width / 2).rounded(), y: Self.margin + plateHeight,
+                                                 width: size.width, height: size.height))
+            plateHeight += size.height
         }
+        context.interpolationQuality = .none
         // Around the feet: rise, tilt with the bob, squash, and face the walking direction.
         let mirrored = step.right ? layout.mirrored.right : layout.mirrored.left
         let bob = layout.bobRise * pose.bounce

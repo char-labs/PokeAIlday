@@ -15,6 +15,10 @@ struct ProfilePetGIFTests {
 
     private func gif() -> ProfilePetGIF {
         let bundle = bundle
+        // The nameplate's Galmuri9 is registered by the app at launch.
+        if let url = bundle.url(forResource: "Galmuri9", withExtension: "ttf") {
+            CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+        }
         // The tests' bundle holds the shiny first frames; the app passes its sprite loader for the normal ones.
         return ProfilePetGIF(sprite: { ShinyPetSprite.image(name: $0, bundle: bundle) },
                              menuIcon: { ShinyPetSprite.menuIcon(name: $0, bundle: bundle) }, assetBundle: bundle)
@@ -105,9 +109,36 @@ struct ProfilePetGIFTests {
     @Test func theMiniPetUsesItsIconAndAHalfBob() throws {
         let pet = GamePokemon(species: "Pikachu", level: 12)
         let full = try gif().layout(pet)
-        let mini = try gif().layout(pet, mini: true)
+        let mini = try gif().layout(pet, look: ProfilePetLook(mini: true))
         #expect(mini.image.width == 32 && mini.image.height == 32)
-        #expect(mini.canvas.height < full.canvas.height)
         #expect(mini.bobRise == DesktopPetLayout.danceRise / 2 && full.bobRise == DesktopPetLayout.danceRise)
+    }
+
+    /// 2026-12-22 user request: the name and level follow the desktop pet's 이름 표시 and 경험치 표시 switches.
+    @Test func theNameAndLevelFollowTheDesktopSwitches() throws {
+        let pet = GamePokemon(species: "Pikachu", level: 12)
+        let both = try gif().layout(pet)
+        let levelOnly = try gif().layout(pet, look: ProfilePetLook(showsName: false))
+        let neither = try gif().layout(pet, look: ProfilePetLook(showsName: false, showsLevel: false))
+        #expect(both.plates.count == 1 && levelOnly.plates.count == 1 && neither.plates.isEmpty)
+        #expect((levelOnly.plates.first?.image.width ?? .max) < (both.plates.first?.image.width ?? 0))
+        #expect(neither.canvas.height < both.canvas.height)
+    }
+
+    /// 2026-12-22 user request: the mini pet's name and level sit centred under it, each narrower than the pet.
+    @Test func theMiniPetsNameAndLevelAreNarrowerThanThePet() throws {
+        let mini = try gif().layout(GamePokemon(species: "Pikachu", level: 12), look: ProfilePetLook(mini: true))
+        #expect(mini.plates.count == 2)
+        let pet = CGFloat(mini.image.width) * mini.spriteScale
+        for plate in mini.plates {
+            #expect(CGFloat(plate.image.width) * plate.scale <= pet * ProfilePetGIF.miniLabelShare)
+        }
+    }
+
+    /// 2026-12-22 user request: the full-size pet is drawn at 0.75 of its former 2×.
+    @Test func theFullPetIsThreeQuartersOfItsFormerSize() throws {
+        let pet = GamePokemon(species: "Pikachu", level: 12)
+        #expect(try gif().layout(pet).spriteScale == 1.5)
+        #expect(try gif().layout(pet, look: ProfilePetLook(mini: true)).spriteScale == 2)
     }
 }
