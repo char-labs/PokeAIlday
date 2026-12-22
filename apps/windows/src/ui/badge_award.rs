@@ -73,8 +73,32 @@ pub enum Action {
     Menu,
 }
 
+/// `AwardedBadge`: a first-win badge from either region.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Badge {
+    Kanto(crate::battle::gym::GymBadge),
+    Johto(crate::battle::johto::JohtoGymBadge),
+}
+
+impl Badge {
+    pub fn from_raw(raw: &str) -> Option<Badge> {
+        use crate::battle::{gym::GymBadge, johto::JohtoGymBadge};
+        GymBadge::ALL
+            .into_iter()
+            .find(|b| b.raw() == raw)
+            .map(Badge::Kanto)
+            .or_else(|| JohtoGymBadge::from_raw(raw).map(Badge::Johto))
+    }
+
+    pub fn raw(self) -> &'static str {
+        match self {
+            Badge::Kanto(b) => b.raw(),
+            Badge::Johto(b) => b.raw(),
+        }
+    }
+}
+
 pub struct BadgeAward {
-    pub badge: usize,
     message: String,
     image: Option<Rc<Image>>,
     pub cursor: usize,
@@ -83,22 +107,22 @@ pub struct BadgeAward {
 
 impl BadgeAward {
     pub fn new(
-        badge: crate::battle::gym::GymBadge,
+        badge: Badge,
         earned: usize,
         party: usize,
         image: Option<Rc<Image>>,
         l: Language,
     ) -> BadgeAward {
+        let (leader, name, progress) = match badge {
+            Badge::Kanto(b) => (b.leader_name(l), b.badge_name(l), "관동 배지 {count}/8"),
+            Badge::Johto(b) => (b.leader_name(l), b.badge_name(l), "성도 배지 {count}/8"),
+        };
         let message = l.t(
             "{leaderName}에게서 {badge|을/를} 받았다!",
-            &[
-                ("leaderName", &badge.leader_name(l)),
-                ("badge", &badge.badge_name(l)),
-            ],
+            &[("leaderName", &leader), ("badge", &name)],
         ) + "\n"
-            + &l.t("관동 배지 {count}/8", &[("count", &earned.to_string())]);
+            + &l.t(progress, &[("count", &earned.to_string())]);
         BadgeAward {
-            badge: badge.index(),
             message,
             image,
             cursor: 0,
@@ -236,13 +260,16 @@ mod tests {
     #[test]
     fn keys_pick_the_gyms_or_the_menu() {
         let mut a = BadgeAward::new(
-            crate::battle::gym::GymBadge::ALL[0],
+            Badge::Kanto(crate::battle::gym::GymBadge::ALL[0]),
             1,
             2,
             None,
             Language::Korean,
         );
         assert_eq!(a.message, "웅에게서 그레이배지를 받았다!\n관동 배지 1/8");
+        let zephyr = Badge::from_raw("zephyr").expect("zephyr");
+        let johto = BadgeAward::new(zephyr, 1, 2, None, Language::Korean);
+        assert_eq!(johto.message, "비상에게서 윙배지를 받았다!\n성도 배지 1/8");
         assert_eq!(a.key(Key::Confirm), Some(Action::Gyms));
         a.key(Key::Right);
         assert_eq!(a.key(Key::Confirm), Some(Action::Menu));

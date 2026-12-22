@@ -148,6 +148,15 @@ pub struct Trainer {
     /// `earnedJohtoBadges`: raw badge id and when it was earned.
     #[serde(default)]
     pub earned_johto_badges: Vec<(String, i64)>,
+    /// `rematchWins`: when each leader's (and Green's) rematch was last won, by raw id.
+    #[serde(default)]
+    pub rematch_wins: std::collections::BTreeMap<String, i64>,
+    /// `leagueWins`: wins in the current Elite Four run; None in saves from before runs restarted.
+    #[serde(default)]
+    pub league_wins: Option<usize>,
+    /// `redReturned`: Red is back on the summit after a Lance win.
+    #[serde(default)]
+    pub red_returned: bool,
     #[serde(default)]
     pub last_silver_battle_at: Option<i64>,
     /// `bossTrainerItems`: one Full Restore flag per item the trainer carries, emptied when used.
@@ -191,6 +200,9 @@ impl Trainer {
             met_special_trainers: Vec::new(),
             defeated_special_trainers: Vec::new(),
             earned_johto_badges: Vec::new(),
+            rematch_wins: Default::default(),
+            league_wins: None,
+            red_returned: false,
             last_silver_battle_at: None,
             boss_trainer_items: None,
             unown_forms: Vec::new(),
@@ -380,16 +392,36 @@ impl Trainer {
         self.badges >= GymBadge::ALL.len() as i64
     }
 
+    /// `hasWonRematch(_:on:)`: a window is one slot on one weekday, so a win within the day before `now` on that
+    /// weekday closes it until next week (2026-12-22 user decision).
+    pub fn has_won_rematch(
+        &self,
+        raw: &str,
+        now: i64,
+        weekday: u32,
+        schedule: (u32, bool),
+    ) -> bool {
+        weekday == schedule.0
+            && self
+                .rematch_wins
+                .get(raw)
+                .is_some_and(|won| (now - won).abs() < 86_400)
+    }
+
     /// `.rematchGym(badge)` on its local weekday (1 = Sunday) and hour.
     pub fn rematch_gym(
         &mut self,
         cx: &Cx,
         badge: GymBadge,
         (weekday, hour): (u32, u32),
+        now: i64,
         seed: u64,
         on_step: OnStep,
     ) -> bool {
-        if !self.rematch_unlocked() || !gym::rematch::is_open(badge, weekday, hour) {
+        if !self.rematch_unlocked()
+            || !gym::rematch::is_open(badge, weekday, hour)
+            || self.has_won_rematch(badge.raw(), now, weekday, gym::rematch::schedule(badge))
+        {
             return false;
         }
         self.begin_gym(cx, badge, seed, true, on_step)
@@ -1567,6 +1599,7 @@ impl Trainer {
             return;
         };
         if g.rematch {
+            self.rematch_wins.insert(badge.raw().to_owned(), now);
             // A rematch pays the prize only; the badge, TM and first-win rewards stay with the first battle.
             let prize = gym::rematch::prize(badge);
             self.money = MAXIMUM_MONEY.min(self.money + prize);
@@ -1899,6 +1932,14 @@ impl Trainer {
                 winner,
                 on_step,
             );
+        }
+        if current
+            .gym
+            .as_ref()
+            .and_then(|g| super::johto::JohtoBoss::from_raw(&g.id()))
+            .is_some_and(|b| b != super::johto::JohtoBoss::Silver)
+        {
+            self.league_wins = Some(0);
         }
         winner = self.scripted_defeat_pages(cx, current, &outgoing, on_step);
         // A rematch is optional and pays only a prize, so losing it costs nothing (2026-11-24 user decision).

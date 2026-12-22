@@ -321,6 +321,11 @@ fn encounters_match_macos() {
                 .unwrap_or_default(),
         );
         t.badges = i(&case["badges"]);
+        t.earned_johto_badges = super::johto::JohtoGymBadge::ALL
+            .iter()
+            .take(case["johto"].as_u64().unwrap_or(0) as usize)
+            .map(|b| (b.raw().to_owned(), 0))
+            .collect();
         t.encounter_xp = 400;
         let seed = case["seed"].as_u64().unwrap_or(0);
         let night = case["night"].as_bool().unwrap_or(false);
@@ -345,8 +350,8 @@ fn encounters_match_macos() {
         });
         if got != expected {
             failures.push(format!(
-                "badges {} level {} seed {seed}\n  macOS: {expected}\n  Rust:  {got}",
-                case["badges"], case["level"]
+                "badges {} {} level {} seed {seed}\n  macOS: {expected}\n  Rust:  {got}",
+                case["badges"], case["johto"], case["level"]
             ));
         }
     }

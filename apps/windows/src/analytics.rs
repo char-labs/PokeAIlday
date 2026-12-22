@@ -15,7 +15,7 @@ use serde_json::{Map, Value as Json, json};
 
 pub const METRIC_DEFINITION_VERSION: i64 = 1;
 /// macOS `MixpanelAnalyticsRecorder.eventSchemaVersion`: 5 adds the pet settings to every event.
-pub const EVENT_SCHEMA_VERSION: i64 = 5;
+pub const EVENT_SCHEMA_VERSION: i64 = 6;
 /// What the device properties say this is; macOS's Mixpanel SDK sends `macOS` and `swift`.
 pub const OS: &str = "Windows";
 pub const LIB: &str = "pokeailday-windows";

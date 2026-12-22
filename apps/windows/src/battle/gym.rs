@@ -979,12 +979,12 @@ mod tests {
         let saturday_night = (7, 20);
         let mut seven = lead(&cx, "Mewtwo", 100);
         seven.badges = 7;
-        assert!(!seven.rematch_gym(&cx, Boulder, saturday_night, 1, &mut |_| {}));
+        assert!(!seven.rematch_gym(&cx, Boulder, saturday_night, 0, 1, &mut |_| {}));
         let mut t = lead(&cx, "Mewtwo", 100);
         t.badges = 8;
-        assert!(!t.rematch_gym(&cx, Boulder, (7, 12), 1, &mut |_| {}));
-        assert!(!t.rematch_gym(&cx, Cascade, saturday_night, 1, &mut |_| {}));
-        assert!(t.rematch_gym(&cx, Boulder, saturday_night, 1, &mut |_| {}));
+        assert!(!t.rematch_gym(&cx, Boulder, (7, 12), 0, 1, &mut |_| {}));
+        assert!(!t.rematch_gym(&cx, Cascade, saturday_night, 0, 1, &mut |_| {}));
+        assert!(t.rematch_gym(&cx, Boulder, saturday_night, 0, 1, &mut |_| {}));
         let gym = t
             .battle
             .as_ref()
@@ -1015,8 +1015,9 @@ mod tests {
             "{}",
             t.message
         );
-        // The same slot allows another rematch, as HGSS does not limit it either.
-        assert!(t.rematch_gym(&cx, Boulder, saturday_night, 2, &mut |_| {}));
+        // One win a week: closed for the rest of the slot, open again next Saturday (2026-12-22 user decision).
+        assert!(!t.rematch_gym(&cx, Boulder, saturday_night, 3_600, 2, &mut |_| {}));
+        assert!(t.rematch_gym(&cx, Boulder, saturday_night, 7 * 86_400, 2, &mut |_| {}));
     }
 
     /// `losingARematchKeepsTheMoney`.
@@ -1033,10 +1034,12 @@ mod tests {
         let mut t = lead(&cx, "Squirtle", 5);
         t.badges = 8;
         t.money = 50_000;
-        assert!(t.rematch_gym(&cx, Boulder, (7, 20), 3, &mut |_| {}));
+        assert!(t.rematch_gym(&cx, Boulder, (7, 20), 0, 3, &mut |_| {}));
         play(&cx, &mut t);
         assert!(t.battle.is_none());
         assert_eq!(t.money, 50_000);
         assert!(t.party[0].hp == t.party[0].max_hp());
+        // A loss leaves the slot open.
+        assert!(t.rematch_gym(&cx, Boulder, (7, 20), 60, 4, &mut |_| {}));
     }
 }

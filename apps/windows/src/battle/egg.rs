@@ -9,8 +9,9 @@ use crate::l10n::Language;
 use crate::pokemon::Random;
 use serde::{Deserialize, Serialize};
 
-/// App decision 2026-12-19: each original egg cycle is 3,000 effective tokens (a wild encounter is 30,000).
-pub const TOKENS_PER_CYCLE: i64 = 3_000;
+/// App decision 2026-12-20: each original egg cycle is 10,000 effective tokens (a wild encounter is 30,000). An egg
+/// received before keeps its remaining tokens.
+pub const TOKENS_PER_CYCLE: i64 = 10_000;
 /// `LocalWildEncounterPolicy.babies`, sorted.
 pub const BABIES: [u32; 8] = [172, 173, 174, 175, 236, 238, 239, 240];
 

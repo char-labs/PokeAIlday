@@ -48,7 +48,7 @@
   - 검증: macOS에서 내보낸 성도 상대 파티 88건(`testdata/parties.json`)이 종·레벨·능력치·성격·특성·기술·도구·친밀도까지 같다.
   - 대전 연출(2026-12-20): `trainer_appearance`(들어오기 x 336→224 23프레임, 승자 서 있기, 들판 대화 자리)와 레드 타일 와이프(`red-transition-0`). `make windows-build`가 `HGSSGymLeaderArtwork` 폴더 전체를 복사해 사천왕·목호·실버 앞모습과 레드 문양도 들어간다.
   - macOS와 다른 점: 레드 와이프 바탕은 `battlefield-general-0` 고정, 끝 문장 페이지에서도 트레이너가 서 있다(macOS에 없는 페이지), 전투 종료 페이드(`LocalBattleExitTimeline`)는 원래 Windows에 없다.
-  - 성도 배지 획득 화면은 macOS에도 없어(관동 배지만 `관동 배지 {count}/8`) 옮기지 않는다.
+  - 성도 배지 획득 화면은 0.4.4에서 macOS에 생겨 W7에서 옮겼다.
   - Windows 알림은 macOS의 매주 반복 알림 대신 앞으로 몇 주치를 따로 예약한다(관동과 같은 방식).
 
 ### W5. 확장 (macOS 6단계)
@@ -65,6 +65,18 @@
 - [x] 링크 배틀 `VERSION`을 macOS 0.4.2 (57)로 올리고 `link-battles.json`을 macOS로 다시 만든다.
 - [x] 영어 문구 누락(`every_rejection_has_english`, 설정 "켜기"). `make windows-check` 통과(2026-12-20, 520개). 이번 변경과 무관하게 영어가 없는 기존 문구 9개(근처 교환·대전 안내, 진화 취소 단축키 등)가 남아 있다.
 - [ ] Windows VM: 기능 검사, soak, 성도 포켓몬 교환·대전을 macOS 0.4.2와 한 판씩.
+
+### W7. main 0.4.5 (61) 따라잡기 (2026-12-23)
+
+승인: 2026-12-23 사용자 요청 "main rebase 해줘. 충돌 부분은 main의 기준에 맞게 window에서도 정상 동작하게금 추가 개발". 규칙과 문구는 main의 macOS 명세·코드를 그대로 따른다.
+
+- [x] 규칙: 알 한 주기 10,000토큰, 배회 전설 30·50 만남, 성도 희귀 출현 개방 조건, 재대결 주 1회, 사천왕 회차(지면 처음부터, 목호 승리 시 전체 회복), 그린(일요일 18~24시)·레드 재대결. `encounters.json`·`parties.json`·`johto.json`은 macOS에서 다시 내보냈다.
+- [x] 화면: 배지 케이스의 회차·재대결 표시, 메뉴 배지 아이콘(최신 배지 → 왕관 → 챔피언 리본), 성도 배지 획득 화면(`성도 배지 {count}/8`), PC 파티 칸의 알, 배틀 중 요약에서 대표 바꾸기 막기, 사천왕 포기 확인 줄, 상대 트레이너 퇴장 연출.
+- [x] 설정의 데이터 초기화([명세](../specs/2026-12-21-local-data-reset.md)). Windows에서는 새 프로세스(`--after <pid>`)가 이전 프로세스 종료를 기다린다. 설정과 분석 프로필 ID는 세이브 안에 있어 함께 지워지고 새로 만들어진다. PC별 `$device_id`는 남는다.
+- [x] 첫 활동 안내와 종료 분석([명세](../specs/2026-12-21-first-activity-guide-and-quit-analytics.md)): 예약 토스트 2개, `app_quit`, `claudeCodeFound`·`codexFound`, 이벤트 스키마 6. 종료 기록은 큐 파일에 저장될 때까지 최대 1초 기다리고 다음 실행 때 보낸다. 예약 토스트에는 클릭 처리 경로가 없어 `activity_guide_opened`는 기록하지 않는다.
+- [x] 1배율(96 DPI) 펫도 정수 픽셀로 그린다. 그림이 넘치는 크기에서만 그리는 면을 키운다(사용자 결정 2026-12-23).
+- [ ] GitHub 프로필 펫([명세](../specs/2026-12-21-github-readme-pet-gif.md)): Mac 전용으로 쓰인 명세라 Windows로 옮길지 사용자 결정이 필요하다.
+- [ ] Windows 실기: 위 화면과 초기화 재시작, 토스트, `soak.ps1`. Windows 측정 남음.
 
 ## 이 계획에 넣지 않은 것
 

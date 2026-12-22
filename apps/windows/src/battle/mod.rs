@@ -280,6 +280,8 @@ pub struct Step {
 pub enum TrainerAppearance {
     Entering,
     Standing,
+    /// After a mid-battle line the trainer slides out and the page moves on by itself.
+    Leaving,
     /// Field dialogue before or after a scripted battle.
     FieldDialogue,
     /// The trainer who won slides in (`wonBattle`), then stays (`wonStanding`).

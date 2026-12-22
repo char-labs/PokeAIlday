@@ -23,8 +23,22 @@ const WILD_REDRAWS: u64 = 20;
 const RECENT_WILD_SPECIES_LIMIT: usize = 5;
 /// `roamingLegendMinimumLevel`, and the chances out of 10,000 before and after the first meeting.
 const ROAMING_MINIMUM_LEVEL: i64 = 40;
-const ROAMING_CHANCE_UNMET: i64 = 100;
-const ROAMING_CHANCE_MET: i64 = 200;
+const ROAMING_CHANCE_UNMET: i64 = 30;
+const ROAMING_CHANCE_MET: i64 = 50;
+
+/// `LocalBattleCatalog.isOpen`: whether a tier draw can pick `entry` with (Kanto, Johto) `badges`. A Johto rare or
+/// extra-rare row waits for all eight Kanto badges, then opens at its `minimum_badges` in Johto badges
+/// (spec 2026-12-20-johto-rare-by-johto-badges).
+fn is_open(entry: &EncounterEntry, (kanto, johto): (i64, i64)) -> bool {
+    let needed = i64::from(entry.minimum_badges);
+    if needed > kanto {
+        return false;
+    }
+    if entry.dex <= 151 || !matches!(entry.category.as_str(), "R" | "E") {
+        return true;
+    }
+    kanto >= 8 && needed <= johto
+}
 
 /// `LocalWildEvolution.evolveShare(badges:)`.
 fn evolve_share(badges: i64) -> f64 {
@@ -58,13 +72,19 @@ impl Odds {
     }
 }
 
-/// `LocalBattleCatalog.fieldEncounterBias(johto: true, maximumLevel:, night:)[tier][favoredType]`: rows above the
-/// window's top level drop out, and a tier with nothing open is drawn from common.
-fn field_bias(cx: &Cx, tier: i64, favored: &str, maximum: i64, night: Option<bool>) -> Bias {
+/// `LocalBattleCatalog.fieldEncounterBias(johto: true, maximumLevel:, night:, badges:, johtoBadges:)[favoredType]`:
+/// rows above the window's top level drop out, and a tier with nothing open is drawn from common.
+fn field_bias(
+    cx: &Cx,
+    badges: (i64, i64),
+    favored: &str,
+    maximum: i64,
+    night: Option<bool>,
+) -> Bias {
     let Some(tier_basis) =
         cx.d.tiers
             .iter()
-            .find(|t| i64::from(t.0) == tier)
+            .find(|t| i64::from(t.0) == badges.0)
             .map(|t| &t.1)
     else {
         return Bias::default();
@@ -76,7 +96,7 @@ fn field_bias(cx: &Cx, tier: i64, favored: &str, maximum: i64, night: Option<boo
     let species: Vec<EncounterEntry> =
         cx.d.encounter_species(night)
             .into_iter()
-            .filter(|e| e.minimum_level <= top && i64::from(e.minimum_badges) <= tier)
+            .filter(|e| e.minimum_level <= top && is_open(e, badges))
             .collect();
     let mut basis = tier_basis.clone();
     for c in ["U", "R", "E"] {
@@ -222,10 +242,10 @@ fn rests_after_appearing(cx: &Cx, dex: u32) -> bool {
     matches!(category_of(cx, dex), Some("C" | "U")) && !next_forms(cx, dex).is_empty() && !evolved
 }
 
-fn is_unlocked(cx: &Cx, dex: u32, badges: i64) -> bool {
+fn is_unlocked(cx: &Cx, dex: u32, badges: (i64, i64)) -> bool {
     cx.d.all_encounters()
         .find(|e| e.dex == dex)
-        .is_some_and(|e| i64::from(e.minimum_badges) <= badges)
+        .is_some_and(|e| is_open(e, badges))
 }
 
 fn category_of<'a>(cx: &Cx<'a>, dex: u32) -> Option<&'a str> {
@@ -239,14 +259,14 @@ fn distribution(
     cx: &Cx,
     dex: u32,
     level: i64,
-    badges: i64,
+    badges: (i64, i64),
     acceptance: &HashMap<u32, f64>,
 ) -> BTreeMap<u64, (Outcome, f64)> {
     let mut result: BTreeMap<u64, (Outcome, f64)> = BTreeMap::new();
     let mut add = |o: Outcome, v: f64| {
         result.entry(outcome_order(o)).or_insert((o, 0.0)).1 += v;
     };
-    let rate = evolve_share(badges);
+    let rate = evolve_share(badges.0);
     let mut pending: Vec<(u32, f64)> = vec![(dex, 1.0)];
     while let Some((current, share)) = pending.pop() {
         let reached: Vec<(u32, i64)> = next_forms(cx, current)
@@ -282,7 +302,7 @@ fn evolve(
     cx: &Cx,
     dex: u32,
     level: i64,
-    badges: i64,
+    badges: (i64, i64),
     acceptance: &HashMap<u32, f64>,
     random: &mut Random,
 ) -> Outcome {
@@ -412,6 +432,19 @@ impl Trainer {
         None
     }
 
+    /// (Kanto, Johto) badge counts.
+    fn badge_tiers(&self) -> (i64, i64) {
+        (self.badges, self.johto_badge_tier() as i64)
+    }
+
+    /// `localOpenEncounters`: the rows a tier draw can pick now (`is_open`).
+    fn open_encounters(&self, cx: &Cx, night: Option<bool>) -> Vec<EncounterEntry> {
+        let badges = self.badge_tiers();
+        let mut rows = cx.d.encounter_species(night);
+        rows.retain(|e| is_open(e, badges));
+        rows
+    }
+
     /// `localFavoredType`: the type the lead's field ability prefers in wild draws.
     fn favored_type(&self) -> Option<&'static str> {
         match self.party.first().and_then(|p| p.ability_id()) {
@@ -455,17 +488,19 @@ impl Trainer {
         }
         let favored = self.favored_type();
         let maximum = self.wild_level_range().1;
-        let bias = field_bias(cx, tier, favored.unwrap_or(""), maximum, night);
-        let species = cx.d.encounter_species(night);
+        let bias = field_bias(
+            cx,
+            self.badge_tiers(),
+            favored.unwrap_or(""),
+            maximum,
+            night,
+        );
+        let species = self.open_encounters(cx, night);
         let select = |category: &str, random: &mut Random| -> Option<EncounterEntry> {
             let pick = |category: &str| -> Vec<&EncounterEntry> {
                 species
                     .iter()
-                    .filter(|e| {
-                        i64::from(e.minimum_badges) <= tier
-                            && e.category == category
-                            && e.minimum_level <= maximum
-                    })
+                    .filter(|e| e.category == category && e.minimum_level <= maximum)
                     .collect()
             };
             let mut category = category;
@@ -520,16 +555,13 @@ impl Trainer {
         else {
             return HashMap::new();
         };
-        let open: Vec<EncounterEntry> = cx
-            .d
-            .encounter_species(night)
+        let open: Vec<EncounterEntry> = self
+            .open_encounters(cx, night)
             .into_iter()
-            .filter(|e| {
-                i64::from(e.minimum_badges) <= tier && e.minimum_level <= top && e.category != "L"
-            })
+            .filter(|e| e.minimum_level <= top && e.category != "L")
             .collect();
         let favored = self.favored_type();
-        let bias = field_bias(cx, tier, favored.unwrap_or(""), top, night);
+        let bias = field_bias(cx, self.badge_tiers(), favored.unwrap_or(""), top, night);
         let pick = |category: &str| -> Vec<(u32, f64)> {
             let group: Vec<&EncounterEntry> =
                 open.iter().filter(|e| e.category == category).collect();
@@ -619,15 +651,12 @@ impl Trainer {
         if !cx.d.tiers.iter().any(|t| i64::from(t.0) == tier) {
             return (all, evolved_extra);
         }
-        let species = cx.d.encounter_species(night);
+        let badges = self.badge_tiers();
+        let species = self.open_encounters(cx, night);
         let candidates = |c: &str| -> Vec<&EncounterEntry> {
             species
                 .iter()
-                .filter(|e| {
-                    i64::from(e.minimum_badges) <= tier
-                        && e.category == c
-                        && e.minimum_level <= high
-                })
+                .filter(|e| e.category == c && e.minimum_level <= high)
                 .collect()
         };
         let mut add = |dex: u32, share: f64, evolved: bool| {
@@ -648,7 +677,7 @@ impl Trainer {
                         continue;
                     }
                     for (_, (outcome, share)) in
-                        distribution(cx, entry.dex, level, tier, acceptance)
+                        distribution(cx, entry.dex, level, badges, acceptance)
                     {
                         let Some(dex) = outcome else {
                             let others: Vec<&&EncounterEntry> =
@@ -659,7 +688,7 @@ impl Trainer {
                                     entry_share * share * other.weight as f64 / others_total as f64;
                                 let other_level = other.minimum_level.max(level);
                                 for (_, (redrawn, part)) in
-                                    distribution(cx, other.dex, other_level, tier, acceptance)
+                                    distribution(cx, other.dex, other_level, badges, acceptance)
                                 {
                                     match redrawn {
                                         Some(f) => add(f, other_share * part, f != other.dex),
@@ -714,18 +743,17 @@ impl Trainer {
             return selected.dex;
         }
         let mut random = Random(seed ^ 0x4556_4F4C_5645_5749);
-        let tier = self.badges;
+        let badges = self.badge_tiers();
         let acceptance = self.extra_rare_acceptance(cx, night);
-        match evolve(cx, selected.dex, *level, tier, &acceptance, &mut random) {
+        match evolve(cx, selected.dex, *level, badges, &acceptance, &mut random) {
             Some(dex) => dex,
             None => {
                 let maximum = self.wild_level_range().1;
-                let species = cx.d.encounter_species(night);
+                let species = self.open_encounters(cx, night);
                 let others: Vec<&EncounterEntry> = species
                     .iter()
                     .filter(|e| {
                         e.category == selected.category
-                            && i64::from(e.minimum_badges) <= tier
                             && e.minimum_level <= maximum
                             && e.dex != selected.dex
                     })
@@ -739,7 +767,7 @@ impl Trainer {
                     return selected.dex;
                 };
                 *level = other.minimum_level.max(*level);
-                evolve(cx, other.dex, *level, tier, &acceptance, &mut random).unwrap_or(other.dex)
+                evolve(cx, other.dex, *level, badges, &acceptance, &mut random).unwrap_or(other.dex)
             }
         }
     }

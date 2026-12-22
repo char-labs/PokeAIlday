@@ -122,6 +122,8 @@ pub struct Model {
     pub lead_level: u32,
     /// `challengeHint` when the button is disabled; None can challenge.
     pub hint: Option<String>,
+    /// The heading's menu icon (`menu_icon`).
+    pub icon: String,
 }
 
 /// The local clock the case checks schedules against; the domain checks again when the battle starts.
@@ -207,6 +209,30 @@ pub fn bosses_revealed(save: &crate::save::GameSave) -> bool {
     save.encounter.badges >= 1
 }
 
+/// `PopoverDestination.badgeIcon`: the Champion Ribbon once Lance is beaten, a crown for Green and Red (with Johto
+/// badges only after all eight), else the latest badge; Boulder before any.
+pub fn menu_icon(save: &crate::save::GameSave) -> String {
+    let e = &save.encounter;
+    let beat = |raw: &str| e.defeated_special_trainers.iter().any(|d| d == raw);
+    let johto = e.earned_johto_badges.len().min(JohtoGymBadge::ALL.len());
+    let id = if beat(JohtoBoss::Lance.raw()) {
+        "champion"
+    } else if SpecialTrainer::ALL.iter().all(|t| beat(t.raw()))
+        && (johto == 0 || johto == JohtoGymBadge::ALL.len())
+    {
+        "crown"
+    } else if johto > 0 {
+        JohtoGymBadge::ALL[johto - 1].raw()
+    } else {
+        IDS[(e.badges.clamp(1, 8) - 1) as usize]
+    };
+    menu_file(id)
+}
+
+fn menu_file(id: &str) -> String {
+    format!("MenuUIIcons/hgss-menu-badge-{id}.png")
+}
+
 /// `pages(for:)`: Kanto, then Johto after the eighth Kanto badge, the league after the eighth Johto badge, the
 /// bosses once revealed. With Johto on the Kanto complete card never shows (the bosses are there by then).
 pub fn pages(t: &crate::battle::Trainer) -> Vec<(Page, usize)> {
@@ -271,7 +297,9 @@ pub fn current(t: &crate::battle::Trainer, pages: &[(Page, usize)], slots: &[usi
     if let (Some(next), Some(base)) = (t.next_johto_gym(), base_of(pages, Page::Johto)) {
         return base + next.index();
     }
-    if let (Some(boss), Some(base)) = (t.next_league_boss(), base_of(pages, Page::League))
+    // A cleared league waits behind the bosses until its next run starts.
+    if (!t.has_defeated(JohtoBoss::Lance.raw()) || t.league_run_wins() > 0)
+        && let (Some(boss), Some(base)) = (t.next_league_boss(), base_of(pages, Page::League))
         && let Some(i) = JohtoBoss::LEAGUE.iter().position(|&b| b == boss)
     {
         return base + i;
@@ -312,10 +340,12 @@ impl Model {
             _ => species.to_owned(),
         };
         let mut model = Model::of(&t, &cx, &name, clock);
+        model.icon = menu_icon(save);
         model.lead_level = save.pet.as_ref().map_or(0, |p| p.level);
-        let busy = save.encounter.battle.is_some() || save.encounter.pending.is_some();
-        model.hint = if busy {
-            Some(language.s("진행 중인 조우를 먼저 마쳐 주세요."))
+        model.hint = if save.encounter.battle.is_some() {
+            Some(language.s("진행 중인 배틀을 먼저 마쳐 주세요."))
+        } else if save.encounter.pending.is_some() {
+            Some(language.s("야생 포켓몬 조우를 먼저 마쳐 주세요."))
         } else if save.party.is_empty() {
             Some(language.s("대표 포켓몬을 선택해 주세요."))
         } else if save.party.first().is_some_and(|p| p.hp == 0) {
@@ -341,6 +371,11 @@ impl Model {
         let johto_tier = t.johto_badge_tier();
         let (weekday, hour) = (clock.weekday, clock.hour);
         let week_start = clock.week_start();
+        // `leagueShownWins`: this run's wins; a cleared league stays complete until the next run's first win.
+        let league_done = match t.league_run_wins() {
+            0 if t.has_defeated(JohtoBoss::Lance.raw()) => JohtoBoss::LEAGUE.len(),
+            wins => wins,
+        };
         let mut opponents = Vec::new();
         for &(page, _) in &pages {
             match page {
@@ -355,14 +390,16 @@ impl Model {
                             badge.party().iter().map(|m| (m.0, m.1)).collect()
                         };
                         let leader = badge.leader_name(language);
+                        let schedule = rematch::schedule(badge);
+                        let won = t.has_won_rematch(badge.raw(), clock.now, weekday, schedule);
                         let challenge = if cleared {
-                            (rematch_party && rematch::is_open(badge, weekday, hour)).then(|| {
-                                Challenge {
+                            (rematch_party && rematch::is_open(badge, weekday, hour) && !won).then(
+                                || Challenge {
                                     command: Command::RematchGym(badge, (weekday, hour)),
                                     name: leader.clone(),
                                     rematch: true,
-                                }
-                            })
+                                },
+                            )
                         } else {
                             (i == tier).then(|| Challenge {
                                 command: Command::StartGym(badge),
@@ -376,7 +413,8 @@ impl Model {
                                 cleared,
                                 rematch_party,
                                 challenge.is_some(),
-                                rematch::schedule(badge),
+                                won,
+                                schedule,
                                 language,
                             ),
                             title: format!("{leader} · {}", badge.city(language)),
@@ -407,11 +445,15 @@ impl Model {
                             badge.first_members().iter().map(|m| (m.0, m.1)).collect()
                         };
                         let leader = badge.leader_name(language);
+                        let won =
+                            t.has_won_rematch(badge.raw(), clock.now, weekday, badge.schedule());
                         let challenge = if cleared {
-                            (rematch_party && badge.is_open(weekday, hour)).then(|| Challenge {
-                                command: Command::RematchJohtoGym(badge, (weekday, hour)),
-                                name: leader.clone(),
-                                rematch: true,
+                            (rematch_party && badge.is_open(weekday, hour) && !won).then(|| {
+                                Challenge {
+                                    command: Command::RematchJohtoGym(badge, (weekday, hour)),
+                                    name: leader.clone(),
+                                    rematch: true,
+                                }
                             })
                         } else {
                             (next == Some(badge)).then(|| Challenge {
@@ -426,6 +468,7 @@ impl Model {
                                 cleared,
                                 rematch_party,
                                 challenge.is_some(),
+                                won,
                                 badge.schedule(),
                                 language,
                             ),
@@ -448,26 +491,31 @@ impl Model {
                 }
                 Page::League => {
                     let next = t.next_league_boss();
-                    for boss in JohtoBoss::LEAGUE {
+                    for (i, boss) in JohtoBoss::LEAGUE.into_iter().enumerate() {
                         let shown = known(t, boss.raw());
                         let label = if shown {
                             boss.name(language)
                         } else {
                             "???".to_owned()
                         };
-                        let beaten = t.has_defeated(boss.raw());
+                        let beaten = i < league_done;
+                        let lock = (!beaten && next != Some(boss))
+                            .then(|| language.s("앞의 상대를 이기면 도전할 수 있어요."));
                         let members = t.boss_members(cx, boss);
                         opponents.push(Opponent {
                             portrait: front_file(boss.raw()),
                             silhouette: !shown,
-                            caption: boss.class_name(language),
+                            // A known one keeps its representative while locked; the caption tells why.
+                            caption: match &lock {
+                                Some(lock) if shown => lock.clone(),
+                                _ => boss.class_name(language),
+                            },
                             title: label.clone(),
                             count: members.len(),
                             ace: if shown { ace(&members, name) } else { None },
                             prize: Some(t.boss_prize(cx, boss)),
                             cleared: beaten,
-                            lock: (!beaten && next != Some(boss))
-                                .then(|| language.s("앞의 상대를 이기면 도전할 수 있어요.")),
+                            lock,
                             note: beaten.then(|| language.s("승리")),
                             challenge: (next == Some(boss)).then(|| Challenge {
                                 command: Command::StartJohtoBoss(boss, week_start),
@@ -539,23 +587,45 @@ impl Model {
                                 } else {
                                     Some(language.s("관동 배지 8개를 모으면 도전할 수 있어요."))
                                 };
-                                let (species, level) = trainer.ace();
+                                let can = t.can_battle(trainer, (weekday, hour), clock.now);
+                                let (species, level) = if beaten {
+                                    trainer.rematch_ace()
+                                } else {
+                                    trainer.ace()
+                                };
+                                let green = trainer == SpecialTrainer::Green;
                                 Opponent {
                                     portrait: front_file(trainer.raw()),
                                     silhouette: !shown,
-                                    caption: language.s(if beaten {
-                                        "이긴 보스"
+                                    caption: if !beaten {
+                                        language.s("보스")
+                                    } else if can {
+                                        language.s("지금 재대결할 수 있어요")
+                                    } else if green {
+                                        let schedule = SpecialTrainer::GREEN_SCHEDULE;
+                                        let won = t.has_won_rematch(
+                                            trainer.raw(),
+                                            clock.now,
+                                            weekday,
+                                            schedule,
+                                        );
+                                        rematch_caption(won, schedule, language)
                                     } else {
-                                        "보스"
-                                    }),
+                                        language.s("사천왕과 챔피언을 이기면 다시 나타나요")
+                                    },
+                                    rematch_party: beaten && green,
                                     title: label.clone(),
                                     count: trainer.entries().len(),
                                     ace: shown.then(|| (name(species), level as u32)),
                                     cleared: beaten,
                                     lock,
                                     note: (beaten && has_silver).then(|| language.s("승리")),
-                                    challenge: next.then(|| Challenge {
-                                        command: Command::StartSpecialTrainer(trainer),
+                                    // The question stays "도전할까요?" for them, as on macOS.
+                                    challenge: can.then(|| Challenge {
+                                        command: Command::StartSpecialTrainer(
+                                            trainer,
+                                            (weekday, hour),
+                                        ),
                                         name: label.clone(),
                                         rematch: false,
                                     }),
@@ -597,10 +667,7 @@ impl Model {
                 .collect(),
             tier,
             johto_tier,
-            league_done: JohtoBoss::LEAGUE
-                .iter()
-                .filter(|b| t.has_defeated(b.raw()))
-                .count(),
+            league_done,
             bosses_done,
             bosses_title: language.s(if conquered {
                 "관동 정복!"
@@ -609,6 +676,7 @@ impl Model {
             }),
             lead_level: 0,
             hint: None,
+            icon: menu_file(IDS[0]),
             pages,
         }
     }
@@ -619,6 +687,7 @@ fn leader_caption(
     cleared: bool,
     rematch_party: bool,
     open: bool,
+    won: bool,
     schedule: (u32, bool),
     language: Language,
 ) -> String {
@@ -626,7 +695,19 @@ fn leader_caption(
         (false, ..) => language.s("다음 관장"),
         (true, false, _) => language.s("이긴 관장"),
         (true, true, true) => language.s("지금 재대결할 수 있어요"),
-        (true, true, false) => schedule_text(schedule, language),
+        (true, true, false) => rematch_caption(won, schedule, language),
+    }
+}
+
+/// `rematchCaption`: after today's win the card names next week's day.
+fn rematch_caption(won: bool, schedule: (u32, bool), language: Language) -> String {
+    if won {
+        language.t(
+            "다음 재대결 다음 주 {weekday}",
+            &[("weekday", &weekday_name(schedule.0, language))],
+        )
+    } else {
+        schedule_text(schedule, language)
     }
 }
 
@@ -645,7 +726,6 @@ pub struct Badges {
     pub focus: Focus,
     /// Pictures by resource path, portraits trimmed to their opaque pixels.
     images: HashMap<String, Option<Rc<Image>>>,
-    icon: Option<Rc<Image>>,
     ball: Option<Rc<Image>>,
 }
 
@@ -662,7 +742,13 @@ pub fn files() -> Vec<String> {
     );
     files.extend(JohtoBoss::ALL.iter().map(|b| front_file(b.raw())));
     files.extend(SpecialTrainer::ALL.iter().map(|t| front_file(t.raw())));
-    files.push("MenuUIIcons/hgss-menu-badge-boulder.png".into());
+    let johto = JohtoGymBadge::ALL.iter().map(|b| b.raw());
+    files.extend(
+        IDS.into_iter()
+            .chain(johto)
+            .chain(["crown", "champion"])
+            .map(menu_file),
+    );
     files
 }
 
@@ -686,7 +772,6 @@ impl Badges {
             selection: None,
             focus: Focus::Badges,
             images,
-            icon: assets.image("MenuUIIcons/hgss-menu-badge-boulder.png"),
             ball: assets.image("PartyUI/party-ball.png"),
         }
     }
@@ -695,9 +780,9 @@ impl Badges {
         self.images.get(path)?.as_ref()
     }
 
-    /// Kanto badge `index`'s picture (`gym-badge-<id>.png`).
-    pub fn badge_image(&self, index: usize) -> Option<Rc<Image>> {
-        self.image(&badge_file(IDS.get(index)?)).cloned()
+    /// Badge `id`'s picture (`gym-badge-<id>.png`).
+    pub fn badge_image(&self, id: &str) -> Option<Rc<Image>> {
+        self.image(&badge_file(id)).cloned()
     }
 
     /// Back to the badges with the cursor on the current challenge (`onDisappear`).
@@ -920,7 +1005,7 @@ impl Badges {
         // HGSSMenuHeading, as the main menu draws it.
         let heading = Style::medium(20.0, INK);
         let row = fonts.line_height(heading.face, heading.size).max(26.0);
-        if let Some(icon) = &self.icon {
+        if let Some(icon) = self.image(&self.model.icon) {
             let y = 4.0 + (row - 26.0) / 2.0;
             canvas.draw_picture(icon, (10.0 * k, y * k), (40.0 * k, 32.0 * k), 1.0);
         }
@@ -1272,7 +1357,7 @@ impl Badges {
         let count = language.t("포켓몬 {count}마리", &[("count", &o.count.to_string())]);
         text::draw(fonts, canvas, small, &count, (x, y + 18.0), k, 1.0);
         y += 18.0 + lh(small) + 3.0;
-        let line = if let Some(lock) = &o.lock {
+        let line = if let (Some(lock), None) = (&o.lock, &o.ace) {
             Some((lock.clone(), small))
         } else if let (true, Some(hint)) = (challengeable, &self.model.hint) {
             Some((hint.clone(), Style::new(Face::Regular, 12.0, CORAL)))
@@ -1585,6 +1670,33 @@ mod tests {
         }
     }
 
+    #[test]
+    fn the_menu_icon_follows_the_latest_badge() {
+        let icon = |kanto: i64, johto: usize, beaten: &[&str]| {
+            let mut save = crate::save::GameSave::default();
+            save.encounter.badges = kanto;
+            save.encounter.earned_johto_badges = JohtoGymBadge::ALL[..johto]
+                .iter()
+                .map(|b| (b.raw().to_owned(), 0))
+                .collect();
+            save.encounter.defeated_special_trainers =
+                beaten.iter().map(|b| (*b).to_owned()).collect();
+            menu_icon(&save)
+        };
+        let bosses = ["green", "red"];
+        for (got, id) in [
+            (icon(0, 0, &[]), "boulder"),
+            (icon(3, 0, &[]), "thunder"),
+            (icon(8, 0, &bosses), "crown"),
+            (icon(8, 2, &bosses), "hive"),
+            (icon(8, 8, &bosses), "crown"),
+            (icon(8, 8, &["lance"]), "champion"),
+        ] {
+            assert_eq!(got, menu_file(id));
+            assert!(files().contains(&got));
+        }
+    }
+
     /// Saturday 2026-12-19 20:00 local.
     const CLOCK: Clock = Clock {
         now: 1_766_174_400,
@@ -1750,10 +1862,11 @@ mod tests {
             command(&b, 21),
             Some(Command::StartJohtoBoss(JohtoBoss::Silver, week))
         );
-        assert_eq!(command(&b, 22), None, "Green has no rematch");
+        assert_eq!(command(&b, 22), None, "Green waits for Sunday evening");
+        assert_eq!(b.model.opponents[22].caption, "재대결 일요일 18~24시");
         assert_eq!(
             command(&b, 23),
-            Some(Command::StartSpecialTrainer(SpecialTrainer::Red))
+            Some(Command::StartSpecialTrainer(SpecialTrainer::Red, (7, 20)))
         );
         assert_eq!(b.model.opponents[23].name, "???");
         assert!(b.model.opponents[21].status.as_deref() == Some("이번 주 도전할 수 있어요"));
@@ -1772,6 +1885,47 @@ mod tests {
             Some("???"),
             "the question names an unmet boss as on its card"
         );
+    }
+
+    /// A won slot, a known but locked boss, Green's Sunday, and the league after Lance.
+    #[test]
+    fn rematches_and_league_runs_show_on_the_cards() {
+        let mut t = trainer(8, 8);
+        t.defeated_special_trainers = ["will", "koga", "bruno", "karen", "lance", "green", "red"]
+            .map(String::from)
+            .to_vec();
+        t.rematch_wins
+            .insert(GymBadge::Boulder.raw().into(), CLOCK.now - 600);
+        let b = case(&t);
+        assert_eq!(command(&b, 0), None);
+        assert_eq!(b.model.opponents[0].caption, "다음 재대결 다음 주 토요일");
+        assert_eq!(b.model.league_done, 5, "a cleared league stays complete");
+        assert!(matches!(
+            command(&b, 16),
+            Some(Command::StartJohtoBoss(JohtoBoss::Will, _))
+        ));
+        assert_eq!(
+            b.model.opponents[23].caption,
+            "사천왕과 챔피언을 이기면 다시 나타나요"
+        );
+
+        t.league_wins = Some(1);
+        t.red_returned = true;
+        let sunday = Clock {
+            now: CLOCK.now + 86_400,
+            weekday: 1,
+            ..CLOCK
+        };
+        let m = model(&t, sunday);
+        assert_eq!((m.league_done, m.current), (1, 17));
+        let bruno = &m.opponents[18];
+        assert_eq!(bruno.caption, "앞의 상대를 이기면 도전할 수 있어요.");
+        assert!(bruno.lock.is_some() && bruno.ace.is_some() && bruno.challenge.is_none());
+        let green = &m.opponents[22];
+        assert_eq!(green.caption, "지금 재대결할 수 있어요");
+        assert_eq!(green.ace, Some(("Pidgeot".into(), 72)));
+        assert!(green.rematch_party && green.challenge.as_ref().is_some_and(|c| !c.rematch));
+        assert!(m.opponents[23].challenge.is_some());
     }
 
     #[test]

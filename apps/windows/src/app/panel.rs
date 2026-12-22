@@ -311,7 +311,7 @@ struct Panel {
     /// `TIMER_PULSE`'s interval while it runs, and its beats so far.
     pulse: (Option<u32>, usize),
     /// Badges held when the battle started: one more after it is a first gym win (`HGSSBadgeAwardScreen`).
-    badges_at_start: usize,
+    badges_at_start: (usize, usize),
     /// The battle's pictures, read on a worker; dropped with the files.
     art: fight::Art,
     /// The shell and the content mask as last drawn: they change only with the scale, the screens and the
@@ -404,7 +404,7 @@ pub(super) fn create(language: Language) {
             gauge: Gauge::default(),
             gains: Vec::new(),
             pulse: (None, 0),
-            badges_at_start: 0,
+            badges_at_start: (0, 0),
             art: fight::Art::default(),
             chrome: None,
             clock: std::time::Instant::now(),
@@ -1237,8 +1237,9 @@ impl Panel {
             loaded.menu.pet_icon = lead.and_then(|m| loaded.assets.image(&m.icon_file()));
             loaded.menu.pet_new = lead.is_some()
                 && super::pet_page_state().is_some_and(|(display, _)| !display.pet_page_seen);
-            if let Some(bosses) = super::bosses_revealed() {
+            if let Some((bosses, icon)) = super::badge_entry() {
                 loaded.menu.bosses = bosses;
+                loaded.menu.badge_icon = loaded.assets.image(&icon);
             }
         }
         self.offer_learning();
@@ -1674,7 +1675,7 @@ impl Panel {
                         if let Some(gym) = view.named.as_ref().and_then(|n| {
                             pokeailday::ui::badges::IDS.iter().position(|id| *id == n.0)
                         }) {
-                            let won = super::badge_count() > gym;
+                            let won = super::badge_count().0 > gym;
                             let leader = view
                                 .named
                                 .as_ref()
@@ -1819,14 +1820,21 @@ impl Panel {
             Some(fight::Action::Leave(to_menu)) => {
                 super::record_display(pokeailday::analytics::display::Display::BattleResult);
                 // A first win over this leader: the badge screen comes before the field (`awardedBadge`).
-                let gym = self
+                use pokeailday::ui::badge_award::{Badge, BadgeAward};
+                let leader = self
                     .loaded
                     .as_ref()
                     .and_then(|l| l.battle.as_ref())
-                    .and_then(|v| v.result.as_ref())
-                    .map(|r| r.0);
-                let earned = super::badge_count();
-                let awarded = gym.filter(|_| !link && earned > self.badges_at_start);
+                    .and_then(|v| v.named.as_ref())
+                    .and_then(|n| Badge::from_raw(n.0));
+                let (now, before) = (super::badge_count(), self.badges_at_start);
+                let awarded = leader.filter(|_| !link).and_then(|badge| {
+                    let (earned, before) = match badge {
+                        Badge::Kanto(_) => (now.0, before.0),
+                        Badge::Johto(_) => (now.1, before.1),
+                    };
+                    (earned > before).then_some((badge, earned))
+                });
                 if link {
                     // The last ending line was read: back to the battle list.
                     super::link_battle::dismiss();
@@ -1846,12 +1854,11 @@ impl Panel {
                 }
                 self.gauge.fighting = false;
                 self.gauge.progress = 0.0;
-                if let Some(gym) = awarded
-                    && let Some(&badge) = pokeailday::battle::gym::GymBadge::ALL.get(gym)
+                if let Some((badge, earned)) = awarded
                     && let Some(loaded) = &mut self.loaded
                 {
-                    let image = loaded.badges.badge_image(gym);
-                    let award = pokeailday::ui::badge_award::BadgeAward::new(
+                    let image = loaded.badges.badge_image(badge.raw());
+                    let award = BadgeAward::new(
                         badge,
                         earned,
                         loaded.party.members.len(),
@@ -3310,7 +3317,7 @@ impl Panel {
                 let Some(loss) = super::forfeit_loss() else {
                     return;
                 };
-                let lines = [
+                let mut lines = vec![
                     language.s("포기하면 패배로 처리돼요."),
                     if loss > 0 {
                         language.s("소지금 일부를 잃어요.")
@@ -3319,6 +3326,9 @@ impl Panel {
                     },
                     language.s("포켓몬은 회복되지 않아요."),
                 ];
+                if super::league_battle() {
+                    lines.push(language.s("사천왕 도전은 처음부터 다시 시작해요."));
+                }
                 if let Some(loaded) = &mut self.loaded {
                     let question = Confirmation::new(
                         &lines,
@@ -3329,6 +3339,25 @@ impl Panel {
                 }
             }
             Ask::LinkForfeit => super::link_battle::forfeit(),
+            Ask::Reset => {
+                if let Some(loaded) = &mut self.loaded {
+                    let question = Confirmation::new(
+                        &[
+                            language.s("정말 처음부터 다시 시작할까요?"),
+                            language.s("게임 안에서는 되돌릴 수 없어요."),
+                        ],
+                        language.s("초기화한다"),
+                        language.s("그만둔다"),
+                    );
+                    loaded.confirm = Some((question, Ask::ResetFinal));
+                }
+            }
+            Ask::ResetFinal => {
+                let failed = !super::reset_adventure();
+                if let Some(screen) = self.loaded.as_mut().and_then(|l| l.settings.as_mut()) {
+                    screen.state.reset_failed = failed;
+                }
+            }
             Ask::Penalty => {
                 // The defeat pages play on the battle screen, then the panel returns as after a blackout.
                 self.battle_action(Some(fight::Action::Command(
@@ -3612,6 +3641,23 @@ impl Panel {
             }
             settings::Action::CheckUpdate => {
                 self.check_update();
+                return;
+            }
+            settings::Action::Reset => {
+                let language = self.language;
+                if let Some(loaded) = &mut self.loaded {
+                    let question = Confirmation::new(
+                        &[
+                            language.s("데이터를 초기화할까요?"),
+                            language.s(
+                                "포켓몬·아이템·배지와 앱 설정을 모두 지우고 앱을 다시 시작해요.",
+                            ),
+                        ],
+                        language.s("초기화한다"),
+                        language.s("그만둔다"),
+                    );
+                    loaded.confirm = Some((question, Ask::Reset));
+                }
                 return;
             }
             _ => {}
@@ -5094,6 +5140,15 @@ impl Panel {
             Some(summary::Action::Select(slot)) => {
                 if let Some(loaded) = &mut self.loaded {
                     loaded.shown = Some(slot);
+                    if let Some(battle) = &loaded.battle {
+                        // In battle the summary only reads: the active one is who fights, and nobody moves.
+                        loaded.summary.is_active = battle
+                            .roster
+                            .get(slot)
+                            .is_some_and(|(id, _)| *id == battle.active);
+                        loaded.summary.can_choose_active = false;
+                        return;
+                    }
                     loaded.party.selected = slot;
                     loaded.summary.is_active = slot == 0;
                     loaded.summary.can_choose_active = slot != 0;
@@ -6132,6 +6187,9 @@ enum Ask {
     Penalty,
     /// 기권하시겠습니까? during a nearby battle.
     LinkForfeit,
+    /// 데이터 초기화, asked twice (spec 2026-12-21-local-data-reset).
+    Reset,
+    ResetFinal,
 }
 
 /// `isRewardHome` with nothing else waiting on the player: the main menu is all the panel shows.
