@@ -110,9 +110,11 @@ struct GitHubPetCoordinatorTests {
 
     /// 2026-12-22 user report: GIF로 저장 froze the app. The save panel opened modally below the game panel
     /// (dock + 2) and behind other apps, so nothing could be clicked; it now opens above the game panel.
-    @Test func theGIFSavePanelOpensAboveTheGamePanel() {
-        let panel = GitHubPetCoordinator.gifSavePanel()
-        #expect(panel.level.rawValue > Int(CGWindowLevelForKey(.dockWindow)) + 2)
-        #expect(panel.allowedContentTypes == [.gif])
+    /// The same panel helper serves 백업 내보내기 and 가져오기.
+    @Test func saveAndOpenPanelsOpenAboveTheGamePanel() {
+        let gamePanel = Int(CGWindowLevelForKey(.dockWindow)) + 2
+        #expect(GitHubPetCoordinator.gifSavePanel().raisedAboveGamePanel().level.rawValue > gamePanel)
+        #expect(NSOpenPanel().raisedAboveGamePanel().level.rawValue > gamePanel)
+        #expect(GitHubPetCoordinator.gifSavePanel().allowedContentTypes == [.gif])
     }
 }

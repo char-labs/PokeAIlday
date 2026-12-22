@@ -173,20 +173,13 @@ final class GitHubPetCoordinator: GitHubPetViewState {
             githubMessage = L10n.t("GIF를 만들지 못했어요.")
             return
         }
-        let panel = Self.gifSavePanel()
-        NSApp.activate()
-        panel.begin { [weak self] response in
-            guard response == .OK, let url = panel.url else { return }
-            self?.saveGIF(gif, to: url)
-        }
+        Self.gifSavePanel().beginAboveGamePanel { [weak self] url in self?.saveGIF(gif, to: url) }
     }
 
     static func gifSavePanel() -> NSSavePanel {
         let panel = NSSavePanel()
         panel.nameFieldStringValue = ReadmePetBlock.gifPath
         panel.allowedContentTypes = [.gif]
-        // Above the game panel (dock + 2), or the panel hides behind it while the app waits on it.
-        panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.dockWindow)) + 3)
         return panel
     }
 

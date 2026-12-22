@@ -146,7 +146,11 @@ extension TokenUsageStore {
         guard isLocalOnly, !localSaveBlocked, let localSave else { return }
         let panel = NSSavePanel()
         panel.nameFieldStringValue = "PokeAIlday-local-backup.pokeaildaysave"
-        guard panel.runModal() == .OK, let url = panel.url else { return }
+        panel.beginAboveGamePanel { [weak self] url in self?.writeBackup(to: url) }
+    }
+
+    private func writeBackup(to url: URL) {
+        guard isLocalOnly, !localSaveBlocked, let localSave else { return }
         do {
             try localSave.encode(game).write(to: url, options: .atomic)
             accountMessage = L10n.t("백업을 내보냈습니다.")
@@ -157,7 +161,12 @@ extension TokenUsageStore {
         guard isLocalOnly, let localSave, game.battle == nil else { return }
         let panel = NSOpenPanel()
         panel.canChooseDirectories = false; panel.allowsMultipleSelection = false
-        guard panel.runModal() == .OK, let url = panel.url else { return }
+        panel.beginAboveGamePanel { [weak self] url in self?.restoreBackup(from: url) }
+    }
+
+    private func restoreBackup(from url: URL) {
+        // Checked again: the panel no longer blocks play, so a battle may have started meanwhile.
+        guard isLocalOnly, let localSave, game.battle == nil else { return }
         do {
             let restored = try localSave.decodeBackup(at: url).game
             let baseline = reader.readAgentActivity().confirmedTokens
