@@ -1,4 +1,9 @@
-// dev.pokeailday.com: the unlisted Windows dev build download page (docs/operations/windows-dev-download.md).
+// dev.pokeailday.com: the unlisted dev build download page, macOS and Windows (docs/operations/windows-dev-download.md).
+// Both sessions deploy this Worker: read the live page first and keep the other platform's part.
+const MACOS = {
+  version: "0.4.5 (61)",
+  url: "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.4.5-dev.61/pokeAIlday.dmg",
+};
 // Set DOWNLOADS once the zips are hosted; an empty URL shows the button as not ready.
 const DOWNLOADS = {
   version: "",
@@ -12,7 +17,7 @@ const page = () => `<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>PokeAIlday Windows 개발 빌드</title>
+<title>PokeAIlday 개발 빌드</title>
 <style>
   body { font-family: system-ui, sans-serif; max-width: 640px; margin: 48px auto; padding: 0 20px; line-height: 1.6; color: #222; }
   h1 { font-size: 1.5rem; margin-bottom: 4px; }
@@ -25,6 +30,19 @@ const page = () => `<!doctype html>
 </style>
 </head>
 <body>
+<h1>PokeAIlday macOS 개발 빌드</h1>
+<p><small>빌드 ${MACOS.version} · macOS 14 이상 · Apple Silicon·Intel</small></p>
+<p class="note">
+  정식 버전보다 먼저 써 보는 빌드예요. 설치하면 지금 쓰는 PokeAIlday를 바꾸고, 하던 모험을 그대로 이어가요.
+  걱정된다면 설치하기 전에 앱에서 세이브를 백업해 주세요.
+</p>
+<div class="buttons">
+  <a href="${MACOS.url}">macOS용 다운로드</a>
+</div>
+<ol>
+  <li>실행 중인 PokeAIlday를 종료해 주세요.</li>
+  <li>DMG를 열고 PokeAIlday를 응용 프로그램 폴더로 옮겨 주세요.</li>
+</ol>
 <h1>PokeAIlday Windows 개발 빌드</h1>
 <p><small>${DOWNLOADS.version ? `빌드 ${DOWNLOADS.version}` : "빌드 준비 중"} · Windows 10/11</small></p>
 <p class="note">
