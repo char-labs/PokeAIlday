@@ -4,32 +4,44 @@ import PetDomain
 import UniformTypeIdentifiers
 
 /// The GitHub profile GIF's staged loop (spec 2026-12-21-github-readme-pet-gif §1): walk right with a hop, dance at
-/// the right end, walk back with a second hop. Distances are in GIF pixels, heights in desktop points.
+/// the right end, walk back with a second hop, bobbing all the way like the desktop pet during AI work. Distances are
+/// in GIF pixels, heights in desktop points.
 enum ProfilePetTimeline {
     struct Frame: Equatable {
         let x: CGFloat
         let right: Bool
-        let dancing: Bool
         let lift: CGFloat
         let jump: PetJump?
     }
 
     static let firstHop: TimeInterval = 1
-    /// Six bobs of the desktop dance.
+    /// At least six bobs of the desktop dance at the right end.
     static let dance: TimeInterval = 6 * PetSpritePose.dancePeriod
 
-    static func duration(range: CGFloat, speed: CGFloat) -> TimeInterval { 2 * Double(range / speed) + dance }
+    /// Rounded up to whole bobs, so the last frame's bob runs into the first.
+    static func duration(range: CGFloat, speed: CGFloat) -> TimeInterval {
+        let bobs = ((2 * Double(range / speed) + dance) / PetSpritePose.dancePeriod).rounded(.up)
+        return bobs * PetSpritePose.dancePeriod
+    }
+
+    static func pose(at time: TimeInterval, range: CGFloat, speed: CGFloat) -> PetSpritePose {
+        let t = time.truncatingRemainder(dividingBy: duration(range: range, speed: speed))
+        return PetSpritePose.pose(at: Date(timeIntervalSinceReferenceDate: t), dancing: true,
+                                  jump: frame(at: time, range: range, speed: speed).jump)
+    }
 
     static func frame(at time: TimeInterval, range: CGFloat, speed: CGFloat) -> Frame {
         let leg = Double(range / speed)
-        let t = time.truncatingRemainder(dividingBy: duration(range: range, speed: speed))
-        let (x, right, dancing, hop): (CGFloat, Bool, Bool, TimeInterval?) =
-            t < leg ? (CGFloat(t) * speed, true, false, firstHop)
-            : t < leg + dance ? (range, false, true, nil)
-            : (range - CGFloat(t - leg - dance) * speed, false, false, leg + dance + leg / 2)
+        let total = duration(range: range, speed: speed)
+        let t = time.truncatingRemainder(dividingBy: total)
+        let stay = total - 2 * leg
+        let (x, right, hop): (CGFloat, Bool, TimeInterval?) =
+            t < leg ? (CGFloat(t) * speed, true, firstHop)
+            : t < leg + stay ? (range, false, nil)
+            : (range - CGFloat(t - leg - stay) * speed, false, leg + stay + leg / 2)
         let jump = hop.map { PetJump(start: Date(timeIntervalSinceReferenceDate: $0), crouch: PetStageWalk.crouch, air: PetStageWalk.air) }
             .flatMap { t >= $0.start.timeIntervalSinceReferenceDate && Date(timeIntervalSinceReferenceDate: t) < $0.end ? $0 : nil }
-        return Frame(x: x, right: right, dancing: dancing,
+        return Frame(x: x, right: right,
                      lift: PetStageWalk.lift(jump, at: Date(timeIntervalSinceReferenceDate: t)), jump: jump)
     }
 }
@@ -100,7 +112,7 @@ public enum ProfilePetGIFError: Error { case missingSprite, encodeFailed }
 
     func frame(_ pet: GamePokemon, layout: Layout, at time: TimeInterval, language: AppLanguage) -> CGImage? {
         let step = ProfilePetTimeline.frame(at: time, range: layout.range, speed: layout.speed)
-        let pose = PetSpritePose.pose(at: Date(timeIntervalSinceReferenceDate: time), dancing: step.dancing, jump: step.jump)
+        let pose = ProfilePetTimeline.pose(at: time, range: layout.range, speed: layout.speed)
         guard let context = CGContext(data: nil, width: Int(layout.canvas.width), height: Int(layout.canvas.height),
                                       bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
                                       bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }

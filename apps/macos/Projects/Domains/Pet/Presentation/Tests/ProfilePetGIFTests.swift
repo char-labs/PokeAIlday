@@ -22,7 +22,7 @@ struct ProfilePetGIFTests {
     @Test func theLoopEndsWhereItStarts() {
         let duration = ProfilePetTimeline.duration(range: range, speed: speed)
         let start = ProfilePetTimeline.frame(at: 0, range: range, speed: speed)
-        #expect(start.x == 0 && start.right && !start.dancing && start.lift == 0)
+        #expect(start.x == 0 && start.right && start.lift == 0)
         #expect(ProfilePetTimeline.frame(at: duration, range: range, speed: speed) == start)
         let last = ProfilePetTimeline.frame(at: duration - 0.01, range: range, speed: speed)
         #expect(last.x < 1 && !last.right)
@@ -35,11 +35,20 @@ struct ProfilePetGIFTests {
 
     @Test func theDanceHappensAtTheRightEnd() {
         let dance = ProfilePetTimeline.frame(at: leg + 1, range: range, speed: speed)
-        #expect(dance.dancing && dance.x == range && !dance.right)
-        #expect(!ProfilePetTimeline.frame(at: leg / 2, range: range, speed: speed).dancing)
+        #expect(dance.x == range && !dance.right)
         // A second hop on the way back.
         let back = stride(from: leg + 2, to: 2 * leg + 2, by: 0.02).map { ProfilePetTimeline.frame(at: $0, range: range, speed: speed).lift }
         #expect(back.contains { $0 > 0 })
+    }
+
+    /// 2026-12-22 user report: like the desktop pet during AI work, it bobs while it walks, not only at the right end;
+    /// the loop holds a whole number of bobs so the last frame's bob runs into the first.
+    @Test func itBobsWhileWalkingAndTheBobLoopsSeamlessly() {
+        let duration = ProfilePetTimeline.duration(range: range, speed: speed)
+        let bobs = duration / PetSpritePose.dancePeriod
+        #expect(abs(bobs - bobs.rounded()) < 1e-9)
+        let walking = stride(from: 2.5, to: 3.5, by: 0.02).map { ProfilePetTimeline.pose(at: $0, range: range, speed: speed).bounce }
+        #expect(walking.contains { $0 > 0.9 })
     }
 
     /// The desktop dance (0.36 s bounce, paused in the air) and the jump's squash, now shared with the GIF.
