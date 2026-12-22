@@ -97,8 +97,8 @@ windows-build:
 	rsync -a --delete private-assets/apps/macos/Projects/App/Resources/HGSSNamingArtwork/ apps/windows/dist/HGSSNamingArtwork/
 	rsync -a --delete private-assets/apps/macos/Projects/App/Resources/HGSSFieldWindowArtwork/ apps/windows/dist/HGSSFieldWindowArtwork/
 	mkdir -p apps/windows/dist/MenuUIIcons
-	cp $(foreach i,pokemon battle bag lounge badge-boulder account options,private-assets/apps/macos/Projects/App/Resources/MenuUIIcons/hgss-menu-$(i).png) apps/windows/dist/MenuUIIcons/
-	cp private-assets/apps/macos/Projects/App/Resources/MenuUIIcons/gym-badge-*.png apps/windows/dist/MenuUIIcons/
+	cp $(foreach i,pokemon battle bag lounge account options,private-assets/apps/macos/Projects/App/Resources/MenuUIIcons/hgss-menu-$(i).png) apps/windows/dist/MenuUIIcons/
+	cp private-assets/apps/macos/Projects/App/Resources/MenuUIIcons/gym-badge-*.png private-assets/apps/macos/Projects/App/Resources/MenuUIIcons/hgss-menu-badge-*.png apps/windows/dist/MenuUIIcons/
 	cp private-assets/apps/macos/Projects/App/Resources/MenuUIIcons/hgss-field-exclamation.png apps/windows/dist/MenuUIIcons/
 	mkdir -p apps/windows/dist/TrainerSprites
 	cp private-assets/apps/macos/Projects/App/Resources/TrainerSprites/*.png apps/windows/dist/TrainerSprites/

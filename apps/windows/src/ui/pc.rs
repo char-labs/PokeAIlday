@@ -69,6 +69,8 @@ pub struct Snapshot {
     pub current: usize,
     /// Each box's own name, empty for the default (the rename field starts with it).
     pub custom_names: Vec<String>,
+    /// The Lounge egg takes the tray place after the last Pokémon.
+    pub egg: bool,
 }
 
 impl Snapshot {
@@ -317,6 +319,9 @@ pub fn files(snapshot: &Snapshot) -> Vec<String> {
     .map(|n| art(n))
     .collect();
     names.extend((0..16).map(|i| art(&wallpaper_art(i))));
+    if snapshot.egg {
+        names.push(super::party::EGG_ICON.into());
+    }
     let mons = snapshot
         .party
         .iter()
@@ -1108,6 +1113,19 @@ impl Pc {
             );
             for i in 0..PARTY {
                 self.draw_place(canvas, Location::Party(i), party_center(i), now, k);
+            }
+            let after = self.snapshot.party.len();
+            if self.snapshot.egg
+                && after < PARTY
+                && let Some(egg) = self.picture(super::party::EGG_ICON)
+            {
+                let (cx, cy) = party_center(after);
+                canvas.draw_picture(
+                    &egg.crop(0, 0, egg.width, egg.width),
+                    ((cx - 32.0) * k, (cy - 32.0) * k),
+                    (64.0 * k, 64.0 * k),
+                    1.0,
+                );
             }
             let close = Rect::new(CLOSE_CENTER.0 - 68.0, CLOSE_CENTER.1 - 26.0, 136.0, 52.0);
             shadowed_fit(

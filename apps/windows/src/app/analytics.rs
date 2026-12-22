@@ -30,6 +30,8 @@ enum Message {
     Event(Event),
     /// The pet settings now: every later event carries them (spec 2026-12-17-pet-settings-analytics).
     PetSettings(PetSettings),
+    /// Answered once everything before it is in the queue file.
+    Flush(Sender<()>),
 }
 
 /// The UI's handle; cheap to clone for other workers (the saver's `save_result`).
@@ -83,6 +85,14 @@ impl Analytics {
     /// `pet_menu_used` sent next carries the result of its change.
     pub fn pet_settings(&self, settings: PetSettings) {
         self.send(Message::PetSettings(settings));
+    }
+
+    /// Waits, at most `timeout`, until what was recorded is in the queue file, so a quit keeps `app_quit`; the next
+    /// launch sends it.
+    pub fn flush(&self, timeout: Duration) {
+        let (done, stored) = mpsc::channel();
+        self.send(Message::Flush(done));
+        let _ = stored.recv_timeout(timeout);
     }
 
     fn send(&self, message: Message) {
@@ -182,6 +192,7 @@ fn run(folder: &Path, mut context: Context, receiver: &Receiver<Message>) {
         };
         messages.extend(receiver.try_iter());
         let changed = !messages.is_empty();
+        let mut flushed = Vec::new();
         for message in messages {
             match message {
                 Message::Identify(profile) => {
@@ -196,6 +207,7 @@ fn run(folder: &Path, mut context: Context, receiver: &Receiver<Message>) {
                     }
                     set_profile_pet(&context, &mut queue, &mut profile_pet);
                 }
+                Message::Flush(done) => flushed.push(done),
                 Message::PetSettings(settings) => {
                     context.pet = Some(settings);
                     set_profile_pet(&context, &mut queue, &mut profile_pet);
@@ -215,6 +227,9 @@ fn run(folder: &Path, mut context: Context, receiver: &Receiver<Message>) {
         if changed || pruned {
             write(&device_path, &device);
             write(&queue_path, &queue);
+        }
+        for done in flushed {
+            let _ = done.send(());
         }
         if closing {
             return;

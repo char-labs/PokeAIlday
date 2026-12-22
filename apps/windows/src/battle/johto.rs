@@ -84,6 +84,36 @@ impl SpecialTrainer {
         }
     }
 
+    /// `rematchAce`: Green's rematch party is stronger; Red's never changes.
+    pub fn rematch_ace(self) -> (&'static str, i64) {
+        match self {
+            SpecialTrainer::Green => ("Pidgeot", 72),
+            SpecialTrainer::Red => self.ace(),
+        }
+    }
+
+    /// Green's own evening in pmtel_book.json (`GymRematch.greenSchedule`), as in `JohtoGymBadge::schedule`.
+    pub const GREEN_SCHEDULE: (u32, bool) = (1, true);
+
+    /// `party(rematch: true)`: Green's trainer 727 with Rhydon for Rhyperior (the first at 12 IVs, difficulty 100).
+    pub fn rematch_party(self, cx: &Cx, seed: u64, random: &mut Random) -> Vec<Fighter> {
+        if self == SpecialTrainer::Red {
+            return party(cx, self.entries(), self.ivs(), seed, random);
+        }
+        const LEAD: &[Entry] = &[("Exeggutor", 67, "adamant", 1, &[437, 94, 153, 433], None)];
+        #[rustfmt::skip]
+        const REST: &[Entry] = &[
+            ("Machamp", 69, "sassy", 2, &[223, 444, 374, 89], Some("iron-ball")),
+            ("Rhydon", 70, "gentle", 2, &[224, 444, 422, 89], None),
+            ("Arcanine", 68, "naughty", 2, &[394, 245, 422, 242], None),
+            ("Tyranitar", 70, "serious", 2, &[67, 424, 157, 89], None),
+            ("Pidgeot", 72, "careful", 2, &[216, 104, 403, 211], Some("sitrus-berry")),
+        ];
+        let mut out = party(cx, LEAD, 12, seed, random);
+        out.extend(party(cx, REST, self.ivs(), seed.wrapping_add(1), random));
+        out
+    }
+
     /// pret/pokeheartgold trainers 261 and 260; Green 30 IVs, Red 6V (user decision 2026-12-20).
     pub fn entries(self) -> &'static [Entry] {
         match self {
@@ -128,8 +158,12 @@ impl SpecialTrainer {
     }
 
     /// HGSS field banks 449/125 in Blue's voice, rewritten where the app differs.
-    pub fn opening_pages(self, cx: &Cx) -> Vec<String> {
+    /// The rematch lines are HGSS msg_0533 34 and 35.
+    pub fn opening_pages(self, cx: &Cx, rematch: bool) -> Vec<String> {
         match self {
+            SpecialTrainer::Green if rematch => {
+                vec![cx.s("그린: 좋아!\n나한테 지러 와 줘서 고맙다!")]
+            }
             SpecialTrainer::Green => [
                 "그린: 여어 왔구나",
                 "네가 관장들이랑 싸우는 동안\n나도 놀고만 있진 않았어",
@@ -147,8 +181,11 @@ impl SpecialTrainer {
         }
     }
 
-    pub fn after_battle_pages(self, cx: &Cx) -> Vec<String> {
+    pub fn after_battle_pages(self, cx: &Cx, rematch: bool) -> Vec<String> {
         match self {
+            SpecialTrainer::Green if rematch => {
+                vec![cx.s("그린: 하하하!\n겁을 줘도 전혀 안 통하는걸!")]
+            }
             SpecialTrainer::Green => [
                 "그린: 뭐야!",
                 "내가 이런 녀석에게\n지다니!!",
@@ -878,7 +915,32 @@ impl Trainer {
         }
     }
 
-    /// The only one that can be started: a beaten trainer has no rematch.
+    /// `canBattle(_:at:)`: Green comes back every Sunday evening like a leader, one win a week. Red follows HGSS: he
+    /// leaves after a loss and returns each time Lance is beaten (2026-12-22 user decision).
+    pub fn can_battle(
+        &self,
+        trainer: SpecialTrainer,
+        (weekday, hour): (u32, u32),
+        now: i64,
+    ) -> bool {
+        if !self.revealed_special_trainers().contains(&trainer) {
+            return false;
+        }
+        if !self.has_defeated(trainer.raw()) {
+            return true;
+        }
+        match trainer {
+            SpecialTrainer::Green => {
+                let schedule = SpecialTrainer::GREEN_SCHEDULE;
+                weekday == schedule.0
+                    && (18..24).contains(&hour)
+                    && !self.has_won_rematch(trainer.raw(), now, weekday, schedule)
+            }
+            SpecialTrainer::Red => self.red_returned,
+        }
+    }
+
+    /// The first one not beaten yet.
     pub fn next_special_trainer(&self) -> Option<SpecialTrainer> {
         self.revealed_special_trainers()
             .into_iter()
@@ -908,14 +970,31 @@ impl Trainer {
         self.kanto_complete() && self.johto_badge_tier() == JohtoGymBadge::ALL.len()
     }
 
-    /// The next of the Elite Four or Lance after the eighth Johto badge; None once Lance is beaten.
+    /// The next of the Elite Four or Lance after the eighth Johto badge. A loss restarts the run at Will, and so
+    /// does beating Lance, so the league can always be challenged again (2026-12-22 user decision).
     pub fn next_league_boss(&self) -> Option<JohtoBoss> {
         if self.johto_badge_tier() != JohtoGymBadge::ALL.len() {
             return None;
         }
-        JohtoBoss::LEAGUE
-            .into_iter()
-            .find(|b| !self.has_defeated(b.raw()))
+        Some(JohtoBoss::LEAGUE[self.league_run_wins()])
+    }
+
+    /// `leagueRunWins`: a save from before runs restarted keeps its place, or starts a new run once Lance is beaten.
+    pub fn league_run_wins(&self) -> usize {
+        let wins = self.league_wins.unwrap_or_else(|| {
+            if self.has_defeated(JohtoBoss::Lance.raw()) {
+                return 0;
+            }
+            JohtoBoss::LEAGUE
+                .iter()
+                .take_while(|b| self.has_defeated(b.raw()))
+                .count()
+        });
+        if wins < JohtoBoss::LEAGUE.len() {
+            wins
+        } else {
+            0
+        }
     }
 
     /// Silver appears from the first Kanto badge.
@@ -957,20 +1036,30 @@ impl Trainer {
         boss.prize(self.boss_entries(cx, boss).last().map_or(0, |e| e.1))
     }
 
-    /// `.startTrainerBattle`: Red fights in Mt. Silver's endless hail.
+    /// `.startTrainerBattle` at a local weekday (1 = Sunday) and hour: Red fights in Mt. Silver's endless hail.
+    #[allow(clippy::too_many_arguments)]
     pub fn start_special_trainer(
         &mut self,
         cx: &Cx,
         trainer: SpecialTrainer,
         player: &str,
+        at: (u32, u32),
+        now: i64,
         seed: u64,
         on_step: OnStep,
     ) -> bool {
-        if self.next_special_trainer() != Some(trainer) {
+        if !self.can_battle(trainer, at, now) {
             return false;
         }
         let mut random = Random(seed);
-        let opponents = party(cx, trainer.entries(), trainer.ivs(), seed, &mut random);
+        // Green's rematch is on the leaders' terms: one win a week and nothing lost in defeat. Red's stays as the
+        // first battle.
+        let rematch = trainer == SpecialTrainer::Green && self.has_defeated(trainer.raw());
+        let opponents = if rematch {
+            trainer.rematch_party(cx, seed, &mut random)
+        } else {
+            party(cx, trainer.entries(), trainer.ivs(), seed, &mut random)
+        };
         let weather = (trainer == SpecialTrainer::Red).then(|| super::effects::Weather {
             kind: "hail".into(),
             remaining_turns: 5,
@@ -984,9 +1073,9 @@ impl Trainer {
             opponents,
             random.0,
             seed,
-            false,
+            rematch,
             weather,
-            trainer.opening_pages(cx),
+            trainer.opening_pages(cx, rematch),
             on_step,
         );
         if started && !self.met_special_trainers.iter().any(|m| m == trainer.raw()) {
@@ -1027,16 +1116,21 @@ impl Trainer {
     }
 
     /// `.rematchJohtoGym` on its local weekday (1 = Sunday) and hour.
+    #[allow(clippy::too_many_arguments)]
     pub fn rematch_johto_gym(
         &mut self,
         cx: &Cx,
         badge: JohtoGymBadge,
         player: &str,
         (weekday, hour): (u32, u32),
+        now: i64,
         seed: u64,
         on_step: OnStep,
     ) -> bool {
-        if !self.johto_rematch_unlocked() || !badge.is_open(weekday, hour) {
+        if !self.johto_rematch_unlocked()
+            || !badge.is_open(weekday, hour)
+            || self.has_won_rematch(badge.raw(), now, weekday, badge.schedule())
+        {
             return false;
         }
         let mut random = Random(seed);
@@ -1182,11 +1276,26 @@ impl Trainer {
         if let Some(g) = current.gym.as_mut() {
             g.last_dialogue = stage;
         }
-        for line in pages {
-            let mut s = Step::new(&active, &current.wild, line);
-            s.trainer_appearance = Some(TrainerAppearance::Entering);
+        // subscript_0041: TrainerSlideIn, the whole message, TrainerSlideOut. Only the first page brings the trainer in.
+        let Some(last) = pages.last().cloned() else {
+            return;
+        };
+        let mut page = |text: String, appearance: TrainerAppearance| {
+            let mut s = Step::new(&active, &current.wild, text);
+            s.trainer_appearance = Some(appearance);
             on_step(s);
+        };
+        for (i, line) in pages.into_iter().enumerate() {
+            page(
+                line,
+                if i == 0 {
+                    TrainerAppearance::Entering
+                } else {
+                    TrainerAppearance::Standing
+                },
+            );
         }
+        page(last, TrainerAppearance::Leaving);
     }
 
     /// `opponentItemSlot`: a Full Restore when the active Pokémon is above 0 and below a quarter of its HP. Slot `i`
@@ -1265,6 +1374,9 @@ impl Trainer {
             return false;
         };
         let id = g.id();
+        if g.rematch {
+            self.rematch_wins.insert(id.clone(), now);
+        }
         let page =
             |text: &str, appearance: Option<TrainerAppearance>, on_step: &mut dyn FnMut(Step)| {
                 let mut s = Step::new(&active, &current.wild, text);
@@ -1282,8 +1394,11 @@ impl Trainer {
                 Some(TrainerAppearance::Entering),
                 on_step,
             );
-            for line in trainer.after_battle_pages(cx) {
+            for line in trainer.after_battle_pages(cx, g.rematch) {
                 page(&line, Some(TrainerAppearance::FieldDialogue), on_step);
+            }
+            if trainer == SpecialTrainer::Red {
+                self.red_returned = false;
             }
             if !self.has_defeated(trainer.raw()) {
                 self.defeated_special_trainers
@@ -1331,13 +1446,25 @@ impl Trainer {
                 rewards,
             )
         } else if let Some(boss) = JohtoBoss::from_raw(&id) {
-            // Like Red: no party heal.
+            // Like Red: no party heal until Lance.
             let prize = self.boss_prize(cx, boss);
             let name = format!("{} {}", boss.class_name(cx.lang), boss.name(cx.lang));
+            let mut rewards = Vec::new();
+            if boss == JohtoBoss::Lance {
+                self.league_wins = Some(0);
+                // game_clear.c heals the party after the Hall of Fame.
+                self.recover_party(cx, current);
+                if self.has_defeated(SpecialTrainer::Red.raw()) && !self.red_returned {
+                    self.red_returned = true;
+                    rewards.push(cx.s("은빛산 정상에 누군가 다시 나타났다는 소문이 들린다…"));
+                }
+            } else if boss != JohtoBoss::Silver {
+                self.league_wins = Some(self.league_run_wins() + 1);
+            }
             (
                 cx.t("{trainer}에게 승리했다!", &[("trainer", &name)]),
                 prize,
-                Vec::new(),
+                rewards,
             )
         } else {
             return false;
@@ -1466,7 +1593,9 @@ mod tests {
                     m.pp = m.max_pp;
                 }
             }
-            t.strike(cx, 0, turn, &mut |s| pages.push(s));
+            // Walks the moves: Psychic alone never touches a Dark type.
+            let slot = turn as usize % t.party.first().map_or(1, |p| p.moves.len().max(1));
+            t.strike(cx, slot, turn, &mut |s| pages.push(s));
         }
         pages
     }
@@ -1479,7 +1608,7 @@ mod tests {
         let cx = cx(&data);
         let cases: Vec<serde_json::Value> =
             serde_json::from_str(include_str!("testdata/parties.json")).unwrap_or_default();
-        assert_eq!(cases.len(), 88);
+        assert_eq!(cases.len(), 90);
         let mut failures = Vec::new();
         for case in &cases {
             let name = case["name"].as_str().unwrap_or_default();
@@ -1488,6 +1617,8 @@ mod tests {
             let mut items = None;
             let party = if let Some(t) = SpecialTrainer::from_raw(name) {
                 party(&cx, t.entries(), t.ivs(), seed, &mut random)
+            } else if name == "green-rematch" {
+                SpecialTrainer::Green.rematch_party(&cx, seed, &mut random)
             } else if let Some(b) = name
                 .strip_prefix("first-")
                 .and_then(JohtoGymBadge::from_raw)
@@ -1590,12 +1721,25 @@ mod tests {
         assert_eq!(t.next_special_trainer(), None);
         t.badges = 8;
         assert_eq!(t.next_special_trainer(), Some(SpecialTrainer::Green));
-        assert!(!t.start_special_trainer(&cx, SpecialTrainer::Red, "골드", 1, &mut |_| {}));
+        assert!(!t.start_special_trainer(
+            &cx,
+            SpecialTrainer::Red,
+            "골드",
+            (2, 12),
+            0,
+            1,
+            &mut |_| {}
+        ));
         let mut opening = Vec::new();
-        assert!(
-            t.start_special_trainer(&cx, SpecialTrainer::Green, "골드", 1, &mut |s| opening
-                .push(s))
-        );
+        assert!(t.start_special_trainer(
+            &cx,
+            SpecialTrainer::Green,
+            "골드",
+            (2, 12),
+            0,
+            1,
+            &mut |s| opening.push(s)
+        ));
         assert_eq!(
             opening.first().map(|s| s.message.as_str()),
             Some("그린: 여어 왔구나")
@@ -1616,10 +1760,15 @@ mod tests {
         assert_eq!(t.defeated_special_trainers, ["green"]);
         assert_eq!(t.next_special_trainer(), Some(SpecialTrainer::Red));
         let mut steps = Vec::new();
-        assert!(
-            t.start_special_trainer(&cx, SpecialTrainer::Red, "골드", 2, &mut |s| steps
-                .push(s))
-        );
+        assert!(t.start_special_trainer(
+            &cx,
+            SpecialTrainer::Red,
+            "골드",
+            (2, 12),
+            0,
+            2,
+            &mut |s| steps.push(s)
+        ));
         let battle = t
             .battle
             .as_ref()
@@ -1670,19 +1819,104 @@ mod tests {
         assert_eq!(t.next_league_boss(), Some(JohtoBoss::Will));
         assert!(!t.start_johto_boss(&cx, JohtoBoss::Lance, "골드", 0, 0, 1, &mut |_| {}));
         // Zephyr's rematch is Saturday evening and keeps the Badge page out.
-        assert!(!t.rematch_johto_gym(&cx, Zephyr, "골드", (7, 12), 1, &mut |_| {}));
-        let mut pages = Vec::new();
-        assert!(t.rematch_johto_gym(&cx, Zephyr, "골드", (7, 19), 1, &mut |_| {}));
+        assert!(!t.rematch_johto_gym(&cx, Zephyr, "골드", (7, 12), 0, 1, &mut |_| {}));
+        assert!(t.rematch_johto_gym(&cx, Zephyr, "골드", (7, 19), 0, 1, &mut |_| {}));
         assert_eq!(t.boss_trainer_items, Some(vec![true; 3]));
-        for _ in 0..400 {
-            if t.battle.is_none() {
-                break;
-            }
-            t.party[0].hp = t.party[0].max_hp();
-            t.strike(&cx, 0, 0, &mut |s| pages.push(s.message));
-        }
+        let pages = play(&cx, &mut t);
+        assert!(t.battle.is_none());
         assert_eq!(t.johto_badge_tier(), 8);
-        assert!(!pages.iter().any(|p| p.contains("윙배지를 가져가")));
+        assert!(!pages.iter().any(|p| p.message.contains("윙배지를 가져가")));
+        // One win a week.
+        t.party[0].hp = t.party[0].max_hp();
+        assert!(!t.rematch_johto_gym(&cx, Zephyr, "골드", (7, 19), 60, 1, &mut |_| {}));
+        assert!(t.rematch_johto_gym(&cx, Zephyr, "골드", (7, 19), 7 * 86_400, 1, &mut |_| {}));
+    }
+
+    /// Specs 2026-12-22-league-runs-and-boss-rematches: a loss restarts the run at Will, Lance ends it with a heal,
+    /// and the league, Red and Green's Sunday evening open again.
+    #[test]
+    fn the_league_runs_restart_and_the_bosses_come_back() {
+        let data = Data::load();
+        let cx = cx(&data);
+        let mut t = champion(&cx);
+        t.earned_johto_badges = JohtoGymBadge::ALL
+            .iter()
+            .map(|b| (b.raw().to_owned(), 0))
+            .collect();
+        t.defeated_special_trainers = vec!["green".into(), "red".into(), "will".into()];
+        assert_eq!(t.league_wins, None);
+        assert_eq!(
+            t.next_league_boss(),
+            Some(JohtoBoss::Koga),
+            "a save from before runs keeps its place"
+        );
+        assert!(!t.can_battle(SpecialTrainer::Red, (1, 20), 0));
+
+        // Losing (or giving up) to Koga starts over.
+        assert!(t.start_johto_boss(&cx, JohtoBoss::Koga, "골드", 0, 0, 1, &mut |_| {}));
+        t.forfeit_gym(&cx, 0, &mut |_| {});
+        assert!(t.battle.is_none());
+        assert_eq!(t.next_league_boss(), Some(JohtoBoss::Will));
+
+        for (i, boss) in JohtoBoss::LEAGUE.into_iter().enumerate() {
+            assert_eq!(t.next_league_boss(), Some(boss));
+            t.party[0].hp = t.party[0].max_hp();
+            assert!(t.start_johto_boss(&cx, boss, "골드", 0, 0, i as u64 + 2, &mut |_| {}));
+            play(&cx, &mut t);
+            assert!(t.battle.is_none(), "{boss:?}");
+        }
+        assert_eq!(t.party[0].hp, t.party[0].max_hp());
+        assert!(t.party[0].moves.iter().all(|m| m.pp == m.max_pp));
+        assert!(t.message.contains("은빛산 정상에 누군가"), "{}", t.message);
+        assert_eq!(t.next_league_boss(), Some(JohtoBoss::Will));
+
+        assert!(t.can_battle(SpecialTrainer::Red, (2, 12), 0));
+        assert!(t.start_special_trainer(
+            &cx,
+            SpecialTrainer::Red,
+            "골드",
+            (2, 12),
+            0,
+            9,
+            &mut |_| {}
+        ));
+        play(&cx, &mut t);
+        assert!(!t.can_battle(SpecialTrainer::Red, (2, 12), 0));
+
+        // Green: Sunday 18–24, once a week, the stronger party, and nothing lost in defeat.
+        let green = SpecialTrainer::Green;
+        assert!(!t.can_battle(green, (1, 17), 0) && !t.can_battle(green, (2, 20), 0));
+        assert!(t.start_special_trainer(&cx, green, "골드", (1, 20), 0, 9, &mut |_| {}));
+        assert_eq!(t.forfeit_loss(), Some(0));
+        let ace = t
+            .battle
+            .as_ref()
+            .and_then(|b| b.gym.as_ref())
+            .and_then(|g| g.remaining.last())
+            .map(|p| (p.species.clone(), p.level));
+        assert_eq!(ace, Some(("Pidgeot".to_owned(), green.rematch_ace().1)));
+        play(&cx, &mut t);
+        assert!(!t.can_battle(green, (1, 21), 3_600));
+        assert!(t.can_battle(green, (1, 18), 7 * 86_400));
+    }
+
+    /// subscript_0041: the trainer slides in on the first page only and leaves after the last.
+    #[test]
+    fn a_mid_battle_line_ends_with_the_trainer_leaving() {
+        let data = Data::load();
+        let cx = cx(&data);
+        let mut t = champion(&cx);
+        assert!(t.start_johto_gym(&cx, Zephyr, "골드", 3, &mut |_| {}));
+        let shown: Vec<_> = play(&cx, &mut t)
+            .into_iter()
+            .filter_map(|s| s.trainer_appearance)
+            .collect();
+        let leaving = shown
+            .iter()
+            .position(|a| *a == TrainerAppearance::Leaving)
+            .expect("a mid-battle line");
+        let before = &shown[..leaving];
+        assert!(before.contains(&TrainerAppearance::Entering));
     }
 
     #[test]

@@ -33,6 +33,7 @@ fn snapshot(party: usize) -> Snapshot {
         wallpapers: (0..BOX_COUNT).map(|i| (i % 16) as u8).collect(),
         current: 0,
         custom_names: vec![String::new(); BOX_COUNT],
+        egg: false,
     }
 }
 

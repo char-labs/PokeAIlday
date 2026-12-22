@@ -64,7 +64,7 @@ fn every_event_carries_the_current_pet_settings() {
         ),
         (&json!(false), &json!(true), &json!(false), &json!(true))
     );
-    assert_eq!(p["eventSchemaVersion"], 5);
+    assert_eq!(p["eventSchemaVersion"], EVENT_SCHEMA_VERSION);
     let growth = cx.track(&Event::new("token_growth_daily", vec![]), false);
     for key in PetSettings::KEYS {
         assert!(growth["properties"][key].is_null(), "{key}");

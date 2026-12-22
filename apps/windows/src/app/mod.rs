@@ -58,7 +58,9 @@ use windows_sys::Win32::System::RemoteDesktop::{
 use windows_sys::Win32::System::SystemServices::{
     GUID_ACDC_POWER_SOURCE, GUID_CONSOLE_DISPLAY_STATE, GUID_POWER_SAVING_STATUS,
 };
-use windows_sys::Win32::System::Threading::{CreateMutexW, GetCurrentProcessId};
+use windows_sys::Win32::System::Threading::{
+    CreateMutexW, GetCurrentProcessId, OpenProcess, PROCESS_SYNCHRONIZE, WaitForSingleObject,
+};
 use windows_sys::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWinEvent};
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::DragDetect;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
@@ -159,6 +161,8 @@ struct App {
     /// Nearby battle: kept while the panel is hidden, ended when its screens close.
     link_battle: link_battle::Runtime,
     saver: saver::Saver,
+    /// `app_quit`'s reason, set by the way out taken.
+    quit_reason: Option<&'static str>,
     game: GameSave,
     dirty: bool,
     analytics: analytics::Analytics,
@@ -229,7 +233,47 @@ thread_local! {
     static APP: RefCell<Option<App>> = const { RefCell::new(None) };
 }
 
+/// `--after <pid>`: a reset's new process starts once the old one has ended.
+const AFTER_ARGUMENT: &str = "--after";
+
+/// Waits, at most 30 s, for the process named after `AFTER_ARGUMENT`.
+fn wait_for_previous() {
+    let mut args = std::env::args().skip_while(|a| a != AFTER_ARGUMENT).skip(1);
+    let Some(pid) = args.next().and_then(|p| p.parse().ok()) else {
+        return;
+    };
+    // SAFETY: a handle only to wait on; closed here. A process already gone opens as null.
+    unsafe {
+        let process = OpenProcess(PROCESS_SYNCHRONIZE, 0, pid);
+        if !process.is_null() {
+            WaitForSingleObject(process, 30_000);
+            windows_sys::Win32::Foundation::CloseHandle(process);
+        }
+    }
+}
+
+fn save_folder() -> Option<PathBuf> {
+    let app_data = std::env::var_os("APPDATA").map(PathBuf::from)?;
+    Some(app_data.join("PokeAIlday").join("local-v1"))
+}
+
+/// The icon file the toasts' header shows.
+fn toast_icon() -> Option<PathBuf> {
+    Some(std::env::current_exe().ok()?.parent()?.join("app.ico"))
+}
+
+/// `agentFolderProperties`: whether this PC has records of `provider`. Yes or no only; no path leaves the app.
+fn agent_found(provider: Provider) -> bool {
+    watch::known_homes().contains(&provider)
+        || watched_folders().iter().any(|f| {
+            matches!(f.kind, watch::Kind::Transcripts(p) if p == provider)
+                && (f.path.ends_with("projects") || f.path.ends_with("sessions"))
+                && f.path.is_dir()
+        })
+}
+
 pub fn run() {
+    wait_for_previous();
     let quit = std::env::args().any(|a| a == "--quit");
     let class = wide(CLASS_NAME);
     // SAFETY: the mutex lives for the process; the OS closes it on exit.
@@ -257,10 +301,10 @@ pub fn run() {
         korean: system_korean,
         system_korean,
     };
-    let Some(app_data) = std::env::var_os("APPDATA").map(PathBuf::from) else {
+    let Some(folder) = save_folder() else {
         return;
     };
-    let store = SaveStore::new(&app_data.join("PokeAIlday").join("local-v1"));
+    let store = SaveStore::new(&folder);
     let loaded = store.load_reporting();
     let from_backup = loaded.as_ref().is_some_and(|(_, backup)| *backup);
     let mut game = loaded.map(|(game, _)| game).unwrap_or_default();
@@ -319,7 +363,11 @@ pub fn run() {
     };
     let mut launch = vec![pokeailday::analytics::Event::new(
         "startup_result",
-        vec![("result", result.into())],
+        vec![
+            ("claudeCodeFound", agent_found(Provider::Claude).into()),
+            ("codexFound", agent_found(Provider::Codex).into()),
+            ("result", result.into()),
+        ],
     )];
     let now = unix_now();
     if fresh {
@@ -330,6 +378,8 @@ pub fn run() {
             now,
         ));
     }
+    let guides = launch.iter().any(|e| e.name == "starter_selected");
+    game.display.first_activity_pending |= guides;
     let badges = game.encounter.badges.clamp(0, 8) as u32;
     launch.extend(pokeailday::analytics::transition::badge_events(
         &mut game.analytics,
@@ -396,6 +446,7 @@ pub fn run() {
             trade: trade::Runtime::default(),
             link_battle: link_battle::Runtime::default(),
             saver: saver::Saver::start(store, analytics.clone()),
+            quit_reason: None,
             seen: pokeailday::analytics::transition::Snapshot::of(&game),
             display: pokeailday::analytics::display::Tracker::new(&game),
             game,
@@ -444,6 +495,12 @@ pub fn run() {
         app.place_at_saved_position();
         ShowWindow(window, SW_SHOWNOACTIVATE);
         app.tray(NIM_ADD);
+        if guides {
+            // Spec 2026-12-21-first-activity-guide-and-quit-analytics: Windows shows them even with the app closed.
+            let name = app.label.clone();
+            let notice = pokeailday::notices::first_activity(&name, app.language());
+            toast::guide(Some(notice), toast_icon());
+        }
         // What is pending at launch was there before: the first look only learns it.
         app.notify();
         for guid in [
@@ -1213,6 +1270,14 @@ impl App {
             self.display
                 .expect_battle_result(resolved.properties.clone());
         }
+        if self.game.display.first_activity_pending
+            && events.iter().any(|e| {
+                e.name == "growth_applied"
+                    && e.property("source") == Some(&pokeailday::analytics::Value::from("activity"))
+            })
+        {
+            self.end_first_activity();
+        }
         for event in events {
             self.analytics.record(event);
         }
@@ -1221,6 +1286,12 @@ impl App {
             // SAFETY: one-shot timer on our own window.
             unsafe { SetCoalescableTimer(self.window, TIMER_SAVE, SAVE_AFTER_MS, None, 5_000) };
         }
+    }
+
+    /// The guide is over: its toasts that have not shown yet go.
+    fn end_first_activity(&mut self) {
+        self.game.display.first_activity_pending = false;
+        toast::guide(None, toast_icon());
     }
 
     fn flush(&mut self) {
@@ -1432,10 +1503,7 @@ impl App {
         }
         self.rematch_toasts = Some(state);
         let rematches = pokeailday::notices::rematches(kanto, johto, state.2);
-        let icon = std::env::current_exe()
-            .ok()
-            .and_then(|exe| Some(exe.parent()?.join("app.ico")));
-        toast::schedule(rematches, icon);
+        toast::schedule(rematches, toast_icon());
     }
 
     /// A tray balloon (a toast in the notification centre from Windows 10), unless notifications are off. Quiet
@@ -1762,6 +1830,7 @@ impl App {
             MENU_SMALLER => self.step_scale(-1),
             // SAFETY: asks our own window to close through the normal path.
             MENU_QUIT => unsafe {
+                self.quit_reason.get_or_insert("menu");
                 PostMessageW(self.window, WM_CLOSE, 0, 0);
             },
             _ => {}
@@ -1792,6 +1861,7 @@ impl App {
         self.battle_exit();
         self.flush();
         self.saver.finish();
+        self.record_quit();
         // SAFETY: undoes what `run` registered on this window.
         unsafe {
             for timer in [TIMER_DANCE, TIMER_SAVE, TIMER_WALK, TIMER_ENCOUNTER] {
@@ -1811,6 +1881,43 @@ impl App {
                 UnhookWinEvent(self.foreground_hook);
             }
         }
+    }
+
+    /// `app_quit` with what ended the run, kept in the queue file before the process ends (at most 1 s).
+    fn record_quit(&mut self) {
+        let reason = self.quit_reason.take().unwrap_or("other");
+        self.analytics.record(pokeailday::analytics::Event::new(
+            "app_quit",
+            vec![("quitReason", reason.into())],
+        ));
+        self.analytics.flush(std::time::Duration::from_secs(1));
+    }
+
+    /// `resetLocalAdventure` (spec 2026-12-21-local-data-reset): copies the save beside it, removes it, then quits
+    /// while a new process waits to start on a new adventure. False when the save folder could not be changed.
+    fn reset_adventure(&mut self) -> bool {
+        // The worker writes what is pending and ends: nothing may write a save again before the relaunch.
+        self.flush();
+        self.saver.finish();
+        let Some(folder) = save_folder() else {
+            return false;
+        };
+        if SaveStore::new(&folder).reset(unix_now()).is_err() {
+            self.saver = saver::Saver::start(SaveStore::new(&folder), self.analytics.clone());
+            // Whatever was removed is written again.
+            self.mark_dirty();
+            return false;
+        }
+        // If the new process cannot start the save is already gone, so the app opens fresh by hand.
+        if let Ok(exe) = std::env::current_exe() {
+            let _ = std::process::Command::new(exe)
+                .args([AFTER_ARGUMENT, &std::process::id().to_string()])
+                .spawn();
+        }
+        self.quit_reason = Some("dataReset");
+        // SAFETY: asks our own window to close through the normal path.
+        unsafe { PostMessageW(self.window, WM_CLOSE, 0, 0) };
+        true
     }
 
     /// A window came to the front: sample a supported desktop app every 2 s while it stays there.
@@ -2159,6 +2266,7 @@ fn settings_state() -> Option<pokeailday::ui::settings::State> {
             ],
             version: env!("CARGO_PKG_VERSION").to_owned(),
             update: pokeailday::ui::settings::Update::Idle,
+            reset_failed: false,
         })
     })
 }
@@ -2227,9 +2335,22 @@ fn pet_page_state() -> Option<(pokeailday::save::Display, bool)> {
     with_app(|app| Some((app.game.display, app.game.pet.is_some())))
 }
 
-/// Whether the main menu names the badge case 체육관·보스.
-fn bosses_revealed() -> Option<bool> {
-    with_app(|app| Some(pokeailday::ui::badges::bosses_revealed(&app.game)))
+/// Whether the main menu names the badge case 체육관·보스, and its icon.
+fn badge_entry() -> Option<(bool, String)> {
+    use pokeailday::ui::badges::{bosses_revealed, menu_icon};
+    with_app(|app| Some((bosses_revealed(&app.game), menu_icon(&app.game))))
+}
+
+/// Settings' confirmed 데이터 초기화; false when it failed.
+fn reset_adventure() -> bool {
+    with_app(|app| Some(app.reset_adventure())).unwrap_or(false)
+}
+
+/// The battle in progress is an Elite Four run's, which a loss restarts.
+fn league_battle() -> bool {
+    use pokeailday::battle::johto::JohtoBoss;
+    with_app(|app| JohtoBoss::from_raw(&app.game.encounter.battle.as_ref()?.gym.as_ref()?.id()))
+        .is_some_and(|b| b != JohtoBoss::Silver)
 }
 
 /// A Pet page item, recorded from the page.
@@ -2311,6 +2432,9 @@ fn change_setting(action: &pokeailday::ui::settings::Action) -> Option<Language>
         match *action {
             Action::Notifications(on) => {
                 d.notifications_off = !on;
+                if !on && d.first_activity_pending {
+                    app.end_first_activity();
+                }
                 app.schedule_rematches();
             }
             Action::Lounge(on) => {
@@ -2543,7 +2667,7 @@ fn battle_command(
             Command::Switch(_) => "switchGym",
             Command::StartGym(_) => "startGym",
             Command::RematchGym(..) => "rematchGym",
-            Command::StartSpecialTrainer(_) => "startTrainerBattle",
+            Command::StartSpecialTrainer(..) => "startTrainerBattle",
             Command::StartJohtoGym(_) => "startJohtoGym",
             Command::RematchJohtoGym(..) => "rematchJohtoGym",
             Command::StartJohtoBoss(..) => "startJohtoBoss",
@@ -2607,9 +2731,13 @@ fn trainer_female() -> bool {
     with_app(|app| Some(app.game.trainer.as_ref()?.appearance == "female")).unwrap_or(false)
 }
 
-/// Badges won so far.
-fn badge_count() -> usize {
-    with_app(|app| Some(pokeailday::adventure::gym_tier(&app.game) as usize)).unwrap_or(0)
+/// Badges won so far (Kanto, Johto).
+fn badge_count() -> (usize, usize) {
+    with_app(|app| {
+        let johto = app.game.encounter.earned_johto_badges.len();
+        Some((pokeailday::adventure::gym_tier(&app.game) as usize, johto))
+    })
+    .unwrap_or_default()
 }
 
 /// The gauge trainer the battle in progress is against.
@@ -3199,6 +3327,7 @@ fn handle(app: &mut App, message: u32, wparam: WPARAM, lparam: LPARAM) -> Option
         }
         // Ctrl+Q from the panel; Ctrl+/Ctrl− zoom the panel itself.
         WM_APP_SHORTCUT => {
+            app.quit_reason = Some("shortcut");
             app.menu_command(MENU_QUIT);
             Some(0)
         }
@@ -3242,6 +3371,8 @@ fn handle(app: &mut App, message: u32, wparam: WPARAM, lparam: LPARAM) -> Option
         WM_ENDSESSION if wparam != 0 => {
             app.flush();
             app.saver.finish();
+            app.quit_reason = Some("systemShutdown");
+            app.record_quit();
             Some(0)
         }
         WM_CLOSE => {

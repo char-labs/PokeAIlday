@@ -424,6 +424,11 @@ struct Homes {
     next: Instant,
 }
 
+/// The tools whose homes were found on running agents before.
+pub fn known_homes() -> Vec<Provider> {
+    Homes::load().known.into_iter().map(|h| h.0).collect()
+}
+
 impl Homes {
     const INTERVAL: Duration = Duration::from_secs(3);
 

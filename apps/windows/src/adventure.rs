@@ -126,6 +126,13 @@ pub struct Encounter {
     pub defeated_special_trainers: Vec<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub earned_johto_badges: Vec<(String, i64)>,
+    /// `rematchWins`, `leagueWins` and `redReturned` (specs 2026-12-22-league-runs-and-boss-rematches).
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub rematch_wins: std::collections::BTreeMap<String, i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub league_wins: Option<usize>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub red_returned: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_silver_battle_at: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -292,7 +299,7 @@ pub enum Command {
     /// `.rematchGym(badge)` at a local weekday (1 = Sunday) and hour.
     RematchGym(crate::battle::gym::GymBadge, (u32, u32)),
     /// `.startTrainerBattle`: Green, then Red.
-    StartSpecialTrainer(crate::battle::johto::SpecialTrainer),
+    StartSpecialTrainer(crate::battle::johto::SpecialTrainer, (u32, u32)),
     /// `.startJohtoGym`.
     StartJohtoGym(crate::battle::johto::JohtoGymBadge),
     /// `.rematchJohtoGym` at a local weekday (1 = Sunday) and hour.
@@ -1058,16 +1065,16 @@ pub fn command(
             t.start_gym(&cx, *badge, seed, &mut record);
         }
         Command::RematchGym(badge, at) => {
-            t.rematch_gym(&cx, *badge, *at, seed, &mut record);
+            t.rematch_gym(&cx, *badge, *at, now, seed, &mut record);
         }
-        Command::StartSpecialTrainer(trainer) => {
-            t.start_special_trainer(&cx, *trainer, &player, seed, &mut record);
+        Command::StartSpecialTrainer(trainer, at) => {
+            t.start_special_trainer(&cx, *trainer, &player, *at, now, seed, &mut record);
         }
         Command::StartJohtoGym(badge) => {
             t.start_johto_gym(&cx, *badge, &player, seed, &mut record);
         }
         Command::RematchJohtoGym(badge, at) => {
-            t.rematch_johto_gym(&cx, *badge, &player, *at, seed, &mut record);
+            t.rematch_johto_gym(&cx, *badge, &player, *at, now, seed, &mut record);
         }
         Command::StartJohtoBoss(boss, week_start) => {
             t.start_johto_boss(&cx, *boss, &player, now, *week_start, seed, &mut record);
@@ -1357,6 +1364,9 @@ pub fn trainer(save: &GameSave, data: &Data) -> Trainer {
     trainer.met_special_trainers = e.met_special_trainers.clone();
     trainer.defeated_special_trainers = e.defeated_special_trainers.clone();
     trainer.earned_johto_badges = e.earned_johto_badges.clone();
+    trainer.rematch_wins = e.rematch_wins.clone();
+    trainer.league_wins = e.league_wins;
+    trainer.red_returned = e.red_returned;
     trainer.last_silver_battle_at = e.last_silver_battle_at;
     trainer.boss_trainer_items = e.boss_trainer_items.clone();
     trainer.unown_forms = e.unown_forms.clone();
@@ -1443,6 +1453,9 @@ pub fn store(trainer: &Trainer, save: &mut GameSave) {
     e.met_special_trainers = trainer.met_special_trainers.clone();
     e.defeated_special_trainers = trainer.defeated_special_trainers.clone();
     e.earned_johto_badges = trainer.earned_johto_badges.clone();
+    e.rematch_wins = trainer.rematch_wins.clone();
+    e.league_wins = trainer.league_wins;
+    e.red_returned = trainer.red_returned;
     e.last_silver_battle_at = trainer.last_silver_battle_at;
     e.boss_trainer_items = trainer.boss_trainer_items.clone();
     e.unown_forms = trainer.unown_forms.clone();
@@ -1559,6 +1572,7 @@ pub fn pc_snapshot(
         .collect();
     let count = t.storage.boxes.len();
     crate::ui::pc::Snapshot {
+        egg: save.encounter.egg.is_some(),
         party,
         boxes,
         names: (0..count).map(|i| t.storage.name(i, language)).collect(),

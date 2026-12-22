@@ -10,6 +10,7 @@ fn state() -> State {
         nearby: [true; 3],
         version: "0.1.0".into(),
         update: Update::Idle,
+        reset_failed: false,
     }
 }
 
@@ -17,17 +18,21 @@ fn state() -> State {
 #[test]
 fn the_controls_follow_the_screen_order() {
     let mut settings = Settings::new(state());
-    assert_eq!(settings.controls().len(), 10);
+    assert_eq!(settings.controls().len(), 11);
     assert_eq!(settings.controls()[0], Control::Notifications);
     assert_eq!(settings.controls()[5], Control::Lounge);
     assert_eq!(settings.controls()[6..9], Nearby::ALL.map(Control::Nearby));
     assert_eq!(settings.controls()[9], Control::CheckUpdate);
+    assert_eq!(settings.controls()[10], Control::Reset);
     settings.state.update = Update::Available {
         version: "0.2.0".into(),
         notes: String::new(),
         page: "https://example.invalid".into(),
     };
-    assert_eq!(settings.controls().last(), Some(&Control::Download));
+    assert_eq!(
+        settings.controls()[10..],
+        [Control::Download, Control::Reset]
+    );
 }
 
 #[test]
@@ -36,11 +41,15 @@ fn arrows_wrap_enter_presses_and_esc_goes_back() {
     let ko = Language::Korean;
     let mut settings = Settings::new(state());
     settings.key(Key::Up, &fonts, ko);
+    assert_eq!(settings.cursor, 10);
+    assert_eq!(settings.key(Key::Confirm, &fonts, ko), Some(Action::Reset));
+    settings.key(Key::Up, &fonts, ko);
     assert_eq!(settings.cursor, 9);
     assert_eq!(
         settings.key(Key::Confirm, &fonts, ko),
         Some(Action::CheckUpdate)
     );
+    settings.key(Key::Down, &fonts, ko);
     settings.key(Key::Down, &fonts, ko);
     assert_eq!(settings.cursor, 0);
     settings.key(Key::Number(6), &fonts, ko);
@@ -178,7 +187,7 @@ fn renders_the_settings_for_review() {
             .unwrap();
     };
     write(&settings, "settings-top.png");
-    settings.key(Key::Number(8), &fonts, ko);
+    settings.key(Key::Up, &fonts, ko);
     write(&settings, "settings-bottom.png");
 }
 
@@ -206,6 +215,7 @@ fn the_english_screen_has_no_korean_left() {
         state.notifications = notifications;
         state.windows_accepts = accepts;
         state.update = update;
+        state.reset_failed = true;
         for (item, _) in Settings::new(state).layout(&fonts, Language::English) {
             let line = match item {
                 Item::Text { line, .. } => line,

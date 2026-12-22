@@ -10,7 +10,7 @@ use pokeailday::notices::Rematch;
 use windows_sys::Win32::Foundation::{FILETIME, SYSTEMTIME};
 use windows_sys::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
 use windows_sys::Win32::System::Registry::{HKEY_CURRENT_USER, REG_SZ, RegSetKeyValueW};
-use windows_sys::Win32::System::SystemInformation::GetLocalTime;
+use windows_sys::Win32::System::SystemInformation::{GetLocalTime, GetSystemTimeAsFileTime};
 use windows_sys::Win32::System::Time::{
     FileTimeToSystemTime, SystemTimeToFileTime, TzSpecificLocalTimeToSystemTime,
 };
@@ -20,6 +20,8 @@ use windows_sys::core::GUID;
 const APP_ID: &str = "PokeAIlday.Pet";
 /// Ids of this app's scheduled rematch toasts; ids are short (`rm-<badge>-<week>`).
 const PREFIX: &str = "rm-";
+/// Ids of the first-activity guide's toasts.
+const GUIDE_PREFIX: &str = "fa-";
 /// Scheduled toasts do not repeat: four weeks ahead, filled again on every start.
 /// ponytail: a PC left without the app for four weeks stops getting rematch notices until the app runs again.
 const WEEKS: u32 = 4;
@@ -33,8 +35,43 @@ const IID_XML_DOCUMENT_IO: GUID = GUID::from_u128(0x6cd0e74e_ee65_4489_9ebf_ca43
 /// Replaces this app's scheduled rematch toasts with the next four weeks of `rematches` (none removes them all).
 /// `icon` is the app icon file the notification header shows. Failures leave the schedule as it was.
 pub fn schedule(rematches: Vec<Rematch>, icon: Option<std::path::PathBuf>) {
+    worker(icon, move |rt| sync(rt, &rematches));
+}
+
+/// Replaces the first-activity guide's toasts, `notice` (title, body) after each of `FIRST_ACTIVITY`; None removes
+/// those not shown yet.
+pub fn guide(notice: Option<(String, String)>, icon: Option<std::path::PathBuf>) {
+    worker(icon, move |rt| {
+        let notifier = notifier(rt)?;
+        clear(rt, &notifier, GUIDE_PREFIX)?;
+        let (title, body) = notice?;
+        let factory = factory(rt)?;
+        let mut now = FILETIME::default();
+        // SAFETY: fills the struct.
+        unsafe { GetSystemTimeAsFileTime(&mut now) };
+        let now = (u64::from(now.dwHighDateTime) << 32 | u64::from(now.dwLowDateTime)) as i64;
+        for (id, seconds) in pokeailday::notices::FIRST_ACTIVITY {
+            let id = format!("{GUIDE_PREFIX}{id}");
+            let _ = add(
+                rt,
+                &notifier,
+                &factory,
+                &id,
+                &content(&title, &body),
+                now + seconds * 10_000_000,
+            );
+        }
+        Some(())
+    });
+}
+
+/// Runs `job` with WinRT on its own thread, the app's identity registered first.
+fn worker(
+    icon: Option<std::path::PathBuf>,
+    job: impl FnOnce(&Runtime) -> Option<()> + Send + 'static,
+) {
     let _ = std::thread::Builder::new()
-        .name("rematch-toasts".into())
+        .name("toasts".into())
         .spawn(move || {
             let icon = icon
                 .filter(|i| i.is_file())
@@ -43,7 +80,7 @@ pub fn schedule(rematches: Vec<Rematch>, icon: Option<std::path::PathBuf>) {
             if let Some(rt) = Runtime::load() {
                 // SAFETY: the functions came from combase with these signatures; MTA on this thread only.
                 if unsafe { (rt.initialize)(1) } >= 0 {
-                    let _ = sync(&rt, &rematches);
+                    let _ = job(&rt);
                     // SAFETY: pairs the RoInitialize above; every COM pointer is released by now.
                     unsafe { (rt.uninitialize)() };
                 }
@@ -227,7 +264,7 @@ fn check(result: i32) -> Option<()> {
 type Out = unsafe extern "system" fn(*mut c_void, *mut *mut c_void) -> i32;
 type In = unsafe extern "system" fn(*mut c_void, *mut c_void) -> i32;
 
-fn sync(rt: &Runtime, rematches: &[Rematch]) -> Option<()> {
+fn notifier(rt: &Runtime) -> Option<Com> {
     let statics = rt.factory(
         "Windows.UI.Notifications.ToastNotificationManager",
         &IID_MANAGER_STATICS,
@@ -240,9 +277,19 @@ fn sync(rt: &Runtime, rematches: &[Rematch]) -> Option<()> {
             statics.0, id.1, &mut raw,
         )
     })?;
-    let notifier = Com::new(raw)?;
+    Com::new(raw)
+}
 
-    // Remove ours (IToastNotifier::GetScheduledToastNotifications 11, RemoveFromSchedule 10).
+fn factory(rt: &Runtime) -> Option<Com> {
+    rt.factory(
+        "Windows.UI.Notifications.ScheduledToastNotification",
+        &IID_SCHEDULED_FACTORY,
+    )
+}
+
+/// Takes this app's toasts whose id starts with `prefix` off the schedule.
+fn clear(rt: &Runtime, notifier: &Com, prefix: &str) -> Option<()> {
+    // (IToastNotifier::GetScheduledToastNotifications 11, RemoveFromSchedule 10).
     let mut raw = null_mut();
     // SAFETY: as above.
     check(unsafe { notifier.call::<Out>(11)(notifier.0, &mut raw) })?;
@@ -266,17 +313,20 @@ fn sync(rt: &Runtime, rematches: &[Rematch]) -> Option<()> {
         let mut name = null_mut();
         // SAFETY: IScheduledToastNotification::get_Id, slot 11; the string is ours to delete.
         if check(unsafe { item.call::<Out>(11)(item.0, &mut name) }).is_some()
-            && Str(rt, name).text().starts_with(PREFIX)
+            && Str(rt, name).text().starts_with(prefix)
         {
             // SAFETY: as above; a list's item is a valid argument.
             unsafe { notifier.call::<In>(10)(notifier.0, item.0) };
         }
     }
 
-    let factory = rt.factory(
-        "Windows.UI.Notifications.ScheduledToastNotification",
-        &IID_SCHEDULED_FACTORY,
-    )?;
+    Some(())
+}
+
+fn sync(rt: &Runtime, rematches: &[Rematch]) -> Option<()> {
+    let notifier = notifier(rt)?;
+    clear(rt, &notifier, PREFIX)?;
+    let factory = factory(rt)?;
     let mut now = SYSTEMTIME::default();
     // SAFETY: fills the struct.
     unsafe { GetLocalTime(&mut now) };
@@ -289,23 +339,18 @@ fn sync(rt: &Runtime, rematches: &[Rematch]) -> Option<()> {
             let Some(when) = delivery(&now, days, rematch.hour) else {
                 continue;
             };
-            let _ = add(rt, &notifier, &factory, rematch, when, days / 7);
+            let id = format!("{PREFIX}{}-{}", rematch.id, days / 7);
+            let xml = content(&rematch.notice.title, &rematch.notice.body);
+            let _ = add(rt, &notifier, &factory, &id, &xml, when);
         }
     }
     Some(())
 }
 
-fn add(
-    rt: &Runtime,
-    notifier: &Com,
-    factory: &Com,
-    rematch: &Rematch,
-    when: i64,
-    week: u32,
-) -> Option<()> {
+fn add(rt: &Runtime, notifier: &Com, factory: &Com, id: &str, xml: &str, when: i64) -> Option<()> {
     let document = rt.activate("Windows.Data.Xml.Dom.XmlDocument")?;
     let io = document.query(&IID_XML_DOCUMENT_IO)?;
-    let xml = rt.string(&content(rematch))?;
+    let xml = rt.string(xml)?;
     // SAFETY: IXmlDocumentIO::LoadXml, slot 6.
     check(unsafe {
         io.call::<unsafe extern "system" fn(*mut c_void, Hstring) -> i32>(6)(io.0, xml.1)
@@ -322,7 +367,7 @@ fn add(
         )
     })?;
     let toast = Com::new(raw)?.query(&IID_SCHEDULED)?;
-    let id = rt.string(&format!("{PREFIX}{}-{week}", rematch.id))?;
+    let id = rt.string(id)?;
     // SAFETY: IScheduledToastNotification::put_Id, slot 10.
     check(unsafe {
         toast.call::<unsafe extern "system" fn(*mut c_void, Hstring) -> i32>(10)(toast.0, id.1)
@@ -331,16 +376,16 @@ fn add(
     check(unsafe { notifier.call::<In>(9)(notifier.0, toast.0) })
 }
 
-/// The toast: the title, the slot line and the invitation, as the macOS notice shows them.
-fn content(rematch: &Rematch) -> String {
+/// The toast: the title and up to two lines of body (a rematch's slot and invitation), as macOS shows them.
+fn content(title: &str, body: &str) -> String {
     let escape = |t: &str| {
         t.replace('&', "&amp;")
             .replace('<', "&lt;")
             .replace('>', "&gt;")
             .replace('"', "&quot;")
     };
-    let lines: String = std::iter::once(rematch.notice.title.as_str())
-        .chain(rematch.notice.body.lines())
+    let lines: String = std::iter::once(title)
+        .chain(body.lines())
         .take(3)
         .map(|l| format!("<text>{}</text>", escape(l)))
         .collect();

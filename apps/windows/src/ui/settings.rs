@@ -52,6 +52,8 @@ pub struct State {
     pub nearby: [bool; 3],
     pub version: String,
     pub update: Update,
+    /// The last reset failed: the save folder could not be changed.
+    pub reset_failed: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -65,6 +67,8 @@ pub enum Control {
     Nearby(Nearby),
     CheckUpdate,
     Download,
+    /// 데이터 초기화, asked twice (spec 2026-12-21-local-data-reset).
+    Reset,
 }
 
 /// macOS `NearbyOption`, one switch each, in screen order; on by default.
@@ -101,6 +105,7 @@ pub enum Action {
     CheckUpdate,
     /// Opens the download page in the browser.
     Download(String),
+    Reset,
     Back,
 }
 
@@ -161,6 +166,7 @@ impl Settings {
         if matches!(self.state.update, Update::Available { .. }) {
             controls.push(Control::Download);
         }
+        controls.push(Control::Reset);
         controls
     }
 
@@ -177,6 +183,7 @@ impl Settings {
             Control::Lounge => Action::Lounge(!self.state.lounge),
             Control::Nearby(option) => Action::Nearby(option, !self.state.nearby[option.index()]),
             Control::CheckUpdate => Action::CheckUpdate,
+            Control::Reset => Action::Reset,
             Control::Download => match &self.state.update {
                 Update::Available { page, .. } => Action::Download(page.clone()),
                 _ => Action::CheckUpdate,
@@ -490,6 +497,19 @@ impl Settings {
                 for wrapped in text::wrap(fonts, body, line, AREA.w) {
                     text(&mut items, &mut y, wrapped, body, 0.6);
                 }
+            }
+        }
+        y += BUTTON_GAP;
+        buttons(
+            &mut items,
+            &mut y,
+            vec![(t("데이터 초기화"), None, Control::Reset)],
+        );
+        if s.reset_failed {
+            y += BUTTON_GAP;
+            let line = t("데이터를 초기화하지 못했어요. 저장 폴더 접근 권한을 확인해 주세요.");
+            for wrapped in text::wrap(fonts, body, &line, AREA.w) {
+                text(&mut items, &mut y, wrapped, body, 1.0);
             }
         }
         items

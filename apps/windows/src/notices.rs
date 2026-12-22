@@ -62,6 +62,20 @@ fn leader_notice(
     }
 }
 
+/// `firstActivityNotices`: the one-time guide after the starter, by toast id and seconds from then.
+pub const FIRST_ACTIVITY: [(&str, i64); 2] = [("30m", 30 * 60), ("1d", 24 * 3_600)];
+
+/// Its title and body, naming the starter (spec 2026-12-21-first-activity-guide-and-quit-analytics).
+pub fn first_activity(name: &str, language: Language) -> (String, String) {
+    (
+        language.s("아직 Claude Code·Codex 작업이 보이지 않아요"),
+        language.t(
+            "터미널에서 Claude Code나 Codex로 작업하면 {name|이/가} 경험치를 얻어요. Claude·ChatGPT 앱을 써도 자라요.",
+            &[("name", name)],
+        ),
+    )
+}
+
 /// One leader's weekly rematch notice: the gym id, its local weekday (1 = Sunday) and opening hour, and the text.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Rematch {

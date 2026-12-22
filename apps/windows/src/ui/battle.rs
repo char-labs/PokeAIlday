@@ -133,6 +133,9 @@ pub struct Intro<'a> {
 /// VBlank (ov12_0225D990, ov07_022377DC).
 pub const TRAINER_SLIDE_FRAMES: i64 = 23;
 
+/// `exitFrames`: after a mid-battle line the trainer leaves right at the same speed, gone at x 296 (ov12_0225D890).
+pub const TRAINER_EXIT_FRAMES: i64 = 15;
+
 /// The trainer slides in on this page (`TrainerAppearance.slidesIn`).
 pub fn trainer_slides(appearance: crate::battle::TrainerAppearance) -> bool {
     use crate::battle::TrainerAppearance::{Entering, WonBattle};
@@ -147,7 +150,7 @@ pub fn trainer_stage(
     (player_hp, opponent_hp): (u32, u32),
     tick: i64,
 ) -> (entrance::Frame, bool) {
-    use crate::battle::TrainerAppearance::{FieldDialogue, WonBattle, WonStanding};
+    use crate::battle::TrainerAppearance::{FieldDialogue, Leaving, WonBattle, WonStanding};
     let hides_both = matches!(appearance, FieldDialogue | WonBattle | WonStanding);
     let player_gone = hides_both || player_hp == 0;
     let opponent_gone = hides_both || opponent_hp == 0;
@@ -162,6 +165,11 @@ pub fn trainer_stage(
     } else {
         (336 - 5 * slide).max(224) as f64
     };
+    let x = if appearance == Leaving {
+        (224 + 5 * tick.max(0)) as f64
+    } else {
+        x
+    };
     let frame = entrance::Frame {
         message: entrance::Message::Blank,
         platforms: None,
@@ -172,7 +180,7 @@ pub fn trainer_stage(
         opponent_hud_x: if opponent_gone { -256.0 } else { 0.0 },
         player_hud_x: if player_gone { 256.0 } else { 0.0 },
         trainer: None,
-        leader: Some((0, x, entrance::LEADER.1)),
+        leader: (x < 296.0 || appearance != Leaving).then_some((0, x, entrance::LEADER.1)),
         gauges: Vec::new(),
         send_out: None,
         sparkle: None,
@@ -1925,6 +1933,11 @@ mod tests {
         let (field, blank) = trainer_stage(FieldDialogue, (20, 20), 0);
         assert_eq!((field.leader, blank), (Some((0, 192.0, 50.0)), false));
         assert_eq!((field.player_opacity, field.opponent_hud_x), (0.0, -256.0));
+        let at = |tick| trainer_stage(Leaving, (20, 20), tick);
+        assert_eq!(at(0).0.leader, Some((0, 224.0, 50.0)));
+        assert_eq!(at(14).0.leader, Some((0, 294.0, 50.0)));
+        assert_eq!(at(TRAINER_EXIT_FRAMES).0.leader, None);
+        assert!(!at(0).1, "the line stays while the trainer leaves");
         assert!(trainer_slides(Entering) && trainer_slides(WonBattle));
         assert!(
             !trainer_slides(Standing)

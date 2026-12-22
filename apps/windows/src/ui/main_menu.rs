@@ -131,6 +131,8 @@ pub struct MainMenu {
     pub notice: Option<String>,
     /// `MainMenuAttention`: the badges on 배틀 and 포켓몬 and the prompt line.
     pub attention: Attention,
+    /// The badge entry's own icon (`badges::menu_icon`); Boulder until it is known.
+    pub badge_icon: Option<Rc<Image>>,
     /// The pet's 32 × 32 party icon for the 펫 entry and heading (`petMenuImage`).
     pub pet_icon: Option<Rc<Image>>,
     /// The 펫 entry carries 새로 until its page is first opened (with a Pokémon to show).
@@ -220,6 +222,7 @@ impl MainMenu {
             lounge: true,
             notice: None,
             attention: Attention::default(),
+            badge_icon: None,
             pet_icon: None,
             pet_new: false,
             bosses: false,
@@ -301,7 +304,10 @@ impl MainMenu {
         else {
             return;
         };
-        if let Some(Some(icon)) = self.icons.get(slot) {
+        let own = (ALL[slot] == Destination::Badges)
+            .then_some(self.badge_icon.as_ref())
+            .flatten();
+        if let Some(icon) = own.or(self.icons.get(slot).and_then(Option::as_ref)) {
             canvas.draw_picture(icon, (x * k, y * k), (40.0 * k, 32.0 * k), 1.0);
         }
     }

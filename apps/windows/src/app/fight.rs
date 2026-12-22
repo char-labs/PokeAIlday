@@ -346,8 +346,13 @@ impl View {
         let slide = page
             .trainer
             .as_ref()
-            .filter(|(a, _)| !self.reduced && battle::trainer_slides(*a))
-            .map_or(0, |_| (battle::TRAINER_SLIDE_FRAMES as u32).div_ceil(2));
+            .filter(|_| !self.reduced)
+            .map_or(0, |(a, _)| match a {
+                TrainerAppearance::Leaving => battle::TRAINER_EXIT_FRAMES,
+                a if battle::trainer_slides(*a) => battle::TRAINER_SLIDE_FRAMES,
+                _ => 0,
+            } as u32)
+            .div_ceil(2);
         motion
             .max(page.stage.map_or(0, pokeailday::adventure::defeat_ticks))
             .max(experience)
@@ -363,7 +368,7 @@ impl View {
         let page = self.page.as_ref().filter(|p| !p.defeat)?;
         let (appearance, gym) = page.trainer.as_ref()?;
         let tick = if self.reduced {
-            battle::TRAINER_SLIDE_FRAMES
+            battle::TRAINER_SLIDE_FRAMES.max(battle::TRAINER_EXIT_FRAMES)
         } else {
             (self.started.elapsed().as_secs_f64() * 60.0) as i64
         };
@@ -410,6 +415,10 @@ impl View {
             // The first page waits under the cut-in.
             let total = self.cut_in_total();
             return f64::from(total - tick).mul_add(1000.0 / 60.0, f64::from(PAGE_MS)) as u32;
+        }
+        if self.page.as_ref().is_some_and(leaves) {
+            // The trainer has left: the next page follows at once.
+            return ((f64::from(self.ticks()) / TICKS * 1000.0) as u32).max(1);
         }
         match self.ticks() {
             0 => PAGE_MS,
@@ -585,6 +594,7 @@ impl View {
             .page
             .take()
             .filter(|p| !p.defeat)
+            .filter(|p| !leaves(p))
             .and_then(|p| p.trainer)
             .map(|(appearance, gym)| (settled(appearance), gym));
         match self.after.clone() {
@@ -1584,6 +1594,11 @@ pub fn fetch(
     });
 }
 
+/// The page only shows the trainer sliding out (`TrainerAppearance.leaving`).
+fn leaves(page: &Page) -> bool {
+    matches!(&page.trainer, Some((TrainerAppearance::Leaving, _)))
+}
+
 /// A trainer who slid in stays where they stand.
 fn settled(appearance: TrainerAppearance) -> TrainerAppearance {
     match appearance {
@@ -1792,6 +1807,15 @@ mod tests {
         assert_eq!(reduced.ticks(), 0);
         let (_, frame, blank) = reduced.trainer_stage().expect("staged");
         assert_eq!((frame.leader, blank), (Some((0, 224.0, 50.0)), false));
+        let mut exit = View::new(side(20), side(20), Language::Korean);
+        exit.play(
+            vec![page("line", Some(TrainerAppearance::Leaving), false)],
+            After::Leave("bye".into(), false),
+        );
+        assert_eq!(exit.ticks(), 8);
+        assert!(exit.page_ms() < PAGE_MS, "it moves on by itself");
+        exit.key(Key::Confirm);
+        assert_eq!(exit.page.as_ref().and_then(|p| p.trainer.clone()), None);
         let mut rescue = View::new(side(20), side(20), Language::Korean);
         rescue.play(
             vec![page("rescue", Some(TrainerAppearance::WonStanding), true)],

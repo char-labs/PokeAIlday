@@ -46,6 +46,8 @@ pub struct Display {
     pub trade_requests_off: bool,
     /// `NearbyPreferences.battles` off: battle requests are refused as unavailable.
     pub battle_requests_off: bool,
+    /// `first-activity-notices-pending`: the two first-activity toasts wait for the first activity growth.
+    pub first_activity_pending: bool,
 }
 
 /// `LanguagePreference`: follow Windows, or a fixed language.
@@ -122,6 +124,7 @@ impl Default for Display {
             nearby_hidden: false,
             trade_requests_off: false,
             battle_requests_off: false,
+            first_activity_pending: false,
         }
     }
 }
@@ -256,6 +259,26 @@ impl SaveStore {
             fs::rename(&self.main, &self.backup)?;
         }
         fs::rename(&temp, &self.main)
+    }
+
+    /// `removeLocalSave`: keeps one copy as `before-reset-<time>.pokeaildaysave`, then removes the backup and the
+    /// save, in that order, so a failure before the last step leaves the adventure loadable.
+    pub fn reset(&self, now: i64) -> io::Result<()> {
+        let files = [&self.main, &self.backup];
+        let Some(source) = files.into_iter().find(|f| f.exists()) else {
+            return Ok(());
+        };
+        fs::copy(
+            source,
+            self.main
+                .with_file_name(format!("before-reset-{now}.pokeaildaysave")),
+        )?;
+        for file in [&self.backup, &self.main] {
+            if file.exists() {
+                fs::remove_file(file)?;
+            }
+        }
+        Ok(())
     }
 }
 
@@ -432,6 +455,21 @@ mod tests {
             decode(&fs::read(dir.join("game.backup.json")).unwrap()),
             Some(game(1))
         );
+    }
+
+    #[test]
+    fn a_reset_keeps_a_copy_and_starts_over() {
+        let (store, dir) = store("reset");
+        store.reset(7).unwrap();
+        assert!(!dir.join("before-reset-7.pokeaildaysave").exists());
+        let mut save = GameSave::default();
+        store.store(&save).unwrap();
+        save.window_x = 42;
+        store.store(&save).unwrap();
+        store.reset(7).unwrap();
+        assert!(store.load().is_none());
+        let copy = fs::read(dir.join("before-reset-7.pokeaildaysave")).unwrap();
+        assert_eq!(decode(&copy).map(|s| s.window_x), Some(42));
     }
 
     #[test]
