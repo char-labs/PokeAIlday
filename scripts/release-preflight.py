@@ -110,14 +110,13 @@ GITHUB_CLIENT_ID = re.compile(r"^\s*POKEAILDAY_GITHUB_APP_CLIENT_ID\s*=\s*\S", r
 
 
 def github_client_id_missing(root: Path, home: Path = Path.home()) -> List[str]:
-    """The release build's GitHub App Client ID, from the files build-dmg.sh hands to xcodebuild."""
+    """The release build's GitHub App Client ID, from the file build-dmg.sh hands to xcodebuild.
+    build/owner-build.xcconfig does not count: local-save-key.swift rewrites it on every DMG build."""
     local = root / "build/analytics.xcconfig"
-    files = [local, root / "build/owner-build.xcconfig"]
-    if not local.is_file():
-        files.append(home / "Library/Application Support/PokeAIlday-release/analytics.xcconfig")
-    if any(GITHUB_CLIENT_ID.search(path.read_text()) for path in files if path.is_file()):
+    path = local if local.is_file() else home / "Library/Application Support/PokeAIlday-release/analytics.xcconfig"
+    if path.is_file() and GITHUB_CLIENT_ID.search(path.read_text()):
         return []
-    return ["POKEAILDAY_GITHUB_APP_CLIENT_ID is empty (set it in build/owner-build.xcconfig or "
+    return ["POKEAILDAY_GITHUB_APP_CLIENT_ID is empty (set it in build/analytics.xcconfig or "
             "~/Library/Application Support/PokeAIlday-release/analytics.xcconfig; the GitHub profile pet would be off)"]
 
 

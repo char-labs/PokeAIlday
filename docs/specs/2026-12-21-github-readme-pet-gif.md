@@ -82,7 +82,7 @@ GitHub 프로필 README에 PokeAIlday에서 키운 대표 펫이 걷고, 뛰고,
 
 - 사생활: GitHub로 보내는 것은 GIF와 README 블록뿐이다. 토큰 사용량, 작업 상태, 세이브, 로그는 보내지 않는다. 앱이 처음으로 사용자 콘텐츠를 외부에 쓰는 기능이므로 사용자가 **GitHub 연결**을 누르기 전에는 네트워크를 쓰지 않는다. 런타임 문서와 공개 개인정보 설명에 이 예외를 적는다.
 - 인증: GitHub App 사용자 토큰을 기기 코드 로그인으로 받는다. 클라이언트 시크릿과 개인 키는 앱에 넣지 않는다(기기 코드로 받은 토큰은 시크릿 없이 갱신된다). 토큰은 macOS Keychain에 둔다. 앱은 Keychain을 실행마다 한 번만 읽고 그 뒤로는 메모리의 토큰을 쓴다. 서명이 바뀐 앱(Debug 빌드, 애드혹 서명 업데이트)은 Keychain을 읽을 때마다 로그인 암호를 물어서, 반영마다 읽으면 1분마다 암호 창이 떴다(2026-12-22 사용자 제보). 갱신한 토큰은 Keychain과 메모리에 같이 쓴다. Debug 빌드는 빌드마다 서명이 바뀌어 Keychain 대신 `~/Library/Application Support/<번들 ID>/github-tokens.json`(권한 0600)에 토큰을 둔다(2026-12-22 사용자 요청). 배포본(Developer ID 서명)은 Keychain을 쓴다.
-- Client ID는 git에 올리지 않는다(2026-12-21 사용자 요청). Mixpanel 토큰과 같은 방식으로 빌드 설정 `POKEAILDAY_GITHUB_APP_CLIENT_ID`를 Git 제외 파일 `build/owner-build.xcconfig`(배포 Mac은 `~/Library/Application Support/PokeAIlday-release/`)에서 받아 Info.plist에 넣는다. 값이 비어 있는 빌드는 **GitHub 연결** 대신 **GIF로 저장**만 보인다. 배포 전 점검이 운영 빌드에 값이 들어 있는지 확인한다.
+- Client ID는 git에 올리지 않는다(2026-12-21 사용자 요청). Mixpanel 토큰과 같은 방식으로 빌드 설정 `POKEAILDAY_GITHUB_APP_CLIENT_ID`를 Git 제외 파일 `build/analytics.xcconfig`(배포 Mac은 `~/Library/Application Support/PokeAIlday-release/`)에서 받아 Info.plist에 넣는다. 값이 비어 있는 빌드는 **GitHub 연결** 대신 **GIF로 저장**만 보인다. 배포 전 점검이 운영 빌드에 값이 들어 있는지 확인한다.
 - 권한: 앱이 쓸 수 있는 곳은 사용자가 설치 때 고른 저장소뿐이다. 앱은 그중 `<아이디>/<아이디>`에만 쓴다.
 - 자산: 데스크톱 펫 스프라이트(`PokemonSprites/*.png`)는 출처와 재배포 권리가 정리되지 않았다(`THIRD_PARTY_NOTICES.md`). 이미 공개 DMG에 있는 같은 그림을 쓰기로 사용자가 정했고, 고지 문서에 README GIF도 같은 자산을 담는다는 줄을 더한다. 출처 정리는 열린 과제다.
 - 소유자 작업(구현 전에 필요): `char-labs`에 GitHub App 등록.

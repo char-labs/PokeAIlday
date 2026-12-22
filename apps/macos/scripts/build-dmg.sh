@@ -68,6 +68,7 @@ xcodebuild \
 APP="$DERIVED_DATA/Build/Products/$CONFIGURATION/PokeAIlday.app"
 if [[ "$CONFIGURATION" == Release ]]; then
   python3 "$REPOSITORY_ROOT/scripts/release_analytics.py" "$APP"
+  [[ -n "$(plutil -extract PokeAIldayGitHubClientID raw "$APP/Contents/Info.plist")" ]] || { print -u2 "The GitHub App Client ID is missing; the GitHub profile pet would be off."; exit 1; }
   test ! -e "$APP/Contents/Resources/AppIcon-Debug.icns"
 fi
 codesign --verify --deep --strict "$APP"

@@ -107,4 +107,4 @@ Sparkle은 읽기 전용 볼륨(마운트된 DMG, 격리된 채 옮기지 않아
 
 macOS 운영 분석 토큰은 각 배포 작업 공간의 Git 제외 파일 `build/analytics.xcconfig`에 `POKEAILDAY_MIXPANEL_TOKEN_RELEASE`로 주입한다. 로컬 파일이 없으면 DMG 스크립트는 배포 Mac의 `~/Library/Application Support/PokeAIlday-release/analytics.xcconfig`를 사용한다. DMG 빌드와 릴리스 쌍 검증은 후보 앱의 실제 Info.plist를 운영 프로젝트 지문과 대조한다. 프로젝트 교체 시 설정과 `scripts/release_analytics.py`의 지문을 함께 갱신한다. 업데이트를 실행한 기존 사용자도 같은 가명 ID로 Mixpanel Users에 등록된다.
 
-GitHub 프로필 펫의 GitHub App Client ID도 Git에 올리지 않는다. 배포 Mac은 `build/owner-build.xcconfig`나 `~/Library/Application Support/PokeAIlday-release/analytics.xcconfig`에 `POKEAILDAY_GITHUB_APP_CLIENT_ID`를 둔다. 비어 있으면 `scripts/release-preflight.py`가 실패한다.
+GitHub 프로필 펫의 GitHub App Client ID도 Git에 올리지 않는다. 배포 Mac은 `build/analytics.xcconfig`(없으면 `~/Library/Application Support/PokeAIlday-release/analytics.xcconfig`)에 `POKEAILDAY_GITHUB_APP_CLIENT_ID`를 둔다. `build/owner-build.xcconfig`에는 두지 않는다. DMG를 만들 때마다 `local-save-key.swift`가 이 파일을 새로 써서 값이 지워진다(2026-12-22). 비어 있으면 `scripts/release-preflight.py`와 `build-dmg.sh`가 실패한다.

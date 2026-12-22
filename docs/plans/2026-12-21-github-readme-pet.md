@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - 새 의존성 없음. macOS 14.0.
-- Client ID는 git에 두지 않는다. 빌드 설정 `POKEAILDAY_GITHUB_APP_CLIENT_ID`(기본값 빈 문자열, `Config/Analytics.xcconfig`)를 Info.plist 키 `PokeAIldayGitHubClientID`로 넣고, 값은 Git 제외 `build/owner-build.xcconfig`에 있다. 비어 있으면 연결 기능을 숨기고 **GIF로 저장**만 보인다.
+- Client ID는 git에 두지 않는다. 빌드 설정 `POKEAILDAY_GITHUB_APP_CLIENT_ID`(기본값 빈 문자열, `Config/Analytics.xcconfig`)를 Info.plist 키 `PokeAIldayGitHubClientID`로 넣고, 값은 Git 제외 `build/analytics.xcconfig`에 있다. 비어 있으면 연결 기능을 숨기고 **GIF로 저장**만 보인다.
 - GitHub App slug `pokeailday`. 설치 URL `https://github.com/apps/pokeailday/installations/new`. 커밋 작성자 `pokeailday[bot] <371698300+pokeailday[bot]@users.noreply.github.com>`, 메시지 `chore: update PokeAIlday pet`.
 - 저장소 `<login>/<login>`, 파일 `pokeailday-pet.gif`(맨 위 폴더), README 블록 표식 `<!-- pokeailday-pet:start -->` / `<!-- pokeailday-pet:end -->`, 링크 `https://pokeailday.com/#github-pet`, 대체 텍스트 한국어 `PokeAIlday에서 키우는 내 대표 펫`, 영어 `My PokeAIlday pet`.
 - 공개 상태 = 파티 1번(`game.pokemon.first`)의 `appearanceName`, `isShiny`, `progression.profile.level`, 앱 언어. 경험치는 넣지 않는다. 변경 뒤 60초 동안 더 바뀌지 않으면 올린다.

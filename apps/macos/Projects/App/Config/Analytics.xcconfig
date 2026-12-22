@@ -6,7 +6,7 @@ POKEAILDAY_MIXPANEL_TOKEN_RELEASE =
 // Debug-only QA override for a local capture server, passed on the xcodebuild command line
 // (a literal "//" here would start a comment). Empty means the Mixpanel default server.
 POKEAILDAY_MIXPANEL_SERVER_URL =
-// GitHub App Client ID for the GitHub profile pet; never committed (build/owner-build.xcconfig sets it).
+// GitHub App Client ID for the GitHub profile pet; never committed (build/analytics.xcconfig sets it).
 POKEAILDAY_GITHUB_APP_CLIENT_ID =
 #include? "../../../../../build/analytics.xcconfig"
 // Optional owner-only build settings; never committed.

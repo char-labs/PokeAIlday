@@ -117,14 +117,15 @@ class PreflightTests(unittest.TestCase):
         home = self.root / "home"
         owner = "home/Library/Application Support/PokeAIlday-release/analytics.xcconfig"
         self.assertEqual(len(preflight.github_client_id_missing(self.root, home)), 1)
-        self.write("build/owner-build.xcconfig", "POKEAILDAY_GITHUB_APP_CLIENT_ID =\n")
+        # local-save-key.swift rewrites this file on every DMG build, so an ID here never reaches the app.
+        self.write("build/owner-build.xcconfig", "POKEAILDAY_GITHUB_APP_CLIENT_ID = Iv1.abc\n")
         self.assertEqual(len(preflight.github_client_id_missing(self.root, home)), 1)
         self.write(owner, "POKEAILDAY_GITHUB_APP_CLIENT_ID = Iv1.abc\n")
         self.assertEqual(preflight.github_client_id_missing(self.root, home), [])
         # build-dmg.sh reads the owner file only without a local build/analytics.xcconfig.
         self.write("build/analytics.xcconfig", "POKEAILDAY_MIXPANEL_TOKEN_RELEASE = t\n")
         self.assertEqual(len(preflight.github_client_id_missing(self.root, home)), 1)
-        self.write("build/owner-build.xcconfig", "POKEAILDAY_GITHUB_APP_CLIENT_ID = Iv1.abc\n")
+        self.write("build/analytics.xcconfig", "POKEAILDAY_GITHUB_APP_CLIENT_ID = Iv1.abc\n")
         self.assertEqual(preflight.github_client_id_missing(self.root, home), [])
 
     def test_notary_profile(self):
