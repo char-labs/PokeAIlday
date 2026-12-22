@@ -17,7 +17,9 @@ struct GitHubPetPageTests {
     @Test func eachStateOffersItsNextStep() {
         // 2026-12-22 user request: 미니 펫으로 올리기 in every state, for the published GIF and 「GIF로 저장」 alike.
         #expect(GitHubPetPage.actions(for: .disconnected, available: true) == [.connect, .mini, .saveGIF])
-        #expect(GitHubPetPage.actions(for: .waitingForCode(userCode: "ABCD-1234"), available: true) == [.connect, .mini, .saveGIF])
+        // 2026-12-22 user request: a 코드 복사 button while the code waits, beside the automatic copy.
+        #expect(GitHubPetPage.actions(for: .waitingForCode(userCode: "ABCD-1234"), available: true)
+            == [.copyCode, .connect, .mini, .saveGIF])
         #expect(GitHubPetPage.actions(for: .needsProfileRepo(login: "ash"), available: true) == [.recheck, .mini, .saveGIF, .disconnect])
         #expect(GitHubPetPage.actions(for: .needsInstall(login: "ash"), available: true) == [.recheck, .mini, .saveGIF, .disconnect])
         #expect(GitHubPetPage.actions(for: .working, available: true).isEmpty)
@@ -45,6 +47,7 @@ struct GitHubPetPageTests {
         func disconnectGitHub() {}
         func saveProfileGIF() {}
         func setGitHubMini(_ on: Bool) {}
+        func copyGitHubCode() {}
     }
 
     /// The window fits the 펫 page's right side (canvas less the stage and gaps, between heading and message box)

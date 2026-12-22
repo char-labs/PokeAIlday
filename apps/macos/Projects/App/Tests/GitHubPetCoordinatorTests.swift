@@ -131,4 +131,25 @@ struct GitHubPetCoordinatorTests {
         #expect(sync.githubMini)
         #expect(await publisher.gifs == ["Pikachu-5", "Pikachu-5-mini"])
     }
+
+    /// 2026-12-22 user report: the Keychain asked for the login password on every publish. The tokens are read
+    /// from the Keychain once and then kept in memory, and a refresh writes through.
+    @Test func theTokensAreReadFromTheKeychainOnce() throws {
+        final class Counting: GitHubTokenStore, @unchecked Sendable {
+            var reads = 0, writes = 0
+            var stored: GitHubTokens? = GitHubTokens(access: "a", accessExpiry: .distantFuture, refresh: "r", refreshExpiry: .distantFuture)
+            func load() -> GitHubTokens? { reads += 1; return stored }
+            func save(_ tokens: GitHubTokens) throws { writes += 1; stored = tokens }
+            func delete() { stored = nil }
+        }
+        let keychain = Counting()
+        let cached = CachedGitHubTokenStore(keychain)
+        _ = cached.load(); _ = cached.load(); _ = cached.load()
+        #expect(keychain.reads == 1)
+        let fresh = GitHubTokens(access: "b", accessExpiry: .distantFuture, refresh: "s", refreshExpiry: .distantFuture)
+        try cached.save(fresh)
+        #expect(cached.load()?.access == "b" && keychain.writes == 1 && keychain.reads == 1)
+        cached.delete()
+        #expect(cached.load() == nil && keychain.stored == nil)
+    }
 }

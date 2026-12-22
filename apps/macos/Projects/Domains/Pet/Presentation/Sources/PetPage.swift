@@ -190,6 +190,7 @@ extension PetView {
         guard let state = store.githubPet else { return }
         switch action {
         case .connect: state.connectGitHub()
+        case .copyCode: state.copyGitHubCode()
         case .recheck: state.recheckGitHub()
         case .publishNow: state.publishGitHubNow()
         case .autoPublish:

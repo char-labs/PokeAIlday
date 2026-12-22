@@ -30,16 +30,18 @@ public protocol GitHubPetViewState: AnyObject, Observable {
     /// Whether the README pet is the mini pet (its HGSS icon), for the published GIF and 「GIF로 저장」.
     var githubMini: Bool { get }
     func setGitHubMini(_ on: Bool)
+    func copyGitHubCode()
 }
 
 /// The 펫 page's GitHub window, in place of its options window while the stage keeps the pet walking.
 struct GitHubPetPage: View {
     enum Action: CaseIterable {
-        case connect, recheck, publishNow, autoPublish, mini, viewProfile, saveGIF, remove, disconnect
+        case connect, copyCode, recheck, publishNow, autoPublish, mini, viewProfile, saveGIF, remove, disconnect
 
         var title: String {
             switch self {
             case .connect: L10n.t("GitHub 연결")
+            case .copyCode: L10n.t("코드 복사")
             case .recheck: L10n.t("다시 확인")
             case .publishNow: L10n.t("지금 반영")
             case .autoPublish: L10n.t("자동 반영")
@@ -58,7 +60,8 @@ struct GitHubPetPage: View {
     static func actions(for status: GitHubPetStatus, available: Bool) -> [Action] {
         guard available else { return [.mini, .saveGIF] }
         switch status {
-        case .disconnected, .waitingForCode: return [.connect, .mini, .saveGIF]
+        case .disconnected: return [.connect, .mini, .saveGIF]
+        case .waitingForCode: return [.copyCode, .connect, .mini, .saveGIF]
         case .needsProfileRepo, .needsInstall: return [.recheck, .mini, .saveGIF, .disconnect]
         case .connected: return [.publishNow, .autoPublish, .mini, .viewProfile, .saveGIF, .remove, .disconnect]
         case .working: return []

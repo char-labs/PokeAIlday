@@ -28,6 +28,41 @@ struct KeychainGitHubTokenStore: GitHubTokenStore {
     func delete() { Keychain.delete(key: Self.key) }
 }
 
+/// Keeps the tokens in memory after the first Keychain read. Every Keychain read of an app whose signature changed
+/// since the item was saved (each Debug build, each update of the ad-hoc signed app) asks for the login password,
+/// so the publisher must not read it on every publish (2026-12-22 user report).
+final class CachedGitHubTokenStore: GitHubTokenStore, @unchecked Sendable {
+    private let store: any GitHubTokenStore
+    private let lock = NSLock()
+    /// nil until read; a failed read (password refused) is not kept, so the next publish asks again.
+    private var cached: GitHubTokens??
+
+    init(_ store: any GitHubTokenStore) { self.store = store }
+
+    func load() -> GitHubTokens? {
+        lock.withLock {
+            if let cached { return cached }
+            let tokens = store.load()
+            if tokens != nil { cached = .some(tokens) }
+            return tokens
+        }
+    }
+
+    func save(_ tokens: GitHubTokens) throws {
+        try lock.withLock {
+            try store.save(tokens)
+            cached = .some(tokens)
+        }
+    }
+
+    func delete() {
+        lock.withLock {
+            store.delete()
+            cached = .some(nil)
+        }
+    }
+}
+
 /// Keeps the GitHub profile pet in step with the first party slot (spec 2026-12-21-github-readme-pet-gif §2–5):
 /// one device login, then every change of what the GIF shows is published after a quiet minute, with no server.
 @MainActor @Observable
@@ -60,7 +95,7 @@ final class GitHubPetCoordinator: GitHubPetViewState {
     @ObservationIgnored private var pathMonitor: NWPathMonitor?
 
     /// `publisher` overrides the real one built from `clientID` (tests); an empty `clientID` turns the feature off.
-    init(clientID: String, publisher: (any GitHubPetPublishing)? = nil, tokens: GitHubTokenStore = KeychainGitHubTokenStore(),
+    init(clientID: String, publisher: (any GitHubPetPublishing)? = nil, tokens: GitHubTokenStore = CachedGitHubTokenStore(KeychainGitHubTokenStore()),
          defaults: UserDefaults = .standard, quietPeriod: Duration = PublicPet.quietPeriod,
          render: @escaping @MainActor (GamePokemon, AppLanguage, Bool) async throws -> Data) {
         let available = !clientID.isEmpty
@@ -141,6 +176,14 @@ final class GitHubPetCoordinator: GitHubPetViewState {
     func recheckGitHub() { Task { await publish(.firstOrManual) } }
 
     func publishGitHubNow() { Task { await publish(.firstOrManual) } }
+
+    /// Copies the device code again, in case something else was copied after the automatic copy.
+    func copyGitHubCode() {
+        guard case .waitingForCode(let code) = githubStatus else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(code, forType: .string)
+        githubMessage = L10n.t("코드를 복사했어요.")
+    }
 
     /// The pet changes look, so the GIF is published again even though its name and level did not change.
     func setGitHubMini(_ on: Bool) {
