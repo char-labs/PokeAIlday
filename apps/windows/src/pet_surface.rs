@@ -88,14 +88,6 @@ impl Pet<'_> {
             image.0 / 2.0
         };
         let body = if self.mirrored { image.0 - body } else { body };
-        // Only as far as the whole frame stays on the surface: a wide sprite is not cut at the edge.
-        let room = ((layout::surface(self.mini).0 * self.ppp - image.0 * self.pixels) / 2.0)
-            .floor()
-            .max(0.0);
-        let shift = ((image.0 / 2.0 - body) * self.pixels)
-            .round()
-            .clamp(-room, room)
-            / self.ppp;
         let mut layout = Layout {
             mini: self.mini,
             image,
@@ -103,10 +95,18 @@ impl Pet<'_> {
             image_scale: self.pixels / self.ppp / fit_only,
             foot_row,
             nameplate_height,
-            shift,
+            shift: 0.0,
             body_x: Some(body),
             nudge_y: 0.0,
         };
+        // Only as far as the whole frame stays on the surface: a wide sprite is not cut at the edge.
+        let room = ((layout.surface().0 * self.ppp - image.0 * self.pixels) / 2.0)
+            .floor()
+            .max(0.0);
+        layout.shift = ((image.0 / 2.0 - body) * self.pixels)
+            .round()
+            .clamp(-room, room)
+            / self.ppp;
         // `centringBody`: the picture's top-left on a screen pixel, so its pixels stay even (macOS 2026-12-19).
         let origin = layout.on_surface(pt(0.0, 0.0));
         let snap = |v: f64| ((v * self.ppp).round() - v * self.ppp) / self.ppp;
@@ -489,9 +489,10 @@ mod tests {
             (64.0, 96.0),
             "two screen pixels per art pixel"
         );
+        let icon = block(32, 32);
         let mini = Pet {
             mini: true,
-            ..pet(&art, Pose::STILL)
+            ..pet(&icon, Pose::STILL)
         }
         .draw();
         assert_eq!((mini.bitmap.width, mini.bitmap.height), (84, 108));
