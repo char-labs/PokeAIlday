@@ -54,13 +54,14 @@ enum PopoverDestination: String, CaseIterable, Identifiable {
 
     /// The badge entry's icon (spec 2026-12-01-menu-badge-icon-and-wild-title): the latest Kanto badge, Boulder before
     /// any, and a crown once Green and Red are both beaten. 2026-12-20 request: a Johto badge, once earned, is the latest
-    /// one; the crown waits for all eight Johto badges then.
+    /// one; the crown waits for all eight Johto badges then. 2026-12-22 request: the Champion Ribbon once Lance is beaten.
     /// 2026-12-14 request: the badge case is named for its gyms, and for the bosses too once Green is revealed.
     static func badgesTitle(bossesRevealed: Bool) -> String {
         bossesRevealed ? L10n.t("체육관·보스") : L10n.t("체육관")
     }
 
-    static func badgeIcon(badges: Int, johtoBadges: Int = 0, beatGreenAndRed: Bool) -> String {
+    static func badgeIcon(badges: Int, johtoBadges: Int = 0, beatGreenAndRed: Bool, beatLance: Bool = false) -> String {
+        if beatLance { return "hgss-menu-badge-champion" }
         let allJohto = JohtoGymBadge.allCases.count
         if beatGreenAndRed, johtoBadges == 0 || johtoBadges >= allJohto { return "hgss-menu-badge-crown" }
         if johtoBadges > 0 { return "hgss-menu-badge-\(JohtoGymBadge.allCases[min(johtoBadges, allJohto) - 1].rawValue)" }

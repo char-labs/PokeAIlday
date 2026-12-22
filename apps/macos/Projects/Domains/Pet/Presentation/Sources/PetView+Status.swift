@@ -86,7 +86,8 @@ extension PetView {
     private func menuIcon(_ destination: PopoverDestination) -> String {
         guard destination == .badges else { return destination.icon }
         let game = store.game
-        return PopoverDestination.badgeIcon(badges: game.gymBadgeTier, johtoBadges: game.johtoBadgeTier, beatGreenAndRed: game.hasDefeated(.green) && game.hasDefeated(.red))
+        return PopoverDestination.badgeIcon(badges: game.gymBadgeTier, johtoBadges: game.johtoBadgeTier, beatGreenAndRed: game.hasDefeated(.green) && game.hasDefeated(.red),
+                                            beatLance: game.hasDefeated(JohtoBoss.lance))
     }
 
     var statusContent: some View {

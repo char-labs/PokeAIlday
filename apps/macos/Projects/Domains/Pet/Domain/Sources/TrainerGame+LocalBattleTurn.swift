@@ -675,7 +675,7 @@ extension TrainerGame {
                                            player: active, opponent: current.wild, gymID: gym.gymId, onStep: onStep)
                 }
                 if let boss = JohtoBoss(rawValue: gym.gymId) {
-                    // Like Red: no party heal. HGSS CalcPrizeMoney: the last member of the party table, whichever fainted last.
+                    // Like Red: no party heal until Lance. HGSS CalcPrizeMoney: the last member of the party table, whichever fainted last.
                     let prize = johtoBossPrize(boss)
                     money = min(Self.maximumMoney, money + prize)
                     let win = L10n.t("{trainer}에게 승리했다!", ["trainer": "\(boss.className) \(boss.name)"])
@@ -684,6 +684,7 @@ extension TrainerGame {
                     var rewards: [String] = []
                     if boss == .lance {
                         leagueWins = 0
+                        recoverLocalBattleParty(current) // game_clear.c heals the party after the Hall of Fame.
                         if hasDefeated(.red), !redReturned {
                             redReturned = true
                             rewards.append(L10n.t("은빛산 정상에 누군가 다시 나타났다는 소문이 들린다…"))

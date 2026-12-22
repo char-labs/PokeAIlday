@@ -157,6 +157,31 @@ struct JohtoBossTests {
         #expect(game.nextLeagueBoss(johto: true) == .will && game.hasDefeated(JohtoBoss.lance))
     }
 
+    /// 2026-12-22 request, as in HGSS (game_clear.c HealParty): beating Lance heals the whole party; the Elite Four do not.
+    @Test func beatingLanceHealsTheWholeParty() throws {
+        for (boss, heals) in [(JohtoBoss.karen, false), (.lance, true)] {
+            var game = game()
+            game.leagueWins = JohtoBoss.league.firstIndex(of: boss)
+            let now = date(day: 29, hour: 12)
+            game.performLocalCommand(.startJohtoBoss(boss), now: now, seed: 1)
+            try giveStrongLead(&game)
+            var hurt = GamePokemon(species: "Pidgey", level: 20), random = LocalBattleRandom(state: 1)
+            hurt.refreshLocalStats(random: &random)
+            hurt.moves = [try #require(LocalMoveCatalog.data.moves.first { $0.moveId == 33 })]
+            hurt.moves[0].pp = 0; hurt.hp = 0; hurt.status = .poison
+            game.pokemon.append(hurt)
+            game.bossTrainerItems = nil
+            game.battle?.gym?.remainingOpponents = []
+            game.battle?.wild.hp = 1
+            for _ in 0..<8 where game.battle != nil { game.performLocalCommand(.strike(slot: 0), now: now) }
+            #expect(game.hasDefeated(boss))
+            let after = try #require(game.pokemon.first { $0.id == hurt.id })
+            #expect(after.hp == (heals ? after.maxHP : 0) && after.moves[0].pp == (heals ? after.moves[0].maxPP : 0))
+            #expect((after.status == nil) == heals)
+            #expect(game.pokemon.allSatisfy { !$0.needsHealing } == heals)
+        }
+    }
+
     @Test func silverComesBackEveryMondayAtMidnight() throws {
         var game = game(kanto: 1, johto: 0)
         #expect(!self.game(kanto: 0, johto: 0).silverRevealed(johto: true))

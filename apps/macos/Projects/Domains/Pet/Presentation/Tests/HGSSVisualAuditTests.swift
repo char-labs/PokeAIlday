@@ -393,7 +393,7 @@ struct HGSSVisualAuditTests {
         let empty = try pixels("hgss-menu-pokemon")
         let added = [PopoverDestination.lounge.icon] + (0...8).map { PopoverDestination.badgeIcon(badges: $0, beatGreenAndRed: false) }
             + (1...8).map { PopoverDestination.badgeIcon(badges: 8, johtoBadges: $0, beatGreenAndRed: false) }
-            + [PopoverDestination.badgeIcon(badges: 8, beatGreenAndRed: true)]
+            + [PopoverDestination.badgeIcon(badges: 8, beatGreenAndRed: true), PopoverDestination.badgeIcon(badges: 8, beatGreenAndRed: true, beatLance: true)]
         for name in added {
             let icon = try pixels(name)
             // The empty button's colour in each row is the one at x 5, beside the Pokémon button's ball.
@@ -423,6 +423,9 @@ struct HGSSVisualAuditTests {
         #expect(PopoverDestination.badgeIcon(badges: 8, johtoBadges: 7, beatGreenAndRed: true) == "hgss-menu-badge-glacier")
         #expect(PopoverDestination.badgeIcon(badges: 8, johtoBadges: 8, beatGreenAndRed: false) == "hgss-menu-badge-rising")
         #expect(PopoverDestination.badgeIcon(badges: 8, johtoBadges: 8, beatGreenAndRed: true) == "hgss-menu-badge-crown")
+        // 2026-12-22 request: the Champion Ribbon once Lance is beaten, whether or not Green and Red are.
+        #expect(PopoverDestination.badgeIcon(badges: 8, johtoBadges: 8, beatGreenAndRed: false, beatLance: true) == "hgss-menu-badge-champion")
+        #expect(PopoverDestination.badgeIcon(badges: 8, johtoBadges: 8, beatGreenAndRed: true, beatLance: true) == "hgss-menu-badge-champion")
     }
 
     /// 2026-12-14 request: the badge entry reads 체육관, and 체육관·보스 once Green is revealed (eight badges, local).
