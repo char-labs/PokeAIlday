@@ -27,12 +27,15 @@ public protocol GitHubPetViewState: AnyObject, Observable {
     func removeFromGitHub()
     func disconnectGitHub()
     func saveProfileGIF()
+    /// Whether the README pet is the mini pet (its HGSS icon), for the published GIF and 「GIF로 저장」.
+    var githubMini: Bool { get }
+    func setGitHubMini(_ on: Bool)
 }
 
 /// The 펫 page's GitHub window, in place of its options window while the stage keeps the pet walking.
 struct GitHubPetPage: View {
     enum Action: CaseIterable {
-        case connect, recheck, publishNow, autoPublish, viewProfile, saveGIF, remove, disconnect
+        case connect, recheck, publishNow, autoPublish, mini, viewProfile, saveGIF, remove, disconnect
 
         var title: String {
             switch self {
@@ -40,6 +43,7 @@ struct GitHubPetPage: View {
             case .recheck: L10n.t("다시 확인")
             case .publishNow: L10n.t("지금 반영")
             case .autoPublish: L10n.t("자동 반영")
+            case .mini: L10n.t("미니 펫")
             case .viewProfile: L10n.t("내 프로필 보기")
             case .saveGIF: L10n.t("GIF로 저장")
             case .remove: L10n.t("프로필에서 제거")
@@ -48,12 +52,15 @@ struct GitHubPetPage: View {
         }
     }
 
+    /// Lines drawn as switches, side by side on one line; the other actions go two to a line.
+    static let switches: Set<Action> = [.autoPublish, .mini]
+
     static func actions(for status: GitHubPetStatus, available: Bool) -> [Action] {
-        guard available else { return [.saveGIF] }
+        guard available else { return [.mini, .saveGIF] }
         switch status {
-        case .disconnected, .waitingForCode: return [.connect, .saveGIF]
-        case .needsProfileRepo, .needsInstall: return [.recheck, .saveGIF, .disconnect]
-        case .connected: return [.publishNow, .autoPublish, .viewProfile, .saveGIF, .remove, .disconnect]
+        case .disconnected, .waitingForCode: return [.connect, .mini, .saveGIF]
+        case .needsProfileRepo, .needsInstall: return [.recheck, .mini, .saveGIF, .disconnect]
+        case .connected: return [.publishNow, .autoPublish, .mini, .viewProfile, .saveGIF, .remove, .disconnect]
         case .working: return []
         }
     }
@@ -81,10 +88,13 @@ struct GitHubPetPage: View {
             }
             Spacer(minLength: 0)
             // The switch takes a whole line; the other buttons go two to a line so six of them fit the window.
-            ForEach(Array(actions.enumerated()).filter { $0.element == .autoPublish }, id: \.offset) { index, action in
-                HGSSSwitchRow(title: action.title, isOn: autoPublish, isFocused: cursor == index) { onAction(action) }
+            // The switches share one line, so 미니 펫 does not push the buttons out of the window.
+            HStack(spacing: HGSS.ds(2)) {
+                ForEach(Array(actions.enumerated()).filter { Self.switches.contains($0.element) }, id: \.offset) { index, action in
+                    halfSwitch(action, isOn: action == .mini ? state.githubMini : autoPublish, isFocused: cursor == index)
+                }
             }
-            let buttons = Array(actions.enumerated()).filter { $0.element != .autoPublish }
+            let buttons = Array(actions.enumerated()).filter { !Self.switches.contains($0.element) }
             ForEach(Array(stride(from: 0, to: buttons.count, by: 2)), id: \.self) { start in
                 HStack(spacing: HGSS.ds(2)) {
                     ForEach(buttons[start..<min(start + 2, buttons.count)], id: \.offset) { index, action in
@@ -113,6 +123,25 @@ struct GitHubPetPage: View {
     private var failure: String? {
         if case .connected(_, _, let failure, _) = state.githubStatus { return failure }
         return nil
+    }
+
+    /// `HGSSSwitchRow` at half width: the buttons' 14 pt title and narrower insets, so neither title is cut short.
+    private func halfSwitch(_ action: Action, isOn: Bool, isFocused: Bool) -> some View {
+        Button { onAction(action) } label: {
+            HStack(spacing: HGSS.ds(2)) {
+                Text(action.title).font(HGSS.font(14, bold: true)).foregroundStyle(HGSS.ink).lineLimit(1).hgssFit()
+                Spacer(minLength: 0)
+                HGSSSwitch(isOn: isOn)
+            }
+            .padding(.horizontal, HGSS.ds(2))
+            .frame(maxWidth: .infinity, minHeight: HGSS.ds(14))
+            .contentShape(Rectangle())
+            .hgssOptionFocus(isFocused)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(action.title)
+        .accessibilityValue(isOn ? L10n.t("켜짐") : L10n.t("꺼짐"))
+        .accessibilityAddTraits(.isToggle)
     }
 
     private var autoPublish: Bool {

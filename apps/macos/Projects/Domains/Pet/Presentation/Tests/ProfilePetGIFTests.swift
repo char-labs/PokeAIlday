@@ -16,7 +16,8 @@ struct ProfilePetGIFTests {
     private func gif() -> ProfilePetGIF {
         let bundle = bundle
         // The tests' bundle holds the shiny first frames; the app passes its sprite loader for the normal ones.
-        return ProfilePetGIF(sprite: { ShinyPetSprite.image(name: $0, bundle: bundle) }, assetBundle: bundle)
+        return ProfilePetGIF(sprite: { ShinyPetSprite.image(name: $0, bundle: bundle) },
+                             menuIcon: { ShinyPetSprite.menuIcon(name: $0, bundle: bundle) }, assetBundle: bundle)
     }
 
     @Test func theLoopEndsWhereItStarts() {
@@ -98,5 +99,15 @@ struct ProfilePetGIFTests {
         }
         #expect(try pixels(legTime + 0.09) != pixels(legTime + 0.18)) // the dance bobs
         #expect(try pixels(jumpTime) != pixels(walkTime))
+    }
+
+    /// 2026-12-22 user request: the README pet can be the mini pet, drawn from the same HGSS icon as on the desktop.
+    @Test func theMiniPetUsesItsIconAndAHalfBob() throws {
+        let pet = GamePokemon(species: "Pikachu", level: 12)
+        let full = try gif().layout(pet)
+        let mini = try gif().layout(pet, mini: true)
+        #expect(mini.image.width == 32 && mini.image.height == 32)
+        #expect(mini.canvas.height < full.canvas.height)
+        #expect(mini.bobRise == DesktopPetLayout.danceRise / 2 && full.bobRise == DesktopPetLayout.danceRise)
     }
 }

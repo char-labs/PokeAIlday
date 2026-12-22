@@ -194,6 +194,7 @@ extension PetView {
         case .publishNow: state.publishGitHubNow()
         case .autoPublish:
             if case .connected(_, _, _, let on) = state.githubStatus { state.setGitHubAutoPublish(!on) }
+        case .mini: state.setGitHubMini(!state.githubMini)
         case .viewProfile:
             if case .connected(let login, _, _, _) = state.githubStatus,
                let url = URL(string: "https://github.com/\(login)") { NSWorkspace.shared.open(url) }

@@ -9,20 +9,21 @@ import Testing
 @MainActor
 struct GitHubPetPageTests {
     @Test func withoutAClientIDOnlyTheGIFCanBeSaved() {
-        #expect(GitHubPetPage.actions(for: .disconnected, available: false) == [.saveGIF])
+        #expect(GitHubPetPage.actions(for: .disconnected, available: false) == [.mini, .saveGIF])
         #expect(GitHubPetPage.actions(for: .connected(login: "ash", lastPublished: nil, lastFailure: nil, autoPublish: true),
-                                      available: false) == [.saveGIF])
+                                      available: false) == [.mini, .saveGIF])
     }
 
     @Test func eachStateOffersItsNextStep() {
-        #expect(GitHubPetPage.actions(for: .disconnected, available: true) == [.connect, .saveGIF])
-        #expect(GitHubPetPage.actions(for: .waitingForCode(userCode: "ABCD-1234"), available: true) == [.connect, .saveGIF])
-        #expect(GitHubPetPage.actions(for: .needsProfileRepo(login: "ash"), available: true) == [.recheck, .saveGIF, .disconnect])
-        #expect(GitHubPetPage.actions(for: .needsInstall(login: "ash"), available: true) == [.recheck, .saveGIF, .disconnect])
+        // 2026-12-22 user request: 미니 펫으로 올리기 in every state, for the published GIF and 「GIF로 저장」 alike.
+        #expect(GitHubPetPage.actions(for: .disconnected, available: true) == [.connect, .mini, .saveGIF])
+        #expect(GitHubPetPage.actions(for: .waitingForCode(userCode: "ABCD-1234"), available: true) == [.connect, .mini, .saveGIF])
+        #expect(GitHubPetPage.actions(for: .needsProfileRepo(login: "ash"), available: true) == [.recheck, .mini, .saveGIF, .disconnect])
+        #expect(GitHubPetPage.actions(for: .needsInstall(login: "ash"), available: true) == [.recheck, .mini, .saveGIF, .disconnect])
         #expect(GitHubPetPage.actions(for: .working, available: true).isEmpty)
         let connected = GitHubPetStatus.connected(login: "ash", lastPublished: Date(), lastFailure: nil, autoPublish: false)
         #expect(GitHubPetPage.actions(for: connected, available: true)
-            == [.publishNow, .autoPublish, .viewProfile, .saveGIF, .remove, .disconnect])
+            == [.publishNow, .autoPublish, .mini, .viewProfile, .saveGIF, .remove, .disconnect])
     }
 
     @Test func theMenuItemNeedsAPokemon() {
@@ -34,6 +35,7 @@ struct GitHubPetPageTests {
         var githubAvailable = true
         var githubStatus: GitHubPetStatus
         var githubMessage: String?
+        var githubMini = true
         init(_ status: GitHubPetStatus, message: String? = nil) { githubStatus = status; githubMessage = message }
         func connectGitHub() {}
         func recheckGitHub() {}
@@ -42,6 +44,7 @@ struct GitHubPetPageTests {
         func removeFromGitHub() {}
         func disconnectGitHub() {}
         func saveProfileGIF() {}
+        func setGitHubMini(_ on: Bool) {}
     }
 
     /// The window fits the 펫 page's right side (canvas less the stage and gaps, between heading and message box)

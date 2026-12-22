@@ -37,18 +37,21 @@ final class GitHubPetCoordinator: GitHubPetViewState {
     static let lastPublishedKey = "github-pet-last-published"
     static let lastFailureKey = "github-pet-last-failure"
     static let autoPublishKey = "github-pet-auto-publish"
+    static let miniKey = "github-pet-mini"
     static let appSlug = "pokeailday"
 
     let githubAvailable: Bool
     private(set) var githubStatus: GitHubPetStatus = .disconnected
     private(set) var githubMessage: String?
+    private(set) var githubMini: Bool
 
     @ObservationIgnored private let client: GitHubClient?
     @ObservationIgnored private let publisher: (any GitHubPetPublishing)?
     @ObservationIgnored private let tokens: GitHubTokenStore
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let quietPeriod: Duration
-    @ObservationIgnored private let render: @MainActor (GamePokemon, AppLanguage) async throws -> Data
+    /// Draws the GIF: the pet, the language of its name, and whether it is the mini pet.
+    @ObservationIgnored private let render: @MainActor (GamePokemon, AppLanguage, Bool) async throws -> Data
     @ObservationIgnored private var pet: GamePokemon?
     @ObservationIgnored private var online = true
     @ObservationIgnored private var pending: Task<Void, Never>?
@@ -59,7 +62,7 @@ final class GitHubPetCoordinator: GitHubPetViewState {
     /// `publisher` overrides the real one built from `clientID` (tests); an empty `clientID` turns the feature off.
     init(clientID: String, publisher: (any GitHubPetPublishing)? = nil, tokens: GitHubTokenStore = KeychainGitHubTokenStore(),
          defaults: UserDefaults = .standard, quietPeriod: Duration = PublicPet.quietPeriod,
-         render: @escaping @MainActor (GamePokemon, AppLanguage) async throws -> Data) {
+         render: @escaping @MainActor (GamePokemon, AppLanguage, Bool) async throws -> Data) {
         let available = !clientID.isEmpty
         let client = available ? GitHubClient(clientID: clientID, transport: URLSession.shared) : nil
         githubAvailable = available
@@ -69,6 +72,7 @@ final class GitHubPetCoordinator: GitHubPetViewState {
         self.defaults = defaults
         self.quietPeriod = quietPeriod
         self.render = render
+        githubMini = defaults.bool(forKey: Self.miniKey)
         published = defaults.data(forKey: Self.publishedKey).flatMap { try? JSONDecoder().decode(PublicPet.self, from: $0) }
         if available, tokens.load() != nil, defaults.string(forKey: Self.loginKey) != nil { githubStatus = connectedStatus() }
     }
@@ -138,6 +142,14 @@ final class GitHubPetCoordinator: GitHubPetViewState {
 
     func publishGitHubNow() { Task { await publish(.firstOrManual) } }
 
+    /// The pet changes look, so the GIF is published again even though its name and level did not change.
+    func setGitHubMini(_ on: Bool) {
+        defaults.set(on, forKey: Self.miniKey)
+        githubMini = on
+        published = nil
+        scheduleAutomaticPublish()
+    }
+
     func setGitHubAutoPublish(_ on: Bool) {
         defaults.set(on, forKey: Self.autoPublishKey)
         if case .connected = githubStatus { githubStatus = connectedStatus() }
@@ -171,7 +183,7 @@ final class GitHubPetCoordinator: GitHubPetViewState {
     func saveProfileGIF() {
         guard let pet else { return }
         Task {
-            guard let gif = try? await render(pet, L10n.language) else {
+            guard let gif = try? await render(pet, L10n.language, githubMini) else {
                 githubMessage = L10n.t("GIF를 만들지 못했어요.")
                 return
             }
@@ -226,7 +238,7 @@ final class GitHubPetCoordinator: GitHubPetViewState {
         guard let publisher, let pet else { return }
         let language = L10n.language
         let current = PublicPet(pet: pet, language: language)
-        guard let gif = try? await render(pet, language) else { return }
+        guard let gif = try? await render(pet, language, githubMini) else { return }
         if mode == .firstOrManual { githubStatus = .working }
         let outcome = await publisher.publish(gif: gif, language: language, mode: mode)
         if outcome == .published || outcome == .unchanged { published = current }

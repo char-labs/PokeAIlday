@@ -59,6 +59,8 @@ public enum ProfilePetGIFError: Error { case missingSprite, encodeFailed }
         let canvas: CGSize
         /// Whether the sprite is drawn mirrored while it walks right and while it walks left.
         let mirrored: (right: Bool, left: Bool)
+        /// How far the bob lifts it, in desktop points: half for the mini pet, as on the desktop.
+        let bobRise: CGFloat
     }
 
     /// Pixel art doubled; the walk keeps the desktop pace of 30 pt a second.
@@ -71,17 +73,20 @@ public enum ProfilePetGIFError: Error { case missingSprite, encodeFailed }
     nonisolated private static let margin: CGFloat = 8
 
     private let sprite: (String) -> NSImage?
+    private let menuIcon: (String) -> NSImage?
     private let assetBundle: Bundle
 
-    /// `sprite` gives a species' normal first frame (the app's sprite loader); shiny frames come from `assetBundle`.
-    public init(sprite: @escaping (String) -> NSImage?, assetBundle: Bundle) {
+    /// `sprite` gives a species' normal first frame and `menuIcon` its HGSS icon for the mini pet (the app's sprite
+    /// loader); shiny frames and icons come from `assetBundle`.
+    public init(sprite: @escaping (String) -> NSImage?, menuIcon: @escaping (String) -> NSImage?, assetBundle: Bundle) {
         self.sprite = sprite
+        self.menuIcon = menuIcon
         self.assetBundle = assetBundle
     }
 
     /// Lays out the sprite and nameplate here (AppKit text), then draws and encodes the frames off the main actor.
-    public func render(_ pet: GamePokemon, language: AppLanguage) async throws -> Data {
-        let layout = try layout(pet, language: language)
+    public func render(_ pet: GamePokemon, language: AppLanguage, mini: Bool = false) async throws -> Data {
+        let layout = try layout(pet, language: language, mini: mini)
         return try await Task.detached(priority: .utility) { try Self.encode(layout) }.value
     }
 
@@ -103,9 +108,12 @@ public enum ProfilePetGIFError: Error { case missingSprite, encodeFailed }
         return data as Data
     }
 
-    func layout(_ pet: GamePokemon, language: AppLanguage = .korean) throws -> Layout {
-        let shiny = pet.isShiny ? ShinyPetSprite.image(name: pet.appearanceName, bundle: assetBundle) : nil
-        guard let image = (shiny ?? sprite(pet.appearanceName))?.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
+    func layout(_ pet: GamePokemon, language: AppLanguage = .korean, mini: Bool = false) throws -> Layout {
+        let name = pet.appearanceName
+        let picture = mini
+            ? (pet.isShiny ? ShinyPetSprite.menuIcon(name: name, bundle: assetBundle) : nil) ?? menuIcon(name)
+            : (pet.isShiny ? ShinyPetSprite.image(name: name, bundle: assetBundle) : nil) ?? sprite(name)
+        guard let image = picture?.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
             throw ProfilePetGIFError.missingSprite
         }
         let label = "\(PokemonDisplayName.name(of: pet, language: language)) Lv.\(pet.progression.profile.level)"
@@ -113,12 +121,14 @@ public enum ProfilePetGIFError: Error { case missingSprite, encodeFailed }
         let spriteSize = CGSize(width: CGFloat(image.width) * Self.scale, height: CGFloat(image.height) * Self.scale)
         let plateSize = CGSize(width: CGFloat(plate?.width ?? 0) * Self.scale, height: CGFloat(plate?.height ?? 0) * Self.scale)
         let body = max(spriteSize.width, plateSize.width)
-        let rise = (PetStageWalk.hopHeight + DesktopPetLayout.danceRise) * Self.scale
+        let bobRise = mini ? DesktopPetLayout.danceRise / 2 : DesktopPetLayout.danceRise
+        let rise = (PetStageWalk.hopHeight + bobRise) * Self.scale
         return Layout(image: image, plate: plate, range: Self.width - body - 2 * Self.margin,
                       speed: PetStageWalk.speed * Self.scale,
                       canvas: CGSize(width: Self.width, height: (spriteSize.height + plateSize.height + rise + 2 * Self.margin).rounded(.up)),
-                      mirrored: (DesktopPetLayout.mirrorsSprite(species: pet.appearanceName, miniIcon: false, walkingRight: true),
-                                 DesktopPetLayout.mirrorsSprite(species: pet.appearanceName, miniIcon: false, walkingRight: false)))
+                      mirrored: (DesktopPetLayout.mirrorsSprite(species: name, miniIcon: mini, walkingRight: true),
+                                 DesktopPetLayout.mirrorsSprite(species: name, miniIcon: mini, walkingRight: false)),
+                      bobRise: bobRise)
     }
 
     nonisolated static func frame(_ layout: Layout, at time: TimeInterval) -> CGImage? {
@@ -137,7 +147,7 @@ public enum ProfilePetGIFError: Error { case missingSprite, encodeFailed }
         }
         // Around the feet: rise, tilt with the bob, squash, and face the walking direction.
         let mirrored = step.right ? layout.mirrored.right : layout.mirrored.left
-        let bob = DesktopPetLayout.danceRise * pose.bounce
+        let bob = layout.bobRise * pose.bounce
         context.translateBy(x: centre, y: Self.margin + plateHeight + ((step.lift + bob) * scale).rounded())
         context.rotate(by: -CGFloat(DesktopPetLayout.tilt * Double(pose.bounce) * (mirrored ? -1 : 1)) * .pi / 180)
         context.scaleBy(x: pose.squash.width * (mirrored ? -1 : 1), y: pose.squash.height)

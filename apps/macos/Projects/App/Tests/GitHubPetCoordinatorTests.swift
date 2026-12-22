@@ -32,7 +32,9 @@ struct GitHubPetCoordinatorTests {
         let defaults = UserDefaults(suiteName: "github-pet-\(UUID())")!
         defaults.set("ash", forKey: GitHubPetCoordinator.loginKey)
         return GitHubPetCoordinator(clientID: clientID, publisher: publisher, tokens: tokens, defaults: defaults,
-                                    quietPeriod: quiet) { pet, _ in Data("\(pet.name)-\(pet.progression.profile.level)".utf8) }
+                                    quietPeriod: quiet) { pet, _, mini in
+            Data("\(pet.name)-\(pet.progression.profile.level)\(mini ? "-mini" : "")".utf8)
+        }
     }
 
     /// A new GamePokemon each time, as after a battle: only what the GIF shows should matter.
@@ -116,5 +118,17 @@ struct GitHubPetCoordinatorTests {
         #expect(GitHubPetCoordinator.gifSavePanel().raisedAboveGamePanel().level.rawValue > gamePanel)
         #expect(NSOpenPanel().raisedAboveGamePanel().level.rawValue > gamePanel)
         #expect(GitHubPetCoordinator.gifSavePanel().allowedContentTypes == [.gif])
+    }
+
+    /// 2026-12-22 user request: switching to the mini pet republishes the same pet in its new look.
+    @Test func switchingToTheMiniPetPublishesAgain() async throws {
+        let publisher = FakePublisher()
+        let sync = coordinator(publisher)
+        sync.petChanged(pet("Pikachu", level: 5))
+        try await Task.sleep(for: settle)
+        sync.setGitHubMini(true)
+        try await Task.sleep(for: settle)
+        #expect(sync.githubMini)
+        #expect(await publisher.gifs == ["Pikachu-5", "Pikachu-5-mini"])
     }
 }
