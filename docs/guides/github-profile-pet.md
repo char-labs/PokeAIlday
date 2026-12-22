@@ -29,6 +29,24 @@ PokeAIlday에서 키우는 대표 펫을 GitHub 프로필에 띄울 수 있어�
 
 **GitHub 프로필에 펫 올리기** 화면의 **크기: 보통** 버튼을 누르면 **작게**로 바뀌어요(GIF 폭 640px → 320px). 다시 누르면 보통으로 돌아와요. 연결되어 있으면 1분 뒤 프로필 그림도 그 크기로 바뀌어요. **GIF로 저장**도 고른 크기로 저장해요.
 
+### README에서 직접 조절하기
+
+프로필 저장소의 `README.md`에서 펫 그림의 `align`과 `width`를 바꾸면 위치와 크기를 정할 수 있어요. 앱이 GIF를 새로 올려도 바꾼 값은 그대로예요.
+
+```html
+<div align="center">
+<a href="https://pokeailday.com/#github-pet">
+  <img src="./pokeailday-pet.gif" alt="PokeAIlday에서 키우는 내 대표 펫" width="450" />
+</a>
+</div>
+```
+
+- `align`: `left`(왼쪽), `center`(가운데), `right`(오른쪽)
+- `width`: 그림의 폭(px). 높이는 비율에 맞춰 바뀌니 적지 않아도 돼요.
+- `[![...](./pokeailday-pet.gif)](...)`로 되어 있으면 그 줄을 위 내용으로 바꿔 주세요.
+- 위아래의 `<!-- pokeailday-pet:... -->` 줄은 그대로 두세요. 앱이 펫의 자리를 찾는 데 써요.
+- 화면에는 앱에서 고른 크기보다 README의 `width`가 우선해요. 앱에서 크기를 바꿨다면 숫자도 보통은 640, 작게는 320으로 맞춰 주세요.
+
 ## 프로필에 들어가는 것
 
 - 저장소 맨 위 폴더의 `pokeailday-pet.gif`
@@ -36,7 +54,12 @@ PokeAIlday에서 키우는 대표 펫을 GitHub 프로필에 띄울 수 있어�
 
 ```markdown
 <!-- pokeailday-pet:start -->
-[![PokeAIlday에서 키우는 내 대표 펫](./pokeailday-pet.gif)](https://pokeailday.com/#github-pet)
+<!-- pokeailday-pet:mac <임의 ID> -->
+<div align="center">
+<a href="https://pokeailday.com/#github-pet">
+  <img src="./pokeailday-pet.gif" alt="PokeAIlday에서 키우는 내 대표 펫" width="640" />
+</a>
+</div>
 <!-- pokeailday-pet:end -->
 ```
 

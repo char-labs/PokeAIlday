@@ -365,7 +365,7 @@ final class GitHubPetCoordinator: GitHubPetViewState {
         do {
             try gif.write(to: url)
             NSPasteboard.general.clearContents()
-            NSPasteboard.general.setString(ReadmePetBlock.image(language: L10n.language), forType: .string)
+            NSPasteboard.general.setString(ReadmePetBlock.image(language: L10n.language, gif: gif), forType: .string)
             githubMessage = L10n.t("GIF를 프로필 저장소에 올리고, 복사한 줄을 README에 붙여 넣어 주세요.")
         } catch {
             githubMessage = L10n.t("GIF를 저장하지 못했어요.")

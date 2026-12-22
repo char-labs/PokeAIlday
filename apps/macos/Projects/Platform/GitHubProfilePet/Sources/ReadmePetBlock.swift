@@ -13,21 +13,34 @@ public enum ReadmePetBlock {
     /// A blank line between the block and the user's own text.
     private static let gap = "\n\n"
 
-    /// The linked image alone, for pasting by hand after "GIF로 저장".
-    public static func image(language: AppLanguage) -> String {
+    /// The linked image alone, for pasting by hand after "GIF로 저장". HTML rather than Markdown so the user can move and
+    /// resize it by editing `align` and `width`, which starts at the GIF's own.
+    public static func image(language: AppLanguage, gif: Data) -> String {
         let alt = L10n.t("PokeAIlday에서 키우는 내 대표 펫", in: language)
-        return "[![\(alt)](./\(gifPath))](https://pokeailday.com/#github-pet)"
+        return """
+        <div align="center">
+        <a href="https://pokeailday.com/#github-pet">
+          <img src="./\(gifPath)" alt="\(alt)" width="\(width(of: gif))" />
+        </a>
+        </div>
+        """
     }
 
-    public static func block(language: AppLanguage, owner: String) -> String {
-        "\(start)\n\(ownerLine(owner))\n\(image(language: language))\n\(end)"
+    /// A GIF's width: the little-endian 16 bits after its 6-byte signature.
+    static func width(of gif: Data) -> Int {
+        let bytes = [UInt8](gif.prefix(8))
+        return bytes.count == 8 ? Int(bytes[6]) | Int(bytes[7]) << 8 : 640
+    }
+
+    public static func block(language: AppLanguage, owner: String, gif: Data) -> String {
+        "\(start)\n\(ownerLine(owner))\n\(image(language: language, gif: gif))\n\(end)"
     }
 
     /// The README with the block at the top, owned by `owner`. A block it already has stays where the user moved it and
     /// only its owner line changes; nil when that is this Mac already.
-    public static func inserting(into readme: String?, language: AppLanguage, owner: String) -> String? {
-        guard let readme else { return block(language: language, owner: owner) + "\n" }
-        guard let from = readme.range(of: start) else { return block(language: language, owner: owner) + gap + readme }
+    public static func inserting(into readme: String?, language: AppLanguage, owner: String, gif: Data) -> String? {
+        guard let readme else { return block(language: language, owner: owner, gif: gif) + "\n" }
+        guard let from = readme.range(of: start) else { return block(language: language, owner: owner, gif: gif) + gap + readme }
         if let line = ownerRange(in: readme) {
             return readme[line] == ownerLine(owner) ? nil : readme.replacingCharacters(in: line, with: ownerLine(owner))
         }

@@ -52,7 +52,7 @@ public actor GitHubPetPublisher {
             var changed = try await self.write(token: token, login: login, path: ReadmePetBlock.gifPath) { $0 == gif ? nil : gif }
             if mode == .firstOrManual {
                 changed = try await self.write(token: token, login: login, path: Self.readme) { current in
-                    ReadmePetBlock.inserting(into: current.map { String(decoding: $0, as: UTF8.self) }, language: language, owner: self.owner)
+                    ReadmePetBlock.inserting(into: current.map { String(decoding: $0, as: UTF8.self) }, language: language, owner: self.owner, gif: gif)
                         .map { Data($0.utf8) }
                 } || changed
             }

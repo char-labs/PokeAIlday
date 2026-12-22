@@ -81,7 +81,7 @@ struct GitHubPetPublisherTests {
         let outcome = await publisher(github, MemoryTokenStore(fresh)).publish(gif: gif, language: .korean, mode: .firstOrManual)
         #expect(outcome == .published)
         #expect(github.writes == ["PUT pokeailday-pet.gif", "PUT README.md"])
-        #expect(github.text("README.md") == ReadmePetBlock.block(language: .korean, owner: "m1") + "\n\n# Hi\n")
+        #expect(github.text("README.md") == ReadmePetBlock.block(language: .korean, owner: "m1", gif: gif) + "\n\n# Hi\n")
     }
 
     /// Automatic updates only swap the picture, so a block the user deleted stays deleted.
@@ -179,7 +179,7 @@ struct GitHubPetPublisherTests {
     @Test func removeDeletesGifAndBlock() async {
         let github = FakeGitHub()
         github.files["pokeailday-pet.gif"] = (gif, "g0")
-        github.files["README.md"] = (Data((ReadmePetBlock.block(language: .korean, owner: "m1") + "\n\n# Hi\n").utf8), "r0")
+        github.files["README.md"] = (Data((ReadmePetBlock.block(language: .korean, owner: "m1", gif: gif) + "\n\n# Hi\n").utf8), "r0")
         #expect(await publisher(github, MemoryTokenStore(fresh)).remove() == .published)
         #expect(github.files["pokeailday-pet.gif"] == nil)
         #expect(github.text("README.md") == "# Hi\n")

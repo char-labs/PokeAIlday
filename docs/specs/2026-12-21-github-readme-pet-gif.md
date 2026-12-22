@@ -44,11 +44,15 @@ GitHub 프로필 README에 PokeAIlday에서 키운 대표 펫이 걷고, 뛰고,
    ```markdown
    <!-- pokeailday-pet:start -->
    <!-- pokeailday-pet:mac <임의 ID> -->
-   [![PokeAIlday에서 키우는 내 대표 펫](./pokeailday-pet.gif)](https://pokeailday.com/#github-pet)
+   <div align="center">
+   <a href="https://pokeailday.com/#github-pet">
+     <img src="./pokeailday-pet.gif" alt="PokeAIlday에서 키우는 내 대표 펫" width="640" />
+   </a>
+   </div>
    <!-- pokeailday-pet:end -->
    ```
 
-   영어 앱이면 대체 텍스트는 "My PokeAIlday pet".
+   영어 앱이면 대체 텍스트는 "My PokeAIlday pet". 사용자가 README에서 값만 고쳐 위치(`align`)와 크기(`width`)를 조절할 수 있게 `<div>`·`<a>`·`<img>` 태그로 넣는다. `align` 기본값은 `center`다. `width`는 올리는 GIF의 폭(보통 640, 작게 320)이고, 블록을 처음 넣을 때만 적는다. 이미 있는 블록은 예전 마크다운 형식이어도 바꾸지 않으므로 사용자가 정한 위치와 크기가 남고, 나중에 앱에서 크기를 바꿔도 화면 폭은 README의 `width`를 따른다. **GIF로 저장**이 복사하는 줄도 같은 형식이다(2026-12-22 사용자 승인).
 3. 다른 곳에서 바뀌어 `sha`가 어긋나면(409/422) 최신 내용을 다시 읽어 한 번 더 한다. 그래도 안 되면 다음 반영 때 다시 한다.
 4. 커밋 메시지는 `chore: update PokeAIlday pet`. 작성자는 사용자 기여 그래프에 세지 않도록 PokeAIlday 앱의 봇 주소로 둔다.
 
