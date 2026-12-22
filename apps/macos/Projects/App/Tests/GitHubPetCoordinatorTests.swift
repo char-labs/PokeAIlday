@@ -12,8 +12,13 @@ struct GitHubPetCoordinatorTests {
         var gifs: [String] = []
         var removals = 0
         var removeOutcome = PublishOutcome.published
+        /// Another Mac connected later: automatic publishes stop until this one publishes by hand.
+        var ownedByAnother = false
+        func loseOwnership() { ownedByAnother = true }
         func setRemoveOutcome(_ outcome: PublishOutcome) { removeOutcome = outcome }
         func publish(gif: Data, language: AppLanguage, mode: PublishMode) async -> PublishOutcome {
+            if mode == .firstOrManual { ownedByAnother = false }
+            if ownedByAnother { return .takenOver }
             gifs.append(String(decoding: gif, as: UTF8.self))
             return .published
         }
@@ -81,6 +86,36 @@ struct GitHubPetCoordinatorTests {
         try await Task.sleep(for: settle)
         #expect(await publisher.gifs == ["Pikachu-5"])
         #expect(sync.githubMessage == L10n.t("새 그림은 최대 5분 뒤에 프로필에 보여요."))
+    }
+
+    /// 2026-12-22 user request: when another Mac connects, this one stops by itself and says why, also after a relaunch;
+    /// turning 자동 반영 on again takes the profile back.
+    @Test func anotherMacStopsAutomaticUpdatesUntilTurnedOnAgain() async throws {
+        let publisher = FakePublisher()
+        await publisher.loseOwnership()
+        let defaults = UserDefaults(suiteName: "github-pet-\(UUID())")!
+        let first = coordinator(publisher, defaults: defaults)
+        first.petChanged(pet("Pikachu", level: 5))
+        try await Task.sleep(for: settle)
+        let sync = coordinator(publisher, defaults: defaults)
+        guard case .connected(_, _, let reason, let auto) = sync.githubStatus else { Issue.record("\(sync.githubStatus)"); return }
+        #expect(!auto && reason == L10n.t("다른 Mac에서 연결해서 자동 반영을 껐어요."))
+        sync.petChanged(pet("Pikachu", level: 6))
+        try await Task.sleep(for: settle)
+        #expect(await publisher.gifs.isEmpty)
+        sync.setGitHubAutoPublish(true)
+        try await Task.sleep(for: settle)
+        guard case .connected(_, _, let cleared, let on) = sync.githubStatus else { Issue.record("\(sync.githubStatus)"); return }
+        #expect(on && cleared == nil)
+        sync.petChanged(pet("Pikachu", level: 7))
+        try await Task.sleep(for: settle)
+        #expect(await publisher.gifs == ["Pikachu-6", "Pikachu-7"])
+    }
+
+    /// The ID in the README block is random and stays the same on this Mac.
+    @Test func theMacIDIsMadeOnce() {
+        let defaults = UserDefaults(suiteName: "github-pet-\(UUID())")!
+        #expect(GitHubPetCoordinator.owner(in: defaults) == GitHubPetCoordinator.owner(in: defaults))
     }
 
     @Test func rapidChangesPublishOnlyTheLast() async throws {

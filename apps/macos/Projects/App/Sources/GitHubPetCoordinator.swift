@@ -100,6 +100,9 @@ final class GitHubPetCoordinator: GitHubPetViewState {
     static let autoPublishKey = "github-pet-auto-publish"
     static let miniKey = "github-pet-mini"
     static let scaleKey = "github-pet-scale"
+    /// Set while another Mac publishes the pet; 자동 반영 is off meanwhile.
+    static let takenOverKey = "github-pet-taken-over"
+    static let ownerKey = "github-pet-mac-id"
     static let appSlug = "pokeailday"
 
     let githubAvailable: Bool
@@ -127,6 +130,14 @@ final class GitHubPetCoordinator: GitHubPetViewState {
     /// What the GIF shows besides the pet; `displaySwitchesChanged` follows the desktop switches.
     @ObservationIgnored private var shownLook = ProfilePetLook()
 
+    /// This Mac's random ID, made once: it names nobody, only tells the last connected Mac apart in the README block.
+    static func owner(in defaults: UserDefaults) -> String {
+        if let id = defaults.string(forKey: ownerKey) { return id }
+        let id = UUID().uuidString.lowercased()
+        defaults.set(id, forKey: ownerKey)
+        return id
+    }
+
     /// Release builds keep the tokens in the Keychain; Debug builds in a file (see `FileGitHubTokenStore`).
     nonisolated static func defaultTokenStore() -> any GitHubTokenStore {
         #if DEBUG
@@ -145,7 +156,7 @@ final class GitHubPetCoordinator: GitHubPetViewState {
         let client = available ? GitHubClient(clientID: clientID, transport: URLSession.shared) : nil
         githubAvailable = available
         self.client = client
-        self.publisher = available ? publisher ?? client.map { GitHubPetPublisher(client: $0, tokens: tokens) } : nil
+        self.publisher = available ? publisher ?? client.map { GitHubPetPublisher(client: $0, tokens: tokens, owner: Self.owner(in: defaults)) } : nil
         self.tokens = tokens
         self.defaults = defaults
         self.quietPeriod = quietPeriod
@@ -259,6 +270,8 @@ final class GitHubPetCoordinator: GitHubPetViewState {
     }
 
     func setGitHubAutoPublish(_ on: Bool) {
+        // Turning it on while another Mac publishes takes the profile back, or the next publish would stop again.
+        if on, defaults.bool(forKey: Self.takenOverKey) { return publishGitHubNow() }
         defaults.set(on, forKey: Self.autoPublishKey)
         if case .connected = githubStatus { githubStatus = connectedStatus() }
         if on { scheduleAutomaticPublish() } else { cancelPending() }
@@ -281,6 +294,7 @@ final class GitHubPetCoordinator: GitHubPetViewState {
             let outcome = await publisher.remove()
             // Off, or the next change would put the GIF back without its README block.
             defaults.set(false, forKey: Self.autoPublishKey)
+            defaults.removeObject(forKey: Self.takenOverKey)
             published = nil
             apply(outcome, mode: .firstOrManual)
             if outcome == .published { githubMessage = L10n.t("제거해도 지난 커밋에는 남아요.") }
@@ -415,7 +429,14 @@ final class GitHubPetCoordinator: GitHubPetViewState {
         guard let gif = try? await render(pet, language, current.look) else { return }
         if mode == .firstOrManual { githubStatus = .working }
         let outcome = await publisher.publish(gif: gif, language: language, mode: mode)
-        if outcome == .published || outcome == .unchanged { published = current }
+        if outcome == .published || outcome == .unchanged {
+            published = current
+            // This Mac owns the profile pet again, so it follows the pet again.
+            if mode == .firstOrManual, defaults.bool(forKey: Self.takenOverKey) {
+                defaults.removeObject(forKey: Self.takenOverKey)
+                defaults.set(true, forKey: Self.autoPublishKey)
+            }
+        }
         apply(outcome, mode: mode)
     }
 
@@ -427,6 +448,12 @@ final class GitHubPetCoordinator: GitHubPetViewState {
             defaults.removeObject(forKey: Self.lastFailureKey)
             // GitHub serves the old picture for up to 5 minutes (max-age=300, whatever the URL's query says).
             if mode == .firstOrManual { githubMessage = outcome == .published ? L10n.t("새 그림은 최대 5분 뒤에 프로필에 보여요.") : nil }
+            githubStatus = connectedStatus()
+        case .takenOver:
+            defaults.set(true, forKey: Self.takenOverKey)
+            defaults.set(false, forKey: Self.autoPublishKey)
+            defaults.set(L10n.t("다른 Mac에서 연결해서 자동 반영을 껐어요."), forKey: Self.lastFailureKey)
+            githubMessage = nil
             githubStatus = connectedStatus()
         case .needsReconnect:
             defaults.removeObject(forKey: Self.loginKey)

@@ -10,14 +10,17 @@ public protocol GitHubTokenStore: Sendable {
 }
 
 public enum PublishMode: Sendable {
-    /// The first connection and 「지금 반영」: the GIF and, if missing, the README block.
+    /// The first connection and 「지금 반영」: the GIF, the README block if missing, and this Mac as the block's owner.
     case firstOrManual
-    /// A change of the public pet: the GIF only, so a block the user removed stays removed.
+    /// A change of the public pet: the GIF only, so a block the user removed stays removed, and only while no other
+    /// Mac connected later.
     case automatic
 }
 
 public enum PublishOutcome: Equatable, Sendable {
     case published, unchanged, needsReconnect
+    /// Another Mac connected later, so this one no longer publishes by itself.
+    case takenOver
     case needsProfileRepo(login: String)
     case needsInstall(login: String)
     case failed(GitHubError)
@@ -31,20 +34,25 @@ public actor GitHubPetPublisher {
 
     private let client: GitHubClient
     private let tokens: GitHubTokenStore
+    /// This Mac's random ID in the README block.
+    private let owner: String
     private let now: @Sendable () -> Date
 
-    public init(client: GitHubClient, tokens: GitHubTokenStore, now: @escaping @Sendable () -> Date = Date.init) {
+    public init(client: GitHubClient, tokens: GitHubTokenStore, owner: String, now: @escaping @Sendable () -> Date = Date.init) {
         self.client = client
         self.tokens = tokens
+        self.owner = owner
         self.now = now
     }
 
     public func publish(gif: Data, language: AppLanguage, mode: PublishMode) async -> PublishOutcome {
         await run { token, login in
+            if mode == .automatic, let readme = try await self.client.file(token: token, login: login, path: Self.readme),
+               ReadmePetBlock.isOwnedByAnother(String(decoding: readme.content, as: UTF8.self), than: self.owner) { return .takenOver }
             var changed = try await self.write(token: token, login: login, path: ReadmePetBlock.gifPath) { $0 == gif ? nil : gif }
             if mode == .firstOrManual {
                 changed = try await self.write(token: token, login: login, path: Self.readme) { current in
-                    ReadmePetBlock.inserting(into: current.map { String(decoding: $0, as: UTF8.self) }, language: language)
+                    ReadmePetBlock.inserting(into: current.map { String(decoding: $0, as: UTF8.self) }, language: language, owner: self.owner)
                         .map { Data($0.utf8) }
                 } || changed
             }

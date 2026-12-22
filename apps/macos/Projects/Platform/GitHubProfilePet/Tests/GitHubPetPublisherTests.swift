@@ -70,9 +70,9 @@ struct GitHubPetPublisherTests {
     let gif = Data("GIF89a-pet".utf8)
     let fresh = GitHubTokens(access: "a1", accessExpiry: now + 3600, refresh: "r1", refreshExpiry: now + 86400)
 
-    private func publisher(_ github: FakeGitHub, _ store: MemoryTokenStore) -> GitHubPetPublisher {
+    private func publisher(_ github: FakeGitHub, _ store: MemoryTokenStore, owner: String = "m1") -> GitHubPetPublisher {
         GitHubPetPublisher(client: GitHubClient(clientID: "c", transport: github, now: { Self.now }, sleep: { _ in }),
-                           tokens: store, now: { Self.now })
+                           tokens: store, owner: owner, now: { Self.now })
     }
 
     @Test func firstPublishWritesGifAndBlock() async {
@@ -81,7 +81,7 @@ struct GitHubPetPublisherTests {
         let outcome = await publisher(github, MemoryTokenStore(fresh)).publish(gif: gif, language: .korean, mode: .firstOrManual)
         #expect(outcome == .published)
         #expect(github.writes == ["PUT pokeailday-pet.gif", "PUT README.md"])
-        #expect(github.text("README.md") == ReadmePetBlock.block(language: .korean) + "\n\n# Hi\n")
+        #expect(github.text("README.md") == ReadmePetBlock.block(language: .korean, owner: "m1") + "\n\n# Hi\n")
     }
 
     /// Automatic updates only swap the picture, so a block the user deleted stays deleted.
@@ -106,6 +106,20 @@ struct GitHubPetPublisherTests {
         github.files["pokeailday-pet.gif"] = (Data(), "8b9c3412c3c6ad8750d1997cc64be08c7dda5535") // git hash-object of `gif`
         #expect(await publisher(github, MemoryTokenStore(fresh)).publish(gif: gif, language: .korean, mode: .automatic) == .unchanged)
         #expect(github.writes.isEmpty)
+    }
+
+    /// 2026-12-22 user request: connecting a new Mac stops the earlier one's automatic updates, until it publishes by hand.
+    @Test func onlyTheMacConnectedLastPublishesByItself() async {
+        let github = FakeGitHub()
+        let old = publisher(github, MemoryTokenStore(fresh), owner: "old"), new = publisher(github, MemoryTokenStore(fresh), owner: "new")
+        let other = Data("GIF89a-other".utf8)
+        #expect(await old.publish(gif: other, language: .korean, mode: .firstOrManual) == .published)
+        #expect(await new.publish(gif: gif, language: .korean, mode: .firstOrManual) == .published)
+        #expect(await old.publish(gif: other, language: .korean, mode: .automatic) == .takenOver)
+        #expect(github.files["pokeailday-pet.gif"]?.0 == gif)
+        #expect(await new.publish(gif: gif, language: .korean, mode: .automatic) == .unchanged)
+        #expect(await old.publish(gif: other, language: .korean, mode: .firstOrManual) == .published)
+        #expect(await new.publish(gif: gif, language: .korean, mode: .automatic) == .takenOver)
     }
 
     @Test func aConflictIsRetriedOnce() async {
@@ -165,7 +179,7 @@ struct GitHubPetPublisherTests {
     @Test func removeDeletesGifAndBlock() async {
         let github = FakeGitHub()
         github.files["pokeailday-pet.gif"] = (gif, "g0")
-        github.files["README.md"] = (Data((ReadmePetBlock.block(language: .korean) + "\n\n# Hi\n").utf8), "r0")
+        github.files["README.md"] = (Data((ReadmePetBlock.block(language: .korean, owner: "m1") + "\n\n# Hi\n").utf8), "r0")
         #expect(await publisher(github, MemoryTokenStore(fresh)).remove() == .published)
         #expect(github.files["pokeailday-pet.gif"] == nil)
         #expect(github.text("README.md") == "# Hi\n")
