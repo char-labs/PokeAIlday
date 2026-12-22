@@ -271,7 +271,8 @@ extension PetView {
             let loss = store.game.localForfeitMoneyLoss ?? 0
             return HGSSConfirmationPanel(title: L10n.t("포기하면 패배로 처리돼요."),
                 details: [loss > 0 ? L10n.t("소지금 일부를 잃어요.") : L10n.t("잃는 소지금은 없어요."),
-                          L10n.t("포켓몬은 회복되지 않아요.")],
+                          L10n.t("포켓몬은 회복되지 않아요.")]
+                    + (JohtoBoss.league.contains { $0.rawValue == store.game.battle?.gym?.gymId } ? [L10n.t("사천왕 도전은 처음부터 다시 시작해요.")] : []),
                 cancelTitle: L10n.t("계속 싸운다"), confirmTitle: L10n.t("패배를 받아들인다"), cursor: $confirmationCursor, onCancel: close) {
                     // The defeat pages play on the battle screen, then the panel returns to the menu as after a blackout.
                     close(); battleMenu = "main"; store.forfeitGym()

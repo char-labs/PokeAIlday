@@ -39,7 +39,7 @@ struct JohtoBossTests {
         game.defeatedSpecialTrainers.append("karen")
         #expect(game.nextLeagueBoss(johto: true) == .lance)
         game.defeatedSpecialTrainers.append("lance")
-        #expect(game.nextLeagueBoss(johto: true) == nil)
+        #expect(game.nextLeagueBoss(johto: true) == .will) // A cleared league can be run again.
         // Green and Red keep their own Kanto rule.
         #expect(game.revealedSpecialTrainers == [.green])
     }
@@ -119,6 +119,42 @@ struct JohtoBossTests {
         #expect(game.hasDefeated(JohtoBoss.will) && game.nextLeagueBoss(johto: true) == .koga)
         let decoded = try JSONDecoder().decode(TrainerGame.self, from: JSONEncoder().encode(game))
         #expect(decoded.hasDefeated(JohtoBoss.will))
+    }
+
+    private func fight(_ boss: JohtoBoss, in game: inout TrainerGame, wins: Bool = true) throws -> [String] {
+        let now = date(day: 29, hour: 12)
+        var messages: [String] = []
+        game.performLocalCommand(.startJohtoBoss(boss), now: now, seed: 1)
+        #expect(game.battle?.gym?.gymId == boss.rawValue)
+        guard wins else { game.performLocalCommand(.forfeitGym, now: now); return [] }
+        try giveStrongLead(&game)
+        game.bossTrainerItems = nil
+        game.battle?.gym?.remainingOpponents = []
+        game.battle?.wild.hp = 1
+        for _ in 0..<8 where game.battle != nil { game.performLocalCommand(.strike(slot: 0), now: now) { messages.append($0.message) } }
+        #expect(game.battle == nil)
+        return messages
+    }
+
+    /// 2026-12-22 user decision, as in HGSS: a loss sends the run back to Will, and a cleared league can be run again.
+    @Test func aLossRestartsTheLeagueAndLanceBringsRedBack() throws {
+        var game = game()
+        _ = try fight(.will, in: &game)
+        #expect(!game.metSpecialTrainers.contains("koga")) // Still a silhouette until he is challenged.
+        _ = try fight(.koga, in: &game, wins: false)
+        #expect(game.nextLeagueBoss(johto: true) == .will && game.metSpecialTrainers == ["will", "koga"])
+        game = try JSONDecoder().decode(TrainerGame.self, from: JSONEncoder().encode(game))
+        #expect(game.leagueRunWins == 0)
+        game.defeatedSpecialTrainers += ["green", "red"]
+        for boss in JohtoBoss.league.dropLast() { _ = try fight(boss, in: &game) }
+        #expect(!game.canBattle(.red, at: date(day: 29, hour: 12)))
+        let rumor = L10n.t("은빛산 정상에 누군가 다시 나타났다는 소문이 들린다…")
+        #expect(try fight(.lance, in: &game).contains(rumor))
+        #expect(game.canBattle(.red, at: date(day: 29, hour: 12)))
+        // A second clear without fighting Red does not repeat the rumour.
+        for boss in JohtoBoss.league.dropLast() { _ = try fight(boss, in: &game) }
+        #expect(try !fight(.lance, in: &game).contains(rumor))
+        #expect(game.nextLeagueBoss(johto: true) == .will && game.hasDefeated(JohtoBoss.lance))
     }
 
     @Test func silverComesBackEveryMondayAtMidnight() throws {

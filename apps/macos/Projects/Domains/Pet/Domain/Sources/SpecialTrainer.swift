@@ -21,13 +21,17 @@ public enum SpecialTrainer: String, Sendable, CaseIterable {
         }
     }
 
+    /// Green's rematch party is stronger; Red's never changes.
+    public var rematchAce: GymLeaderParty.Member { self == .green ? GymLeaderParty.Member("Pidgeot", 72) : ace }
+
     /// pret/pokeheartgold trainers 261 and 260. Nature and ability slot follow trainer_data.c's
     /// fixed personality. All twelve have difficulty 250 (30 IVs) and maximum friendship; Red's are 6V (user decision 2026-12-20).
-    func party(random: inout LocalBattleRandom) -> [GamePokemon] {
-        func member(_ species: String, _ level: Int, _ nature: String, _ slot: Int, _ moves: [Int], item: String? = nil) -> GamePokemon {
+    /// Green's rematch is trainer 727 with Rhydon for Rhyperior, as in the first battle; its natures are recomputed for Rhydon.
+    func party(rematch: Bool = false, random: inout LocalBattleRandom) -> [GamePokemon] {
+        func member(_ species: String, _ level: Int, _ nature: String, _ slot: Int, _ moves: [Int], item: String? = nil, iv: Int = 30) -> GamePokemon {
             var pet = GamePokemon(species: species, level: level)
             pet.progression.friendship = 255 // HGSS TrMon_FrustrationCheckAndSetFriendship
-            pet.refreshLocalStats(random: &random, initialIVs: Array(repeating: self == .red ? 31 : 30, count: 6), initialNature: nature, initialAbilitySlot: slot)
+            pet.refreshLocalStats(random: &random, initialIVs: Array(repeating: self == .red ? 31 : iv, count: 6), initialNature: nature, initialAbilitySlot: slot)
             pet.heldItem = item
             pet.moves = moves.map { id in
                 var move = LocalMoveCatalog.data.moves.first { $0.moveId == id }!
@@ -37,6 +41,13 @@ public enum SpecialTrainer: String, Sendable, CaseIterable {
             return pet
         }
         switch self {
+        case .green where rematch:
+            return [member("Exeggutor", 67, "adamant", 1, [437, 94, 153, 433], iv: 12), // difficulty 100
+                    member("Machamp", 69, "sassy", 2, [223, 444, 374, 89], item: "iron-ball"), // Attract
+                    member("Rhydon", 70, "gentle", 2, [224, 444, 422, 89]),
+                    member("Arcanine", 68, "naughty", 2, [394, 245, 422, 242]),
+                    member("Tyranitar", 70, "serious", 2, [67, 424, 157, 89]),
+                    member("Pidgeot", 72, "careful", 2, [216, 104, 403, 211], item: "sitrus-berry")]
         case .green:
             return [member("Exeggutor", 55, "quiet", 1, [437, 94, 95, 433]),
                     member("Arcanine", 58, "brave", 1, [46, 406, 394, 245]),
@@ -59,8 +70,10 @@ extension SpecialTrainer {
     // HGSS field banks 449/125 (KO), 454/126 (EN), in Blue's voice. The lines about Cinnabar and Johto's Gyms are
     // rewritten for this app, where Green waits after the eight Kanto badges (2026-12-09 user request).
     // Each receipt fits the two-line dialogue window.
-    var openingPages: [String] {
+    /// The rematch lines are HGSS msg_0533 34 and 35 (Fighting Dojo).
+    func openingPages(rematch: Bool) -> [String] {
         switch self {
+        case .green where rematch: return [L10n.t("그린: 좋아!\n나한테 지러 와 줘서 고맙다!")]
         case .green:
             return [
                 L10n.t("그린: 여어 왔구나"),
@@ -78,8 +91,9 @@ extension SpecialTrainer {
 
     private static var summitSilence: String { L10n.t("...... ...... ......\n...... ...... ......") }
 
-    var afterBattlePages: [String] {
+    func afterBattlePages(rematch: Bool) -> [String] {
         switch self {
+        case .green where rematch: return [L10n.t("그린: 하하하!\n겁을 줘도 전혀 안 통하는걸!")]
         case .green: return [L10n.t("그린: 뭐야!"), L10n.t("내가 이런 녀석에게\n지다니!!"), L10n.t("...... ...... ......\n...쳇 할 수 없군")]
         case .red: return [Self.summitSilence]
         }
@@ -100,7 +114,19 @@ extension TrainerGame {
         return hasDefeated(.green) ? [.green, .red] : [.green]
     }
 
-    /// The only one that can be started: a beaten trainer has no rematch until a rematch policy is decided.
+    /// Green comes back every Sunday evening like a Gym Leader, one win a week. Red follows HGSS: `FLAG_UNK_25F` hides him
+    /// after a win (D41R0108) and every Hall of Fame entry brings him back (T10R0701) (2026-12-22 user decision).
+    public func canBattle(_ trainer: SpecialTrainer, at date: Date, calendar: Calendar = .current) -> Bool {
+        guard revealedSpecialTrainers.contains(trainer) else { return false }
+        guard hasDefeated(trainer) else { return true }
+        switch trainer {
+        case .green: return GymRematch.isOpen(GymRematch.greenSchedule, at: date, calendar: calendar)
+            && !hasWonRematch(trainer.rawValue, on: date, calendar: calendar)
+        case .red: return redReturned
+        }
+    }
+
+    /// The first one not beaten yet.
     public var nextSpecialTrainer: SpecialTrainer? { revealedSpecialTrainers.first { !hasDefeated($0) } }
 
     /// A revealed trainer the player has not battled yet.

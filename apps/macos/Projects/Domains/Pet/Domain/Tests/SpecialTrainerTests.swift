@@ -75,20 +75,65 @@ struct SpecialTrainerTests {
         return game
     }
 
+    /// 2026-11-29 is a Sunday.
+    private func sunday(_ hour: Int, day: Int = 29) -> Date {
+        Calendar.current.date(from: DateComponents(year: 2026, month: 11, day: day, hour: hour))!
+    }
+
     /// Beats all six with a level 100 lead against opponents at 1 HP.
-    private func win(_ trainer: SpecialTrainer, in game: inout TrainerGame, seed: UInt64 = 1) throws {
+    private func win(_ trainer: SpecialTrainer, in game: inout TrainerGame, now: Date = .distantPast, seed: UInt64 = 1) throws {
         var lead = try pet("Mewtwo", level: 100, moves: [245])
         _ = lead.moves[0].applyPPUp()
         game.pokemon = [lead]
         game.activeID = lead.id
-        game.performLocalCommand(.startTrainerBattle(trainer), seed: seed)
+        game.performLocalCommand(.startTrainerBattle(trainer), now: now, seed: seed)
         var battle = try #require(game.battle)
         battle.wild.hp = 1
         for index in 0..<5 { battle.gym?.remainingOpponents[index].hp = 1 }
         game.battle = battle
         game.bossTrainerItems = nil // Red's Full Restores: TrainerItemPolicyTests.
-        for _ in 0..<6 { game.performLocalCommand(.strike(slot: 0)) }
+        for _ in 0..<6 { game.performLocalCommand(.strike(slot: 0), now: now) }
         #expect(game.battle == nil)
+    }
+
+    /// Green follows the leaders: Sunday 18:00-23:59 (pmtel_book PHONE_CONTACT_BLUE), one win a week, no money lost.
+    @Test func greenComesBackOnSundayEveningsWithTheOriginalRematchParty() throws {
+        var game = game()
+        try win(.green, in: &game)
+        #expect(!game.canBattle(.green, at: sunday(17)) && game.canBattle(.green, at: sunday(18)))
+        #expect(!game.canBattle(.green, at: sunday(20, day: 28)))
+        let money = game.money
+        var opening: [String] = []
+        game.performLocalCommand(.startTrainerBattle(.green), now: sunday(20), seed: 1) { opening.append($0.message) }
+        let battle = try #require(game.battle), gym = try #require(battle.gym)
+        let party = [battle.wild] + gym.remainingOpponents
+        #expect(opening.first == SpecialTrainer.green.openingPages(rematch: true).first)
+        #expect(party.map(\.name) == ["Exeggutor", "Machamp", "Rhydon", "Arcanine", "Tyranitar", "Pidgeot"])
+        #expect(party.map { $0.progression.profile.level } == [67, 69, 70, 68, 70, 72])
+        #expect(party.allSatisfy { $0.moves.count == 4 && $0.moves.allSatisfy { $0.supported == true && LocalCombat.executable($0) } })
+        #expect(party.last?.progression.profile.level == SpecialTrainer.green.rematchAce.level)
+        #expect(gym.isRematch && LocalGameSaveStore.isLegal(game))
+        // A loss costs nothing and leaves the evening open; a win closes it until next Sunday.
+        game.performLocalCommand(.forfeitGym, now: sunday(20))
+        #expect(game.battle == nil && game.money == money && game.canBattle(.green, at: sunday(20)))
+        try win(.green, in: &game, now: sunday(20))
+        #expect(!game.canBattle(.green, at: sunday(21)) && game.canBattle(.green, at: sunday(18, day: 36)))
+        #expect(game.defeatedSpecialTrainers == ["green"])
+    }
+
+    /// HGSS: `FLAG_UNK_25F` hides Red after a win (D41R0108); entering the Hall of Fame clears it (T10R0701).
+    @Test func redComesBackOnlyAfterTheLeagueIsCleared() throws {
+        var game = game(for: .red)
+        try win(.red, in: &game)
+        #expect(!game.canBattle(.red, at: sunday(20)))
+        game.redReturned = true
+        game = try JSONDecoder().decode(TrainerGame.self, from: JSONEncoder().encode(game))
+        #expect(game.canBattle(.red, at: sunday(20)))
+        game.performLocalCommand(.startTrainerBattle(.red), now: sunday(20), seed: 1)
+        game.performLocalCommand(.forfeitGym, now: sunday(20))
+        #expect(game.canBattle(.red, at: sunday(20))) // Losing keeps him on the summit.
+        try win(.red, in: &game, now: sunday(20))
+        #expect(!game.canBattle(.red, at: sunday(20)))
     }
 
     @Test func greenAndRedStayHiddenUntilRevealedInOrder() throws {
@@ -110,14 +155,14 @@ struct SpecialTrainerTests {
         try win(.green, in: &game)
         #expect(game.message.contains(L10n.t("그보다 더 강한 누군가가 기다리고 있다는 이야기가 들린다…")))
         #expect(game.revealedSpecialTrainers == [.green, .red] && game.nextSpecialTrainer == .red && game.hasNewSpecialTrainer)
-        // No rematch until a rematch policy exists.
-        game.performLocalCommand(.startTrainerBattle(.green), seed: 2)
+        // Outside Green's Sunday evening there is no rematch.
+        game.performLocalCommand(.startTrainerBattle(.green), now: sunday(12), seed: 2)
         #expect(game.battle == nil && game.defeatedSpecialTrainers == ["green"])
 
         try win(.red, in: &game)
         #expect(game.nextSpecialTrainer == nil && game.hasDefeated(.red) && !game.hasNewSpecialTrainer)
         for trainer in SpecialTrainer.allCases {
-            game.performLocalCommand(.startTrainerBattle(trainer), seed: 3)
+            game.performLocalCommand(.startTrainerBattle(trainer), now: sunday(12), seed: 3)
             #expect(game.battle == nil)
         }
         let resumed = try JSONDecoder().decode(TrainerGame.self, from: JSONEncoder().encode(game))
@@ -252,7 +297,7 @@ struct SpecialTrainerTests {
                     #expect(lines == [trainer.defeatLine])
                     let win = try #require(entries.firstIndex { $0.message.contains("에게 승리했다!") })
                     #expect(entries[win + 1].message == trainer.defeatLine)
-                    #expect(entries.filter { $0.trainerAppearance == .fieldDialogue }.map(\.message) == trainer.afterBattlePages)
+                    #expect(entries.filter { $0.trainerAppearance == .fieldDialogue }.map(\.message) == trainer.afterBattlePages(rematch: false))
                     if trainer == .green { #expect(entries.last?.message.contains("기다리고 있다는 이야기") == true) }
                 } else if trainer == .green && defeated.count == 5 {
                     #expect(lines == ["후후후... 이렇게\n방심하게 한 후... 쓰러뜨린다!"])

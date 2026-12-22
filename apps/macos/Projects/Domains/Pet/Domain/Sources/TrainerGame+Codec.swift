@@ -15,7 +15,7 @@ extension TrainerGame {
         case nicknameOfferID
         case hasAnnouncedEvolutionStones, hasReceivedExpShare, hasReceivedJohtoGymMachines
         case starterRegion, hasReceivedRedReward
-        case metSpecialTrainers, defeatedSpecialTrainers, earnedJohtoBadges, rematchWins, lastSilverBattleAt, bossTrainerItems
+        case metSpecialTrainers, defeatedSpecialTrainers, earnedJohtoBadges, rematchWins, leagueWins, redReturned, lastSilverBattleAt, bossTrainerItems
         case trainer, adventureStartedAt
         case unsettledTrade, recentTradeIDs, blockedTraders, blockedTrainerNames
         case linkBattleRecords, unconfirmedLinkBattles, recentLinkBattleIDs
@@ -72,6 +72,8 @@ extension TrainerGame {
             }
         }
         rematchWins = try values.decodeIfPresent([String: Date].self, forKey: .rematchWins) ?? [:]
+        leagueWins = try values.decodeIfPresent(Int.self, forKey: .leagueWins)
+        redReturned = try values.decodeIfPresent(Bool.self, forKey: .redReturned) ?? false
         lastSilverBattleAt = try values.decodeIfPresent(Date.self, forKey: .lastSilverBattleAt)
         bossTrainerItems = try values.decodeIfPresent([Bool].self, forKey: .bossTrainerItems)
         hasReceivedExpShare = try values.decodeIfPresent(Bool.self, forKey: .hasReceivedExpShare) ?? false
@@ -169,6 +171,8 @@ extension TrainerGame {
         try values.encode(earnedGymBadges, forKey: .earnedGymBadges)
         if !earnedJohtoBadges.isEmpty { try values.encode(earnedJohtoBadges, forKey: .earnedJohtoBadges) }
         if !rematchWins.isEmpty { try values.encode(rematchWins, forKey: .rematchWins) }
+        try values.encodeIfPresent(leagueWins, forKey: .leagueWins)
+        if redReturned { try values.encode(true, forKey: .redReturned) }
         try values.encodeIfPresent(lastSilverBattleAt, forKey: .lastSilverBattleAt)
         try values.encodeIfPresent(bossTrainerItems, forKey: .bossTrainerItems)
         try values.encodeIfPresent(gymProgress, forKey: .gymProgress)

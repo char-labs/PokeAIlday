@@ -30,7 +30,13 @@ public enum GymRematch {
     }
 
     public static func isOpen(_ badge: GymBadge, at date: Date, calendar: Calendar = .current) -> Bool {
-        let schedule = schedule(for: badge)
+        isOpen(schedule(for: badge), at: date, calendar: calendar)
+    }
+
+    /// Green's own evening in pmtel_book.json (PHONE_CONTACT_BLUE), shared with Sabrina here.
+    public static let greenSchedule: (weekday: Int, slot: Slot) = (1, .evening)
+
+    static func isOpen(_ schedule: (weekday: Int, slot: Slot), at date: Date, calendar: Calendar) -> Bool {
         let parts = calendar.dateComponents([.weekday, .hour], from: date)
         return parts.weekday == schedule.weekday && schedule.slot.hours.contains(parts.hour ?? -1)
     }

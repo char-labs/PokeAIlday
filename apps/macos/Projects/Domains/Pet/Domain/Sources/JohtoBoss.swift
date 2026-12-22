@@ -212,10 +212,17 @@ public enum JohtoBoss: String, CaseIterable, Codable, Sendable {
 extension TrainerGame {
     private func johtoBossesAvailable(_ johto: Bool) -> Bool { johto && !serverAuthority }
 
-    /// The next of the Elite Four or Lance after the eighth Johto badge; nil once Lance is beaten.
+    /// The next of the Elite Four or Lance after the eighth Johto badge. As in HGSS a loss restarts the run at Will,
+    /// and so does beating Lance, so the league can always be challenged again (2026-12-22 user decision).
     public func nextLeagueBoss(johto: Bool = JohtoRelease.isEnabled) -> JohtoBoss? {
         guard johtoBossesAvailable(johto), johtoBadgeTier == JohtoGymBadge.allCases.count else { return nil }
-        return JohtoBoss.league.first { !hasDefeated($0) }
+        return JohtoBoss.league[leagueRunWins]
+    }
+
+    /// A save from before runs restarted keeps its place, or starts a new run once Lance is beaten.
+    public var leagueRunWins: Int {
+        let wins = leagueWins ?? (hasDefeated(JohtoBoss.lance) ? 0 : JohtoBoss.league.prefix { hasDefeated($0) }.count)
+        return JohtoBoss.league.indices.contains(wins) ? wins : 0
     }
 
     public func hasDefeated(_ boss: JohtoBoss) -> Bool { defeatedSpecialTrainers.contains(boss.rawValue) }

@@ -44,7 +44,7 @@ extension TrainerGame {
         next.experienceParticipantIDs = [lead.id]
         LocalCombat.planOpponent(in: &next, lead: lead, party: pokemon, seed: seed)
         if let trainer = SpecialTrainer(rawValue: id) {
-            for page in trainer.openingPages {
+            for page in trainer.openingPages(rematch: rulesVersion == GymRematch.rulesVersion) {
                 onStep(.init(player: lead, opponent: first, message: page, gymID: id, trainerAppearance: .fieldDialogue))
             }
         } else if let script = trainerScript(gymID: id, rulesVersion: rulesVersion) {
@@ -146,12 +146,15 @@ extension TrainerGame {
         case let .startJohtoBoss(boss):
             startJohtoBoss(boss, now: now, seed: seed, onStep: onStep)
         case let .startTrainerBattle(trainer):
-            guard trainer == nextSpecialTrainer, battle == nil, pendingEncounter == nil,
+            guard canBattle(trainer, at: now), battle == nil, pendingEncounter == nil,
                   pendingCapturedPokemon == nil, active?.hp ?? 0 > 0 else { return }
             var random = LocalBattleRandom(state: seed)
-            let opponents = trainer.party(random: &random)
+            // Green's rematch is on the leaders' terms: one win a week and nothing lost in defeat. Red's stays as the first battle.
+            let rematch = trainer == .green && hasDefeated(trainer)
+            let opponents = trainer.party(rematch: rematch, random: &random)
             beginTrainerBattle(id: trainer.rawValue, name: trainer.name, opponents: opponents, seed: seed, random: random,
-                               weather: trainer == .red ? .mountSilverHail : nil, onStep: onStep)
+                               weather: trainer == .red ? .mountSilverHail : nil,
+                               rulesVersion: rematch ? GymRematch.rulesVersion : "kanto-gym-v1", onStep: onStep)
             if battle != nil, !metSpecialTrainers.contains(trainer.rawValue) { metSpecialTrainers.append(trainer.rawValue) }
             if trainer == .red {
                 let hour = Calendar.current.component(.hour, from: now)

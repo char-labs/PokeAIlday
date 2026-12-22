@@ -105,7 +105,7 @@ struct HGSSGymChallengeView: View {
         if game.gymBadgeTier < GymBadge.allCases.count { return game.gymBadgeTier }
         if let next = game.nextJohtoGym(johto: johto), let base = base(of: .johto, game: game, johto: johto),
            let index = JohtoGymBadge.allCases.firstIndex(of: next) { return base + index }
-        if let boss = game.nextLeagueBoss(johto: johto), let base = base(of: .league, game: game, johto: johto),
+        if !game.hasDefeated(JohtoBoss.lance) || game.leagueRunWins > 0, let boss = game.nextLeagueBoss(johto: johto), let base = base(of: .league, game: game, johto: johto),
            let index = JohtoBoss.league.firstIndex(of: boss) { return base + index }
         if let trainer = game.nextSpecialTrainer, let base = base(of: .bosses, game: game, johto: johto),
            let index = bosses(for: game, johto: johto).firstIndex(of: .kanto(trainer)) { return base + index }
@@ -144,7 +144,7 @@ struct HGSSGymChallengeView: View {
                 guard game.canBattleSilver(at: now, johto: johto) else { return nil }
                 return { onJohto(.startJohtoBoss(.silver), Self.isKnown(JohtoBoss.silver, game: game) ? JohtoBoss.silver.name : "???") }
             case let .kanto(trainer):
-                guard trainer == game.nextSpecialTrainer else { return nil }
+                guard game.canBattle(trainer, at: now) else { return nil }
                 return { onStartTrainer(trainer) }
             }
         }
@@ -249,7 +249,7 @@ struct HGSSGymChallengeView: View {
         let progress: (title: String, done: Int, total: Int) = switch page {
         case .kanto: (L10n.t("관동 배지"), tier, GymBadge.allCases.count)
         case .johto: (L10n.t("성도 배지"), game.johtoBadgeTier, JohtoGymBadge.allCases.count)
-        case .league: (L10n.t("사천왕"), JohtoBoss.league.filter(game.hasDefeated).count, JohtoBoss.league.count)
+        case .league: (L10n.t("사천왕"), leagueShownWins, JohtoBoss.league.count)
         case .bosses: bossProgress
         }
         return HStack(spacing: 8) {
@@ -403,6 +403,11 @@ struct HGSSGymChallengeView: View {
 
     // MARK: Figures
 
+    /// This run's wins; a cleared league stays complete until the next run's first win.
+    private var leagueShownWins: Int {
+        game.leagueRunWins == 0 && game.hasDefeated(JohtoBoss.lance) ? JohtoBoss.league.count : game.leagueRunWins
+    }
+
     /// Lance above, the four in a row below (spec §7).
     private var leagueFigures: some View {
         let base = Self.base(of: .league, game: game, johto: johto) ?? 0
@@ -410,7 +415,7 @@ struct HGSSGymChallengeView: View {
             let boss = JohtoBoss.league[index]
             let known = Self.isKnown(boss, game: game)
             return leagueFigure(portrait: portrait(boss.rawValue), known: known, name: known ? boss.name : "???",
-                                note: game.hasDefeated(boss) ? L10n.t("승리") : nil,
+                                note: index < leagueShownWins ? L10n.t("승리") : nil,
                                 selected: focus == .badges && slot == base + index)
                 .onTapGesture { onSelect(base + index) }
         }
@@ -601,15 +606,16 @@ struct HGSSGymChallengeView: View {
     private func leagueCard(_ boss: JohtoBoss) -> some View {
         let known = Self.isKnown(boss, game: game)
         let name = known ? boss.name : "???"
-        let beaten = game.hasDefeated(boss)
+        let beaten = (JohtoBoss.league.firstIndex(of: boss) ?? 0) < leagueShownWins
         let members = game.johtoBossMembers(boss)
         let top = members.map(\.level).max()
+        let lock = beaten || boss == game.nextLeagueBoss(johto: johto) ? nil : L10n.t("앞의 상대를 이기면 도전할 수 있어요.")
         let opponent = Opponent(
             portrait: portrait(boss.rawValue), silhouette: !known,
-            name: name, portraitLabel: name, caption: boss.className, title: name,
+            name: name, portraitLabel: name, caption: known ? lock ?? boss.className : boss.className, title: name,
             count: members.count, ace: known ? members.last { $0.level == top } : nil,
             prize: L10n.t("상금 {prize}원", ["prize": "\(game.johtoBossPrize(boss))"]), stake: nil, cleared: beaten,
-            lockText: beaten || boss == game.nextLeagueBoss(johto: johto) ? nil : L10n.t("앞의 상대를 이기면 도전할 수 있어요."))
+            lockText: lock)
         return opponentCard(opponent)
     }
 
@@ -645,14 +651,18 @@ struct HGSSGymChallengeView: View {
         let known = Self.isKnown(trainer, game: game)
         let name = known ? trainer.name : "???"
         let beaten = game.hasDefeated(trainer)
+        let caption = !beaten ? L10n.t("보스")
+            : challengeAction != nil ? L10n.t("지금 재대결할 수 있어요")
+            : trainer == .green ? rematchCaption(trainer.rawValue, GymRematch.greenSchedule)
+            : L10n.t("사천왕과 챔피언을 이기면 다시 나타나요")
         let lock: String? = beaten || trainer == game.nextSpecialTrainer ? nil
             : game.revealedSpecialTrainers.contains(trainer) ? L10n.t("앞의 보스를 이기면 도전할 수 있어요.")
             : L10n.t("관동 배지 8개를 모으면 도전할 수 있어요.")
         let opponent = Opponent(
             portrait: portrait(trainer.rawValue), silhouette: !known,
-            name: name, portraitLabel: name, caption: beaten ? L10n.t("이긴 보스") : L10n.t("보스"), title: name,
-            count: trainer.partySize, ace: known ? trainer.ace : nil, prize: nil, stake: nil, cleared: beaten,
-            lockText: lock)
+            name: name, portraitLabel: name, caption: caption, title: name,
+            count: trainer.partySize, ace: known ? beaten ? trainer.rematchAce : trainer.ace : nil, prize: nil, stake: nil, cleared: beaten,
+            rematchParty: beaten && trainer == .green, lockText: lock)
         return opponentCard(opponent)
     }
 
@@ -717,7 +727,8 @@ struct HGSSGymChallengeView: View {
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(L10n.t("포켓몬 {count}마리", ["count": "\(opponent.count)"]))
                 Spacer(minLength: 0)
-                if let lock = opponent.lockText {
+                // A known league opponent keeps its representative here while locked; the caption tells why.
+                if let lock = opponent.lockText, opponent.ace == nil {
                     Text(lock).font(HGSS.font(12)).foregroundStyle(HGSS.ink).lineLimit(1)
                 } else {
                     aceSummary(opponent).lineLimit(1)

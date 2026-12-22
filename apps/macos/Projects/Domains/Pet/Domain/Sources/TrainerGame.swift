@@ -61,6 +61,10 @@ public struct TrainerGame: Codable, Equatable, Sendable {
     public internal(set) var earnedJohtoBadges: [EarnedJohtoBadge] = []
     /// When each leader's rematch was last won, by badge raw value; one win per rematch window (`hasWonRematch`).
     public internal(set) var rematchWins: [String: Date] = [:]
+    /// Wins in the current Elite Four run, 0 to 4; nil in saves from before runs restarted (`leagueRunWins`).
+    var leagueWins: Int?
+    /// Red is back on the summit: set by each Lance win after he was beaten, cleared by beating him again.
+    public internal(set) var redReturned = false
     /// When the last Silver battle started; one a week (`canBattleSilver`).
     public internal(set) var lastSilverBattleAt: Date?
     /// The current boss's bag (trainers.json `items`): true while that slot's Full Restore is unused. Set when a

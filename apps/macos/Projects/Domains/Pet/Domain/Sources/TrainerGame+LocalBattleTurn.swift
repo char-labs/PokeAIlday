@@ -464,6 +464,7 @@ extension TrainerGame {
             battle = current
             return
         }
+        if let gymID, JohtoBoss.league.contains(where: { $0.rawValue == gymID }) { leagueWins = 0 }
         // BattleLose: a trainer who slid in to speak stays on screen through the payout and the blackout.
         var winner: LocalBattleStep.TrainerAppearance?
         func page(_ text: String, stage: LocalDefeatStage? = nil) {
@@ -676,8 +677,18 @@ extension TrainerGame {
                     let win = L10n.t("{trainer}에게 승리했다!", ["trainer": "\(boss.className) \(boss.name)"])
                     let prizeLine = L10n.t("상금으로 {prize}원을 손에 넣었다!", ["prize": "\(prize)"])
                     message = win + "\n" + prizeLine
+                    var rewards: [String] = []
+                    if boss == .lance {
+                        leagueWins = 0
+                        if hasDefeated(.red), !redReturned {
+                            redReturned = true
+                            rewards.append(L10n.t("은빛산 정상에 누군가 다시 나타났다는 소문이 들린다…"))
+                        }
+                    } else if boss != .silver {
+                        leagueWins = leagueRunWins + 1
+                    }
                     presentScriptedVictory(trainerScript(gymID: gym.gymId, rulesVersion: gym.rulesVersion), win: win, prize: prizeLine,
-                                           rewards: [], player: active, opponent: current.wild, gymID: gym.gymId, onStep: onStep)
+                                           rewards: rewards, player: active, opponent: current.wild, gymID: gym.gymId, onStep: onStep)
                     if !defeatedSpecialTrainers.contains(boss.rawValue) { defeatedSpecialTrainers.append(boss.rawValue) }
                 }
                 if let trainer = SpecialTrainer(rawValue: gym.gymId) {
@@ -688,7 +699,8 @@ extension TrainerGame {
                     }
                     page(message)
                     page(trainer.defeatLine, .entering)
-                    for line in trainer.afterBattlePages { page(line, .fieldDialogue) }
+                    for line in trainer.afterBattlePages(rematch: gym.isRematch) { page(line, .fieldDialogue) }
+                    if trainer == .red { redReturned = false }
                     if !defeatedSpecialTrainers.contains(trainer.rawValue) {
                         defeatedSpecialTrainers.append(trainer.rawValue)
                         if trainer == .green {

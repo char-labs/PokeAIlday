@@ -44,6 +44,11 @@ struct JohtoBadgeCasePageTests {
         #expect(HGSSGymChallengeView.slot(nil, game: game(kanto: 8, johto: 2), johto: true) == 8 + 2)
         // Eight Johto badges: Koga after Will, on the page after the Johto badges.
         #expect(HGSSGymChallengeView.slot(nil, game: game(johto: 8, beaten: ["will"]), johto: true) == 16 + 1)
+        // A cleared league leaves the cursor alone until the next run starts.
+        var cleared = game(johto: 8, beaten: JohtoBoss.league.map(\.rawValue))
+        #expect(HGSSGymChallengeView.slot(nil, game: cleared, johto: true) == 22)
+        cleared.leagueWins = 2
+        #expect(HGSSGymChallengeView.slot(nil, game: cleared, johto: true) == 16 + 2)
         #expect(HGSSGymChallengeView.locate(17, game: game(johto: 8), johto: true) == (.league, 1))
         // A stale selection from a longer layout falls back to a slot that exists.
         #expect(HGSSGymChallengeView.slot(40, game: game(kanto: 1), johto: true) == 1)
@@ -116,7 +121,15 @@ struct JohtoBadgeCasePageTests {
         let output = FileManager.default.temporaryDirectory.appendingPathComponent("poke-johto-badge-case", isDirectory: true)
         try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
         let used = { () -> TrainerGame in var game = self.game(johto: 8, met: ["silver"]); game.lastSilverBattleAt = self.now; return game }()
+        let all = JohtoBoss.league.map(\.rawValue)
+        let lost = { () -> TrainerGame in var game = self.game(johto: 8, met: ["will", "koga"], beaten: ["will"]); game.leagueWins = 0; return game }()
+        let returned = { () -> TrainerGame in var game = self.game(johto: 8, beaten: all + ["green", "red"]); game.redReturned = true; return game }()
         let states: [(String, TrainerGame, Int?)] = [
+            ("league-lost", lost, 17),
+            ("league-cleared", game(johto: 8, beaten: all), 16),
+            ("bosses-green-beaten", game(johto: 8, beaten: ["green", "red"]), 22),
+            ("bosses-red-beaten", game(johto: 8, beaten: ["green", "red"]), 23),
+            ("bosses-red-returned", returned, 23),
             ("kanto", game(johto: 3), 2),
             ("johto", game(johto: 3), nil),
             ("johto-rematch", game(johto: 8), 8),
