@@ -421,6 +421,8 @@ extension PetView {
                 trappedActive: store.online == nil && localEncounterOffer == nil && battleGame.playerSwitchTrapped ? battleGame.active : nil,
                 icon: menuIconView(chosen.appearanceName),
                 summarySprite: HGSSBattleSpriteStore.image(name: chosen.name, back: false, shiny: chosen.isShiny),
+                party: members, menuIcon: menuIcon,
+                onSelectPokemon: { id in battleCursor = members.firstIndex { $0.id == id } ?? 0; battleSelectedPokemonID = id },
                 onShift: {
                     battleSelectedPokemonID = nil
                     // Before the battle starts, the chosen Pokémon simply leads.

@@ -11,6 +11,10 @@ struct HGSSBattleSelectPokemonPanel<Icon: View>: View {
     var trappedActive: GamePokemon? = nil
     let icon: Icon
     let summarySprite: NSImage?
+    /// The summary's six slots and its up/down keys walk the party, as from the party menu.
+    let party: [GamePokemon]
+    let menuIcon: (String) -> NSImage?
+    let onSelectPokemon: (UUID) -> Void
     let onShift: () -> Void
     let onHeal: () -> Void
     let onBack: () -> Void
@@ -23,7 +27,7 @@ struct HGSSBattleSelectPokemonPanel<Icon: View>: View {
         if let summaryPage {
             PartyPokemonSummaryView(pokemon: pokemon, sprite: summarySprite, isActive: pokemon.id == activeID,
                 onBack: { self.summaryPage = nil }, onHeal: onHeal, onChooseActive: {}, canChooseActive: false,
-                page: summaryPage)
+                party: party, menuIcon: menuIcon, onSelectPokemon: onSelectPokemon, page: summaryPage)
         } else {
             HGSSBattleSelectPokemonScreen(pokemon: pokemon, icon: icon, selectedIndex: cursor, message: message, onSelect: select)
                 .overlay { if message != nil { Color.clear.contentShape(Rectangle()).onTapGesture { message = nil } } }
