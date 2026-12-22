@@ -61,13 +61,18 @@ struct ProfilePetGIFTests {
         #expect(air.bounce == 0 && air.squash == jump.scale(at: Date(timeIntervalSinceReferenceDate: 0.2)))
     }
 
-    @Test func theGIFLoopsForeverAndStaysUnderOneMegabyte() throws {
+    @Test func theGIFLoopsForeverSmoothlyUnderThreeMegabytes() async throws {
         // Gyarados is the largest first frame, so the heaviest GIF.
         let pet = GamePokemon(species: "Gyarados", level: 30)
-        let data = try gif().render(pet, language: .korean)
-        #expect(data.count < 1_048_576)
+        let data = try await gif().render(pet, language: .korean)
+        #expect(data.count < 3 * 1_048_576, "\(data.count) bytes")
         let source = try #require(CGImageSourceCreateWithData(data as CFData, nil))
-        #expect(CGImageSourceGetCount(source) > 50)
+        // 2026-12-22 user report: 10 frames a second looked choppy. Like the desktop pet's 30 a second, every frame
+        // lasts 0.03 s (browsers floor shorter GIF delays to 0.1 s), and a 0.36 s bob takes 12 frames.
+        let frame = try #require(CGImageSourceCopyPropertiesAtIndex(source, 1, nil) as? [CFString: Any])
+        let delay = try #require(frame[kCGImagePropertyGIFDictionary] as? [CFString: Any])
+        #expect(abs((delay[kCGImagePropertyGIFDelayTime] as? Double ?? 0) - 0.03) < 0.001)
+        #expect(CGImageSourceGetCount(source) > 400)
         let properties = try #require(CGImageSourceCopyProperties(source, nil) as? [CFString: Any])
         let gifProperties = try #require(properties[kCGImagePropertyGIFDictionary] as? [CFString: Any])
         #expect(gifProperties[kCGImagePropertyGIFLoopCount] as? Int == 0)
@@ -88,7 +93,7 @@ struct ProfilePetGIFTests {
         })
         let legTime = Double(layout.range / layout.speed)
         func pixels(_ t: TimeInterval) throws -> Data {
-            let image = try #require(renderer.frame(pet, layout: layout, at: t, language: .korean))
+            let image = try #require(ProfilePetGIF.frame(layout, at: t))
             return try #require(image.dataProvider?.data as Data?)
         }
         #expect(try pixels(legTime + 0.09) != pixels(legTime + 0.18)) // the dance bobs

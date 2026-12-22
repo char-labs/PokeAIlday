@@ -48,7 +48,7 @@ final class GitHubPetCoordinator: GitHubPetViewState {
     @ObservationIgnored private let tokens: GitHubTokenStore
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let quietPeriod: Duration
-    @ObservationIgnored private let render: @MainActor (GamePokemon, AppLanguage) throws -> Data
+    @ObservationIgnored private let render: @MainActor (GamePokemon, AppLanguage) async throws -> Data
     @ObservationIgnored private var pet: GamePokemon?
     @ObservationIgnored private var online = true
     @ObservationIgnored private var pending: Task<Void, Never>?
@@ -59,7 +59,7 @@ final class GitHubPetCoordinator: GitHubPetViewState {
     /// `publisher` overrides the real one built from `clientID` (tests); an empty `clientID` turns the feature off.
     init(clientID: String, publisher: (any GitHubPetPublishing)? = nil, tokens: GitHubTokenStore = KeychainGitHubTokenStore(),
          defaults: UserDefaults = .standard, quietPeriod: Duration = PublicPet.quietPeriod,
-         render: @escaping @MainActor (GamePokemon, AppLanguage) throws -> Data) {
+         render: @escaping @MainActor (GamePokemon, AppLanguage) async throws -> Data) {
         let available = !clientID.isEmpty
         let client = available ? GitHubClient(clientID: clientID, transport: URLSession.shared) : nil
         githubAvailable = available
@@ -169,11 +169,14 @@ final class GitHubPetCoordinator: GitHubPetViewState {
     }
 
     func saveProfileGIF() {
-        guard let pet, let gif = try? render(pet, L10n.language) else {
-            githubMessage = L10n.t("GIF를 만들지 못했어요.")
-            return
+        guard let pet else { return }
+        Task {
+            guard let gif = try? await render(pet, L10n.language) else {
+                githubMessage = L10n.t("GIF를 만들지 못했어요.")
+                return
+            }
+            Self.gifSavePanel().beginAboveGamePanel { [weak self] url in self?.saveGIF(gif, to: url) }
         }
-        Self.gifSavePanel().beginAboveGamePanel { [weak self] url in self?.saveGIF(gif, to: url) }
     }
 
     static func gifSavePanel() -> NSSavePanel {
@@ -223,8 +226,7 @@ final class GitHubPetCoordinator: GitHubPetViewState {
         guard let publisher, let pet else { return }
         let language = L10n.language
         let current = PublicPet(pet: pet, language: language)
-        // shortcut: renders on the main actor (well under a second, once a quiet minute at most); move off it if it shows.
-        guard let gif = try? render(pet, language) else { return }
+        guard let gif = try? await render(pet, language) else { return }
         if mode == .firstOrManual { githubStatus = .working }
         let outcome = await publisher.publish(gif: gif, language: language, mode: mode)
         if outcome == .published || outcome == .unchanged { published = current }
