@@ -39,8 +39,9 @@ def package(app: Path, volume_name: str, output: Path) -> None:
         "files": [str(app)],
         "symlinks": {"Applications": "/Applications"},
         "background": "#f4f1dd",
-        # lzma: about 10 MB smaller than zlib (UDZO); opens on macOS 10.15+, below the app's macOS 14 minimum.
-        "format": "ULMO",
+        # lzfse: about 4 MB smaller than zlib (UDZO). lzma (ULMO) saves 7 MB more, but the app's 7,400 small files made
+        # copying it out take 43 s instead of 2 and the first Gatekeeper scan 87 s instead of 5 (2026-12-23).
+        "format": "ULFO",
         # Finder includes the title bar in the window rectangle.
         "window_rect": ((120, 140), (640, 424)),
         "icon_size": 112,
