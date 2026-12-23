@@ -122,11 +122,11 @@ struct CloudAccountTests {
         b.store.changeLocal { $0.buyPotion() }
         let progress = b.store.game
         for player in [a, b] {
-            await #expect(throws: CloudError.self) { try await player.synchronize() }
+            await #expect(throws: URLError.self) { try await player.synchronize() }
             #expect(player.enabled && player.store.isLocalOnly && !player.store.localSaveBlocked)
             #expect(player.store.tradeCenter != nil && player.store.linkBattleCenter != nil)
         }
-        await #expect(throws: CloudError.self) { try await b.leave(delete: true) }
+        await #expect(throws: URLError.self) { try await b.leave(delete: true) }
         #expect(b.owner != nil && b.enabled)
         b = try armClient("SYNC", root: root, tag: "b")
         #expect(b.store.game == progress)

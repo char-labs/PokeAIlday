@@ -41,7 +41,7 @@ def run():
             variables[f"TEST_RUNNER_POKEAILDAY_{kind}_TEST_PORT"] = str(port)
         cmd = ["xcodebuild", "-workspace", "PokeAIlday.xcworkspace", "-scheme", "GameSyncClientTests",
                "-destination", "platform=macOS", "test", "-only-testing:GameSyncClientTests/CloudAccountTests"]
-        # Only the disposable API is stopped. The client must see a failed save through the same proxy.
+        # Only the disposable API is stopped. The client must see a failed save when the socket closes.
         signals = Path(temp) / "SYNC"
         log = Path(temp) / "xcode.log"
         with log.open("w") as output, subprocess.Popen(

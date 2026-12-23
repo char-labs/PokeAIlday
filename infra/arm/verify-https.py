@@ -1,4 +1,5 @@
-"""Exercise the public proxy with a temporary local CA, without a public listener or domain."""
+"""Check the packaged Nginx entry point with a disposable certificate and database."""
+import hashlib
 import json
 import secrets
 import ssl
@@ -10,73 +11,87 @@ from pathlib import Path
 
 from verify import env, port, project, root
 
-env.update(ARM_DOMAIN="localhost", ARM_GITHUB_CLIENT_ID="test", ARM_GITHUB_CLIENT_SECRET=secrets.token_hex(20))
+
+def compose(*args, data=None):
+    return subprocess.run(
+        ["docker", "compose", "--env-file", "/dev/null", "-p", project,
+         "-f", str(root / "compose.yaml"), "-f", str(root / "compose.host.yaml"), *args],
+        input=data, stdout=subprocess.PIPE, env=env, check=True,
+    ).stdout
 
 
 def run(folder):
-    override = folder / "local.yaml"
-    override.write_text(f"""
-services:
-  proxy:
-    ports: !override
-      - "127.0.0.1:{port}:443"
-""")
-    def compose(*args, capture=False):
-        cmd = ["docker", "compose", "--env-file", "/dev/null", "-p", project,
-               "-f", str(root / "compose.yaml"), "-f", str(root / "compose.https.yaml"),
-               "-f", str(override), *args]
-        return subprocess.run(cmd, env=env, check=True, capture_output=capture).stdout
-
-    config = json.loads(compose("config", "--format", "json", capture=True))
+    env.update(ARM_API_DOMAIN="localhost", ARM_TLS_PORT=str(port), ARM_TLS_DIR=str(folder))
+    config = json.loads(compose("config", "--format", "json"))
+    assert set(config["services"]) == {"nginx", "api", "db"}
     for name, service in config["services"].items():
         ports = service.get("ports", [])
-        if name == "proxy":
-            assert len(ports) == 1 and ports[0]["host_ip"] == "127.0.0.1" and ports[0]["target"] == 443
+        if name == "nginx":
+            assert len(ports) == 1 and ports[0]["host_ip"] == "127.0.0.1" and ports[0]["target"] == 8443
         else:
             assert not ports
+    (folder / "tls.cnf").write_text("""[req]
+prompt = no
+distinguished_name = subject
+x509_extensions = test
+[subject]
+CN = localhost
+[test]
+subjectAltName = DNS:localhost
+""")
+    subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
+                    "-config", "tls.cnf", "-out", "fullchain.pem", "-keyout", "privkey.pem"],
+                   cwd=folder, check=True, stderr=subprocess.PIPE)
+    context = ssl.create_default_context(cafile=str(folder / "fullchain.pem"))
+
+    def get(path, token=None, host=None):
+        conn = HTTPSConnection("localhost", port, context=context, timeout=5)
+        headers = {"Authorization": "Bearer " + token} if token else {}
+        if host:
+            headers["Host"] = host
+        try:
+            conn.request("GET", path, headers=headers)
+            response = conn.getresponse()
+            body = response.read()
+            if not host:
+                assert response.getheader("Cache-Control") == "no-store"
+            return response.status, body
+        finally:
+            conn.close()
+
     try:
         compose("up", "-d")
-        cert = folder / "root.crt"
-        for _ in range(30):
+        compose("exec", "-T", "nginx", "nginx", "-t")
+        for _ in range(100):
             try:
-                compose("cp", "proxy:/data/caddy/pki/authorities/local/root.crt", str(cert), capture=True)
-                break
-            except subprocess.CalledProcessError:
-                time.sleep(1)
-        context = ssl.create_default_context(cafile=str(cert))
-
-        def get(path):
-            conn = HTTPSConnection("localhost", port, context=context, timeout=5)
-            try:
-                conn.request("GET", path)
-                response = conn.getresponse()
-                response.read()
-                assert response.getheader("Referrer-Policy") == "no-referrer"
-                return response.status, response.getheader("Cache-Control")
-            finally:
-                conn.close()
-
-        # The CA exists before Caddy finishes issuing its localhost certificate.
-        for _ in range(30):
-            try:
-                get("/")
-                break
-            except (ConnectionError, ssl.SSLError):
-                time.sleep(1)
-        for path in ["/", "/en/"]:
-            assert get(path)[0] == 200, path
-        assert get("/actuator/health/readiness")[0] == 404
-        for _ in range(90):
-            if get("/v1/status")[0] == 200:
-                break
+                if get("/v1/cloud/save", "invalid")[0] == 401:
+                    break
+            except (OSError, ConnectionError):
+                pass
             time.sleep(1)
-        assert get("/v1/status") == (200, "no-store")
-        assert get("/v1/cloud/save") == (401, "no-store")
-        print("Loopback TLS, site, API, private actuator and cache headers verified")
+        else:
+            raise RuntimeError("API did not accept HTTPS requests")
+        for path in ["/", "/actuator/health/readiness", "/v1/status", "/v1/game-save", "/v1/cloud/dashboard"]:
+            assert get(path)[0] == 404, path
+        assert get("/v1/cloud/save", host="wrong.invalid")[0] == 404
+        assert get("/v1/cloud/save")[0] == 401
+        token = secrets.token_hex(32)
+        digest = hashlib.sha256(token.encode()).hexdigest()
+        compose("exec", "-T", "db", "psql", "-XAtq", "-v", "ON_ERROR_STOP=1", "-U", "pokeailday",
+                data=f"""WITH u AS (INSERT INTO app_users(id,github_user_id,github_login)
+                VALUES(gen_random_uuid(),1234,'tls-test') RETURNING id)
+                INSERT INTO device_sessions(id,user_id,device_id,device_name,token_hash,expires_at)
+                SELECT gen_random_uuid(),id,gen_random_uuid(),'QA','{digest}',now()+interval '1 hour' FROM u;
+                """.encode())
+        status, body = get("/v1/cloud/account", token)
+        assert status == 200 and json.loads(body)["githubLogin"] == "tls-test"
+        print("Private TLS endpoint, route restrictions, session validation and account lookup verified")
     finally:
         compose("down", "--volumes")
 
 
 if __name__ == "__main__":
+    if not __debug__:
+        raise RuntimeError("Run Python without optimization")
     with tempfile.TemporaryDirectory() as directory:
         run(Path(directory))

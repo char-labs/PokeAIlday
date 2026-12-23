@@ -29,7 +29,7 @@ sessions = [secrets.token_hex(32) for _ in range(32)]
 
 def compose(*args, data=None):
     return subprocess.run(["docker", "compose", "--env-file", "/dev/null", "-f", str(root / "compose.yaml"),
-                           "-p", project, *args], env=env, input=data, stdout=subprocess.PIPE, check=True).stdout
+                           "-f", str(root / "compose.override.yaml"), "-p", project, *args], env=env, input=data, stdout=subprocess.PIPE, check=True).stdout
 
 
 def sql(statement, db="pokeailday"):
@@ -95,8 +95,10 @@ def run():
     try:
         request(0)
         raise AssertionError("API still responding")
-    except HTTPError as error:
-        assert error.code in (502, 503)
+    except HTTPError:
+        raise AssertionError("Stopped API unexpectedly returned an HTTP response")
+    except (URLError, ConnectionError, TimeoutError):
+        pass
     compose("start", "api")
     ready()
     assert request(0) == original

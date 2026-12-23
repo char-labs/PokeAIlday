@@ -10,6 +10,10 @@
 
 [현재 명세](../specs/2026-12-23-offline-first-services.md)와 [OpenAPI](../../packages/api-contracts/openapi.yaml)를 따른다. 기본 macOS 빌드는 게임 서버 없이 실행한다. [로컬 ARM 환경](../../infra/arm/README.md)은 장애·복구 검증용이며 운영 배포와 고가용성은 보장하지 않는다.
 
+### API 접속 경계
+
+Mac의 운영 주소는 웹 호스팅과 독립된 HTTPS 출처다. [운영용 ARM 구성](../../infra/arm/HOST.md)은 Nginx에서 TLS를 종료하고 허용한 Mac API만 내부로 전달한다. 인터넷으로 포트를 열지 않는다. 기존 Vercel 정적 웹에 API 프록시를 두지 않으며 이 구성에서는 웹 로그인도 끈다. 사설망 연결을 제공하기 전에는 다른 기기의 온라인 기능을 활성화할 수 없다. 로컬 개발에서는 API를 루프백에 직접 연결한다.
+
 ### 장애와 동의
 
 - 게임 서버가 중단돼도 성장·조우·NPC전·로컬 저장/복원·근처 대전과 교환을 계속한다. GitHub 프로필 펫은 GitHub에 직접 게시하므로 GitHub 자체의 연결과 권한이 필요하다.

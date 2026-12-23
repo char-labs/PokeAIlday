@@ -1,0 +1,8 @@
+# Local development only. Never include this file in the host bundle.
+services:
+  api:
+    ports:
+      - target: 8080
+        published: "${ARM_PORT:-18089}"
+        host_ip: 127.0.0.1
+        protocol: tcp
