@@ -76,41 +76,41 @@ const ko = {
   openAppBody:
     "설치했나요? 이 탭에서 앱을 열면 방문과 첫 실행이 사용 통계에 연결돼요. Finder에서 바로 열어도 시작할 수 있어요.",
   openInstalledApp: "PokeAIlday 열기",
-  githubPetTitle: "GitHub 프로필에도 펫이 살아요",
+  githubPetTitle: "GitHub 프로필에 내 펫을 띄워요",
   githubPetBody:
-    "대표 펫이 프로필 README에서 걷고, 뛰고, 춤춰요. 한 번만 연결하면 그다음은 앱이 알아서 바꿔요.",
+    "대표 펫이 프로필 README에서 걷고 뛰고 춤춰요. 한 번만 연결하면 돼요.",
   githubPetPath: "내아이디 / README.md",
   githubPetPreviewLabel: "GitHub 프로필 README에서 피카츄가 걷다가 뛰고 춤추는 미리보기",
   githubPetNameplate: "피카츄 Lv.12",
   githubPetSteps: [
     {
       title: "펫 메뉴에서 연결",
-      body: "펫을 우클릭하고 「GitHub 프로필에 펫 올리기」에서 「GitHub 연결」을 눌러요.",
+      body: "펫을 우클릭해 「GitHub 프로필에 펫 올리기」를 열고 「GitHub 연결」을 눌러요.",
     },
     {
       title: "코드 붙여 넣기",
-      body: "8자리 코드는 이미 복사돼 있어요. 열린 GitHub 화면에 붙여 넣고 Authorize를 눌러요.",
+      body: "GitHub 화면이 열리면 8자리 코드를 붙여 넣고 Authorize를 눌러요. 코드는 앱이 미리 복사해 둬요.",
     },
     {
       title: "저장소 고르기",
-      body: "처음 한 번만 해요. 내 프로필 저장소(아이디/아이디)를 고르고 Install을 눌러요.",
+      body: "내 프로필 저장소(아이디/아이디)를 고르고 Install을 눌러요. 처음 연결할 때만 하면 돼요.",
     },
   ],
   githubPetAuto:
-    "그다음은 손댈 일이 없어요. 대표 펫이 바뀌거나 레벨이 오르면 몇 분 안에 프로필 그림도 바뀌어요.",
+    "대표 펫을 바꾸거나 레벨이 오르면 몇 분 안에 프로필 그림도 바뀌어요.",
   githubPetAdjustTitle: "크기와 위치 바꾸기",
   githubPetAdjustApp:
-    "앱의 「GitHub 프로필에 펫 올리기」 화면에서 「크기」를 보통이나 작게로 고르고, 「미니 펫」을 켤 수 있어요.",
+    "앱의 「GitHub 프로필에 펫 올리기」 화면에서 그림 크기를 고를 수 있어요. 「미니 펫」을 켜면 미니 펫 모습으로 올라가요.",
   githubPetAdjustReadme:
-    "위치와 폭은 프로필 저장소의 README.md에서 align과 width 값만 고치면 돼요. 펫 그림이 바뀌어도 고친 값은 그대로예요.",
+    "프로필에서 보이는 위치와 폭은 프로필 저장소의 README.md에서 바꿔요. align과 width 값만 고치면 되고, 펫 그림이 새로 올라가도 고친 값은 그대로예요.",
   githubPetCodeAlt: "PokeAIlday에서 키우는 내 대표 펫",
   githubPetAdjustNotes: [
     { code: "align", body: "left는 왼쪽, center는 가운데, right는 오른쪽이에요." },
-    { code: "width", body: "그림의 폭(px)이에요. 높이는 비율에 맞춰 바뀌어요. 앱에서 고른 크기보다 이 값이 먼저예요." },
-    { code: "<!-- pokeailday-pet:… -->", body: "이렇게 생긴 줄은 지우지 마세요. 앱이 펫의 자리를 찾는 데 써요." },
+    { code: "width", body: "그림 폭(px)이에요. 높이는 저절로 맞춰져요. 앱에서 크기를 바꿨다면 이 값도 보통은 640, 작게는 320으로 고쳐 주세요." },
+    { code: "<!-- pokeailday-pet:… -->", body: "이런 줄은 지우지 마세요. 앱이 펫 위치를 찾을 때 써요." },
   ],
   githubPetPrivacy:
-    "올라가는 건 펫 그림, 이름, 레벨뿐이에요. 대화, 코드, 토큰 기록은 올라가지 않아요.",
+    "프로필에는 펫 그림, 이름, 레벨만 올라가요. 대화나 코드, 토큰 기록은 올리지 않아요.",
   faqTitle: "출발 전에 궁금한 점",
   faqTokensQuestion: "ChatGPT나 Claude를 웹에서 써도 포켓몬이 자라나요?",
   faqTokensAnswer:
@@ -321,7 +321,7 @@ const en: SiteCopy = {
   githubPetCodeAlt: "My PokeAIlday pet",
   githubPetAdjustNotes: [
     { code: "align", body: "Use left, center or right." },
-    { code: "width", body: "The picture's width in pixels; the height follows. It takes priority over the size picked in the app." },
+    { code: "width", body: "The picture's width in pixels; the height follows. If you change the size in the app, set this to 640 for Normal or 320 for Small." },
     { code: "<!-- pokeailday-pet:… -->", body: "Keep the lines that look like this. The app uses them to find your pet's place." },
   ],
   githubPetPrivacy:
