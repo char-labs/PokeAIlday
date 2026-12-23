@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.4.6",
+    "date": "2026-12-24",
+    "notes": {
+      "ko": "GitHub 프로필에서 팬텀, 이브이, 라프라스 등 일부 펫이 거꾸로 걷던 문제를 고쳤어요. 파티 1번이 기절하면 GitHub 프로필에도 앱에 보이는 포켓몬이 나오고, GitHub 화면에서 어느 포켓몬이 대신 올라가는지 알려 줘요. 마지막 반영 시각은 앱 언어에 맞는 형식으로 보여요.",
+      "en": "Fixed Gengar, Eevee, Lapras and a few other Pokémon walking backwards on GitHub profiles. If your first Pokémon faints, your GitHub profile now shows the one you see in the app, and the GitHub screen says who stands in. The last update time follows the app's language."
+    }
+  },
+  {
     "version": "0.4.5",
     "date": "2026-12-23",
     "notes": {
