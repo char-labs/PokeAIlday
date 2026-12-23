@@ -16,7 +16,7 @@ Swift 앱, 웹, 서버, 배포 설정, 계약과 문서를 하나의 모노레�
 | 인증 | Spring Security GitHub OAuth |
 | DB | PostgreSQL + jOOQ + Flyway |
 | 계약 | OpenAPI |
-| 호스팅 | Railway Hobby에서 시작 |
+| 호스팅 | 로컬 ARM에서 검증 후 무료 인스턴스 검토 |
 
 ## 목표와 제약
 
@@ -37,7 +37,7 @@ apps/web                   Next.js 정적 랜딩
 services/api               Kotlin Spring Boot 애플리케이션
 packages/api-contracts     OpenAPI 원본과 생성/검증 설정
 database/migrations         Flyway SQL 마이그레이션
-infra/railway              Railway 배포·운영 설정
+infra/arm                  로컬 ARM 실행·검증 설정
 docs/                      제품·도메인·아키텍처·운영 문서
 ```
 
@@ -66,7 +66,7 @@ Node 도구는 `pnpm workspace`로 관리한다. Swift/Tuist와 Gradle은 각자
 ## 비목표
 
 - 첫 공개에 로그인, 동기화, 소셜, PvP를 넣지 않는다.
-- DMG·이미지·원시 로그를 Railway에서 저장·전송하지 않는다.
+- DMG·이미지·원시 로그를 API 서버에서 저장·전송하지 않는다.
 - 1,000 CCU를 다중 리전 고가용성이나 1,000 동시 전투로 해석하지 않는다.
 - Pokerogue의 코드·데이터·문서를 복사하거나 파생 구현하지 않는다. 난수 커밋과 재현 가능한 전투라는 일반 원칙만 독립 구현한다.
 

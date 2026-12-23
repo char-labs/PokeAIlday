@@ -13,7 +13,7 @@ API는 Kotlin/JVM 25 + Spring Boot MVC + Spring Modulith, virtual threads, Postg
 
 - 인증, 트랜잭션, 멱등 명령, 전투 상태의 운영 안전성이 핵심이다.
 - 1,000 CCU의 턴제 전투는 별도 실시간 서비스가 필수일 만큼의 명령 처리량이 아니다.
-- 단일 배포는 Railway 비용과 장애·배포·디버깅 복잡도를 낮추고, Spring Modulith는 내부 도메인 경계를 검증한다.
+- 단일 배포는 인프라 비용과 장애·배포·디버깅 복잡도를 낮추고, Spring Modulith는 내부 도메인 경계를 검증한다.
 - WebSocket 실패는 HTTP 이벤트 복구로 해결하므로 연결 영속성에 의존하지 않는다.
 
 ## 결과

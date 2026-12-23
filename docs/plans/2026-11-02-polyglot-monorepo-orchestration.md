@@ -35,7 +35,7 @@
 
 ### Task 2: Repair local verification prerequisites
 
-**Files:** Modify `README.md`, `infra/railway/README.md` only if exact commands change.
+**Files:** Modify `README.md`, `infra/arm/README.md` only if exact commands change.
 
 - [ ] Install Tuist through Homebrew and start OrbStack if its Docker socket is unavailable.
 - [ ] Run macOS generation/build/domain tests, all API tests, API readiness against Compose PostgreSQL, and `docker build -f services/api/Dockerfile .`.

@@ -79,7 +79,7 @@ PokeAIlday는 AI 도구로 작업하는 동안 포켓몬이 성장하는 macOS �
 | `services/api`           | 계정·온라인 기능의 서버 기반       | Kotlin, JVM 25, Spring Boot, Spring Modulith |
 | `packages/api-contracts` | 앱과 서버가 주고받는 형식          | OpenAPI                                      |
 | `database/migrations`    | 데이터베이스 구조 변경 이력        | PostgreSQL, Flyway                           |
-| `infra/railway`          | 서버 배포 설정                     | Railway                                      |
+| `infra/arm`          | 서버 로컬 검증                     | 로컬 ARM                                      |
 | `docs`                   | 제품 결정·규칙·설계·운영·검증 기록 | Markdown                                     |
 
 앱에서는 `TokenUsageStore`가 진행 순서를, `TokenUsageTracking`이 사용량 읽기를 담당한다.

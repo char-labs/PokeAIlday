@@ -8,6 +8,7 @@
 
 - [웹 업데이트 소식 페이지와 실제 게임 화면 영상](2026-12-25-web-release-notes-and-footage.md) — Implemented (2026-12-25) — `/updates/`에 버전별 바뀐 점을 모으고 앱이 그린 게임 영상을 보여 준다.
 - [웹 사용 가이드 페이지](2026-12-25-web-guide-page.md) — Implemented (2026-12-25) — `/guide/`에서 설치부터 스타팅 가방, 배틀, 가방, 라운지까지 실제 앱 영상으로 알려 준다.
+- [로컬 게임을 유지하는 선택형 온라인 기능](2026-12-23-offline-first-services.md) — Implementing — 로컬 ARM 개발, 계정과 동기화 동의 분리, 충돌 시 두 저장본 백업 후 하나 선택, 전적·웹 템플릿·온라인 대전·교환. 운영 배포 전이며 온라인 교환은 기본 비활성이다.
 - [GitHub 프로필 펫의 사용과 이탈 분석](2026-12-23-github-pet-analytics.md) — Implementing (2026-12-23 테스트, 실제 GitHub 연결·운영 Mixpanel 수신 확인 남음) — 연결, 게시, 제거, 해제 이벤트와 `githubPetStatus` 속성으로 사용자 수와 이탈 지점을 본다.
 - [Windows에서 GitHub 프로필에 대표 펫 올리기](2026-12-23-windows-github-profile-pet.md) — Implementing (2026-12-23 테스트·링크, 실제 GitHub 계정과 Windows 실기 확인 남음) — macOS와 같은 README 펫을 Windows 앱에서 올리고, 토큰은 DPAPI로 암호화한다.
 - [GitHub 프로필 README에 대표 펫 GIF 올리기](2026-12-21-github-readme-pet-gif.md) — Implementing (2026-12-21 테스트, 실제 GitHub 계정 확인 남음) — 기기 코드로 한 번 연결하면 첫 파티 슬롯의 걷기·점프·춤 GIF와 레벨을 프로필 README에 자동으로 반영한다.
@@ -164,7 +165,7 @@
 - [2026-11-09-badge-case-simplification.md](2026-11-09-badge-case-simplification.md) — Approved direction — user requested replacing verbose badge rows with icons or another concise presentation and proceeding. This is a scoped presentation/copy refinement; challenge eligibility, progression, data and commands remain unchanged.
 - [2026-11-09-client-server-responsibilities.md](2026-11-09-client-server-responsibilities.md) — Approved — 2026-11-09 사용자 결정. 역할과 캐주얼 온라인 신뢰 정책의 승인이다.
 - [2026-11-09-hgss-frame-parity.md](2026-11-09-hgss-frame-parity.md) — Approved intent, implementation in progress. User explicitly requested full-frame original/app comparison and correction, continuing the existing original-animation spec.
-- [2026-11-09-online-services-design.md](2026-11-09-online-services-design.md) — Draft — 책임 분담과 로컬 포켓몬 사용 정책만 승인됐다. 아래 프로토콜·데이터 모델·동기화 방식은 제안이다.
+- [2026-11-09-online-services-design.md](2026-11-09-online-services-design.md) — Draft — 11월의 상세 대안 검토 기록. 12월 23일 저장본 선택 방식(A)이 채택됐다. 나머지 범위는 [현재 명세](2026-12-23-offline-first-services.md)를 따른다.
 - [2026-11-09-product-value-metrics.md](2026-11-09-product-value-metrics.md) — Approved — 2026-11-09 사용자가 아래 지표 방향·우선순위를 후속 명세와 Obsidian에 기록하도록 승인했다.
 - 로컬 저장 암호화 명세 (로컬 전용) — reviewing
 - [2026-11-13-macos-localization.md](2026-11-13-macos-localization.md) — Implementing
