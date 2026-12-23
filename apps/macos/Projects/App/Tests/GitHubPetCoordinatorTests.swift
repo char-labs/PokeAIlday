@@ -103,7 +103,7 @@ struct GitHubPetCoordinatorTests {
         sync.publishGitHubNow()
         try await Task.sleep(for: settle)
         #expect(await publisher.gifs == ["Pikachu-5"])
-        #expect(sync.githubMessage == L10n.t("새 그림은 최대 5분 뒤에 프로필에 보여요."))
+        #expect(sync.githubMessage == L10n.t("새 그림은 최대 10분 뒤에 프로필에 보여요."))
     }
 
     /// 2026-12-22 user request: when another Mac connects, this one stops by itself and says why, also after a relaunch;

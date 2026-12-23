@@ -109,7 +109,7 @@ struct GitHubPetPageTests {
             }()),
             ("small", { let state = FakeState(.disconnected); state.githubPetScale = 1; return state }()),
             ("connected-now", FakeState(.connected(login: "a-rather-long-login", lastPublished: Date(timeIntervalSince1970: 1_800_000_000),
-                                                   lastFailure: nil, autoPublish: true), message: L10n.t("새 그림은 최대 5분 뒤에 프로필에 보여요."))),
+                                                   lastFailure: nil, autoPublish: true), message: L10n.t("새 그림은 최대 10분 뒤에 프로필에 보여요."))),
             ("taken-over", FakeState(.connected(login: "a-rather-long-login", lastPublished: Date(timeIntervalSince1970: 1_800_000_000),
                                                 lastFailure: L10n.t("다른 Mac에서 연결해서 자동 반영을 껐어요."), autoPublish: false))),
             ("connected", FakeState(.connected(login: "a-rather-long-login", lastPublished: Date(timeIntervalSince1970: 1_800_000_000),
@@ -117,7 +117,7 @@ struct GitHubPetPageTests {
             ("stand-in", {
                 // The longest case: right after 「지금 반영」. A failure takes the line's place.
                 let state = FakeState(.connected(login: "a-rather-long-login", lastPublished: Date(timeIntervalSince1970: 1_800_000_000),
-                                                 lastFailure: nil, autoPublish: true), message: L10n.t("새 그림은 최대 5분 뒤에 프로필에 보여요."))
+                                                 lastFailure: nil, autoPublish: true), message: L10n.t("새 그림은 최대 10분 뒤에 프로필에 보여요."))
                 state.githubStandIn = GamePokemon(species: "Dragonite", level: 55)
                 return state
             }()),
