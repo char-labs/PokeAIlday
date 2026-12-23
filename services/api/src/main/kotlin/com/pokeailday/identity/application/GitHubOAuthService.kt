@@ -39,9 +39,11 @@ class GitHubOAuthService(
         deviceId: UUID,
         deviceName: String,
         callbackUri: String,
+        browserOnly: Boolean = false,
     ): String {
         requireConfigured()
-        if (callbackUri != "pokeailday://auth/callback") {
+        val web = properties.webLoginEnabled && callbackUri in setOf("web", "web-en")
+        if (!web && (browserOnly || callbackUri != "pokeailday://auth/callback")) {
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Unsupported OAuth callback URI")
         }
         val state = randomSecret()
@@ -116,7 +118,14 @@ class GitHubOAuthService(
         val login = profile.path("login").asString().take(100)
         require(githubId > 0 && login.isNotBlank())
         val userId = repository.upsertGitHubUser(githubId, login)
-        val oneTimeCode = randomSecret()
+        val webRoute =
+            when (stateRow.third) {
+                "web" -> "/"
+                "web-en" -> "/en/"
+                "pokeailday://auth/callback" -> null
+                else -> throw ResponseStatusException(HttpStatus.BAD_REQUEST)
+            }
+        val oneTimeCode = if (webRoute == null) randomSecret() else "web." + randomSecret()
         repository.insertLoginCode(
             TokenHash.sha256(oneTimeCode),
             userId,
@@ -124,7 +133,7 @@ class GitHubOAuthService(
             stateRow.second,
             Instant.now().plusSeconds(120),
         )
-        return "${stateRow.third}?code=$oneTimeCode"
+        return if (webRoute == null) "pokeailday://auth/callback?code=$oneTimeCode" else "$webRoute#dashboard-code=$oneTimeCode"
     }
 
     private fun requireConfigured() {

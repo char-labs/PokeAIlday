@@ -42,6 +42,7 @@ pokeailday:
   github:
     client-id: ${GITHUB_CLIENT_ID:}
     client-secret: ${GITHUB_CLIENT_SECRET:}
+    web-login-enabled: ${GITHUB_WEB_LOGIN_ENABLED:false}
     callback-url: ${GITHUB_CALLBACK_URL:}
 
 management:

@@ -80,7 +80,47 @@ internal object AbilityInteractions {
         user: CombatantState,
         target: CombatantState,
         move: MoveDefinition,
-    ): Int = if (move.type == "fire" && defensiveEffect(user, target) == AbilityEffect.DRY_SKIN) (power.toLong() * 5 / 4).toInt() else power
+    ): Int {
+        val boostedType =
+            when (user.ability?.effect) {
+                AbilityEffect.OVERGROW -> "grass"
+                AbilityEffect.BLAZE -> "fire"
+                AbilityEffect.TORRENT -> "water"
+                AbilityEffect.SWARM -> "bug"
+                else -> null
+            }
+        val boosted = boostedType == move.type && user.hp > 0 && user.hp * 3 <= user.maximumHP
+        val technical = user.ability?.effect == AbilityEffect.TECHNICIAN && power <= 60 && move.handler != "struggle"
+        val adjusted = if (boosted || technical) power.toLong() * 3 / 2 else power.toLong()
+        val defense = defensiveEffect(user, target)
+        return when {
+            move.type == "fire" && defense == AbilityEffect.DRY_SKIN -> (adjusted * 5 / 4).toInt()
+            move.type in setOf("fire", "ice") && defense == AbilityEffect.THICK_FAT -> maxOf(1, (adjusted / 2).toInt())
+            else -> adjusted.toInt()
+        }
+    }
+
+    fun blocksStatus(
+        effect: AbilityEffect?,
+        status: String,
+    ): Boolean =
+        when (effect) {
+            AbilityEffect.IMMUNITY -> status == "poison"
+            AbilityEffect.LIMBER -> status == "paralysis"
+            AbilityEffect.INSOMNIA, AbilityEffect.VITAL_SPIRIT -> status == "sleep"
+            AbilityEffect.MAGMA_ARMOR -> status == "freeze"
+            AbilityEffect.WATER_VEIL -> status == "burn"
+            AbilityEffect.OWN_TEMPO -> status == "confusion"
+            else -> false
+        }
+
+    fun blocksDrop(
+        effect: AbilityEffect,
+        stat: String,
+    ): Boolean =
+        effect == AbilityEffect.CLEAR_BODY ||
+            (effect == AbilityEffect.KEEN_EYE && stat == "accuracy") ||
+            (effect == AbilityEffect.HYPER_CUTTER && stat == "attack")
 
     fun flashFireDamage(
         value: Long,

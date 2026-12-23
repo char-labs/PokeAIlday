@@ -4,13 +4,18 @@ import com.pokeailday.PokeAIldayApplication
 import com.pokeailday.catalog.api.BattleCatalog
 import com.pokeailday.catalog.api.WildCatalog
 import com.pokeailday.gamesync.api.controller.PvpBattleController
+import com.pokeailday.gamesync.api.request.CloudSaveRequest
+import com.pokeailday.gamesync.api.request.CloudTradeRequest
 import com.pokeailday.gamesync.api.request.PvpActionRequest
+import com.pokeailday.gamesync.application.CloudProfileService
+import com.pokeailday.gamesync.application.CloudTradeService
 import com.pokeailday.gamesync.application.MoveLearningService
 import com.pokeailday.gamesync.application.PokemonStats
 import com.pokeailday.gamesync.application.PvpBattleService
 import com.pokeailday.gamesync.application.PvpTurnResolver
 import com.pokeailday.gamesync.domain.pvp.PvpCommand
 import com.pokeailday.gamesync.domain.pvp.PvpMatch
+import com.pokeailday.gamesync.domain.snapshot.CloudState
 import com.pokeailday.gamesync.domain.snapshot.GameSaveState
 import com.pokeailday.gamesync.domain.snapshot.SaveIndividualStats
 import com.pokeailday.gamesync.domain.snapshot.SavePokemon
@@ -67,6 +72,8 @@ class PvpBattleIntegrationTest
     @Autowired
     constructor(
         private val service: PvpBattleService,
+        private val profiles: CloudProfileService,
+        private val trades: CloudTradeService,
         private val matches: PvpRepository,
         private val saves: GameSaveRepository,
         private val catalog: BattleCatalog,
@@ -108,6 +115,138 @@ class PvpBattleIntegrationTest
                 saves.save(id, 1, 1, state)
             }
             return id
+        }
+
+        private fun cloudUser(
+            name: String = "Vaporeon",
+            dex: Int = 134,
+            held: String = "leftovers",
+            moves: List<Int> = listOf(39),
+        ): Pair<UUID, UUID> {
+            val user = user()
+            val pet = UUID.randomUUID()
+            val nature =
+                wild
+                    .active()
+                    .rules.natures
+                    .first()
+                    .name
+            val slot =
+                catalog
+                    .active()
+                    .rules
+                    .species(1)
+                    .abilities
+                    .first()
+                    .slot
+            val slots = moves.joinToString { """{"moveId":$it,"power":9999}""" }
+            val json =
+                """
+                {"pokemon":[{"id":"$pet","hp":10,"heldItem":"$held","ability":{"slot":$slot},
+                 "progression":{"profile":{"speciesName":"$name","level":20,"experience":20}},
+                 "serverStats":{"dexNumber":$dex,"ivs":[1,2,3,4,5,6],"nature":"$nature","values":[9999]},
+                 "moves":[$slots]}],"activeID":"$pet","inventory":{"stacks":[]},"money":0,"encounterXP":0}
+                """.trimIndent()
+            profiles.put(user, CloudSaveRequest(0, 1, mapper.readValue(json, CloudState::class.java)))
+            return user to pet
+        }
+
+        @Test fun `cloud starters can use ordinary moves and only supported slots enter combat`() {
+            val rules = catalog.get(BattleCatalog.CLOUD_VERSION).rules
+            for ((dex, move) in mapOf(1 to 33, 4 to 10, 7 to 33, 152 to 33, 155 to 33, 158 to 10)) {
+                val starter = rules.species(dex)
+                assertTrue(starter.learnset.any { it.moveId == move && it.level == 1 && rules.move(move).supported })
+                assertTrue(rules.abilities.first { it.id == starter.abilities.first().abilityId }.supported)
+            }
+            val a = cloudUser("Cyndaquil", 155, moves = listOf(98, 92, 52)).first
+            // Eevee's Growl and Surf taught by machine.
+            val b = cloudUser(moves = listOf(45, 57)).first
+            val before = profiles.read(a, null)
+            val id = UUID.randomUUID()
+            invitations.send(a, b, id)
+            invitations.respond(b, id, InvitationStatus.ACCEPTED)
+            val battle = service.get(a, id)
+            val player = battle.participants.first { it.owner == a }
+            val slots = player.pokemon.moves
+            assertEquals(listOf(98, 92, 52), slots.map { it.moveId })
+            assertEquals(false, slots[1].supported)
+            assertEquals(0, slots[1].pp)
+            assertThrows(ResponseStatusException::class.java) { service.submit(a, id, action(1).copy(moveSlot = 1)) }
+            service.submit(a, id, action(1))
+            service.submit(b, id, action(1).copy(moveSlot = 1))
+            val after = service.get(a, id)
+            assertTrue(after.turn == 2 || after.status == "FINISHED")
+            assertEquals(before, profiles.read(a, null))
+        }
+
+        @Test fun `cloud match rebuilds stats and never consumes either adventure`() {
+            val a = cloudUser().first
+            val b = cloudUser().first
+            val id = UUID.randomUUID()
+            val before = profiles.read(a, null)
+            invitations.send(a, b, id)
+            invitations.respond(b, id, InvitationStatus.ACCEPTED)
+            val battle = service.get(a, id)
+            assertTrue(
+                battle.participants.all {
+                    it.pokemon.hp in 1..100 && it.pokemon.moves
+                        .first()
+                        .power != 9999
+                },
+            )
+            assertThrows(ResponseStatusException::class.java) { service.submit(a, id, action(1, "ITEM", "potion")) }
+            service.submit(a, id, action(1))
+            service.submit(b, id, action(1))
+            service.submit(a, id, action(2, "FORFEIT"))
+            assertEquals("FINISHED", service.get(b, id).status)
+            assertEquals(1, profiles.history(b).onlineWins)
+            assertEquals(before, profiles.read(a, null))
+            assertEquals(1L, profiles.read(b, null).version)
+            assertEquals(1L, saves.find(a)!!.version)
+        }
+
+        @Test fun `trade confirms once handles evolution and prevents stale ownership on restore`() {
+            val (a, first) = cloudUser("Onix", 95, "metal-coat")
+            val (b, second) = cloudUser("Machoke", 67, "exp-share")
+            val old = profiles.read(a, null)
+            val key = UUID.randomUUID()
+            trades.update(a, key, CloudTradeRequest("OFFER", b, first, 1))
+            assertThrows(ResponseStatusException::class.java) { trades.get(UUID.randomUUID(), key) }
+            trades.update(b, key, CloudTradeRequest("ACCEPT", pokemon = second, version = 1))
+            assertThrows(ResponseStatusException::class.java) { trades.update(b, key, CloudTradeRequest("CONFIRM")) }
+            repeat(2) { assertEquals("COMPLETED", trades.update(a, key, CloudTradeRequest("CONFIRM")).status) }
+            val left = profiles.read(a, null)
+            val right = profiles.read(b, null)
+            assertEquals(2L, left.version)
+            assertEquals(2L, right.version)
+            assertEquals(second.toString(), left.state.activeID)
+            val received = left.state.pokemon.single()
+            val other = right.state.pokemon.single()
+            assertEquals("Machamp", received.progression.pendingEvolution?.targetSpeciesName)
+            assertEquals(null, received.heldItem)
+            assertEquals("Steelix", other.progression.pendingEvolution?.targetSpeciesName)
+            assertEquals("metal-coat", other.heldItem)
+            assertEquals(
+                "expShare",
+                right.state.inventory
+                    ?.stacks
+                    ?.first(),
+            )
+            assertThrows(ResponseStatusException::class.java) { profiles.put(a, CloudSaveRequest(2, 1, old.state)) }
+        }
+
+        @Test fun `an offline edit invalidates an accepted trade without blocking either user`() {
+            val (a, first) = cloudUser()
+            val (b, second) = cloudUser()
+            val key = UUID.randomUUID()
+            trades.update(a, key, CloudTradeRequest("OFFER", b, first, 1))
+            trades.update(b, key, CloudTradeRequest("ACCEPT", pokemon = second, version = 1))
+            val state = profiles.read(b, null).state
+            state.money = 10
+            profiles.put(b, CloudSaveRequest(1, 1, state))
+            assertEquals("STALE", trades.update(a, key, CloudTradeRequest("CONFIRM")).status)
+            assertEquals(1L, profiles.read(a, null).version)
+            assertEquals(2L, profiles.read(b, null).version)
         }
 
         private fun start(): PvpMatch {

@@ -36,7 +36,7 @@ class DeviceSessionController(
     @PostMapping("/session/exchange")
     fun exchange(
         @RequestBody body: ExchangeRequest,
-    ): DeviceSessionResponse = service.exchange(body.code)
+    ): DeviceSessionResponse = service.exchange(body.code, body.deviceId)
 
     @PostMapping("/session/refresh")
     fun refresh(
