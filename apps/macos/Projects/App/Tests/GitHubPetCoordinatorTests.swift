@@ -1,7 +1,7 @@
 import AppKit
 import Foundation
 import GitHubProfilePet
-import PetDomain
+@testable import PetDomain
 import Testing
 import PetPresentation
 
@@ -207,6 +207,24 @@ struct GitHubPetCoordinatorTests {
         sync.setOnline(true)
         try await Task.sleep(for: settle)
         #expect(await publisher.gifs == ["Eevee-9"])
+    }
+
+    /// 2026-12-24 user request: the profile shows the Pokémon the app shows, and the GitHub screen says who stands in.
+    @Test func aFaintedFirstSlotPublishesTheStandIn() async throws {
+        let publisher = FakePublisher()
+        let sync = coordinator(publisher)
+        var game = TrainerGame()
+        var first = pet("Gengar", level: 53)
+        game.pokemon = [first, GamePokemon(species: "Dragonite", level: 55)]
+        sync.gameChanged(game)
+        #expect(sync.githubStandIn == nil)
+        try await Task.sleep(for: settle)
+        first.hp = 0
+        game.pokemon[0] = first
+        sync.gameChanged(game)
+        #expect(sync.githubStandIn?.name == "Dragonite")
+        try await Task.sleep(for: settle)
+        #expect(await publisher.gifs == ["Gengar-53", "Dragonite-55"])
     }
 
     @Test func autoPublishOffPublishesNothing() async throws {

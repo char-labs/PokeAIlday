@@ -90,7 +90,7 @@ final class CachedGitHubTokenStore: GitHubTokenStore, @unchecked Sendable {
     }
 }
 
-/// Keeps the GitHub profile pet in step with the first party slot (spec 2026-12-21-github-readme-pet-gif §2–5):
+/// Keeps the GitHub profile pet in step with the party's lead (spec 2026-12-21-github-readme-pet-gif §2–5):
 /// one device login, then every change of what the GIF shows is published after a quiet minute, with no server.
 @MainActor @Observable
 final class GitHubPetCoordinator: GitHubPetViewState {
@@ -115,6 +115,7 @@ final class GitHubPetCoordinator: GitHubPetViewState {
     /// The GIF's size, 1× or 2× (spec §1.8); kept on this Mac.
     private(set) var githubPetScale: Int
     private(set) var githubUninstallLogin: String?
+    private(set) var githubStandIn: GamePokemon?
 
     @ObservationIgnored private let client: GitHubClient?
     @ObservationIgnored private let publisher: (any GitHubPetPublishing)?
@@ -205,7 +206,13 @@ final class GitHubPetCoordinator: GitHubPetViewState {
         pathMonitor = monitor
     }
 
-    func gameChanged(_ game: TrainerGame) { petChanged(game.pokemon.first) }
+    func gameChanged(_ game: TrainerGame) {
+        let lead = game.lead
+        let standIn = game.pokemon.first.flatMap { $0.hp == 0 && $0.id != lead?.id ? lead : nil }
+        // Game changes come with every token tick; redraw the screen only for another Pokémon.
+        if standIn?.id != githubStandIn?.id || standIn?.name != githubStandIn?.name { githubStandIn = standIn }
+        petChanged(lead)
+    }
 
     func petChanged(_ pet: GamePokemon?) {
         self.pet = pet

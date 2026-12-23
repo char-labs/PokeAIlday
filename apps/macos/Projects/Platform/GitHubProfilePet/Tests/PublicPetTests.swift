@@ -25,14 +25,26 @@ struct PublicPetTests {
         #expect(PublicPet(game: TrainerGame(), language: .korean) == nil)
     }
 
-    /// The first party slot is public even while it is fainted and a healthy Pokémon leads on the desktop.
-    @Test func theFirstPartySlotIsPublicEvenWhenFainted() throws {
-        var first = GamePokemon(species: "Charmander", level: 12)
+    /// 2026-12-24 user request: the README shows the Pokémon the app shows, so a fainted first slot gives way to the
+    /// next healthy one; with everybody fainted the first slot stays.
+    @Test func aFaintedFirstSlotGivesWayToTheNextHealthyPokemon() throws {
+        var first = GamePokemon(species: "Charmander", level: 12), second = GamePokemon(species: "Pidgey", level: 8)
+        #expect(PublicPet(game: game([first, second]), language: .english)?.appearanceName == "Charmander")
         first.hp = 0
-        first.shiny = true
-        let game = game([first, GamePokemon(species: "Pidgey", level: 8)])
-        #expect(game.active?.name == "Pidgey")
-        let pet = try #require(PublicPet(game: game, language: .english))
-        #expect(pet == PublicPet(appearanceName: "Charmander", isShiny: true, isFemale: first.gender == .female, level: 12, language: "en"))
+        second.shiny = true
+        let party = game([first, second])
+        #expect(party.active?.name == "Pidgey")
+        #expect(PublicPet(game: party, language: .english)
+            == PublicPet(appearanceName: "Pidgey", isShiny: true, isFemale: second.gender == .female, level: 8, language: "en"))
+        second.hp = 0
+        #expect(PublicPet(game: game([first, second]), language: .english)?.appearanceName == "Charmander")
+    }
+
+    /// Sending out another Pokémon in battle changes nothing on the profile.
+    @Test func switchingInBattleKeepsTheLead() throws {
+        var party = game([GamePokemon(species: "Charmander", level: 12), GamePokemon(species: "Pidgey", level: 8)])
+        party.battle = BattleState(wild: GamePokemon(species: "Rattata", level: 3), log: "")
+        party.activeID = party.pokemon[1].id
+        #expect(party.active?.name == "Pidgey" && party.lead?.name == "Charmander")
     }
 }

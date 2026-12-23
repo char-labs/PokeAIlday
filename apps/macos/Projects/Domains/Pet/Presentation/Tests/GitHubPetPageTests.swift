@@ -70,6 +70,7 @@ struct GitHubPetPageTests {
         var githubMini = true
         var githubPetScale = 2
         var githubUninstallLogin: String?
+        var githubStandIn: GamePokemon?
         init(_ status: GitHubPetStatus, message: String? = nil) { githubStatus = status; githubMessage = message }
         func connectGitHub() {}
         func recheckGitHub() {}
@@ -113,6 +114,13 @@ struct GitHubPetPageTests {
                                                 lastFailure: L10n.t("다른 Mac에서 연결해서 자동 반영을 껐어요."), autoPublish: false))),
             ("connected", FakeState(.connected(login: "a-rather-long-login", lastPublished: Date(timeIntervalSince1970: 1_800_000_000),
                                                lastFailure: L10n.t("반영하지 못했어요. 잠시 뒤 다시 해 볼게요."), autoPublish: true))),
+            ("stand-in", {
+                // The longest case: right after 「지금 반영」. A failure takes the line's place.
+                let state = FakeState(.connected(login: "a-rather-long-login", lastPublished: Date(timeIntervalSince1970: 1_800_000_000),
+                                                 lastFailure: nil, autoPublish: true), message: L10n.t("새 그림은 최대 5분 뒤에 프로필에 보여요."))
+                state.githubStandIn = GamePokemon(species: "Dragonite", level: 55)
+                return state
+            }()),
             ("gave-up", FakeState(.connected(login: "a-rather-long-login", lastPublished: Date(timeIntervalSince1970: 1_800_000_000),
                                              lastFailure: L10n.t("반영하지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요."), autoPublish: true))),
         ] }

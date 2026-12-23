@@ -26,6 +26,8 @@ public protocol GitHubPetViewState: AnyObject, Observable {
     var githubPetScale: Int { get }
     /// The account just disconnected, whose GitHub App installation stays until the user removes it on GitHub.
     var githubUninstallLogin: String? { get }
+    /// The Pokémon on the profile while the first party slot is fainted; nil otherwise.
+    var githubStandIn: GamePokemon? { get }
     func connectGitHub()
     func recheckGitHub()
     func publishGitHubNow()
@@ -222,7 +224,10 @@ struct GitHubPetPage: View {
         case .needsInstall(let login): return [L10n.t("{repo} 저장소에 PokeAIlday 앱을 설치하고 돌아와 주세요.", ["repo": repo(login)])]
         case .connected(let login, let last, _, _):
             let when = last.map { L10n.t("마지막 반영 {time}", ["time": Self.timeText($0)]) }
-            return [L10n.t("{login} 프로필에 올라가 있어요.", ["login": login])] + [when].compactMap { $0 }
+            // Not everything fits the window: a failure matters more than the stand-in, and right after 「지금 반영」
+            // the message already says when.
+            let standIn = failure != nil ? nil : state.githubStandIn.map { L10n.t("파티 1번이 기절해서 {name|이/가} 대신 올라가요.", ["name": PokemonDisplayName.name(of: $0)]) }
+            return [L10n.t("{login} 프로필에 올라가 있어요.", ["login": login])] + [standIn != nil && state.githubMessage != nil ? nil : when, standIn].compactMap { $0 }
         case .confirmingDisconnect(let login): return [L10n.t("{login} 연결을 해제해요. 프로필의 펫도 지울까요?", ["login": login])]
         case .working: return [L10n.t("GitHub에 반영하는 중이에요.")]
         }

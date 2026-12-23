@@ -136,6 +136,10 @@ public struct TrainerGame: Codable, Equatable, Sendable {
 
     public var active: GamePokemon? { pokemon.first { $0.id == activeID } }
 
+    /// The Pokémon the desktop pet shows outside battle. In battle it stays the first healthy one in party order,
+    /// whoever is sent out.
+    public var lead: GamePokemon? { (battle == nil ? active : nil) ?? pokemon.first { $0.hp > 0 } ?? pokemon.first }
+
     /// Gives the save a stable analytics identity once; restores and backups keep it.
     @discardableResult public mutating func assignAnalyticsProfileIfNeeded(id: UUID = UUID()) -> Bool {
         guard analyticsProfile == nil else { return false }
