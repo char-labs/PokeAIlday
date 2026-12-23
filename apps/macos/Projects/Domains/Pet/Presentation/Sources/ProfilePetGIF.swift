@@ -65,7 +65,7 @@ public struct ProfilePetLook: Codable, Equatable, Sendable {
     }
 }
 
-/// Draws the public pet's GIF for the GitHub profile README: its desktop sprite at 1.5× (the mini icon at 2×), or
+/// Draws the public pet's GIF for the GitHub profile README: its HGSS front picture at 1.5× (the mini icon at 2×), or
 /// both at 1× in the small size, its name and level under it as the desktop switches have them,
 /// on a transparent canvas so it sits on GitHub's light and dark themes alike.
 @MainActor public struct ProfilePetGIF {
@@ -110,14 +110,12 @@ public struct ProfilePetLook: Codable, Equatable, Sendable {
     nonisolated private static let frameDelay: Double = 0.03
     nonisolated private static let margin: CGFloat = 4
 
-    private let sprite: (String) -> NSImage?
     private let menuIcon: (String) -> NSImage?
     private let assetBundle: Bundle
 
-    /// `sprite` gives a species' normal first frame and `menuIcon` its HGSS icon for the mini pet (the app's sprite
-    /// loader); shiny frames and icons come from `assetBundle`.
-    public init(sprite: @escaping (String) -> NSImage?, menuIcon: @escaping (String) -> NSImage?, assetBundle: Bundle) {
-        self.sprite = sprite
+    /// `menuIcon` gives a species' HGSS icon for the mini pet (the app's sprite loader); the HGSS front pictures and
+    /// shiny icons come from `assetBundle`.
+    public init(menuIcon: @escaping (String) -> NSImage?, assetBundle: Bundle) {
         self.menuIcon = menuIcon
         self.assetBundle = assetBundle
     }
@@ -150,12 +148,20 @@ public struct ProfilePetLook: Codable, Equatable, Sendable {
         return data as Data
     }
 
+    /// The picture the game's own screens show (2026-12-23 user request), trimmed so the feet touch the nameplate.
+    private func frontPicture(_ pet: GamePokemon) -> NSImage? {
+        let name = pet.appearanceName, female = pet.gender == .female
+        return HGSSGymChallengeView.trimmed("front-\(name)-\(female)-\(pet.isShiny)") {
+            HGSSPokemonEntry.image(name: name, back: false, female: female, shiny: pet.isShiny, bundle: assetBundle)
+        }
+    }
+
     func layout(_ pet: GamePokemon, language: AppLanguage = .korean, look: ProfilePetLook = ProfilePetLook()) throws -> Layout {
         let mini = look.mini
         let name = pet.appearanceName
         let picture = mini
             ? (pet.isShiny ? ShinyPetSprite.menuIcon(name: name, bundle: assetBundle) : nil) ?? menuIcon(name)
-            : (pet.isShiny ? ShinyPetSprite.image(name: name, bundle: assetBundle) : nil) ?? sprite(name)
+            : frontPicture(pet)
         guard let image = picture?.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
             throw ProfilePetGIFError.missingSprite
         }
@@ -178,8 +184,10 @@ public struct ProfilePetLook: Codable, Equatable, Sendable {
         return Layout(image: image, spriteScale: spriteScale, plates: plates, margin: margin, range: width - body - 2 * margin,
                       speed: PetStageWalk.speed * scale,
                       canvas: CGSize(width: width, height: (spriteSize.height + platesHeight + rise + 2 * margin).rounded(.up)),
-                      mirrored: (DesktopPetLayout.mirrorsSprite(species: name, miniIcon: mini, walkingRight: true),
-                                 DesktopPetLayout.mirrorsSprite(species: name, miniIcon: mini, walkingRight: false)),
+                      // Every HGSS front picture faces left, unlike the desktop frames and menu icons.
+                      mirrored: mini ? (DesktopPetLayout.mirrorsSprite(species: name, miniIcon: true, walkingRight: true),
+                                        DesktopPetLayout.mirrorsSprite(species: name, miniIcon: true, walkingRight: false))
+                          : (true, false),
                       bobRise: bobRise)
     }
 

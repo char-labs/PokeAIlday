@@ -1,7 +1,7 @@
 import AppKit
 import Foundation
 import ImageIO
-import PetDomain
+@testable import PetDomain
 import Testing
 @testable import PetPresentation
 
@@ -19,9 +19,8 @@ struct ProfilePetGIFTests {
         if let url = bundle.url(forResource: "Galmuri9", withExtension: "ttf") {
             CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
         }
-        // The tests' bundle holds the shiny first frames; the app passes its sprite loader for the normal ones.
-        return ProfilePetGIF(sprite: { ShinyPetSprite.image(name: $0, bundle: bundle) },
-                             menuIcon: { ShinyPetSprite.menuIcon(name: $0, bundle: bundle) }, assetBundle: bundle)
+        // The tests' bundle holds the shiny icons; the app passes its sprite loader for the normal ones.
+        return ProfilePetGIF(menuIcon: { ShinyPetSprite.menuIcon(name: $0, bundle: bundle) }, assetBundle: bundle)
     }
 
     @Test func theLoopEndsWhereItStarts() {
@@ -67,7 +66,7 @@ struct ProfilePetGIFTests {
     }
 
     @Test func theGIFLoopsForeverSmoothlyUnderThreeMegabytes() async throws {
-        // Gyarados is the largest first frame and Lv.100 the widest nameplate, so the heaviest GIF.
+        // Gyarados is among the largest pictures and Lv.100 the widest nameplate, so the heaviest GIF.
         let renderer = gif()
         let pet = GamePokemon(species: "Gyarados", level: 100)
         #expect(PetNameplate.nameImage("갸라도스 Lv.100") != nil)
@@ -159,5 +158,25 @@ struct ProfilePetGIFTests {
         let pet = GamePokemon(species: "Pikachu", level: 12)
         #expect(try gif().layout(pet).spriteScale == 1.5)
         #expect(try gif().layout(pet, look: ProfilePetLook(mini: true)).spriteScale == 2)
+    }
+
+    /// 2026-12-23 user request: the full pet is the HGSS picture the game screens show, not the desktop's frame,
+    /// without its cell's empty border, for every species in both colours.
+    @Test func theFullPetIsTheGamesFrontPicture() throws {
+        let renderer = gif()
+        for species in KantoSpecies.catalog {
+            for shiny in [false, true] {
+                var pet = GamePokemon(species: species.name, level: 12)
+                pet.shiny = shiny
+                let game = try #require(HGSSPokemonEntry.image(pokemon: pet, back: false, tick: nil, bundle: bundle), "\(species.name)")
+                let expected = try #require(HGSSGymChallengeView.trimmed("test-\(species.name)-\(shiny)") { game }?
+                    .cgImage(forProposedRect: nil, context: nil, hints: nil))
+                let layout = try renderer.layout(pet)
+                #expect(NSBitmapImageRep(cgImage: layout.image).tiffRepresentation == NSBitmapImageRep(cgImage: expected).tiffRepresentation, "\(species.name)")
+                #expect(layout.mirrored.right && !layout.mirrored.left)
+            }
+        }
+        let small = try renderer.layout(GamePokemon(species: "Pikachu", level: 12)).image
+        #expect(small.width < 80 && small.height < 80)
     }
 }

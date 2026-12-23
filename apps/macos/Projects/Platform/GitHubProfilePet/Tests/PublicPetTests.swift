@@ -33,6 +33,6 @@ struct PublicPetTests {
         let game = game([first, GamePokemon(species: "Pidgey", level: 8)])
         #expect(game.active?.name == "Pidgey")
         let pet = try #require(PublicPet(game: game, language: .english))
-        #expect(pet == PublicPet(appearanceName: "Charmander", isShiny: true, level: 12, language: "en"))
+        #expect(pet == PublicPet(appearanceName: "Charmander", isShiny: true, isFemale: first.gender == .female, level: 12, language: "en"))
     }
 }

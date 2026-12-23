@@ -5,6 +5,8 @@ import PetDomain
 public struct PublicPet: Codable, Equatable, Sendable {
     public let appearanceName: String
     public let isShiny: Bool
+    /// Some species' pictures differ between male and female.
+    public let isFemale: Bool
     public let level: Int
     /// The nameplate's language (`AppLanguage.rawValue`).
     public let language: String
@@ -12,9 +14,10 @@ public struct PublicPet: Codable, Equatable, Sendable {
     /// How long the public state must stay the same before it is published, so a run of level-ups makes one commit.
     public static let quietPeriod: Duration = .seconds(60)
 
-    public init(appearanceName: String, isShiny: Bool, level: Int, language: String) {
+    public init(appearanceName: String, isShiny: Bool, isFemale: Bool, level: Int, language: String) {
         self.appearanceName = appearanceName
         self.isShiny = isShiny
+        self.isFemale = isFemale
         self.level = level
         self.language = language
     }
@@ -26,7 +29,7 @@ public struct PublicPet: Codable, Equatable, Sendable {
     }
 
     public init(pet: GamePokemon, language: AppLanguage) {
-        self.init(appearanceName: pet.appearanceName, isShiny: pet.isShiny,
+        self.init(appearanceName: pet.appearanceName, isShiny: pet.isShiny, isFemale: pet.gender == .female,
                   level: pet.progression.profile.level, language: language.rawValue)
     }
 }

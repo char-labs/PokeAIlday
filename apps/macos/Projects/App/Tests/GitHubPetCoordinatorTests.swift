@@ -54,7 +54,10 @@ struct GitHubPetCoordinatorTests {
     }
 
     /// A new GamePokemon each time, as after a battle: only what the GIF shows should matter.
-    private func pet(_ species: String, level: Int) -> GamePokemon { GamePokemon(species: species, level: level) }
+    private func pet(_ species: String, level: Int) -> GamePokemon {
+        // One identity, so the gender the picture shows stays the same.
+        GamePokemon(species: species, level: level, id: UUID(uuidString: "00000000-0000-0000-0000-0000000000FF")!)
+    }
 
     @Test func aChangeWaitsForTheQuietPeriod() async throws {
         let publisher = FakePublisher()
