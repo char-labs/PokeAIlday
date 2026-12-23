@@ -7,24 +7,32 @@
 [Oracle의 Always Free 기준](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm)에 따라 홈 리전에서 기존 자원의 합산 사용량을 먼저 확인한다. 2026-12-23 확인한 A1 무료 월 한도는 1,500 OCPU 시간과 9,000 GB 시간이다. 다른 사용량이 없을 때 VM.Standard.A1.Flex 한 대에 2 OCPU, 12 GB를 배정하면 31일 기준 각각 1,488시간과 8,928 GB 시간이다. 부트 볼륨을 포함한 블록 볼륨은 200 GB 한도에서 시작 용량을 50 GB로 잡는다. 백업과 전송량은 별도 확인한다.
 
 - 콘솔에서 금액과 무료 대상 여부를 확인할 수 없거나 용량 부족이면 생성하지 않는다. 유료 전환이나 다른 리전 사용으로 우회하지 않는다.
-- ARM64 Linux와 Docker Compose 2.24.4 이상을 사용한다. 방화벽에서 일반 요청은 TCP 80·443만, SSH는 관리 장치에서만 허용한다. PostgreSQL과 API 포트는 공개하지 않는다.
-- 전용 DNS 호스트를 VM에 연결한다. [GitHub OAuth App](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/creating-an-oauth-app)에 홈페이지와 같은 출처의 `https://<호스트>/v1/auth/github/callback`을 등록한다. README 쓰기용 GitHub App과 분리한다. Mac 빌드의 `POKEAILDAY_CLOUD_ORIGIN`은 경로 없는 같은 HTTPS 출처다.
+- ARM64 Linux와 Docker Engine 28 이상, Docker Compose v2 이상을 사용한다. [Docker의 포트 공개 기준](https://docs.docker.com/engine/network/port-publishing/)에 따라 Nginx만 `127.0.0.1:443`에 연결한다. VM 방화벽에서 외부 80·443·8080·5432를 열지 않는다. SSH는 관리 장치에서만 허용한다.
+
+## 운영 연결
+
+Mac → 사설 HTTPS 주소 → Nginx → Spring Boot → PostgreSQL 순서로 요청을 처리한다. 웹 호스팅과 독립적이다. API와 DB는 호스트에 포트를 열지 않는다. Nginx는 API와 별도 네트워크를 공유하고 DB 네트워크에는 참여하지 않는다.
+
+- 기본 설정은 VM 내부에서만 접근할 수 있다. 다른 Mac에서 사용하려면 관리 대상 기기에 한정한 VPN 또는 사설 터널로 루프백 HTTPS 주소까지 연결하고, 해당 기기의 DNS와 인증서 이름을 맞춘다. 이 구성만으로 외부 사용자의 Mac에 접속 권한이 생기지 않는다.
+- Mac의 `POKEAILDAY_CLOUD_ORIGIN`은 경로 없는 `https://<API 호스트>`로 설정한다. [GitHub OAuth App](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/creating-an-oauth-app)에 `https://<API 호스트>/v1/auth/github/callback`을 등록한다. 로그인 브라우저도 해당 호스트에 접속할 수 있어야 한다. README 게시용 GitHub App과 분리한다.
+- 로그인 시작·콜백·일회용 코드 교환에는 요청 빈도 제한을 둔다. 그 외 Mac 기능은 허용 경로와 Bearer 인증을 모두 요구하며 세션 검증은 API가 수행한다. 관리 경로, 일반 상태 조회, 이전 게임 API와 웹 대시보드 전용 경로는 전달하지 않는다. 인증된 사용자가 별도 클라이언트로 호출하는 것까지 차단하지는 않는다.
+- 기존 정적 웹은 독립적으로 배포하며 API를 중계하지 않는다. 웹 편집기와 미리보기는 로그인 없이 사용할 수 있다. 이 운영 설정에서는 웹 로그인을 끈다.
 
 ## 배포 준비
 
-저장소 루트에서 아래 명령으로 계정 기능을 포함한 웹과 API를 묶는다. 로컬 웹 산출물은 마지막에 기본 설정으로 다시 만든다. 묶음에는 웹 공개 파일이 들어가므로 배포 권한과 내용을 따로 확인한다. 기존 로컬 프록시의 마운트가 바뀌었다면 해당 프록시만 다시 만든다.
+저장소 루트에서 다음 명령으로 JAR, Nginx 템플릿과 운영 구성만 묶는다. 웹 빌드와 로컬 포트 설정, 인증서와 비밀 파일은 포함하지 않는다.
 
 ```sh
 ./services/api/gradlew -p services/api bootJar
 sh infra/arm/package-host.sh "$HOME/pokeailday-host.tar.gz"
-make web-build
 ```
 
-서버의 새 릴리스 디렉터리에 압축을 풀기 전 출력한 SHA-256을 대조한다. 서버에만 있는 `/etc/pokeailday/host.env`는 배포 계정 소유, 권한 0600으로 둔다. `ARM_DOMAIN`에 포트와 경로 없는 DNS 이름, `ARM_GITHUB_CLIENT_ID`와 `ARM_GITHUB_CLIENT_SECRET`에 등록한 값을 넣는다. 최초 설치 시 `ARM_DB_PASSWORD`는 `openssl rand -hex 32`, `ARM_BATTLE_KEY`는 `openssl rand -base64 32`로 각각 생성한다. 기존 DB를 복구할 때는 별도 보관한 기존 키를 사용한다. 교환은 검증이 끝나기 전까지 기본값인 비활성 상태를 유지한다.
+서버의 새 릴리스 디렉터리에 압축을 풀기 전 출력한 SHA-256을 대조한다. 서버에만 있는 `/etc/pokeailday/host.env`는 배포 계정 소유, 권한 0600으로 둔다.
 
-- 릴리스 루트에서 `sh infra/arm/host.sh check`로 구성을 확인한다. 이 명령은 자격 증명의 진위나 실제 발급 가능한 인증서를 확인하지 않는다.
-- 승인 후 `sh infra/arm/host.sh start`로 시작하고 `sh infra/arm/host.sh status`로 상태를 본다. 같은 프로젝트 이름을 유지해 DB와 인증서 볼륨을 재사용한다. 업데이트 전 별도 백업을 확인한다. DB 마이그레이션과 이전 버전의 호환성을 확인하기 전에는 이전 JAR로 되돌리지 않는다.
-- `/v1/status`, 한국어·영어 페이지, 테스트 계정 로그인과 로그아웃을 실제 HTTPS에서 확인한다. 외부의 `/actuator/*`는 404여야 한다. 운영 장애 시 사용자 로컬 게임을 초기화하거나 백업본을 자동 업로드하지 않는다.
+- `ARM_API_DOMAIN`에는 경로와 포트 없는 API DNS 이름을 지정한다. `ARM_TLS_DIR`은 인증서 체인 `fullchain.pem`과 개인키 `privkey.pem`만 있는 절대 경로다. Nginx가 이 디렉터리를 읽기 전용으로 사용한다. 실제 도메인 인증서 발급·갱신은 별도 관리하고 교체 후 `sh infra/arm/host.sh reload`로 구성을 검사하고 다시 읽는다.
+- `ARM_GITHUB_CLIENT_ID`와 `ARM_GITHUB_CLIENT_SECRET`에는 등록한 값을 넣는다. 최초 설치 시 `ARM_DB_PASSWORD`는 `openssl rand -hex 32`, `ARM_BATTLE_KEY`는 `openssl rand -base64 32`로 각각 생성한다. 기존 DB를 복구할 때는 별도 보관한 기존 키를 사용한다. 교환은 검증이 끝나기 전까지 비활성으로 둔다.
+- 릴리스 루트에서 `sh infra/arm/host.sh check`로 Compose 구성을 확인한다. 승인 후 `sh infra/arm/host.sh start`로 시작하고 `sh infra/arm/host.sh status`로 바인딩을 확인한다. 업데이트 전 별도 백업을 확인한다. 같은 프로젝트 이름을 유지해 DB 볼륨을 재사용한다.
+- 운영 전 사설망에서 실제 인증서 검증, 미인증 저장 조회 401, 관리 경로 404, 테스트 계정 로그인·로그아웃을 확인한다. 외부망에서는 포트에 접속할 수 없어야 한다.
 
 ## 별도 Mac에 보관
 

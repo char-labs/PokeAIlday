@@ -43,17 +43,5 @@ services:
         bind:
           create_host_path: false
     command: ["java", "-Xmx1600m", "-jar", "/app/server.jar"]
-  proxy:
-    image: caddy:2-alpine
-    platform: linux/arm64
-    cpuset: "0,1"
-    mem_limit: 256m
-    ports:
-      - "127.0.0.1:${ARM_PORT:-18089}:8080"
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - ../../apps/web/out:/srv:ro
-    depends_on:
-      - api
 volumes:
   pgdata:

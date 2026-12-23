@@ -4,21 +4,20 @@ No host DNS, trust store or actual GitHub account is touched. Like verify.py thi
 expects the API bootJar to have been built already. Uses Python 3, openssl and keytool.
 """
 import json
+import os
 import secrets
 import subprocess
+import sys
+import time
 import tempfile
 import uuid
 from http.client import HTTPConnection
 from pathlib import Path
 from urllib.parse import parse_qs, urlencode, urlsplit
 
-from verify import env, port, project, ready, root
 
 callback_path = "/v1/auth/github/callback"
 callback = "https://oauth.test" + callback_path
-env.update(ARM_WEB_LOGIN="true", ARM_GITHUB_CLIENT_ID="local-oauth",
-           ARM_GITHUB_CLIENT_SECRET=secrets.token_urlsafe(), ARM_GITHUB_CALLBACK_URL=callback,
-           MOCK_TOKEN=secrets.token_urlsafe())
 
 
 def fixture(folder):
@@ -42,12 +41,10 @@ extendedKeyUsage = serverAuth
                     "-keystore", "trust.jks", "-storetype", "JKS", "-storepass", "fixture"],
                    cwd=folder, check=True)
     (folder / "trust.jks").chmod(0o644)
-    # Only the local reverse proxy has a published loopback port. Neither the
-    # provider nor the API has a route to the Internet, even if DNS fails.
+    # Run the test driver in the provider container. No ports or external routes are needed.
     override = {
-        "networks": {"default": {"internal": True}, "loopback": {}},
+        "networks": {"default": {"internal": True}},
         "services": {
-            "proxy": {"networks": ["default", "loopback"]},
             "api": {
                 "depends_on": {"provider": {"condition": "service_started"}},
                 "volumes": [f"{folder}/trust.jks:/fixture/trust.jks:ro"],
@@ -70,8 +67,8 @@ extendedKeyUsage = serverAuth
 
 
 def http(path, method="GET", body=None, token=None, expect=200):
-    # Never follow redirects. Only connect to the ephemeral project on localhost.
-    conn = HTTPConnection("127.0.0.1", port, timeout=15)
+    # Never follow redirects. Use the private Compose service name.
+    conn = HTTPConnection("api", 8080, timeout=15)
     headers = {"Content-Type": "application/json"}
     if token:
         headers["Authorization"] = "Bearer " + token
@@ -122,7 +119,7 @@ def login(kind):
     result = http(exchange, "POST", body)
     http(exchange, "POST", body, expect=401)
     assert result["token"].startswith("web.") == web
-    assert env["MOCK_TOKEN"] not in json.dumps(result)
+    assert os.environ["MOCK_TOKEN"] not in json.dumps(result)
     assert http("/v1/cloud/account", token=result["token"]) == {
         "userId": result["userId"], "githubLogin": "local-oauth-tester",
     }
@@ -159,13 +156,31 @@ def check():
 if __name__ == "__main__":
     if not __debug__:
         raise RuntimeError("Run without Python optimization so verification assertions execute")
+    if sys.argv[1:] == ["--internal"]:
+        for _ in range(90):
+            try:
+                if http("/actuator/health/readiness")["status"] == "UP":
+                    break
+            except (OSError, RuntimeError):
+                pass
+            time.sleep(1)
+        else:
+            raise RuntimeError("API readiness failed")
+        check()
+        sys.exit(0)
+
+    from verify import env, project, root
+
+    env.update(ARM_WEB_LOGIN="true", ARM_GITHUB_CLIENT_ID="local-oauth",
+               ARM_GITHUB_CLIENT_SECRET=secrets.token_urlsafe(), ARM_GITHUB_CALLBACK_URL=callback,
+               MOCK_TOKEN=secrets.token_urlsafe())
     with tempfile.TemporaryDirectory(prefix="pet-oauth-", dir="/tmp") as temp:
         config = fixture(Path(temp))
         cmd = ["docker", "compose", "--env-file", "/dev/null", "-f", str(root / "compose.yaml"),
                "-f", str(config), "-p", project]
         try:
             subprocess.run(cmd + ["up", "-d", "--pull", "never"], env=env, check=True)
-            ready()
-            check()
+            subprocess.run(cmd + ["exec", "-T", "provider", "python", "-B", "-", "--internal"],
+                           input=Path(__file__).read_bytes(), env=env, check=True)
         finally:
             subprocess.run(cmd + ["down", "--volumes"], env=env, check=True)
