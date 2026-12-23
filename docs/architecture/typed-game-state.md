@@ -2,7 +2,15 @@
 
 세이브 API와 게임 처리 코드는 Kotlin 스냅샷 타입을 사용한다. PostgreSQL JSONB 저장과 schemaVersion 1은 유지하며, JSON 트리 탐색을 도메인 모델처럼 사용하는 방식은 제거했다. 이 변경은 테이블 정규화나 게임 규칙 변경이 아니다.
 
-## 경계와 책임
+## 선택형 클라우드 저장 (2026-12-23)
+
+[현재 온라인 명세](../specs/2026-12-23-offline-first-services.md)의 `/v1/cloud/save`는 `CloudSaveRequest`와 `CloudSaveResponse`를 사용한다. 게임 상태는 `CloudState`, 개체는 `CloudMember`로 표현한다. 기존 서버 판정용 `GameSaveState`와 독립적이다. 두 형식 모두 `schemaVersion`이 1이지만 서로 바꿔 쓸 수 없다.
+
+- macOS `CloudSnapshot`과 서버 `CloudSaveValidator`가 허용한 게임 필드만 동기화한다. `SnapshotValue`의 호환성 보존으로 전송 범위를 넓히지 않는다. JSON 구조와 크기는 직렬화 경계에서 확인하고 게임 규칙은 타입을 통해 적용한다.
+- 계정 행을 잠근 뒤 `CloudSaveRepository`가 jOOQ로 PostgreSQL `cloud_save_versions`에 새 버전을 추가한다. 새 저장과 보관 한도 적용은 같은 트랜잭션이다. 오래된 버전으로 최신 상태를 덮어쓰지 않는다.
+- 온라인 대전에는 별도 참가 복사본을 만든다. 서버 카탈로그로 확인할 수 없는 개체는 참가를 거절하고 로컬 모험은 유지한다. 교환은 양쪽 버전과 소유권을 검증한 후 같은 트랜잭션에서 양쪽 저장을 갱신한다. 활성화 조건은 [서버와 동기화](server-and-sync.md)를 따른다.
+
+## 기존 서버 판정 저장의 경계와 책임
 
 | 위치                                         | 역할                                                                              |
 | -------------------------------------------- | --------------------------------------------------------------------------------- |
