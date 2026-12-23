@@ -110,6 +110,10 @@ public struct ProfilePetLook: Codable, Equatable, Sendable {
     nonisolated private static let frameDelay: Double = 0.03
     nonisolated private static let margin: CGFloat = 4
 
+    /// The HGSS front pictures whose body points right; the others point left or straight ahead (all 251 looked at,
+    /// 2026-12-24). Lapras, Eevee, Meganium, Furret and Houndour only turn their heads left.
+    nonisolated private static let frontPicturesFacingRight: Set<Int> = [8, 94, 97, 131, 133, 154, 162, 228, 245]
+
     private let menuIcon: (String) -> NSImage?
     private let assetBundle: Bundle
 
@@ -178,16 +182,16 @@ public struct ProfilePetLook: Codable, Equatable, Sendable {
         }
         let platesHeight = plates.reduce(0) { $0 + $1.size.height }
         let body = plates.reduce(spriteSize.width) { max($0, $1.size.width) }
+        let facesRight = KantoSpecies.species(named: name).map { Self.frontPicturesFacingRight.contains($0.dexNumber) } ?? false
         let bobRise = mini ? DesktopPetLayout.danceRise / 2 : DesktopPetLayout.danceRise
         let rise = (PetStageWalk.hopHeight + bobRise) * spriteScale
         let width = Self.width * scale, margin = Self.margin * scale
         return Layout(image: image, spriteScale: spriteScale, plates: plates, margin: margin, range: width - body - 2 * margin,
                       speed: PetStageWalk.speed * scale,
                       canvas: CGSize(width: width, height: (spriteSize.height + platesHeight + rise + 2 * margin).rounded(.up)),
-                      // Every HGSS front picture faces left, unlike the desktop frames and menu icons.
                       mirrored: mini ? (DesktopPetLayout.mirrorsSprite(species: name, miniIcon: true, walkingRight: true),
                                         DesktopPetLayout.mirrorsSprite(species: name, miniIcon: true, walkingRight: false))
-                          : (true, false),
+                          : (!facesRight, facesRight),
                       bobRise: bobRise)
     }
 

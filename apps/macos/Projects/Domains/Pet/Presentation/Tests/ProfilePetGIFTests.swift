@@ -153,6 +153,18 @@ struct ProfilePetGIFTests {
         }
     }
 
+    /// 2026-12-24 user report: Gengar walked backwards. Its original picture faces right, unlike most.
+    @Test func thePetWalksFacingForward() throws {
+        let renderer = gif()
+        let right = try KantoSpecies.catalog.filter { species in
+            let mirrored = try renderer.layout(GamePokemon(species: species.name, level: 12)).mirrored
+            #expect(mirrored.right != mirrored.left, "\(species.name)")
+            return !mirrored.right
+        }.map(\.dexNumber)
+        // Wartortle, Gengar, Hypno, Lapras, Eevee, Meganium, Furret, Houndour, Suicune.
+        #expect(right.sorted() == [8, 94, 97, 131, 133, 154, 162, 228, 245])
+    }
+
     /// 2026-12-22 user request: the full-size pet is drawn at 0.75 of its former 2×.
     @Test func theFullPetIsThreeQuartersOfItsFormerSize() throws {
         let pet = GamePokemon(species: "Pikachu", level: 12)
@@ -173,7 +185,6 @@ struct ProfilePetGIFTests {
                     .cgImage(forProposedRect: nil, context: nil, hints: nil))
                 let layout = try renderer.layout(pet)
                 #expect(NSBitmapImageRep(cgImage: layout.image).tiffRepresentation == NSBitmapImageRep(cgImage: expected).tiffRepresentation, "\(species.name)")
-                #expect(layout.mirrored.right && !layout.mirrored.left)
             }
         }
         let small = try renderer.layout(GamePokemon(species: "Pikachu", level: 12)).image
