@@ -98,6 +98,17 @@ const ko = {
   ],
   githubPetAuto:
     "그다음은 손댈 일이 없어요. 대표 펫이 바뀌거나 레벨이 오르면 몇 분 안에 프로필 그림도 바뀌어요.",
+  githubPetAdjustTitle: "크기와 위치 바꾸기",
+  githubPetAdjustApp:
+    "앱의 「GitHub 프로필에 펫 올리기」 화면에서 「크기」를 보통이나 작게로 고르고, 「미니 펫」을 켤 수 있어요.",
+  githubPetAdjustReadme:
+    "위치와 폭은 프로필 저장소의 README.md에서 align과 width 값만 고치면 돼요. 펫 그림이 바뀌어도 고친 값은 그대로예요.",
+  githubPetCodeAlt: "PokeAIlday에서 키우는 내 대표 펫",
+  githubPetAdjustNotes: [
+    { code: "align", body: "left는 왼쪽, center는 가운데, right는 오른쪽이에요." },
+    { code: "width", body: "그림의 폭(px)이에요. 높이는 비율에 맞춰 바뀌어요. 앱에서 고른 크기보다 이 값이 먼저예요." },
+    { code: "<!-- pokeailday-pet:… -->", body: "이렇게 생긴 줄은 지우지 마세요. 앱이 펫의 자리를 찾는 데 써요." },
+  ],
   githubPetPrivacy:
     "올라가는 건 펫 그림, 이름, 레벨뿐이에요. 대화, 코드, 토큰 기록은 올라가지 않아요.",
   faqTitle: "출발 전에 궁금한 점",
@@ -302,6 +313,17 @@ const en: SiteCopy = {
   ],
   githubPetAuto:
     "After that there is nothing to do. When your lead Pokémon changes or levels up, your profile picture updates within a few minutes.",
+  githubPetAdjustTitle: "Change the size and position",
+  githubPetAdjustApp:
+    "In the app, open “Show my pet on GitHub” to pick the Normal or Small size, or turn on “Mini Pet”.",
+  githubPetAdjustReadme:
+    "For the position and width, edit only the align and width values in your profile repository's README.md. They stay as you set them when the pet's picture changes.",
+  githubPetCodeAlt: "My PokeAIlday pet",
+  githubPetAdjustNotes: [
+    { code: "align", body: "Use left, center or right." },
+    { code: "width", body: "The picture's width in pixels; the height follows. It takes priority over the size picked in the app." },
+    { code: "<!-- pokeailday-pet:… -->", body: "Keep the lines that look like this. The app uses them to find your pet's place." },
+  ],
   githubPetPrivacy:
     "Only the pet's picture, name and level go up. Your conversations, code and token history stay on your Mac.",
   faqTitle: "Before you set off",

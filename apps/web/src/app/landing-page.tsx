@@ -397,6 +397,25 @@ export default function LandingPage({ locale }: { locale: Locale }) {
             ))}
           </ol>
           <p className="gh-after">{copy.githubPetAuto}</p>
+          <div className="gh-adjust">
+            <h3>{copy.githubPetAdjustTitle}</h3>
+            <p>{copy.githubPetAdjustApp}</p>
+            <p>{copy.githubPetAdjustReadme}</p>
+            <pre>
+              <code>{`<div align="center">
+<a href="https://pokeailday.com/#github-pet">
+  <img src="./pokeailday-pet.gif" alt="${copy.githubPetCodeAlt}" width="450" />
+</a>
+</div>`}</code>
+            </pre>
+            <ul>
+              {copy.githubPetAdjustNotes.map((note) => (
+                <li key={note.code}>
+                  <code>{note.code}</code> {note.body}
+                </li>
+              ))}
+            </ul>
+          </div>
           <p className="gh-privacy">{copy.githubPetPrivacy}</p>
         </section>
 

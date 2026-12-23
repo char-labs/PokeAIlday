@@ -2047,6 +2047,45 @@ tbody th {
   line-height: 1.9;
   word-break: keep-all;
 }
+.gh-adjust {
+  margin-top: 40px;
+  font-size: 16px;
+  line-height: 1.9;
+  word-break: keep-all;
+}
+.gh-adjust h3 {
+  font-size: 18px;
+  line-height: 1.4;
+}
+.gh-adjust p,
+.gh-adjust ul {
+  max-width: 640px;
+  margin-top: 8px;
+}
+.gh-adjust pre {
+  margin-top: 16px;
+  padding: 16px 20px;
+  border: 3px solid var(--edge);
+  background: var(--panel);
+  color: var(--ink);
+  font-family: inherit;
+  /* Wrapped, so the width value shows on a phone without scrolling. */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.8;
+}
+.gh-adjust code {
+  font-family: inherit;
+}
+.gh-adjust li {
+  margin-top: 8px;
+}
+.gh-adjust li code {
+  padding: 1px 6px;
+  background: var(--ink);
+  color: var(--panel);
+}
 .gh-privacy {
   margin-top: 8px;
   color: var(--text-muted);
