@@ -98,7 +98,7 @@ const ko = {
     },
   ],
   githubPetAuto:
-    "그다음은 손댈 일이 없어요. 대표 펫이 바뀌거나 레벨이 오르면 1분 안에 프로필 그림도 바뀌어요.",
+    "그다음은 손댈 일이 없어요. 대표 펫이 바뀌거나 레벨이 오르면 몇 분 안에 프로필 그림도 바뀌어요.",
   githubPetPrivacy:
     "올라가는 건 펫 그림, 이름, 레벨뿐이에요. 대화, 코드, 토큰 기록은 올라가지 않아요.",
   faqTitle: "출발 전에 궁금한 점",
@@ -303,7 +303,7 @@ const en: SiteCopy = {
     },
   ],
   githubPetAuto:
-    "After that there is nothing to do. When your lead Pokémon changes or levels up, your profile picture updates within a minute.",
+    "After that there is nothing to do. When your lead Pokémon changes or levels up, your profile picture updates within a few minutes.",
   githubPetPrivacy:
     "Only the pet's picture, name and level go up. Your conversations, code and token history stay on your Mac.",
   faqTitle: "Before you set off",

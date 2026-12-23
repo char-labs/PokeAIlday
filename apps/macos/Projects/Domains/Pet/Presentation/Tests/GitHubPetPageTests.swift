@@ -89,6 +89,7 @@ struct GitHubPetPageTests {
         let states: () -> [(String, FakeState)] = { [
             ("disconnected", FakeState(.disconnected)),
             ("code", FakeState(.waitingForCode(userCode: "WDJB-MJHT"))),
+            ("code-copied", FakeState(.waitingForCode(userCode: "WDJB-MJHT"), message: L10n.t("코드를 복사했어요."))),
             ("expired", FakeState(.disconnected, message: L10n.t("코드 시간이 지났어요. 다시 연결해 주세요."))),
             ("no-repo", FakeState(.needsProfileRepo(login: "a-rather-long-login"))),
             ("confirm-disconnect", FakeState(.confirmingDisconnect(login: "a-rather-long-login"))),

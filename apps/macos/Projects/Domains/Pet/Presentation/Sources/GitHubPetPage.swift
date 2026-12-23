@@ -210,7 +210,8 @@ struct GitHubPetPage: View {
             }
             return [L10n.t("대표 펫이 프로필 README에서 걷고 뛰고 춤춰요."), L10n.t("펫 그림, 이름, 레벨만 공개돼요."),
                     L10n.t("대표 펫이 바뀌면 앱이 저장소에 커밋을 남겨요.")]
-        case .waitingForCode: return [L10n.t("브라우저에 이 코드를 붙여 넣어 주세요. 이미 복사해 뒀어요.")]
+        case .waitingForCode: return [L10n.t("브라우저에 이 코드를 붙여 넣어 주세요. 이미 복사해 뒀어요."),
+                                      L10n.t("연결하고 몇 분 뒤에 프로필에 보여요.")]
         case .needsProfileRepo(let login): return [L10n.t("{repo} 저장소가 없어요. GitHub에서 만들고 돌아와 주세요.", ["repo": repo(login)])]
         case .needsInstall(let login): return [L10n.t("{repo} 저장소에 PokeAIlday 앱을 설치하고 돌아와 주세요.", ["repo": repo(login)])]
         case .connected(let login, let last, _, _):
