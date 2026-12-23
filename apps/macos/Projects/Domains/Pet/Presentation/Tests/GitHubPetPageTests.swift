@@ -50,6 +50,14 @@ struct GitHubPetPageTests {
         }
     }
 
+    /// 2026-12-23 user report: the last update read "12/23/2026, 11:14 PM" on the Korean screen.
+    @Test func theLastUpdateFollowsTheAppLanguage() throws {
+        let date = try #require(Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 23, hour: 23, minute: 14)))
+        #expect(L10n.with(.korean) { GitHubPetPage.timeText(date) } == "2026. 12. 23. 오후 11:14")
+        // The formatter puts a narrow no-break space before PM.
+        #expect(L10n.with(.english) { GitHubPetPage.timeText(date) }.replacingOccurrences(of: "\u{202F}", with: " ") == "12/23/2026, 11:14 PM")
+    }
+
     @Test func theMenuItemNeedsAPokemon() {
         #expect(PetMenuItem.github.isShown(hasPokemon: true))
         #expect(!PetMenuItem.github.isShown(hasPokemon: false))

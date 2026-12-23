@@ -200,6 +200,12 @@ struct GitHubPetPage: View {
         return false
     }
 
+    /// The bundle declares no Korean localization, so the default format is English on every Mac; name the locale.
+    static func timeText(_ date: Date) -> String {
+        date.formatted(Date.FormatStyle(date: .numeric, time: .shortened)
+            .locale(Locale(identifier: L10n.language == .korean ? "ko_KR" : "en_US")))
+    }
+
     private var lines: [String] {
         let repo = { (login: String) in "\(login)/\(login)" }
         switch state.githubStatus {
@@ -215,7 +221,7 @@ struct GitHubPetPage: View {
         case .needsProfileRepo(let login): return [L10n.t("{repo} 저장소가 없어요. GitHub에서 만들고 돌아와 주세요.", ["repo": repo(login)])]
         case .needsInstall(let login): return [L10n.t("{repo} 저장소에 PokeAIlday 앱을 설치하고 돌아와 주세요.", ["repo": repo(login)])]
         case .connected(let login, let last, _, _):
-            let when = last.map { L10n.t("마지막 반영 {time}", ["time": $0.formatted(date: .numeric, time: .shortened)]) }
+            let when = last.map { L10n.t("마지막 반영 {time}", ["time": Self.timeText($0)]) }
             return [L10n.t("{login} 프로필에 올라가 있어요.", ["login": login])] + [when].compactMap { $0 }
         case .confirmingDisconnect(let login): return [L10n.t("{login} 연결을 해제해요. 프로필의 펫도 지울까요?", ["login": login])]
         case .working: return [L10n.t("GitHub에 반영하는 중이에요.")]
