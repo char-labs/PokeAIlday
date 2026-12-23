@@ -52,6 +52,15 @@ public enum AppVersionNotice {
         [
             // 0.4.4 shows Johto badges on the menu icon and award screen; the TV keeps the Johto news (2026-12-21 user decision).
             // GitHub and README are named here on purpose (2026-12-22 user decision).
+            // 0.4.6 only fixes the GitHub pet; the TV keeps its news (2026-12-24 user decision).
+            "0.4.6": [
+                L10n.t("관동과 성도의 새 소식을 한자리에!\n포켓몬 뉴스 시간입니다!"),
+                L10n.t("오늘의 소식! 이제 GitHub README에\n대표 파트너를 연결할 수 있대요!"),
+                L10n.t("짜잔! 여러분의 프로필에서 파트너가\n걷고, 뛰고, 춤까지 춘대요!"),
+                L10n.t("파트너가 자라면 프로필 속 모습도\n알아서 바뀐다니, 정말 멋지죠?"),
+                L10n.t("여러분의 파트너도 README에서\n자랑해 보는 건 어떠세요?"),
+                L10n.t("다음 소식도 기대해 주세요!\n이상, 포켓몬 뉴스였습니다!"),
+            ],
             "0.4.5": [
                 L10n.t("관동과 성도의 새 소식을 한자리에!\n포켓몬 뉴스 시간입니다!"),
                 L10n.t("오늘의 소식! 이제 GitHub README에\n대표 파트너를 연결할 수 있대요!"),
@@ -251,6 +260,19 @@ public enum AppVersionNotice {
         case "0.1.11":
             [
                 L10n.t("파티에서 포켓몬을 고르고 '대표 펫으로'를 누르면 순서를 바꾸지 않고 대표 펫을 정할 수 있어요."),
+            ]
+        case "0.4.6":
+            // The 0.4.5 notes stay for players who skip it (2026-12-24 user decision).
+            [
+                L10n.t("GitHub 프로필에서 팬텀 등 일부 펫이 거꾸로 걷던 문제를 고쳤어요."),
+                L10n.t("파티 1번이 기절하면 GitHub 프로필에도 앱에 보이는 포켓몬이 나와요."),
+                L10n.t("GitHub 화면의 마지막 반영 시각이 한국어 형식으로 보여요."),
+                L10n.t("GitHub 프로필에 대표 펫을 띄울 수 있어요. 펫 메뉴의 'GitHub 프로필에 펫 올리기'에서 연결해 주세요."),
+                L10n.t("사천왕과 챔피언에게 계속 도전할 수 있어요. 중간에 지면 처음부터 다시 시작해요."),
+                L10n.t("그린과 레드에게 다시 도전할 수 있어요. 그린은 일요일 18~24시에, 레드는 사천왕과 챔피언을 이길 때마다 돌아와요."),
+                L10n.t("설정의 '데이터 초기화'로 게임을 처음부터 다시 시작할 수 있어요."),
+                L10n.t("메뉴 막대 아이콘이 몬스터볼로 바뀌었어요."),
+                L10n.t("관장 재대결에서 이긴 뒤에도 계속 다시 도전할 수 있던 문제를 고쳤어요. 이기면 다음 주에 다시 도전할 수 있어요."),
             ]
         case "0.4.5":
             [
