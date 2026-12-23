@@ -206,6 +206,7 @@ final class GitHubPetCoordinator: GitHubPetViewState {
     }
 
     func setOnline(_ online: Bool) {
+        if online, !self.online { failed = nil }
         self.online = online
         if online { scheduleAutomaticPublish() }
     }
@@ -282,6 +283,7 @@ final class GitHubPetCoordinator: GitHubPetViewState {
         // Turning it on while another Mac publishes takes the profile back, or the next publish would stop again.
         if on, defaults.bool(forKey: Self.takenOverKey) { return publishGitHubNow() }
         defaults.set(on, forKey: Self.autoPublishKey)
+        failed = nil
         if case .connected = githubStatus { githubStatus = connectedStatus() }
         if on { scheduleAutomaticPublish() } else { cancelPending() }
     }
@@ -411,6 +413,15 @@ final class GitHubPetCoordinator: GitHubPetViewState {
     /// What `pending` is about to publish.
     @ObservationIgnored private var scheduled: Shown?
 
+    /// Retries of one picture after a failed publish; then only a change, the user, a connection that came back or a
+    /// relaunch tries again (2026-12-23 user request: no endless retries).
+    private static let maxRetries = 3
+
+    /// The picture that failed to publish and how many times in a row.
+    @ObservationIgnored private var failed: (shown: Shown, count: Int)?
+
+    private func gaveUp(on shown: Shown) -> Bool { failed.map { $0.shown == shown && $0.count > Self.maxRetries } ?? false }
+
     private func cancelPending() {
         pending?.cancel()
         scheduled = nil
@@ -423,7 +434,7 @@ final class GitHubPetCoordinator: GitHubPetViewState {
         let current = shown(pet, language: L10n.language)
         guard current != scheduled else { return }
         cancelPending()
-        guard current != published else { return }
+        guard current != published, !gaveUp(on: current) else { return }
         scheduled = current
         pending = Task { [quietPeriod] in
             guard (try? await Task.sleep(for: quietPeriod)) != nil else { return }
@@ -448,7 +459,10 @@ final class GitHubPetCoordinator: GitHubPetViewState {
             guard !Task.isCancelled, isWaitingForSetup else { return }
             if case .failed = outcome { return }
         }
+        if mode == .firstOrManual { failed = nil }
+        if case .failed = outcome { failed = (current, failed?.shown == current ? failed!.count + 1 : 1) }
         if outcome == .published || outcome == .unchanged {
+            failed = nil
             published = current
             // This Mac owns the profile pet again, so it follows the pet again.
             if mode == .firstOrManual, defaults.bool(forKey: Self.takenOverKey) {
@@ -456,7 +470,11 @@ final class GitHubPetCoordinator: GitHubPetViewState {
                 defaults.set(true, forKey: Self.autoPublishKey)
             }
         }
-        apply(outcome, mode: mode)
+        apply(outcome, mode: mode, retrying: autoPublish && !gaveUp(on: current))
+        if case .failed = outcome, !Task.isCancelled {
+            if mode == .automatic { scheduled = nil }
+            scheduleAutomaticPublish()
+        }
         if !checkingSetup, mode == .firstOrManual { waitForSetup() }
     }
 
@@ -481,7 +499,8 @@ final class GitHubPetCoordinator: GitHubPetViewState {
         }
     }
 
-    private func apply(_ outcome: PublishOutcome, mode: PublishMode) {
+    /// `retrying`: a failure will be tried again by itself.
+    private func apply(_ outcome: PublishOutcome, mode: PublishMode, retrying: Bool = false) {
         let previous = githubStatus
         switch outcome {
         case .published, .unchanged:
@@ -509,7 +528,7 @@ final class GitHubPetCoordinator: GitHubPetViewState {
             githubStatus = .needsInstall(login: login)
             if mode == .firstOrManual, previous != githubStatus { open("https://github.com/apps/\(Self.appSlug)/installations/new") }
         case .failed(let error):
-            defaults.set(Self.failureText(error), forKey: Self.lastFailureKey)
+            defaults.set(Self.failureText(error, retrying: retrying), forKey: Self.lastFailureKey)
             githubStatus = connectedStatus()
         }
     }
@@ -520,10 +539,11 @@ final class GitHubPetCoordinator: GitHubPetViewState {
         if let url = URL(string: address) { openURL(url) }
     }
 
-    static func failureText(_ error: GitHubError) -> String {
+    static func failureText(_ error: GitHubError, retrying: Bool) -> String {
         switch error {
         case .forbidden: L10n.t("저장소에 쓸 수 없어요. 브랜치 보호 설정을 확인해 주세요.")
-        default: L10n.t("반영하지 못했어요. 잠시 뒤 다시 해 볼게요.")
+        default: retrying ? L10n.t("반영하지 못했어요. 잠시 뒤 다시 해 볼게요.")
+            : L10n.t("반영하지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요.")
         }
     }
 }

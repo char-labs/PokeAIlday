@@ -19,7 +19,13 @@ struct GitHubPetCoordinatorTests {
         /// Answers given before the normal ones, as while the user still installs the app on GitHub. A lone `needsInstall` repeats.
         var setup: [PublishOutcome] = []
         func setSetup(_ outcomes: [PublishOutcome]) { setup = outcomes }
+        /// Publishes that still fail, as while GitHub is down.
+        var failures = 0
+        var attempts = 0
+        func failNext(_ count: Int) { failures = count }
         func publish(gif: Data, language: AppLanguage, mode: PublishMode) async -> PublishOutcome {
+            attempts += 1
+            if failures > 0 { failures -= 1; return .failed(.malformed) }
             if !setup.isEmpty { return setup.count == 1 && setup[0] == .needsInstall(login: "ash") ? setup[0] : setup.removeFirst() }
             if mode == .firstOrManual { ownedByAnother = false }
             if ownedByAnother { return .takenOver }
@@ -378,6 +384,58 @@ struct GitHubPetCoordinatorTests {
             sync.petChanged(pet("Pikachu", level: 5))
             try await Task.sleep(for: settle)
             #expect(await publisher.gifs.count == expected)
+        }
+    }
+
+    /// 2026-12-23 user request: a failed publish is tried again by itself, without waiting for a token tick.
+    @Test func aFailedPublishIsTriedAgainByItself() async throws {
+        let publisher = FakePublisher()
+        await publisher.failNext(2)
+        let sync = coordinator(publisher)
+        sync.petChanged(pet("Pikachu", level: 5))
+        try await Task.sleep(for: settle)
+        #expect(await publisher.attempts == 3)
+        #expect(await publisher.gifs == ["Pikachu-5"])
+        guard case .connected(_, _, let failure, _) = sync.githubStatus else { Issue.record("\(sync.githubStatus)"); return }
+        #expect(failure == nil)
+    }
+
+    /// 2026-12-23 user request: "무한 재시도는 안돼". Three retries, then not even token ticks try the same picture
+    /// again; a new picture or the connection coming back does.
+    @Test func retriesStopAfterThreeUntilSomethingChanges() async throws {
+        let publisher = FakePublisher()
+        await publisher.failNext(.max)
+        let sync = coordinator(publisher)
+        sync.petChanged(pet("Pikachu", level: 5))
+        try await Task.sleep(for: settle)
+        #expect(await publisher.attempts == 4)
+        sync.petChanged(pet("Pikachu", level: 5))
+        sync.setOnline(true) // a path update without having been offline
+        try await Task.sleep(for: settle)
+        #expect(await publisher.attempts == 4)
+        guard case .connected(_, _, let failure, _) = sync.githubStatus else { Issue.record("\(sync.githubStatus)"); return }
+        #expect(failure == L10n.t("반영하지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요."))
+        sync.setOnline(false)
+        sync.setOnline(true)
+        try await Task.sleep(for: settle)
+        #expect(await publisher.attempts == 8)
+        await publisher.failNext(0)
+        sync.petChanged(pet("Pikachu", level: 6))
+        try await Task.sleep(for: settle)
+        #expect(await publisher.gifs == ["Pikachu-6"])
+    }
+
+    /// With 자동 반영 off nothing retries, so the page must not promise it.
+    @Test func aFailedManualPublishRetriesOnlyWithAutoUpdateOn() async throws {
+        for auto in [true, false] {
+            let publisher = FakePublisher()
+            await publisher.failNext(1)
+            let sync = coordinator(publisher)
+            sync.setGitHubAutoPublish(auto)
+            sync.petChanged(pet("Pikachu", level: 5))
+            sync.publishGitHubNow()
+            try await Task.sleep(for: settle)
+            #expect(await publisher.gifs == (auto ? ["Pikachu-5"] : []))
         }
     }
 }

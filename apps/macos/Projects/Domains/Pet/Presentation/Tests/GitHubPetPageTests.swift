@@ -105,6 +105,8 @@ struct GitHubPetPageTests {
                                                 lastFailure: L10n.t("다른 Mac에서 연결해서 자동 반영을 껐어요."), autoPublish: false))),
             ("connected", FakeState(.connected(login: "a-rather-long-login", lastPublished: Date(timeIntervalSince1970: 1_800_000_000),
                                                lastFailure: L10n.t("반영하지 못했어요. 잠시 뒤 다시 해 볼게요."), autoPublish: true))),
+            ("gave-up", FakeState(.connected(login: "a-rather-long-login", lastPublished: Date(timeIntervalSince1970: 1_800_000_000),
+                                             lastFailure: L10n.t("반영하지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요."), autoPublish: true))),
         ] }
         let directory = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .appendingPathComponent("../../../../../../../docs/generated/hgss-audit").standardizedFileURL

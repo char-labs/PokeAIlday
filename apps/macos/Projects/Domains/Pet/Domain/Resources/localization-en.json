@@ -23,6 +23,7 @@
  "GitHub 연결이 끊겼어요. 다시 연결해 주세요.": "GitHub got disconnected. Connect again.",
  "저장소에 쓸 수 없어요. 브랜치 보호 설정을 확인해 주세요.": "Can't write to the repository. Check its branch protection.",
  "반영하지 못했어요. 잠시 뒤 다시 해 볼게요.": "Couldn't update. The app will try again later.",
+ "반영하지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요.": "Couldn't update. Check your internet and retry.",
  "GitHub 프로필 README에 대표 펫을 올려요.": "Put your lead Pok\u00e9mon on your GitHub profile README.",
  "GitHub 프로필에 펫 올리기": "Show my pet on GitHub",
  "GitHub 연결": "Connect GitHub",
