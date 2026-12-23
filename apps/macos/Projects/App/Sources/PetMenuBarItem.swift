@@ -7,6 +7,7 @@ import PetPresentation
 @MainActor
 final class PetMenuBarItem: NSObject, NSMenuDelegate {
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+    var openCloud: (() -> Void)?
     private let hasPokemon: () -> Bool
 
     init(hasPokemon: @escaping () -> Bool) {
@@ -67,8 +68,16 @@ final class PetMenuBarItem: NSObject, NSMenuDelegate {
             menu.addItem(item(.github, enabled: true))
             menu.addItem(.separator())
         }
+        if openCloud != nil {
+            let account = NSMenuItem(title: L10n.t("계정 및 클라우드 저장"), action: #selector(showCloud), keyEquivalent: "")
+            account.target = self
+            menu.addItem(account)
+            menu.addItem(.separator())
+        }
         menu.addItem(item(.quit, enabled: true))
     }
+
+    @objc private func showCloud() { openCloud?() }
 
     private func item(_ petItem: PetMenuItem, enabled: Bool) -> NSMenuItem {
         let entry = NSMenuItem(title: petItem.title, action: #selector(choose(_:)), keyEquivalent: "")
