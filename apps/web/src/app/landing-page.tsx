@@ -1,6 +1,7 @@
 import { messages, type Locale } from "./messages";
 import DownloadLink, { MacAction, WebPageVisit } from "./download-link";
 import PartyPreview from "./party-preview";
+import PetDashboard from "./pet-dashboard";
 import GitHubPetPreview from "./github-pet-preview";
 import { ExpCutscene, LevelCutscene, WorkCutscene } from "./cutscenes";
 import PlayWhenVisible from "./play-when-visible";
@@ -281,10 +282,16 @@ export default function LandingPage({ locale }: { locale: Locale }) {
             <h2 id="github-pet-title">{copy.githubPetTitle}</h2>
             <p>{copy.githubPetBody}</p>
           </div>
-          <GitHubPetPreview
+          <PetDashboard
             locale={locale}
-            path={copy.githubPetPath}
-            label={copy.githubPetPreviewLabel}
+            copy={copy.dashboard}
+            sample={
+              <GitHubPetPreview
+                locale={locale}
+                path={copy.githubPetPath}
+                label={copy.githubPetPreviewLabel}
+              />
+            }
           />
           <ol className="gh-steps">
             {copy.githubPetSteps.map((step) => (
