@@ -31,6 +31,7 @@ let project = Project(
                 "SUAutomaticallyUpdate": .boolean(false),
                 "SUEnableSystemProfiling": .boolean(false),
                 "LSApplicationCategoryType": .string("public.app-category.utilities"),
+                "PokeAIldayCloudOrigin": .string("$(POKEAILDAY_CLOUD_ORIGIN)"),
                 "PokeAIldayAPIBaseURL": .string("https://api.pokeailday.example"),
                 // Without a server, update checks read the web's static feed; remove to use the API policy.
                 "PokeAIldayReleaseFeedURL": .string("https://pokeailday.com/releases/latest.json"),
@@ -96,7 +97,7 @@ let project = Project(
             product: .unitTests,
             bundleId: "com.pokeailday.macos.sync-client-tests",
             deploymentTargets: .macOS("14.0"),
-            sources: ["Sources/GameSyncClient.swift", "Sources/PendingPvpAction.swift", "Sources/PokemonSpriteLoader.swift", "Sources/GameSyncPayloads.swift", "Sources/JSONValue.swift", "Sources/Keychain.swift", "Sources/LocalSaveKey.swift", "Sources/TokenUsageStore*.swift", "Sources/OnlineGameSession*.swift", "Sources/AnalyticsEvent.swift", "Sources/AnalyticsRecorder.swift", "Sources/DisabledAnalyticsRecorder.swift", "Sources/AnalyticsTransition.swift", "Sources/AnalyticsDisplayTracker.swift", "Sources/AnalyticsValueLabel.swift", "Sources/AppUpdateAnalytics.swift", "Sources/LoginItem.swift", "Sources/AnalyticsClockCheck.swift", "Sources/CrashDiagnosticAnalytics.swift", "Sources/GitHubPetCoordinator.swift", "Sources/SavePanelAboveGame.swift", "Tests/**"],
+            sources: ["Sources/Cloud*.swift", "Sources/GameSyncClient.swift", "Sources/PendingPvpAction.swift", "Sources/PokemonSpriteLoader.swift", "Sources/GameSyncPayloads.swift", "Sources/JSONValue.swift", "Sources/Keychain.swift", "Sources/LocalSaveKey.swift", "Sources/TokenUsageStore*.swift", "Sources/OnlineGameSession*.swift", "Sources/AnalyticsEvent.swift", "Sources/AnalyticsRecorder.swift", "Sources/DisabledAnalyticsRecorder.swift", "Sources/AnalyticsTransition.swift", "Sources/AnalyticsDisplayTracker.swift", "Sources/AnalyticsValueLabel.swift", "Sources/AppUpdateAnalytics.swift", "Sources/LoginItem.swift", "Sources/AnalyticsClockCheck.swift", "Sources/CrashDiagnosticAnalytics.swift", "Sources/GitHubPetCoordinator.swift", "Sources/SavePanelAboveGame.swift", "Tests/**"],
             dependencies: [
                 .project(target: "TokenUsageTracking", path: "../Platform/TokenUsageTracking"),
                 .project(target: "GameNotifications", path: "../Platform/GameNotifications"),

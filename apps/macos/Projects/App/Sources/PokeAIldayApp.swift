@@ -250,6 +250,11 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         petPanel = panel
         menuBarItem = PetMenuBarItem { [weak tokenUsageStore] in tokenUsageStore?.game.active != nil }
+        if let origin = CloudTransport.configuredOrigin {
+            let account = CloudAccount(store: tokenUsageStore, api: CloudTransport(origin: origin, defaults: tokenUsageStore.defaults))
+            menuBarItem?.openCloud = { account.show() }
+            account.start()
+        }
         panel.allowsWalking = UserDefaults.standard.bool(forKey: PetDisplayPreferences.walkingKey)
         panel.isRoamingActive = tokenUsageStore.isAgentActive
         panel.orderFrontRegardless()
