@@ -384,8 +384,8 @@ export default function LandingPage({ locale }: { locale: Locale }) {
             <p>{copy.githubPetBody}</p>
           </div>
           <GitHubPetPreview
+            locale={locale}
             path={copy.githubPetPath}
-            nameplate={copy.githubPetNameplate}
             label={copy.githubPetPreviewLabel}
           />
           <ol className="gh-steps">

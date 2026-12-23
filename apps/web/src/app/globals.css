@@ -1958,57 +1958,13 @@ tbody th {
   border: 2px solid var(--ink);
   border-left-width: 4px;
 }
-.gh-lane {
-  position: relative;
-  height: 236px;
-  margin: 0 24px;
-  overflow: hidden;
-  background: repeating-linear-gradient(90deg, var(--line) 0 6px, transparent 6px 10px) left bottom 22px / 100% 2px no-repeat;
-}
-/* 14 s loop: walk right with a hop, dance at the edge, walk back with a hop. */
-.gh-walker {
-  position: absolute;
-  bottom: 8px;
-  left: 0;
-  display: grid;
-  justify-items: center;
-  animation: gh-walk 14s steps(140) infinite;
-}
-.gh-body {
-  animation: gh-face 14s steps(1) infinite;
-}
-.gh-body img {
+/* The app's own 640 px GIF; a phone shrinks it as GitHub does. */
+.gh-pet {
   display: block;
-  /* The sprite sheet leaves empty rows under the feet; pull the nameplate up to them. */
-  margin-bottom: -24px;
+  max-width: 100%;
+  height: auto;
+  margin: 24px auto;
   image-rendering: pixelated;
-  animation: gh-move 14s steps(280) infinite;
-}
-.gh-plate {
-  margin-top: 2px;
-  padding: 1px 6px;
-  background: var(--ink);
-  color: var(--panel);
-  font-size: 12px;
-  white-space: nowrap;
-}
-@keyframes gh-walk {
-  0% { left: 0; }
-  40%, 60% { left: calc(100% - 168px); }
-  100% { left: 0; }
-}
-/* B/W sprites face left; flip while walking right. */
-@keyframes gh-face {
-  0% { transform: scaleX(-1); }
-  40% { transform: scaleX(1); }
-}
-@keyframes gh-move {
-  0%, 12%, 18%, 40% { transform: translateY(0); }
-  15% { transform: translateY(-40px); }
-  42%, 46%, 50%, 54%, 58% { transform: translateY(-8px) rotate(-4deg); }
-  44%, 48%, 52%, 56% { transform: translateY(0) rotate(4deg); }
-  60%, 75%, 81%, 100% { transform: translateY(0) rotate(0); }
-  78% { transform: translateY(-40px); }
 }
 .gh-steps {
   display: grid;

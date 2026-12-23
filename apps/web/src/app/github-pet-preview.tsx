@@ -1,28 +1,24 @@
-// A GitHub profile README with the pet walking across it: the GIF the app publishes, acted out in CSS.
-// The walk, hop and dance run on steps() so the sprite moves in whole pixels; reduced motion leaves it standing.
+// A GitHub profile README holding the GIF the app itself draws (ProfilePetGIF, Pikachu Lv.12), so the page moves exactly
+// as a README does. If the app's animation changes, export these pictures again. Reduced motion gets the first frame.
 export default function GitHubPetPreview({
+  locale,
   path,
-  nameplate,
   label,
 }: {
+  locale: "ko" | "en";
   path: string;
-  nameplate: string;
   label: string;
 }) {
   return (
-    <figure className="gh-readme" aria-label={label}>
+    <figure className="gh-readme">
       <figcaption className="gh-readme-bar">
         <span className="gh-readme-mark" aria-hidden="true" />
         {path}
       </figcaption>
-      <div className="gh-lane" aria-hidden="true">
-        <div className="gh-walker">
-          <div className="gh-body">
-            <img src="/sprites/025.png" width="160" height="160" alt="" />
-          </div>
-          <span className="gh-plate">{nameplate}</span>
-        </div>
-      </div>
+      <picture>
+        <source media="(prefers-reduced-motion: reduce)" srcSet={`/sprites/github-pet-${locale}-still.png`} />
+        <img className="gh-pet" src={`/sprites/github-pet-${locale}.gif`} width="640" height="164" loading="lazy" alt={label} />
+      </picture>
     </figure>
   );
 }

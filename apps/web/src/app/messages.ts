@@ -81,7 +81,6 @@ const ko = {
     "대표 펫이 프로필 README에서 걷고 뛰고 춤춰요. 한 번만 연결하면 돼요.",
   githubPetPath: "내아이디 / README.md",
   githubPetPreviewLabel: "GitHub 프로필 README에서 피카츄가 걷다가 뛰고 춤추는 미리보기",
-  githubPetNameplate: "피카츄 Lv.12",
   githubPetSteps: [
     {
       title: "펫 메뉴에서 연결",
@@ -296,7 +295,6 @@ const en: SiteCopy = {
     "Your lead Pokémon walks, hops and dances in your profile README. Connect once and the app keeps it up to date.",
   githubPetPath: "your-id / README.md",
   githubPetPreviewLabel: "Preview: Pikachu walks, hops and dances in a GitHub profile README",
-  githubPetNameplate: "Pikachu Lv.12",
   githubPetSteps: [
     {
       title: "Connect from the pet menu",
