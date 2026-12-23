@@ -252,3 +252,11 @@ Link previews use a 1200×630 OG/Twitter image per language (`/og-image.png`, `/
 ## 검증 기록
 
 한국어·영어 정적 페이지의 데스크톱·모바일 Chrome 렌더링을 확인했다. 2026-11-10 Playwright로 320–1440px 뷰포트와 두 언어 스크린샷을 확인했고 근거는 [웹 다국어 사양](../../docs/archive/specs/2026-11-10-web-localization.md)에 있다. 2026-12-07 재구성은 [DS·밤 모드 재구성 사양](../../docs/specs/2026-12-07-web-redesign-ds-night.md)에 기록한다. 실물 휴대폰 검증은 하지 않았다.
+
+## GitHub 프로필 편집기
+
+기존 README 미리보기 아래에서 **README 꾸미기**를 열면 밝은 게임 창 안에 템플릿·정렬과 결과가 나란히 놓인다. 880px 이하에서는 조작부터 세로로 놓는다. 기본·작게·트레이너는 GIF 폭을 각각 640·320·480px로 설정한다. 예시 표시는 실제 프로필과 구분하고, 이 기기에서 연 GIF는 브라우저 밖으로 보내지 않는다. 사용자는 앱이 관리하는 주석과 Mac 식별자를 그대로 둔 채 이미지가 든 `<div>` 부분만 교체한다. 편집기에서 GitHub 저장소를 직접 수정하지 않는다.
+
+기본 정적 빌드는 로그인 없이 동작한다. 별도 클라우드 빌드(`NEXT_PUBLIC_CLOUD_ENABLED=1 make web-build`)에서는 같은 HTTPS 출처의 `/v1` API, 서버의 `GITHUB_WEB_LOGIN_ENABLED=true`, 해당 출처의 `/v1/auth/github/callback` 설정이 모두 필요하다. GitHub 로그인은 웹 전용 세션을 만든다. 일회용 코드는 URL 조각에서 즉시 지우고 세션 토큰은 탭 메모리에만 둔다. 로그인한 사람의 공개 GIF는 버튼을 누른 경우에만 GitHub에서 읽는다. 계정에는 템플릿과 정렬만 저장한다. 온라인 전적을 넣는 선택은 저장하지 않으며 트레이너 카드에서 직접 선택한 경우에만 당시 전적을 HTML에 담는다. 서버에 연결하지 못해도 열어 둔 편집기에서 템플릿을 바꾸고 HTML을 복사할 수 있다.
+
+템플릿 출력 검증은 루트에서 Node 24로 `node --test apps/web/tests/pet-template.test.mjs`를 실행한다.
