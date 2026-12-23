@@ -15,8 +15,6 @@ const releaseDmgUrl =
   "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.4.5/pokeAIlday.dmg";
 // Empty until the Windows build ships; set it (or POKEAILDAY_WINDOWS_URL) to turn the in-development slot into a download.
 const releaseWindowsUrl = "";
-// The app that publishes the GitHub profile pet is not out yet; flip when it ships so the "next update" line goes.
-const githubPetReleased = false;
 const githubReleaseAsset =
   /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/releases\/(?:download\/[\w.+%-]+|latest\/download)\/[\w.+%-]+\.(dmg|exe|msi|zip)$/;
 
@@ -383,15 +381,7 @@ export default function LandingPage({ locale }: { locale: Locale }) {
         <section className="section wrap github-pet" id="github-pet" aria-labelledby="github-pet-title">
           <div className="section-head">
             <h2 id="github-pet-title">{copy.githubPetTitle}</h2>
-            <p>
-              {copy.githubPetBody}
-              {!githubPetReleased && (
-                <>
-                  <br />
-                  <strong>{copy.githubPetSoon}</strong>
-                </>
-              )}
-            </p>
+            <p>{copy.githubPetBody}</p>
           </div>
           <GitHubPetPreview
             path={copy.githubPetPath}

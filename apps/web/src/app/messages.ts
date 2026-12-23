@@ -79,7 +79,6 @@ const ko = {
   githubPetTitle: "GitHub 프로필에도 펫이 살아요",
   githubPetBody:
     "대표 펫이 프로필 README에서 걷고, 뛰고, 춤춰요. 한 번만 연결하면 그다음은 앱이 알아서 바꿔요.",
-  githubPetSoon: "다음 앱 업데이트부터 쓸 수 있어요.",
   githubPetPath: "내아이디 / README.md",
   githubPetPreviewLabel: "GitHub 프로필 README에서 피카츄가 걷다가 뛰고 춤추는 미리보기",
   githubPetNameplate: "피카츄 Lv.12",
@@ -284,7 +283,6 @@ const en: SiteCopy = {
   githubPetTitle: "Your pet lives on your GitHub profile too",
   githubPetBody:
     "Your lead Pokémon walks, hops and dances in your profile README. Connect once and the app keeps it up to date.",
-  githubPetSoon: "Available from the next app update.",
   githubPetPath: "your-id / README.md",
   githubPetPreviewLabel: "Preview: Pikachu walks, hops and dances in a GitHub profile README",
   githubPetNameplate: "Pikachu Lv.12",
