@@ -10,7 +10,7 @@ for required_path in \
   services/api \
   packages/api-contracts \
   database/migrations \
-  infra/railway \
+  infra/arm \
   docs; do
   test -e "$ROOT_DIRECTORY/$required_path"
 done

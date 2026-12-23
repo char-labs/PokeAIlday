@@ -1,0 +1,59 @@
+name: pokeailday-arm
+services:
+  db:
+    image: postgres:18-alpine
+    platform: linux/arm64
+    cpuset: "0,1"
+    mem_limit: 4g
+    environment:
+      POSTGRES_DB: pokeailday
+      POSTGRES_USER: pokeailday
+      POSTGRES_PASSWORD: ${ARM_DB_PASSWORD:?set ARM_DB_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pokeailday -d pokeailday"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  api:
+    image: amazoncorretto:25-alpine-jdk
+    platform: linux/arm64
+    cpuset: "0,1"
+    mem_limit: 3g
+    user: "1000:1000"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      JDBC_DATABASE_URL: jdbc:postgresql://db:5432/pokeailday
+      JDBC_DATABASE_USERNAME: pokeailday
+      JDBC_DATABASE_PASSWORD: ${ARM_DB_PASSWORD:?set ARM_DB_PASSWORD}
+      BATTLE_SEED_ENCRYPTION_KEY: ${ARM_BATTLE_KEY:?set ARM_BATTLE_KEY}
+      GITHUB_WEB_LOGIN_ENABLED: ${ARM_WEB_LOGIN:-false}
+      POKEAILDAY_CLOUD_TRADEENABLED: ${ARM_TRADE_ENABLED:-false}
+      GITHUB_CLIENT_ID: ${ARM_GITHUB_CLIENT_ID:-}
+      GITHUB_CLIENT_SECRET: ${ARM_GITHUB_CLIENT_SECRET:-}
+      GITHUB_CALLBACK_URL: ${ARM_GITHUB_CALLBACK_URL:-}
+    volumes:
+      - type: bind
+        source: ../../services/api/build/libs/pokeailday-api-0.1.0-SNAPSHOT.jar
+        target: /app/server.jar
+        read_only: true
+        bind:
+          create_host_path: false
+    command: ["java", "-Xmx1600m", "-jar", "/app/server.jar"]
+  proxy:
+    image: caddy:2-alpine
+    platform: linux/arm64
+    cpuset: "0,1"
+    mem_limit: 256m
+    ports:
+      - "127.0.0.1:${ARM_PORT:-18089}:8080"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ../../apps/web/out:/srv:ro
+    depends_on:
+      - api
+volumes:
+  pgdata:
