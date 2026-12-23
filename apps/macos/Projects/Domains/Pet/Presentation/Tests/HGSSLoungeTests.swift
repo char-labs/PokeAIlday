@@ -594,6 +594,28 @@ struct HGSSLoungeTests {
         #expect(walker.place.facing == .left)
     }
 
+    /// 2026-12-23 user request: the nurse says how far the charge is, each stage from its own share on, in two lines of
+    /// the message box in both languages.
+    @Test func theNurseSaysHowFarTheChargeIs() throws {
+        for language in [AppLanguage.korean, .english] {
+            try L10n.with(language) {
+                let lines = [0, 0.19, 0.2, 0.49, 0.5, 0.79, 0.8, 0.99].map(LoungeHealing.chargeLine)
+                #expect(lines[0] == lines[1] && lines[2] == lines[3] && lines[4] == lines[5] && lines[6] == lines[7])
+                #expect(Set(lines).count == 4)
+                for (index, line) in Set(lines).sorted().enumerated() {
+                    let image = try #require(ImageRenderer(content: HGSSDialogueWindow(text: line, showsContinue: true)).nsImage)
+                    let rep = try #require(image.tiffRepresentation.flatMap(NSBitmapImageRep.init(data:)))
+                    var root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+                    while !FileManager.default.fileExists(atPath: root.appendingPathComponent("AGENTS.md").path) { root.deleteLastPathComponent() }
+                    let directory = AuditOutput.directory(root: root)
+                    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+                    try rep.representation(using: .png, properties: [:])?
+                        .write(to: directory.appendingPathComponent("lounge-nurse-charge-\(language)-\(index).png"))
+                }
+            }
+        }
+    }
+
     /// The nurse by keyboard: every Enter moves the talk one page, arrows during it do not walk, NO heals nothing,
     /// YES plays the heal and heals exactly once, and after the talk the arrows walk again.
     @Test func theNurseTalkOwnsTheKeysAndHealsOncePerYes() async throws {

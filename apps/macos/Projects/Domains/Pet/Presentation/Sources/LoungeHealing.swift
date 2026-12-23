@@ -1,4 +1,5 @@
 import Foundation
+import PetDomain
 
 /// The nurse's heal as HGSS plays it (docs/specs/2026-12-01-lounge-center-heal-animation.md; pinned e1d5a46
 /// scr_seq_0003 _01AA…_02B2 and asm/overlay_02_02248728.s PokecenterAnimRun): the heal pose hands the balls over, one
@@ -46,6 +47,16 @@ struct LoungeHealing: Equatable {
     /// under half the charge, the middle picture from half, and the brightest only when the heal is ready. It never
     /// shows off, so an empty charge still reads as a machine at work.
     static func idleMonitorPicture(_ progress: Double) -> Int { progress >= 1 ? 3 : progress >= 0.5 ? 2 : 1 }
+
+    /// What the nurse says of a charge that is not full yet: how far it is in words, never the numbers behind it.
+    static func chargeLine(_ progress: Double) -> String {
+        switch progress {
+        case ..<0.2: L10n.t("회복 기계가 이제 막\n충전을 시작했습니다.")
+        case ..<0.5: L10n.t("회복 기계가 충전되고 있습니다.\n아직 절반은 되지 않았습니다.")
+        case ..<0.8: L10n.t("회복 기계가\n절반 넘게 충전됐습니다.")
+        default: L10n.t("회복 기계가 거의 다 충전됐습니다.\n조금만 더 기다려 주십시오.")
+        }
+    }
 
     var isRunning: Bool { stage != .result }
     private var frame: Int { tick / Self.ticksPerFrame }

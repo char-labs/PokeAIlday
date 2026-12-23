@@ -185,7 +185,7 @@ struct HGSSLoungeView: View {
             let progress = healProgress()
             let ready = progress >= 1
             dialogue = LoungeDialogue(pages: [L10n.t("안녕하세요! 포켓몬센터입니다.\n지친 포켓몬의 체력을 회복시켜 드립니다."),
-                                             ready ? L10n.t("포켓몬을 쉬게 하겠습니까?") : L10n.t("지금은 회복을 준비하고 있습니다.")]
+                                             ready ? L10n.t("포켓몬을 쉬게 하겠습니까?") : LoungeHealing.chargeLine(progress)]
                                       + (ready ? [] : [L10n.t("회복 기계는 시간이 지나거나\n트레이너님이 AI 작업을 하시면 충전됩니다."),
                                                        L10n.t("회복 기계 화면이 환하게 켜지면\n다시 와 주십시오.")]),
                                       asks: ready, then: ready ? .heal : .close)
