@@ -41,6 +41,7 @@ class PvpBattleService(
     private val codec: GameSnapshotCodec,
     private val catalog: BattleCatalog,
     private val items: WildCatalog,
+    private val cloud: CloudRoster,
     private val resolver: PvpTurnResolver,
     private val learning: MoveLearningService,
     private val events: ApplicationEventPublisher,
@@ -63,14 +64,20 @@ class PvpBattleService(
             return it.id
         }
         owners.forEach(matches::requireAvailable)
-        val rules = catalog.active()
+        val casual = owners.any(cloud::connected)
+        val rules = if (casual) catalog.get(BattleCatalog.CLOUD_VERSION) else catalog.active()
         val participants =
             listOf(first, second).map { owner ->
-                val save = saves.find(owner, lock = true) ?: fail("PVP_SAVE_REQUIRED")
-                val state = codec.copy(save.state)
-                if (state.battle != null || state.pendingEncounter != null || state.pendingCapturedPokemon != null) fail("PVP_BUSY")
-                learning.reconcile(state)
-                val pokemon = state.activePokemon() ?: fail("PVP_STARTER_REQUIRED")
+                val pokemon =
+                    if (casual) {
+                        cloud.lead(owner, rules)
+                    } else {
+                        val save = saves.find(owner, lock = true) ?: fail("PVP_SAVE_REQUIRED")
+                        val state = codec.copy(save.state)
+                        if (state.battle != null || state.pendingEncounter != null || state.pendingCapturedPokemon != null) fail("PVP_BUSY")
+                        learning.reconcile(state)
+                        state.activePokemon() ?: fail("PVP_STARTER_REQUIRED")
+                    }
                 val stats = pokemon.serverStats ?: fail("PVP_SERVER_POKEMON_REQUIRED")
                 if (pokemon.hp <= 0 || pokemon.moves.isEmpty()) fail("PVP_RECOVERY_REQUIRED")
                 if (pokemon.moves.any { it.pp > 0 } && pokemon.moves.none { it.pp > 0 && it.supported != false }) fail("PVP_MOVE_REQUIRED")
@@ -94,7 +101,16 @@ class PvpBattleService(
         val commitment = "$id:$seed:${rules.version}:pvp-v1"
         val commit = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(commitment.toByteArray(Charsets.UTF_8)))
         matches.save(
-            PvpMatch(id, participants, seed, commit, rules.version, items.active().version, deadline = Instant.now().plusSeconds(60)),
+            PvpMatch(
+                id,
+                participants,
+                seed,
+                commit,
+                rules.version,
+                items.active().version,
+                deadline = Instant.now().plusSeconds(60),
+                casual = casual,
+            ),
         )
         return id
     }
@@ -131,8 +147,19 @@ class PvpBattleService(
             if (match.status != "ACTIVE" || match.failureCode != null) fail("PVP_NOT_ACTIVE")
             if (request.turn != match.turn || !Instant.now().isBefore(match.deadline)) fail("PVP_STALE_TURN")
             if (match.choices().any { it.owner == owner }) fail("PVP_ALREADY_SUBMITTED")
-            val save = saves.find(owner, lock = true) ?: fail("PVP_SAVE_REQUIRED")
-            resolver.validate(match, owner, request, save.state.inventory.stacks)
+            if (match.casual && request.kind == "ITEM") fail("PVP_CASUAL_NO_ITEMS")
+            val stock =
+                if (match.casual) {
+                    emptyMap()
+                } else {
+                    saves
+                        .find(owner, lock = true)
+                        ?.state
+                        ?.inventory
+                        ?.stacks
+                        ?: fail("PVP_SAVE_REQUIRED")
+                }
+            resolver.validate(match, owner, request, stock)
             match.commands.add(PvpCommand(owner, request))
             match.version++
             matches.save(match)
@@ -234,6 +261,7 @@ class PvpBattleService(
         restore: Boolean,
         skipOwner: UUID? = null,
     ) {
+        if (match.casual) return
         for (p in match.participants) {
             if (p.owner == skipOwner) continue
             val current = saves.find(p.owner, lock = true) ?: error("PVP_SAVE_MISSING")
@@ -312,12 +340,16 @@ class PvpBattleService(
             match.events.drop(after ?: maxOf(0, match.events.size - 200)).take(200),
             minOf(match.events.size.toLong(), (after ?: maxOf(0, match.events.size - 200)).toLong() + 200L).toInt(),
             PvpInventoryResponse(
-                saves
-                    .find(owner)
-                    ?.state
-                    ?.inventory
-                    ?.stacks
-                    ?.toMap() ?: fail("PVP_SAVE_REQUIRED"),
+                if (match.casual) {
+                    emptyMap()
+                } else {
+                    saves
+                        .find(owner)
+                        ?.state
+                        ?.inventory
+                        ?.stacks
+                        ?.toMap() ?: fail("PVP_SAVE_REQUIRED")
+                },
             ),
             match.seed.takeIf { match.status != "ACTIVE" },
         )

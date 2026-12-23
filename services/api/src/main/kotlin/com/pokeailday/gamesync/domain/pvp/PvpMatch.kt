@@ -20,6 +20,7 @@ data class PvpMatch(
     var failureCode: String? = null,
     var field: BattleFieldState = BattleFieldState(),
     val commands: MutableList<PvpCommand> = mutableListOf(),
+    val casual: Boolean = false,
     val events: MutableList<CombatEvent> = mutableListOf(),
 ) {
     fun participant(owner: UUID): PvpParticipant = participants.first { it.owner == owner }

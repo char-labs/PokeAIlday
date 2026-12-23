@@ -66,6 +66,10 @@ class HgssCombatRules : HgssCombatEngine {
             stat: String,
             delta: Int,
         ) {
+            if (delta < 0 && p === target && AbilityInteractions.blocksDrop(AbilityInteractions.defensiveEffect(user, p), stat)) {
+                text(p, "능력치가 떨어지지 않았다!")
+                return
+            }
             val before = (p.stages[stat] ?: 0).coerceIn(-6, 6)
             val after = (before + delta).coerceIn(-6, 6)
             p.stages[stat] = after
@@ -281,6 +285,10 @@ class HgssCombatRules : HgssCombatEngine {
             return MoveExecution(true, events)
         }
         if (move.handler in setOf("heal", "rest")) {
+            if (move.handler == "rest" && AbilityInteractions.blocksStatus(user.ability?.effect, "sleep")) {
+                text(user, "그러나 효과가 없었다!")
+                return MoveExecution(true, events)
+            }
             if (user.hp >= user.maximumHP) {
                 text(user, "HP가 가득 차 있어 효과가 없었다!")
                 return MoveExecution(true, events)
@@ -322,7 +330,9 @@ class HgssCombatRules : HgssCombatEngine {
                 }
 
                 "swagger" -> {
-                    if (!target.conditions.containsKey("confusion")) {
+                    if (!target.conditions.containsKey("confusion") &&
+                        AbilityInteractions.defensiveEffect(user, target) != AbilityEffect.OWN_TEMPO
+                    ) {
                         target.conditions["confusion"] = rng.nextInt(4) + 2
                         text(target, "혼란에 빠졌다!")
                     }
@@ -343,6 +353,7 @@ class HgssCombatRules : HgssCombatEngine {
         fun ailment(): Boolean {
             val status = move.ailment ?: return false
             if (!AilmentRules.canApply(target, move, field)) return false
+            if (AbilityInteractions.blocksStatus(AbilityInteractions.defensiveEffect(user, target), status)) return false
             if (status == "confusion") {
                 if (target.conditions.containsKey("confusion") ||
                     (move.damageClass != "status" && rng.nextInt(100) >= move.ailmentChance)
@@ -368,14 +379,20 @@ class HgssCombatRules : HgssCombatEngine {
         val typeFactor = if (move.handler == "struggle") 100 else rules.effectiveness(move.type, target.types)
         val factor = if (fixed && typeFactor != 0) 100 else typeFactor
         if (factor == 0) return typeImmunity()
-        val hits = MoveHitDistribution.roll(move, rng)
+        val hits =
+            if (user.ability?.effect == AbilityEffect.SKILL_LINK && move.handler == "multi") {
+                MoveHitDistribution.MAXIMUM_HITS
+            } else {
+                MoveHitDistribution.roll(move, rng)
+            }
+        val criticalStage = move.critStage + if (user.ability?.effect == AbilityEffect.SUPER_LUCK) 1 else 0
         var totalDamage = 0
         var criticalArmorAnnounced = false
         for (hit in 0 until hits) {
             if (target.hp == 0) break
             val criticalRoll =
                 !fixed && rng.nextInt(
-                    when (move.critStage.coerceIn(0, 4)) {
+                    when (criticalStage.coerceIn(0, 4)) {
                         0 -> 16
                         1 -> 8
                         2 -> 4
@@ -419,10 +436,16 @@ class HgssCombatRules : HgssCombatEngine {
         if (move.statChanges.isNotEmpty() && (target.hp > 0 || move.selfStats) && rng.nextInt(100) < move.statChance) {
             for (c in move.statChanges) change(if (move.selfStats) user else target, c.stat, c.change)
         }
-        if (target.hp > 0 && move.flinchChance > 0 && rng.nextInt(100) < move.flinchChance) target.conditions["flinch"] = 1
+        if (target.hp > 0 && move.flinchChance > 0 && rng.nextInt(100) < move.flinchChance &&
+            AbilityInteractions.defensiveEffect(user, target) != AbilityEffect.INNER_FOCUS
+        ) {
+            target.conditions["flinch"] = 1
+        }
         val before = user.hp
         if (move.drain > 0) user.hp = (user.hp + maxOf(1, totalDamage * move.drain / 100)).coerceAtMost(user.maximumHP)
-        if (move.drain < 0) user.hp = (user.hp - maxOf(1, totalDamage * -move.drain / 100)).coerceAtLeast(0)
+        if (move.drain < 0 && (user.ability?.effect != AbilityEffect.ROCK_HEAD || move.handler == "struggle")) {
+            user.hp = (user.hp - maxOf(1, totalDamage * -move.drain / 100)).coerceAtLeast(0)
+        }
         if (move.handler == "struggle") user.hp = (user.hp - maxOf(1, user.maximumHP / 4)).coerceAtLeast(0)
         if (move.handler == "self-faint") user.hp = 0
         if (user.hp !=
@@ -503,9 +526,11 @@ class HgssCombatRules : HgssCombatEngine {
         }
         value = AbilityInteractions.flashFireDamage(value, user, move)
         value += 2
-        if (effectiveCritical) value *= 2
+        if (effectiveCritical) value *= if (user.ability?.effect == AbilityEffect.SNIPER) 3 else 2
         value = value * randomPercent / 100
-        if (move.type in user.types && move.handler != "struggle") value = value * 3 / 2
+        if (move.type in user.types && move.handler != "struggle") {
+            value = if (user.ability?.effect == AbilityEffect.ADAPTABILITY) value * 2 else value * 3 / 2
+        }
         if (move.handler != "struggle") for (type in target.types) value = value * rules.effectiveness(move.type, listOf(type)) / 100
         return value.coerceIn(1, Int.MAX_VALUE.toLong()).toInt()
     }
