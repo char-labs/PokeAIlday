@@ -180,6 +180,8 @@ extension AnalyticsEvent {
             "petMini": .bool(PetMenuItem.mini.isOn(in: defaults) ?? false),
             "petShowsName": .bool(PetMenuItem.name.isOn(in: defaults) ?? true),
             "petShowsExperience": .bool(PetMenuItem.experience.isOn(in: defaults) ?? true),
+            // Spec 2026-12-23-github-pet-analytics: who uses the README pet now.
+            "githubPetStatus": .string(GitHubPetCoordinator.analyticsStatus(in: defaults)),
         ]
     }
 }

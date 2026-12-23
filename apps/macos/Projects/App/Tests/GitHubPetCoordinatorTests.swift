@@ -23,14 +23,18 @@ struct GitHubPetCoordinatorTests {
         var failures = 0
         var attempts = 0
         func failNext(_ count: Int) { failures = count }
+        var readmeShowsPet: Bool? = true
+        func setReadmeShowsPet(_ shows: Bool) { readmeShowsPet = shows }
         func publish(gif: Data, language: AppLanguage, mode: PublishMode) async -> PublishOutcome {
             attempts += 1
             if failures > 0 { failures -= 1; return .failed(.malformed) }
             if !setup.isEmpty { return setup.count == 1 && setup[0] == .needsInstall(login: "ash") ? setup[0] : setup.removeFirst() }
             if mode == .firstOrManual { ownedByAnother = false }
             if ownedByAnother { return .takenOver }
+            // Like the real one: a manual publish puts the block back, and the same picture is no commit.
+            if mode == .firstOrManual { readmeShowsPet = true }
             gifs.append(String(decoding: gif, as: UTF8.self))
-            return .published
+            return gifs.dropLast().last == gifs.last ? .unchanged : .published
         }
         func remove() async -> PublishOutcome {
             removals += 1
@@ -49,11 +53,12 @@ struct GitHubPetCoordinatorTests {
 
     private func coordinator(_ publisher: FakePublisher, clientID: String = "client", tokens: MemoryTokens = MemoryTokens(),
                              defaults: UserDefaults = UserDefaults(suiteName: "github-pet-\(UUID())")!,
-                             quiet: Duration = .milliseconds(40), appVersion: String = "1")
+                             quiet: Duration = .milliseconds(40), appVersion: String = "1",
+                             record: @escaping @MainActor (AnalyticsEvent) -> Void = { _ in })
         -> GitHubPetCoordinator {
         defaults.set("ash", forKey: GitHubPetCoordinator.loginKey)
         return GitHubPetCoordinator(clientID: clientID, publisher: publisher, tokens: tokens, defaults: defaults,
-                                    quietPeriod: quiet, appVersion: appVersion) { pet, _, look in
+                                    quietPeriod: quiet, appVersion: appVersion, record: record) { pet, _, look in
             let size = look.scale == 2 ? "" : "@\(look.scale)x"
             return Data("\(pet.name)-\(pet.progression.profile.level)\(look.mini ? "-mini" : "")\(look.showsName ? "" : "-noname")\(size)".utf8)
         }
@@ -437,5 +442,86 @@ struct GitHubPetCoordinatorTests {
             try await Task.sleep(for: settle)
             #expect(await publisher.gifs == (auto ? ["Pikachu-5"] : []))
         }
+    }
+
+    /// Spec 2026-12-23-github-pet-analytics: from the first showing to taking the pet off and disconnecting, each event
+    /// recorded after the state it leads to, and never the GitHub login.
+    @Test func usingAndLeavingTheProfilePetIsRecorded() async throws {
+        let publisher = FakePublisher()
+        let defaults = UserDefaults(suiteName: "github-pet-\(UUID())")!
+        var events: [AnalyticsEvent] = [], states: [String] = []
+        #expect(GitHubPetCoordinator.analyticsStatus(in: defaults) == "none")
+        let sync = coordinator(publisher, defaults: defaults) {
+            events.append($0)
+            states.append(GitHubPetCoordinator.analyticsStatus(in: defaults))
+        }
+        #expect(GitHubPetCoordinator.analyticsStatus(in: defaults) == "connected")
+        sync.petChanged(pet("Pikachu", level: 5))
+        sync.publishGitHubNow()
+        try await Task.sleep(for: settle)
+        sync.petChanged(pet("Pikachu", level: 6))
+        try await Task.sleep(for: settle)
+        sync.setGitHubAutoPublish(false)
+        sync.removeFromGitHub()
+        try await Task.sleep(for: settle)
+        sync.disconnectGitHub(removingPet: false)
+        #expect(events.map(\.name) == ["github_pet_published", "github_pet_published", "github_pet_auto_publish_changed",
+                                       "github_pet_removed", "github_pet_disconnected"])
+        #expect(states == ["published", "published", "paused", "connected", "none"])
+        #expect(events.map(\.properties) == [
+            ["trigger": .string("manual"), "newlyShown": .bool(true), "readmeMini": .bool(false), "readmeScale": .int(2)],
+            ["trigger": .string("automatic"), "newlyShown": .bool(false), "readmeMini": .bool(false), "readmeScale": .int(2)],
+            ["enabled": .bool(false), "autoPublishReason": .string("user")],
+            ["removedFrom": .string("app")],
+            ["disconnectReason": .string("user"), "petRemoved": .bool(false)],
+        ])
+    }
+
+    /// The user deleted the block on GitHub: noticed once, at the next automatic publish.
+    @Test func aBlockDeletedOnGitHubIsRecordedOnce() async throws {
+        let publisher = FakePublisher()
+        let defaults = UserDefaults(suiteName: "github-pet-\(UUID())")!
+        var events: [AnalyticsEvent] = []
+        let sync = coordinator(publisher, defaults: defaults) { events.append($0) }
+        sync.petChanged(pet("Pikachu", level: 5))
+        sync.publishGitHubNow()
+        try await Task.sleep(for: settle)
+        await publisher.setReadmeShowsPet(false)
+        for level in [6, 7] {
+            sync.petChanged(pet("Pikachu", level: level))
+            try await Task.sleep(for: settle)
+        }
+        #expect(events.filter { $0.name == "github_pet_removed" }.map(\.properties) == [["removedFrom": .string("readme")]])
+        #expect(GitHubPetCoordinator.analyticsStatus(in: defaults) == "connected")
+        sync.publishGitHubNow()
+        try await Task.sleep(for: settle)
+        #expect(events.last?.properties["newlyShown"] == .bool(true))
+        #expect(GitHubPetCoordinator.analyticsStatus(in: defaults) == "published")
+    }
+
+    /// One failure event per picture, once the retries are over; losing the app or the login on GitHub says so.
+    @Test func failuresAndLossesOnGitHubAreRecorded() async throws {
+        func names(_ outcome: PublishOutcome?, failures: Int = 0) async throws -> [AnalyticsEvent] {
+            let publisher = FakePublisher()
+            if let outcome { await publisher.setSetup([outcome]) }
+            await publisher.failNext(failures)
+            var events: [AnalyticsEvent] = []
+            let sync = coordinator(publisher) { events.append($0) }
+            sync.petChanged(pet("Pikachu", level: 5))
+            try await Task.sleep(for: settle)
+            return events
+        }
+        let failed = try await names(nil, failures: .max)
+        #expect(failed.map(\.name) == ["github_pet_publish_failed"])
+        #expect(failed.first?.properties == ["trigger": .string("automatic"), "publishFailure": .string("network")])
+        #expect(try await names(nil, failures: 1).map(\.name) == ["github_pet_published"])
+        let uninstalled = try await names(.needsInstall(login: "ash"))
+        #expect(uninstalled.map(\.name) == ["github_pet_setup_needed"])
+        #expect(uninstalled.first?.properties == ["trigger": .string("automatic"), "setupNeed": .string("install")])
+        let expired = try await names(.needsReconnect)
+        #expect(expired.map(\.name) == ["github_pet_disconnected"])
+        #expect(expired.first?.properties == ["disconnectReason": .string("expired"), "petRemoved": .bool(false)])
+        let taken = try await names(.takenOver)
+        #expect(taken.first?.properties == ["enabled": .bool(false), "autoPublishReason": .string("anotherMac")])
     }
 }

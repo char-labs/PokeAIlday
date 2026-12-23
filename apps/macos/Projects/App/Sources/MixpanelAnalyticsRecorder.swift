@@ -8,7 +8,7 @@ final class MixpanelAnalyticsRecorder: AnalyticsRecorder {
     static let tokenInfoKey = "PokeAIldayMixpanelToken"
     static let serverURLInfoKey = "PokeAIldayMixpanelServerURL"
     static let metricDefinitionVersion = 1
-    static let eventSchemaVersion = 6
+    static let eventSchemaVersion = 7
     static let isQARun = ProcessInfo.processInfo.environment["POKEAILDAY_ANALYTICS_QA"] == "1"
 
     private static let lastEventTimeKey = "analytics-last-event-time"
@@ -63,7 +63,7 @@ final class MixpanelAnalyticsRecorder: AnalyticsRecorder {
     /// The profile gets the same values once identified, and again only when they change.
     private func registerPetSettings() {
         let settings = AnalyticsEvent.petSettings(in: defaults)
-        let values = settings.mapValues { Self.mixpanelValue(property: "", $0) }
+        let values = settings.reduce(into: Properties()) { $0[$1.key] = Self.mixpanelValue(property: $1.key, $1.value) }
         mixpanel.registerSuperProperties(values)
         guard isIdentified, !Self.isQARun, settings != profilePetSettings else { return }
         mixpanel.people.set(properties: values)

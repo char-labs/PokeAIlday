@@ -37,6 +37,8 @@ public actor GitHubPetPublisher {
     /// This Mac's random ID in the README block.
     private let owner: String
     private let now: @Sendable () -> Date
+    /// Whether the README still showed the GIF at the last publish; nil before one.
+    public private(set) var readmeShowsPet: Bool?
 
     public init(client: GitHubClient, tokens: GitHubTokenStore, owner: String, now: @escaping @Sendable () -> Date = Date.init) {
         self.client = client
@@ -47,14 +49,20 @@ public actor GitHubPetPublisher {
 
     public func publish(gif: Data, language: AppLanguage, mode: PublishMode) async -> PublishOutcome {
         await run { token, login in
-            if mode == .automatic, let readme = try await self.client.file(token: token, login: login, path: Self.readme),
-               ReadmePetBlock.isOwnedByAnother(String(decoding: readme.content, as: UTF8.self), than: self.owner) { return .takenOver }
+            if mode == .automatic {
+                let readme = try await self.client.file(token: token, login: login, path: Self.readme)
+                    .map { String(decoding: $0.content, as: UTF8.self) } ?? ""
+                if ReadmePetBlock.isOwnedByAnother(readme, than: self.owner) { return .takenOver }
+                // The file name rather than the markers: the user may have kept only the image.
+                self.readmeShowsPet = readme.contains(ReadmePetBlock.gifPath)
+            }
             var changed = try await self.write(token: token, login: login, path: ReadmePetBlock.gifPath) { $0 == gif ? nil : gif }
             if mode == .firstOrManual {
                 changed = try await self.write(token: token, login: login, path: Self.readme) { current in
                     ReadmePetBlock.inserting(into: current.map { String(decoding: $0, as: UTF8.self) }, language: language, owner: self.owner, gif: gif)
                         .map { Data($0.utf8) }
                 } || changed
+                self.readmeShowsPet = true
             }
             return changed ? .published : .unchanged
         }

@@ -122,6 +122,19 @@ struct GitHubPetPublisherTests {
         #expect(await new.publish(gif: gif, language: .korean, mode: .automatic) == .takenOver)
     }
 
+    /// Spec 2026-12-23-github-pet-analytics: an automatic publish notices that the user took the pet off the README.
+    @Test func anAutomaticPublishNoticesARemovedBlock() async {
+        let github = FakeGitHub()
+        let pet = publisher(github, MemoryTokenStore(fresh))
+        #expect(await pet.readmeShowsPet == nil)
+        _ = await pet.publish(gif: gif, language: .korean, mode: .firstOrManual)
+        _ = await pet.publish(gif: gif, language: .korean, mode: .automatic)
+        #expect(await pet.readmeShowsPet == true)
+        github.files["README.md"] = (Data("# Ash".utf8), "s")
+        _ = await pet.publish(gif: gif, language: .korean, mode: .automatic)
+        #expect(await pet.readmeShowsPet == false)
+    }
+
     @Test func aConflictIsRetriedOnce() async {
         let github = FakeGitHub()
         github.putStatus = [409]

@@ -6,6 +6,7 @@
 
 ## 명시된 승인·설계·검토 상태
 
+- [GitHub 프로필 펫의 사용과 이탈 분석](2026-12-23-github-pet-analytics.md) — Implementing (2026-12-23 테스트, 실제 GitHub 연결·운영 Mixpanel 수신 확인 남음) — 연결, 게시, 제거, 해제 이벤트와 `githubPetStatus` 속성으로 사용자 수와 이탈 지점을 본다.
 - [GitHub 프로필 README에 대표 펫 GIF 올리기](2026-12-21-github-readme-pet-gif.md) — Implementing (2026-12-21 테스트, 실제 GitHub 계정 확인 남음) — 기기 코드로 한 번 연결하면 첫 파티 슬롯의 걷기·점프·춤 GIF와 레벨을 프로필 README에 자동으로 반영한다.
 - [첫날 활동 안내 알림과 리텐션 진단 계측](2026-12-21-first-activity-guide-and-quit-analytics.md) — Implemented (2026-12-21 테스트, 실제 앱 알림·종료 이벤트 전송 확인 남음) — 스타터 뒤 활동 성장이 없으면 30분·24시간 뒤 알림, `app_quit` 종료 이유, `startup_result`의 Claude Code·Codex 기록 폴더 유무.
 - [설정에서 데이터 초기화](2026-12-21-local-data-reset.md) — Implementing (2026-12-21 테스트 통과, 실제 앱 확인 남음) — 두 번 물은 뒤 세이브 한 부를 남기고 세이브·앱 설정을 지워 새 모험으로 다시 시작한다.

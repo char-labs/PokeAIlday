@@ -64,7 +64,9 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
     private func startGitHubPet() {
         let clientID = Bundle.main.object(forInfoDictionaryKey: "PokeAIldayGitHubClientID") as? String ?? ""
         let gif = ProfilePetGIF(menuIcon: { [spriteLoader] in spriteLoader.menuIcon(for: $0) }, assetBundle: .main)
-        let coordinator = GitHubPetCoordinator(clientID: clientID) { try await gif.render($0, language: $1, look: $2) }
+        let coordinator = GitHubPetCoordinator(clientID: clientID, record: { [weak tokenUsageStore] in
+            tokenUsageStore?.recordAppEvent($0)
+        }) { try await gif.render($0, language: $1, look: $2) }
         tokenUsageStore.githubPet = coordinator
         githubPet = coordinator
         coordinator.start()

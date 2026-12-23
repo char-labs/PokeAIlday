@@ -9,6 +9,7 @@ import PetPresentation
 protocol GitHubPetPublishing: Sendable {
     func publish(gif: Data, language: AppLanguage, mode: PublishMode) async -> PublishOutcome
     func remove() async -> PublishOutcome
+    var readmeShowsPet: Bool? { get async }
 }
 
 extension GitHubPetPublisher: GitHubPetPublishing {}
@@ -93,16 +94,18 @@ final class CachedGitHubTokenStore: GitHubTokenStore, @unchecked Sendable {
 /// one device login, then every change of what the GIF shows is published after a quiet minute, with no server.
 @MainActor @Observable
 final class GitHubPetCoordinator: GitHubPetViewState {
-    static let loginKey = "github-pet-login"
-    static let publishedKey = "github-pet-published"
+    nonisolated static let loginKey = "github-pet-login"
+    nonisolated static let publishedKey = "github-pet-published"
     static let lastPublishedKey = "github-pet-last-published"
     static let lastFailureKey = "github-pet-last-failure"
-    static let autoPublishKey = "github-pet-auto-publish"
+    nonisolated static let autoPublishKey = "github-pet-auto-publish"
     static let miniKey = "github-pet-mini"
     static let scaleKey = "github-pet-scale"
     /// Set while another Mac publishes the pet; 자동 반영 is off meanwhile.
     static let takenOverKey = "github-pet-taken-over"
     static let ownerKey = "github-pet-mac-id"
+    /// Set while the README has no pet: taken off in the app, or found deleted on GitHub.
+    nonisolated static let offReadmeKey = "github-pet-off-readme"
     static let appSlug = "pokeailday"
 
     let githubAvailable: Bool
@@ -123,6 +126,8 @@ final class GitHubPetCoordinator: GitHubPetViewState {
     @ObservationIgnored private let openURL: @MainActor (URL) -> Void
     /// Draws the GIF: the pet, the language of its name, and whether it is the mini pet.
     @ObservationIgnored private let render: @MainActor (GamePokemon, AppLanguage, ProfilePetLook) async throws -> Data
+    /// Product analytics (spec 2026-12-23-github-pet-analytics); never the login, the repo or an error's text.
+    @ObservationIgnored private let record: @MainActor (AnalyticsEvent) -> Void
     @ObservationIgnored private var pet: GamePokemon?
     @ObservationIgnored private var online = true
     @ObservationIgnored private var pending: Task<Void, Never>?
@@ -158,6 +163,7 @@ final class GitHubPetCoordinator: GitHubPetViewState {
          defaults: UserDefaults = .standard, quietPeriod: Duration = PublicPet.quietPeriod,
          appVersion: String = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "",
          setupCheckInterval: Duration = .seconds(5), openURL: @escaping @MainActor (URL) -> Void = { NSWorkspace.shared.open($0) },
+         record: @escaping @MainActor (AnalyticsEvent) -> Void = { _ in },
          render: @escaping @MainActor (GamePokemon, AppLanguage, ProfilePetLook) async throws -> Data) {
         let available = !clientID.isEmpty
         let client = available ? GitHubClient(clientID: clientID, transport: URLSession.shared) : nil
@@ -170,6 +176,7 @@ final class GitHubPetCoordinator: GitHubPetViewState {
         self.appVersion = appVersion
         self.setupCheckInterval = setupCheckInterval
         self.openURL = openURL
+        self.record = record
         self.render = render
         githubMini = defaults.bool(forKey: Self.miniKey)
         githubPetScale = defaults.object(forKey: Self.scaleKey) as? Int ?? ProfilePetGIF.defaultScale
@@ -219,6 +226,7 @@ final class GitHubPetCoordinator: GitHubPetViewState {
         githubMessage = nil
         githubUninstallLogin = nil
         githubStatus = .working
+        record(AnalyticsEvent(name: "github_pet_connect_started"))
         login = Task {
             do {
                 let code = try await client.startDeviceLogin()
@@ -229,6 +237,7 @@ final class GitHubPetCoordinator: GitHubPetViewState {
                 let fresh = try await client.pollToken(code)
                 try tokens.save(fresh)
                 defaults.set(try await client.login(token: fresh.access), forKey: Self.loginKey)
+                record(AnalyticsEvent(name: "github_pet_connected"))
                 await publish(.firstOrManual)
             } catch is CancellationError {
             } catch let error as GitHubError {
@@ -238,7 +247,11 @@ final class GitHubPetCoordinator: GitHubPetViewState {
                 case .denied: L10n.t("GitHub에서 연결을 거절했어요.")
                 default: L10n.t("GitHub에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.")
                 }
+                recordConnectFailure(error)
             } catch {
+                // A cancelled request is the user's own new try or disconnect, not a failure.
+                guard !Task.isCancelled else { return }
+                recordConnectFailure(nil)
                 githubStatus = .disconnected
                 githubMessage = L10n.t("GitHub에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.")
             }
@@ -284,6 +297,7 @@ final class GitHubPetCoordinator: GitHubPetViewState {
         if on, defaults.bool(forKey: Self.takenOverKey) { return publishGitHubNow() }
         defaults.set(on, forKey: Self.autoPublishKey)
         failed = nil
+        recordAutoPublish(on, reason: "user")
         if case .connected = githubStatus { githubStatus = connectedStatus() }
         if on { scheduleAutomaticPublish() } else { cancelPending() }
     }
@@ -307,6 +321,11 @@ final class GitHubPetCoordinator: GitHubPetViewState {
             defaults.set(false, forKey: Self.autoPublishKey)
             defaults.removeObject(forKey: Self.takenOverKey)
             published = nil
+            if outcome == .published || outcome == .unchanged {
+                defaults.set(true, forKey: Self.offReadmeKey)
+                recordRemoval(from: "app")
+            }
+            recordRemovalFailure(outcome)
             apply(outcome, mode: .firstOrManual)
             if outcome == .published { githubMessage = L10n.t("제거해도 지난 커밋에는 남아요.") }
         }
@@ -332,10 +351,12 @@ final class GitHubPetCoordinator: GitHubPetViewState {
             let outcome = await publisher.remove()
             // Unchanged: the user had already taken it off the profile.
             guard outcome == .published || outcome == .unchanged else {
+                recordRemovalFailure(outcome)
                 apply(outcome, mode: .firstOrManual)
                 if case .connected = githubStatus { githubMessage = L10n.t("펫을 지우지 못해서 연결은 그대로 두었어요.") }
                 return
             }
+            recordRemoval(from: "disconnect")
             finishDisconnect(petRemoved: true)
         }
     }
@@ -348,7 +369,8 @@ final class GitHubPetCoordinator: GitHubPetViewState {
         cancelPending()
         tokens.delete()
         published = nil
-        for key in [Self.loginKey, Self.lastPublishedKey, Self.lastFailureKey] { defaults.removeObject(forKey: key) }
+        for key in [Self.loginKey, Self.lastPublishedKey, Self.lastFailureKey, Self.offReadmeKey] { defaults.removeObject(forKey: key) }
+        recordDisconnect("user", petRemoved: petRemoved)
         githubUninstallLogin = account
         githubStatus = .disconnected
         githubMessage = petRemoved ? L10n.t("프로필에서 펫을 지웠어요. 지난 커밋에는 남아요.")
@@ -376,6 +398,7 @@ final class GitHubPetCoordinator: GitHubPetViewState {
     private func saveGIF(_ gif: Data, to url: URL) {
         do {
             try gif.write(to: url)
+            record(AnalyticsEvent(name: "github_pet_gif_saved"))
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(ReadmePetBlock.image(language: L10n.language, gif: gif), forType: .string)
             githubMessage = L10n.t("GIF를 프로필 저장소에 올리고, 복사한 줄을 README에 붙여 넣어 주세요.")
@@ -463,14 +486,26 @@ final class GitHubPetCoordinator: GitHubPetViewState {
         if case .failed = outcome { failed = (current, failed?.shown == current ? failed!.count + 1 : 1) }
         if outcome == .published || outcome == .unchanged {
             failed = nil
+            let wasOff = published == nil || defaults.bool(forKey: Self.offReadmeKey)
             published = current
+            let shows = await publisher.readmeShowsPet ?? true
+            if shows { defaults.removeObject(forKey: Self.offReadmeKey) } else { defaults.set(true, forKey: Self.offReadmeKey) }
+            if !shows, !wasOff { recordRemoval(from: "readme") }
+            // An unchanged GIF counts when it brings the pet back, as after a reconnect.
+            if shows, outcome == .published || wasOff {
+                record(AnalyticsEvent(name: "github_pet_published", properties: [
+                    "trigger": .string(Self.trigger(mode)), "newlyShown": .bool(wasOff),
+                    "readmeMini": .bool(current.look.mini), "readmeScale": .int(current.look.scale)]))
+            }
             // This Mac owns the profile pet again, so it follows the pet again.
             if mode == .firstOrManual, defaults.bool(forKey: Self.takenOverKey) {
                 defaults.removeObject(forKey: Self.takenOverKey)
                 defaults.set(true, forKey: Self.autoPublishKey)
             }
         }
-        apply(outcome, mode: mode, retrying: autoPublish && !gaveUp(on: current))
+        let retrying = autoPublish && !gaveUp(on: current)
+        if case .failed(let error) = outcome, !retrying, !Task.isCancelled { recordPublishFailure(error, trigger: Self.trigger(mode)) }
+        apply(outcome, mode: mode, retrying: retrying)
         if case .failed = outcome, !Task.isCancelled {
             if mode == .automatic { scheduled = nil }
             scheduleAutomaticPublish()
@@ -513,24 +548,82 @@ final class GitHubPetCoordinator: GitHubPetViewState {
             defaults.set(true, forKey: Self.takenOverKey)
             defaults.set(false, forKey: Self.autoPublishKey)
             defaults.set(L10n.t("다른 Mac에서 연결해서 자동 반영을 껐어요."), forKey: Self.lastFailureKey)
+            recordAutoPublish(false, reason: "anotherMac")
             githubMessage = nil
             githubStatus = connectedStatus()
         case .needsReconnect:
             defaults.removeObject(forKey: Self.loginKey)
+            recordDisconnect("expired", petRemoved: false)
             githubStatus = .disconnected
             githubMessage = L10n.t("GitHub 연결이 끊겼어요. 다시 연결해 주세요.")
         case .needsProfileRepo(let login):
             githubStatus = .needsProfileRepo(login: login)
+            if previous != githubStatus { recordSetupNeed("profileRepo", mode: mode) }
             if mode == .firstOrManual, previous != githubStatus {
                 open("https://github.com/new?name=\(login)&visibility=public")
             }
         case .needsInstall(let login):
             githubStatus = .needsInstall(login: login)
+            if previous != githubStatus { recordSetupNeed("install", mode: mode) }
             if mode == .firstOrManual, previous != githubStatus { open("https://github.com/apps/\(Self.appSlug)/installations/new") }
         case .failed(let error):
             defaults.set(Self.failureText(error, retrying: retrying), forKey: Self.lastFailureKey)
             githubStatus = connectedStatus()
         }
+    }
+
+    // MARK: Analytics
+
+    /// Where this Mac stands, sent with every event and kept on the user profile (`AnalyticsEvent.petSettings`).
+    nonisolated static func analyticsStatus(in defaults: UserDefaults) -> String {
+        if defaults.string(forKey: loginKey) == nil { return "none" }
+        if defaults.data(forKey: publishedKey) == nil || defaults.bool(forKey: offReadmeKey) { return "connected" }
+        return defaults.object(forKey: autoPublishKey) as? Bool ?? true ? "published" : "paused"
+    }
+
+    private static func trigger(_ mode: PublishMode) -> String { mode == .automatic ? "automatic" : "manual" }
+
+    private func recordConnectFailure(_ error: GitHubError?) {
+        let reason = switch error {
+        case .expired: "expired"
+        case .denied: "denied"
+        default: "network"
+        }
+        record(AnalyticsEvent(name: "github_pet_connect_failed", properties: ["connectFailure": .string(reason)]))
+    }
+
+    private func recordSetupNeed(_ need: String, mode: PublishMode) {
+        record(AnalyticsEvent(name: "github_pet_setup_needed", properties: ["setupNeed": .string(need), "trigger": .string(Self.trigger(mode))]))
+    }
+
+    private func recordPublishFailure(_ error: GitHubError, trigger: String) {
+        var properties: [String: AnalyticsEvent.Value] = ["trigger": .string(trigger)]
+        switch error {
+        case .forbidden: properties["publishFailure"] = .string("forbidden")
+        case .conflict: properties["publishFailure"] = .string("conflict")
+        case .http(let status):
+            properties["publishFailure"] = .string("http")
+            properties["httpStatus"] = .int(status)
+        default: properties["publishFailure"] = .string("network")
+        }
+        record(AnalyticsEvent(name: "github_pet_publish_failed", properties: properties))
+    }
+
+    private func recordRemovalFailure(_ outcome: PublishOutcome) {
+        if case .failed(let error) = outcome { recordPublishFailure(error, trigger: "remove") }
+    }
+
+    private func recordRemoval(from place: String) {
+        record(AnalyticsEvent(name: "github_pet_removed", properties: ["removedFrom": .string(place)]))
+    }
+
+    private func recordDisconnect(_ reason: String, petRemoved: Bool) {
+        record(AnalyticsEvent(name: "github_pet_disconnected",
+                              properties: ["disconnectReason": .string(reason), "petRemoved": .bool(petRemoved)]))
+    }
+
+    private func recordAutoPublish(_ on: Bool, reason: String) {
+        record(AnalyticsEvent(name: "github_pet_auto_publish_changed", properties: ["enabled": .bool(on), "autoPublishReason": .string(reason)]))
     }
 
     private func returnedFromBrowser() { waitForSetup(checkNow: true) }

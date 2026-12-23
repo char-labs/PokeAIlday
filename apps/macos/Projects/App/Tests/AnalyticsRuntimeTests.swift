@@ -206,7 +206,7 @@ struct AnalyticsRuntimeTests {
         defer { defaults.removePersistentDomain(forName: suite) }
         #expect(AnalyticsEvent.petSettings(in: defaults) == [
             "petScalePercent": .int(100), "petPinned": .bool(true), "petMini": .bool(false),
-            "petShowsName": .bool(true), "petShowsExperience": .bool(true),
+            "petShowsName": .bool(true), "petShowsExperience": .bool(true), "githubPetStatus": .string("none"),
         ])
         defaults.set(1.75, forKey: PetDisplayPreferences.petScaleKey)
         defaults.set(true, forKey: PetDisplayPreferences.walkingKey)
@@ -214,7 +214,7 @@ struct AnalyticsRuntimeTests {
         defaults.set(false, forKey: PetDisplayPreferences.showsNameKey)
         #expect(AnalyticsEvent.petSettings(in: defaults) == [
             "petScalePercent": .int(175), "petPinned": .bool(false), "petMini": .bool(true),
-            "petShowsName": .bool(false), "petShowsExperience": .bool(true),
+            "petShowsName": .bool(false), "petShowsExperience": .bool(true), "githubPetStatus": .string("none"),
         ])
     }
 
