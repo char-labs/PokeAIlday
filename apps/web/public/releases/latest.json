@@ -1,18 +1,18 @@
 {
-  "version": "0.4.4",
-  "build": 59,
+  "version": "0.4.5",
+  "build": 65,
   "downloadPage": {
     "ko": "https://pokeailday.vercel.app/#download",
     "en": "https://pokeailday.vercel.app/en/#download"
   },
   "notes": {
-    "ko": "성도 지방이 열렸어요. 이제 총 251마리의 포켓몬을 만나고, 성도 체육관 8곳과 사천왕·목호에게 도전할 수 있어요. 새 모험은 관동과 성도 중에서 첫 포켓몬을 골라요. 라운지에서 받은 알은 AI 작업을 하는 동안 자라서 부화해요. 성도 포켓몬을 교환하려면 서로의 PC 모두 업데이트해 주세요. 게임 화면과 펫의 도트가 더 선명해졌어요. 앱 다운로드 크기가 약 3분의 1 줄었고, 게임 화면 가장자리를 끌어 바꾼 크기가 그대로 유지돼요. 배틀에서 졌을 때 잃는 돈이 절반으로 줄었어요. 배지 6개부터 프렌들리숍에서 회복약을 살 수 있어요.",
-    "en": "Johto is open: meet all 251 Pokémon and challenge the Johto Gyms, the Elite Four and Lance. A new adventure starts with a partner from Kanto or Johto. An Egg from the Lounge hatches while you work with AI. To trade Johto Pokémon, both players need to update. The game screen and your pet look sharper. The download is about a third smaller, and the game screen keeps the size you drag it to. Losing a battle now costs half as much money. Full Restores are on sale at the Poké Mart from six Badges."
+    "ko": "GitHub 프로필에 대표 펫을 띄울 수 있어요. 펫 메뉴의 'GitHub 프로필에 펫 올리기'에서 연결해 주세요. 사천왕과 챔피언에게 계속 도전할 수 있어요. 중간에 지면 처음부터 다시 시작해요. 그린과 레드에게 다시 도전할 수 있어요. 그린은 일요일 18~24시에, 레드는 사천왕과 챔피언을 이길 때마다 돌아와요. 설정의 '데이터 초기화'로 게임을 처음부터 다시 시작할 수 있어요. 메뉴 막대 아이콘이 몬스터볼로 바뀌었어요. 관장 재대결에서 이긴 뒤에도 계속 다시 도전할 수 있던 문제를 고쳤어요. 이기면 다음 주에 다시 도전할 수 있어요.",
+    "en": "Show your lead Pokémon on your GitHub profile. Connect it from 'Show my pet on GitHub' in the pet menu. Challenge the Elite Four and Champion as often as you like. Lose along the way and you start over. Blue and Red accept rematches. Blue returns Sundays 6 PM–midnight, Red each time you beat the Elite Four and Champion. Start the game over with 'Reset Data' in Settings. The menu bar icon is now a Poké Ball. Fixed a bug that let you repeat a Gym Leader rematch after winning."
   },
   "artifact": {
-    "url": "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.4.4/pokeAIlday.dmg",
-    "bytes": 32034202,
-    "sha256": "68ac5b69dad326389f8d05e59e62451cde9987e6f5c18224a2635c31a60649dd",
-    "edSignature": "cdbwf0q5Xt77SZ24ja2Zqde4C5ZyGOvb91mPFUuXqDSnGEuzNLygv1JWIuLwSA7zE0Iu69JQV9VfspFAhqOhDA=="
+    "url": "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.4.5/pokeAIlday.dmg",
+    "bytes": 39080283,
+    "sha256": "8780bea3c5a47d67c4daa382e0c68c01f547fb187e09f3f38aa8e236bbc7e0fa",
+    "edSignature": "0Y47/+4RAIsFWOr4udvZ8A1R3Lyw0VpgfzczJifj3YezeRSXVnmM91iFI688W+h9xkZUNIIWCOnEpHLlTJqCAw=="
   }
 }

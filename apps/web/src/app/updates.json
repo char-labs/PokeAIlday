@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.4.5",
+    "date": "2026-12-23",
+    "notes": {
+      "ko": "GitHub 프로필 README에 대표 펫을 띄울 수 있어요. 펫 메뉴의 'GitHub 프로필에 펫 올리기'에서 연결해요. 사천왕과 챔피언에게 계속 도전할 수 있고, 중간에 지면 처음부터 다시 시작해요. 챔피언 목호를 이기면 파티가 모두 회복되고 메뉴에 챔피언 리본이 보여요. 그린과 레드에게도 다시 도전할 수 있어요. 설정에 '데이터 초기화'가 생겼고, 메뉴 막대 아이콘이 몬스터볼로 바뀌었어요. 관장 재대결에서 이긴 뒤에도 계속 도전할 수 있던 문제와 배틀 중 능력치 화면에 파티가 보이지 않던 문제를 고쳤어요. 앱을 설치하고 업데이트하는 시간이 크게 줄었어요. 대신 다운로드 크기는 약 7MB 늘었어요.",
+      "en": "Show your lead Pokémon on your GitHub profile README. Connect it from 'Show my pet on GitHub' in the pet menu. Challenge the Elite Four and Champion as often as you like; lose along the way and you start over. Beating Champion Lance heals your whole party and puts the Champion Ribbon on the menu. Blue and Red now accept rematches. Settings has a new 'Reset Data', and the menu bar icon is now a Poké Ball. Fixed Gym Leader rematches that could be repeated after a win, and the party missing from the summary screen in battle. Installing and updating the app is much faster; the download is about 7 MB larger."
+    }
+  },
+  {
     "version": "0.4.4",
     "date": "2026-12-21",
     "notes": {
