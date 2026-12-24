@@ -9,11 +9,23 @@ use pokeailday::l10n::Language;
 use pokeailday::ui::battle::{self, Commands, Fighter, Mode, MoveButton, Numbers, Picture, Scene};
 use pokeailday::ui::battle_party::{self, Picker, Select, SelectAction};
 use pokeailday::ui::entrance::{self, Timeline};
+use pokeailday::ui::feedback::{self, Feedback, Kind, Look};
 use pokeailday::ui::gym_cut_in;
 use pokeailday::ui::keys::Key;
 use pokeailday::ui::text::Fonts;
 use std::collections::{HashMap, VecDeque};
 use std::rc::Rc;
+
+/// `HGSSBattleSpriteStore.picture(named:)`: the substitute doll from behind and in front.
+const DOLL: [&str; 2] = [
+    "HGSSPictureEffects/substitute-back.png",
+    "HGSSPictureEffects/substitute-front.png",
+];
+/// `HGSSStatStageEffects`: the rising and the falling arrows.
+const STAGES: [&str; 2] = [
+    "HGSSNativeWindowArtwork/native-window-0.png",
+    "HGSSNativeWindowArtwork/native-window-1.png",
+];
 
 /// Every page stays this long unless Enter turns it.
 /// A page that plays a `Motion` stays until it ends and then this long (`page_ms`).
@@ -23,7 +35,6 @@ const AFTER_MOTION_MS: u32 = 400;
 /// `LocalMoveTimeline` ticks per second.
 pub const TICKS: f64 = 30.0;
 
-const BACKDROP: &str = "HGSSBattlefieldArtwork/battlefield-general-0.png";
 const SHADOW: &str = "HGSSPictureEffects/shadow.png";
 const COMMANDS: &str = "HGSSBattlePartyArtwork/command-backdrop.png";
 const METADATA: &str = "HGSSPokemonPictureMetadata/HGSSPokemonPictureMetadata.json";
@@ -94,6 +105,15 @@ pub struct View {
     /// The turn's original move animations, and whether a worker is simulating them.
     effects: Option<Effects>,
     effects_pending: bool,
+    /// How long each species' entry animation lasts, for a send-out.
+    entry: Option<Rc<pokeailday::entry::Catalog>>,
+    /// Both sides once the queued pages are over.
+    rest: Option<(Side, Side)>,
+    /// A defeat page has faded the battle already.
+    faded: bool,
+    /// Day, evening or night on Mount Silver (`battlefieldPalette`).
+    /// ponytail: read when the battle opens, not saved; a battle resumed later takes the later hour.
+    palette: usize,
 }
 
 use pokeailday::particle::moves::{Effects, Key as EffectKey};
@@ -102,6 +122,25 @@ use pokeailday::particle::moves::{Effects, Key as EffectKey};
 fn effect_key(m: &pokeailday::adventure::Motion) -> Option<EffectKey> {
     m.effect?;
     Some((m.move_id?, m.player_acts, m.variant))
+}
+
+/// The original animation a page plays: its move's, or the common one of its feedback.
+fn page_key(page: &Page) -> Option<EffectKey> {
+    match &page.feedback {
+        Some(f) => f.animation.map(|(id, player)| (-id, player, 0)),
+        None => page.motion.as_ref().and_then(effect_key),
+    }
+}
+
+/// Its length is not known yet.
+fn unsimulated(page: &Page) -> bool {
+    match &page.feedback {
+        Some(f) => f.animation.is_some() && f.frames.is_none(),
+        None => page
+            .motion
+            .as_ref()
+            .is_some_and(|m| m.original.is_none() && effect_key(m).is_some()),
+    }
 }
 
 /// The battle start: its timeline, when it started (once its pictures are read and after the cut-in), the
@@ -181,7 +220,26 @@ impl View {
             reduced: false,
             effects: None,
             effects_pending: false,
+            entry: None,
+            rest: None,
+            faded: false,
+            palette: match pokeailday::pokemon::local_hour() {
+                4..17 => 0,
+                17..20 => 1,
+                _ => 2,
+            },
         }
+    }
+
+    /// `HGSSBattleBackdrop.resource`: Green and nearby battles are indoors, Red stands in the snow.
+    fn backdrop(&self) -> String {
+        let field = match self.named.as_ref().map(|n| n.0) {
+            _ if self.link => "building-0".to_owned(),
+            Some("green") => "building-0".to_owned(),
+            Some("red") => format!("snow-{}", self.palette),
+            _ => "general-0".to_owned(),
+        };
+        format!("HGSSBattlefieldArtwork/battlefield-{field}.png")
     }
 
     /// The moves of the queued pages whose original animation is not simulated yet, asked once per turn.
@@ -193,9 +251,8 @@ impl View {
             .page
             .iter()
             .chain(&self.pages)
-            .filter_map(|p| p.motion.as_ref())
-            .filter(|m| m.original.is_none())
-            .filter_map(effect_key)
+            .filter(|p| unsimulated(p))
+            .filter_map(page_key)
             .collect();
         keys.sort();
         keys.dedup();
@@ -210,23 +267,22 @@ impl View {
     /// original script keeps the generic effect; the page on screen restarts its clock with the animation.
     pub fn moves_arrived(&mut self, effects: Option<Effects>) {
         self.effects_pending = false;
-        let current = self
-            .page
-            .as_ref()
-            .and_then(|p| p.motion.as_ref())
-            .filter(|m| m.original.is_none())
-            .and_then(effect_key);
+        let waited = self.page.as_ref().is_some_and(unsimulated);
         for page in self.page.iter_mut().chain(self.pages.iter_mut()) {
-            let Some(m) = page.motion.as_mut().filter(|m| m.original.is_none()) else {
+            let Some(key) = page_key(page).filter(|_| unsimulated(page)) else {
                 continue;
             };
-            let Some(key) = effect_key(m) else { continue };
-            match effects.as_ref().and_then(|e| e.duration(key)) {
-                Some(frames) => m.original = Some(frames.max(1) as u32),
-                None => m.move_id = None,
+            let frames = effects.as_ref().and_then(|e| e.duration(key));
+            if let Some(f) = &mut page.feedback {
+                f.frames = Some(frames.unwrap_or(0));
+            } else if let Some(m) = &mut page.motion {
+                match frames {
+                    Some(frames) => m.original = Some(frames.max(1) as u32),
+                    None => m.move_id = None,
+                }
             }
         }
-        if current.is_some() && self.motion_waits().is_none() {
+        if waited {
             self.started = std::time::Instant::now();
         }
         if effects.is_some() {
@@ -236,8 +292,8 @@ impl View {
 
     /// The page on screen waits for its original animation (`Some`), holding its first frame.
     fn motion_waits(&self) -> Option<()> {
-        let m = self.page.as_ref()?.motion.as_ref()?;
-        (self.effects_pending && m.original.is_none() && effect_key(m).is_some()).then_some(())
+        let page = self.page.as_ref()?;
+        (self.effects_pending && unsimulated(page)).then_some(())
     }
 
     /// Plays `BattleEntranceTimeline` before the command screen. `gym`: the leader's id and both parties' balls.
@@ -285,6 +341,7 @@ impl View {
         art: &Art,
         sparkle: Option<pokeailday::particle::moves::Sparkle>,
     ) {
+        self.entry = art.entry.clone();
         let cut_in_left = self.cut_in_left();
         let Some(e) = &mut self.entrance else { return };
         if e.start.is_some() {
@@ -326,9 +383,19 @@ impl View {
         (tick < e.timeline.total()).then_some(tick)
     }
 
-    /// The battle start has ended: drop it.
+    /// When the battle start is over (`None` before its pictures are read).
+    fn entrance_end(&self) -> Option<std::time::Instant> {
+        let e = self.entrance.as_ref()?;
+        let total = e.timeline.total().max(0) as f64 / 60.0;
+        Some(e.start? + std::time::Duration::from_secs_f64(total))
+    }
+
+    /// The battle start has ended: drop it. The first page has played since then.
     fn settle_entrance(&mut self) {
         if self.entrance.is_some() && self.entrance_tick().is_none() {
+            self.started = self
+                .entrance_end()
+                .map_or(self.started, |end| end.max(self.started));
             self.entrance = None;
         }
     }
@@ -338,9 +405,14 @@ impl View {
         let Some(page) = &self.page else {
             return 0;
         };
+        if let Some(f) = &page.feedback {
+            let duration = f.duration(self.reduced, self.entry_ticks(f)) as f64;
+            return (duration * TICKS / f.rate()).ceil() as u32;
+        }
         let motion = page.motion.as_ref().map_or(0, |m| m.duration());
+        // The gauge and the defeat fades run at 60 Hz.
         let experience = page.experience.map_or(0, |(from, to)| {
-            pokeailday::adventure::experience_ticks(from, to)
+            pokeailday::adventure::experience_ticks(from, to).div_ceil(2)
         });
         // `LocalTrainerVictoryPresentation.slideFrames` at 60 Hz, in this clock's 30 Hz ticks.
         let slide = page
@@ -354,7 +426,11 @@ impl View {
             } as u32)
             .div_ceil(2);
         motion
-            .max(page.stage.map_or(0, pokeailday::adventure::defeat_ticks))
+            .max(
+                page.stage
+                    .map_or(0, pokeailday::adventure::defeat_ticks)
+                    .div_ceil(2),
+            )
             .max(experience)
             .max(slide)
     }
@@ -370,7 +446,7 @@ impl View {
         let tick = if self.reduced {
             battle::TRAINER_SLIDE_FRAMES.max(battle::TRAINER_EXIT_FRAMES)
         } else {
-            (self.started.elapsed().as_secs_f64() * 60.0) as i64
+            self.tick_at(60.0)
         };
         let (frame, blank) =
             battle::trainer_stage(*appearance, (self.player.hp, self.opponent.hp), tick);
@@ -404,9 +480,79 @@ impl View {
         (tick < self.ticks()).then_some(tick)
     }
 
-    /// Ticks since the page started.
+    /// Seconds since the page started; the battle start and the cut-in play before the first one.
+    fn page_seconds(&self) -> f64 {
+        let begin = match &self.entrance {
+            Some(_) => match self.entrance_end() {
+                Some(end) => end.max(self.started),
+                None => return 0.0,
+            },
+            None => self.started,
+        };
+        begin.elapsed().as_secs_f64()
+    }
+
+    /// Ticks since the page started, at `rate` a second.
+    fn tick_at(&self, rate: f64) -> i64 {
+        (self.page_seconds() * rate) as i64
+    }
+
     fn tick(&self) -> u32 {
-        (self.started.elapsed().as_secs_f64() * TICKS) as u32
+        self.tick_at(TICKS) as u32
+    }
+
+    /// The sent-out Pokémon's entry animation length.
+    fn entry_ticks(&self, f: &Feedback) -> i64 {
+        let Kind::Switch(pokeailday::battle::Transition::SendOut(player)) = f.kind else {
+            return 0;
+        };
+        let side = if player { &self.player } else { &self.opponent };
+        self.entry
+            .as_ref()
+            .map_or(0, |c| c.duration(side.dex, player))
+    }
+
+    /// What the page's feedback shows now, with whoever has left the field hidden. `acting`: the side whose
+    /// original animation plays, which shows a side that is otherwise off the field.
+    fn look(&self, acting: Option<bool>) -> Look {
+        if self.entrance_tick().is_some() {
+            return Look::default();
+        }
+        let page = self.page.as_ref();
+        let waits = self.motion_waits().is_some();
+        let feedback = page.and_then(|p| p.feedback.as_ref());
+        let mut look = feedback.map_or_else(Look::default, |f| {
+            let tick = if waits { 0 } else { self.tick_at(f.rate()) };
+            f.look(tick, self.reduced, self.entry_ticks(f))
+        });
+        let moving = self.motion_tick().is_some();
+        let motion = page.and_then(|p| p.motion.as_ref());
+        for (player, side) in [(true, &self.player), (false, &self.opponent)] {
+            use pokeailday::battle::Transition::{ForcedExit, Recall, SendOut};
+            let i = feedback::side(player);
+            // The page itself moves this side out or in.
+            let own = feedback.is_some_and(|f| match &f.kind {
+                Kind::Switch(Recall(p) | ForcedExit(p) | SendOut(p)) | Kind::Faint(p) => {
+                    *p == player
+                }
+                Kind::Capture { .. } => !player,
+                _ => false,
+            });
+            // It still stands while the page scrolls its last HP away.
+            let stood = moving
+                && motion.is_some_and(|m| 0 < if player { m.player_hp } else { m.opponent_hp });
+            if side.gone && !own && !stood {
+                look.leave(player);
+            }
+            let vanished = motion
+                .filter(|_| waits)
+                .and_then(|m| m.vanished[i])
+                .unwrap_or(side.vanished);
+            if vanished && acting != Some(player) {
+                look.opacity[i] = 0.0;
+            }
+        }
+        look
     }
 
     /// How long the page on screen stays: its animation and a short read, or the plain beat.
@@ -416,14 +562,24 @@ impl View {
             let total = self.cut_in_total();
             return f64::from(total - tick).mul_add(1000.0 / 60.0, f64::from(PAGE_MS)) as u32;
         }
-        if self.page.as_ref().is_some_and(leaves) {
-            // The trainer has left: the next page follows at once.
-            return ((f64::from(self.ticks()) / TICKS * 1000.0) as u32).max(1);
+        // The first page starts after the battle start.
+        let before = match (&self.entrance, self.entrance_end()) {
+            (Some(_), Some(end)) => end
+                .saturating_duration_since(std::time::Instant::now())
+                .as_millis() as u32,
+            _ => 0,
+        };
+        let played = (f64::from(self.ticks()) / TICKS * 1000.0) as u32;
+        if self.page.as_ref().is_some_and(|p| p.flows || leaves(p)) && self.motion_waits().is_none()
+        {
+            // Nothing to read: the next page follows at once.
+            return before + played.max(1);
         }
-        match self.ticks() {
-            0 => PAGE_MS,
-            t => ((f64::from(t) / TICKS * 1000.0) as u32 + AFTER_MOTION_MS).max(PAGE_MS),
-        }
+        before
+            + match played {
+                0 => PAGE_MS,
+                t => (t + AFTER_MOTION_MS).max(PAGE_MS),
+            }
     }
 
     /// The party after a command (HP, levels, who is in battle).
@@ -432,6 +588,7 @@ impl View {
         self.active = outcome.active.clone();
         self.forced = outcome.forced;
         self.trapped = outcome.trapped;
+        self.rest = outcome.battle.clone();
     }
 
     fn open_party(&mut self, forced: bool) {
@@ -473,19 +630,7 @@ impl View {
             || (self.player.clone(), self.opponent.clone()),
             |p| (p.player.clone(), p.opponent.clone()),
         );
-        Page {
-            learning: None,
-            level_up: None,
-            level_up_of: None,
-            defeat: false,
-            motion: None,
-            stage: None,
-            experience: None,
-            trainer: None,
-            message,
-            player,
-            opponent,
-        }
+        Page::new(message, player, opponent)
     }
 
     /// The ending line is queued (`After::Leave`).
@@ -517,6 +662,8 @@ impl View {
                 motion: None,
                 stage: None,
                 experience: None,
+                feedback: None,
+                flows: false,
                 ..page.clone()
             })
             .collect();
@@ -573,7 +720,18 @@ impl View {
 
     /// The next page, or the rest state once the queue is empty. Returns a leave when the ending line was up.
     pub fn advance(&mut self) -> Option<Action> {
-        if let Some(to_menu) = self.leaving.take() {
+        // The first page waits for the battle start.
+        if self.page.is_some() && self.entrance_tick().is_some() {
+            return None;
+        }
+        self.settle_entrance();
+        if let Some(to_menu) = self.leaving {
+            let fading = self.page.as_ref().is_none_or(|p| p.feedback.is_some());
+            if !self.faded && !fading {
+                self.fade_out();
+                return None;
+            }
+            self.leaving = None;
             return Some(Action::Leave(to_menu));
         }
         self.holding = false;
@@ -581,6 +739,7 @@ impl View {
             self.check_shown_hp(&page);
             self.player = page.player.clone();
             self.opponent = page.opponent.clone();
+            self.faded |= page.stage.is_some();
             let offer = page.learning.clone();
             if page.level_up_of.is_some() {
                 self.grown = page.level_up_of.clone();
@@ -590,9 +749,9 @@ impl View {
             return offer.map(|(id, m)| Action::Offer(id, m));
         }
         // The ending line keeps a trainer who has already slid in where they stand.
-        let trainer = self
-            .page
-            .take()
+        let last = self.page.take();
+        let trainer = last
+            .clone()
             .filter(|p| !p.defeat)
             .filter(|p| !leaves(p))
             .and_then(|p| p.trainer)
@@ -601,6 +760,9 @@ impl View {
             After::Command => {
                 self.mode = Mode::Main;
                 self.selected = 0;
+                if let Some((player, opponent)) = self.rest.take() {
+                    (self.player, self.opponent) = (player, opponent);
+                }
                 if self.forced {
                     self.open_party(true);
                 }
@@ -608,42 +770,49 @@ impl View {
             After::Leave(line, to_menu) => {
                 self.result_shown = self.result.is_some();
                 self.started = std::time::Instant::now();
-                self.page = (!line.is_empty() || self.result_shown).then(|| Page {
-                    learning: None,
-                    level_up: None,
-                    level_up_of: None,
-                    defeat: false,
-                    motion: None,
-                    stage: None,
-                    experience: None,
-                    trainer,
-                    message: line,
-                    player: self.player.clone(),
-                    opponent: self.opponent.clone(),
-                });
-                if self.page.is_none() {
+                // Without a line of its own the last page fades out, unless a defeat already did.
+                let silent = line.is_empty() && !self.result_shown;
+                if silent && (self.faded || self.link || last.is_none()) {
                     return Some(Action::Leave(to_menu));
                 }
+                let line = if silent {
+                    last.map_or(line, |p| p.message)
+                } else {
+                    line
+                };
+                self.page = Some(Page {
+                    trainer,
+                    ..Page::new(line, self.player.clone(), self.opponent.clone())
+                });
                 self.leaving = Some(to_menu);
+                // A nearby battle ends without the fade.
+                self.faded |= self.link;
+                if silent {
+                    self.fade_out();
+                }
             }
             After::Wait(line) => {
                 self.holding = true;
                 self.page = Some(Page {
-                    learning: None,
-                    level_up: None,
-                    level_up_of: None,
-                    defeat: false,
-                    motion: None,
-                    stage: None,
-                    experience: None,
                     trainer,
-                    message: line,
-                    player: self.player.clone(),
-                    opponent: self.opponent.clone(),
+                    ..Page::new(line, self.player.clone(), self.opponent.clone())
                 });
             }
         }
         None
+    }
+
+    /// `LocalBattleExitTimeline`: the page on screen goes to black, then the battle is left.
+    fn fade_out(&mut self) {
+        if let Some(page) = &mut self.page {
+            page.feedback = Some(Feedback {
+                kind: Kind::Exit,
+                animation: None,
+                frames: None,
+            });
+            page.flows = true;
+        }
+        self.started = std::time::Instant::now();
     }
 
     pub fn key(&mut self, key: Key) -> Option<Action> {
@@ -803,7 +972,7 @@ impl View {
 
     /// The pictures this view needs that `art` does not hold yet.
     pub fn missing(&self, art: &Art) -> Vec<String> {
-        let mut names = vec![BACKDROP.to_owned(), SHADOW.to_owned(), COMMANDS.to_owned()];
+        let mut names = vec![self.backdrop(), SHADOW.to_owned(), COMMANDS.to_owned()];
         names.extend((0..10).map(|d| format!("PartyUI/party-number-{d}.png")));
         names.push("PartyUI/party-number-level.png".into());
         names.push("PartyUI/party-number-slash.png".into());
@@ -821,6 +990,45 @@ impl View {
         }
         for (side, back) in [(&self.player, true), (&self.opponent, false)] {
             names.extend(sheet_names(side, back));
+        }
+        for page in self.page.iter().chain(&self.pages) {
+            let sides = [(&page.player, true), (&page.opponent, false)];
+            if sides.iter().any(|(s, _)| s.substitute)
+                || page
+                    .motion
+                    .as_ref()
+                    .is_some_and(|m| m.substitute.contains(&Some(true)))
+            {
+                names.extend(DOLL.map(str::to_owned));
+            }
+            match page.feedback.as_ref().map(|f| &f.kind) {
+                Some(Kind::Switch(_)) => {
+                    for (side, back) in sides {
+                        names.extend(sheet_names(side, back));
+                        names.extend(ball_files(side.ball.as_deref().unwrap_or("pokeBall")));
+                    }
+                }
+                Some(Kind::Capture { ball, .. }) => names.extend(ball_files(ball)),
+                Some(Kind::Stat(..)) => names.extend(STAGES.map(str::to_owned)),
+                _ => {}
+            }
+            // Substitute and Transform show another picture for the acting side.
+            if let (Some(effects), Some(key)) = (&self.effects, page_key(page))
+                && effects.actor_picture(key, 0).is_some()
+            {
+                names.extend(DOLL.map(str::to_owned));
+                let (actor, target) = if key.1 {
+                    (&page.player, &page.opponent)
+                } else {
+                    (&page.opponent, &page.player)
+                };
+                names.extend(own_sheet_names(actor, key.1));
+                names.extend(sheet_names(actor, !key.1));
+                names.extend(sheet_names(target, key.1));
+            }
+        }
+        if self.player.substitute || self.opponent.substitute {
+            names.extend(DOLL.map(str::to_owned));
         }
         if let Some(e) = &self.entrance {
             names.extend(entrance_files(e, art, self.player.ball.as_deref()));
@@ -862,7 +1070,7 @@ impl View {
             .page
             .as_ref()
             .and_then(|p| p.stage)
-            .map(|stage| pokeailday::adventure::defeat_fades(stage, self.tick()));
+            .map(|stage| pokeailday::adventure::defeat_fades(stage, self.tick_at(60.0) as u32));
         if let Some(page) = self.page.as_ref().filter(|p| p.defeat) {
             battle::defeat_scene(content, fonts, &page.message, k);
             if let Some((_, _, black)) = fades.filter(|f| f.2 > 0.0) {
@@ -880,24 +1088,82 @@ impl View {
         let image = |name: &str| art.images.get(name).and_then(|i| i.as_deref());
         // `HGSSDefeatTimeline`: the player's Pokémon is gone, and a fainted opponent too.
         let hidden = [fades.is_some(), fades.is_some() && self.opponent.hp == 0];
+        let tick = self.motion_tick();
+        let playing = self.page.as_ref().filter(|p| p.feedback.is_some());
+        // `LocalMoveTimeline.frame(at:)`: the HP scroll, the lunge and the generic effect.
+        let motion = self
+            .page
+            .as_ref()
+            .filter(|p| p.feedback.is_none())
+            .and_then(|p| p.motion.as_ref());
+        // The original animation the page plays now, and its frame.
+        let original = match playing {
+            Some(page) => page_key(page).zip(self.look(None).animation),
+            None => motion
+                .zip(tick)
+                .filter(|(m, _)| m.original.is_some())
+                .and_then(|(m, t)| {
+                    m.effect_progress(t)?;
+                    let frames = i64::from(m.original?);
+                    let frame = if self.reduced {
+                        frames / 2
+                    } else {
+                        i64::from(t - m.windup())
+                    };
+                    Some((effect_key(m)?, frame))
+                }),
+        };
+        let look = self.look(original.map(|(key, _)| key.1));
+        // The doll stands until the move's animation ends, and which picture the move shows for its user.
+        let choice = original.and_then(|(key, frame)| {
+            Some((key, self.effects.as_ref()?.actor_picture(key, frame)?))
+        });
+        let doll = |player: bool| {
+            use pokeailday::particle::picture_tasks::Source;
+            let side = |player: bool| {
+                let side = if player { &self.player } else { &self.opponent };
+                motion
+                    .zip(tick)
+                    .filter(|(m, t)| *t < m.windup() + m.effect_ticks())
+                    .and_then(|(m, _)| m.substitute[feedback::side(player)])
+                    .unwrap_or(side.substitute)
+            };
+            match choice.filter(|(key, _)| key.1 == player) {
+                Some((_, c)) => match c.source {
+                    Source::Substitute => true,
+                    Source::Target => side(!player),
+                    Source::Actor => false,
+                },
+                None => side(player),
+            }
+        };
+        let dolls = [doll(true), doll(false)];
         // `BattleEntranceTimeline.frame(at:)` while the battle starts.
         let entrance_frame = self
             .entrance
             .as_ref()
             .zip(self.entrance_tick())
-            .map(|(e, tick)| e.timeline.frame(tick));
+            .map(|(e, tick)| {
+                let mut frame = e.timeline.frame(tick);
+                // Only the general field has intro platforms (`HGSSBattleIntroPlatforms.variant`).
+                if !self.backdrop().contains("general") {
+                    frame.platforms = None;
+                }
+                frame
+            });
         // `HGSSPokemonEntry.sample`: the entry animation's pose and affine track on each side.
         let entries: Vec<pokeailday::entry::Sample> =
             [(&self.player, true), (&self.opponent, false)]
                 .iter()
                 .map(|(side, back)| {
-                    let tick = entrance_frame.as_ref().and_then(|f| {
-                        if *back {
-                            f.player_entry
-                        } else {
-                            f.opponent_entry
-                        }
-                    });
+                    if dolls[feedback::side(*back)] {
+                        return Default::default();
+                    }
+                    let tick = match &entrance_frame {
+                        Some(f) if *back => f.player_entry,
+                        Some(f) => f.opponent_entry,
+                        None => look.entry[feedback::side(*back)],
+                    };
                     art.entry
                         .as_ref()
                         .map_or_else(Default::default, |c| c.sample(side.dex, *back, tick))
@@ -911,29 +1177,27 @@ impl View {
                 if hidden {
                     return None;
                 }
-                sheet_names(side, *back)
+                let swapped = choice.filter(|(key, _)| key.1 == *back);
+                let face = swapped.map_or(*back, |(_, c)| c.back);
+                if dolls[feedback::side(*back)] {
+                    return image(DOLL[feedback::side(face)]).map(|i| i.crop(0, 0, 80, 80));
+                }
+                use pokeailday::particle::picture_tasks::Source;
+                let names = match swapped {
+                    Some((_, c)) if c.source == Source::Target => {
+                        let other = if *back { &self.opponent } else { &self.player };
+                        sheet_names(other, face)
+                    }
+                    // Transform's user already has the new form on this page.
+                    Some(((144, ..), _)) => own_sheet_names(side, face),
+                    _ => sheet_names(side, face),
+                };
+                names
                     .iter()
                     .find_map(|n| image(n))
                     .map(|sheet| sheet.crop(entry.pose * 80, 0, 80, 80))
             })
             .collect();
-        // `LocalMoveTimeline.frame(at:)`: the HP scroll, the lunge and the generic effect.
-        let motion = self.page.as_ref().and_then(|p| p.motion.as_ref());
-        let tick = self.motion_tick();
-        // The original animation's particle plane, when the page plays one.
-        let original = motion
-            .zip(tick)
-            .filter(|(m, _)| m.original.is_some())
-            .and_then(|(m, t)| {
-                m.effect_progress(t)?;
-                let frames = i64::from(m.original?);
-                let frame = if self.reduced {
-                    frames / 2
-                } else {
-                    i64::from(t - m.windup())
-                };
-                Some((effect_key(m)?, frame))
-            });
         let particles = original.and_then(|(key, frame)| {
             let pixels = self.effects.as_ref()?.plane(key, frame)?;
             Some(Image {
@@ -1044,6 +1308,22 @@ impl View {
         let window = original
             .filter(|_| !self.reduced)
             .and_then(|(key, frame)| self.effects.as_ref()?.window(key, frame, shadows, battlers));
+        // `HGSSStatStageEffects`: the arrows inside the picture's shape.
+        let stat = look.stat.and_then(|(player, rises, frame)| {
+            let side = feedback::side(player);
+            let center = match (dolls[side], player) {
+                (true, true) => (128.0, 256.0),
+                (true, false) => (384.0, 148.0),
+                (false, true) => battlers.0.center,
+                (false, false) => battlers.1.center,
+            };
+            let artwork = image(STAGES[usize::from(!rises)])?;
+            pokeailday::particle::moves::stat_window(player, rises, frame, center, artwork)
+        });
+        let (window, clones) = match stat {
+            Some((window, copy)) => (Some(window), vec![copy]),
+            None => (window, clones),
+        };
         // `HGSSBattleScene.sourceBackground`: the move's own background over the battle background's map.
         let move_background = original.and_then(|(key, frame)| {
             let background: pokeailday::particle::visuals::Background = tasks.2;
@@ -1054,7 +1334,7 @@ impl View {
             let pixels = self.effects.as_ref()?.background(
                 key,
                 frame,
-                image(BACKDROP)?,
+                image(&self.backdrop())?,
                 background.offset,
                 fade,
                 background.grayscale,
@@ -1083,7 +1363,21 @@ impl View {
                     }),
                 )
             }
-            _ => (self.player.hp, self.opponent.hp, 0.0, 0.0, None),
+            _ => {
+                // A feedback page scrolls from the HP before it.
+                let from = playing.and_then(|p| p.motion.as_ref());
+                let hp = |from: Option<u32>, to: u32| {
+                    let from = f64::from(from.unwrap_or(to));
+                    (from + ((f64::from(to) - from) * look.hp).trunc()) as u32
+                };
+                (
+                    hp(from.map(|m| m.player_hp), self.player.hp),
+                    hp(from.map(|m| m.opponent_hp), self.opponent.hp),
+                    0.0,
+                    0.0,
+                    None,
+                )
+            }
         };
         // `BattleShownHPCheck.note`: the HP the HUD settles on (a skipped scroll is not a mismatch), skipped while
         // the HUD slides in.
@@ -1110,7 +1404,8 @@ impl View {
                 let (fraction, crossed) = pokeailday::adventure::experience_at(
                     from,
                     to,
-                    self.motion_tick().unwrap_or(u32::MAX),
+                    self.motion_tick()
+                        .map_or(u32::MAX, |_| self.tick_at(60.0) as u32),
                 );
                 (fraction, (to / 100 - from / 100 - crossed).max(0) as u32)
             }
@@ -1137,6 +1432,7 @@ impl View {
                 metrics: art.pictures.get(&side.dex.to_string()).copied(),
                 entry,
                 task,
+                doll: false,
             }
         }
         let digits: Vec<Option<&Image>> = (0..10)
@@ -1222,10 +1518,22 @@ impl View {
                 entrance::Message::Go => language.t("가랏! {pokemon}!", &[("pokemon", player)]),
             }
         });
+        let flag = |hides: fn(&Effects, EffectKey) -> bool| {
+            original
+                .zip(self.effects.as_ref())
+                .is_some_and(|((key, _), effects)| hides(effects, key))
+        };
+        let balls = |item: &str, cell: usize| image(&ball_file(item, cell));
+        let ball_of = |side: &'_ Side| side.ball.clone().unwrap_or_else(|| "pokeBall".into());
+        let caught_in = [ball_of(&self.player), ball_of(&self.opponent)];
         let scene = Scene {
+            look: look.clone(),
+            balls: &balls,
+            caught_in: [&caught_in[0], &caught_in[1]],
             intro,
             player: Fighter {
                 level: self.player.level.saturating_sub(levels_left),
+                doll: dolls[0],
                 ..fighter(
                     &self.player,
                     player_hp,
@@ -1236,15 +1544,18 @@ impl View {
                     art,
                 )
             },
-            opponent: fighter(
-                &self.opponent,
-                opponent_hp,
-                opponent_dx,
-                poses[1].as_ref(),
-                entries[1],
-                tasks.1,
-                art,
-            ),
+            opponent: Fighter {
+                doll: dolls[1],
+                ..fighter(
+                    &self.opponent,
+                    opponent_hp,
+                    opponent_dx,
+                    poses[1].as_ref(),
+                    entries[1],
+                    tasks.1,
+                    art,
+                )
+            },
             effect,
             particles: particles.as_ref(),
             move_background: move_background.as_ref(),
@@ -1260,7 +1571,9 @@ impl View {
             background: tasks.2,
             // `LocalTrainerVictoryPresentation`: no line while the trainer slides in.
             message: intro_message
-                .or_else(|| staged.as_ref().filter(|s| s.2).map(|_| " ".to_owned()))
+                .or_else(|| {
+                    (look.blank || staged.as_ref().is_some_and(|s| s.2)).then(|| " ".to_owned())
+                })
                 .unwrap_or_else(|| {
                     self.page
                         .as_ref()
@@ -1268,7 +1581,9 @@ impl View {
                         .unwrap_or_default()
                 }),
             experience,
-            backdrop: image(BACKDROP),
+            backdrop: image(&self.backdrop()),
+            hides_hud: flag(Effects::hides_hud),
+            hides_shadow: flag(Effects::hides_shadow),
             shadow: image(SHADOW),
             numbers: Numbers {
                 digits,
@@ -1314,7 +1629,7 @@ impl View {
                 .collect();
             if let Some(seed) = cut_in.red {
                 let frame = gym_cut_in::red_frame(tick, *reduced, seed);
-                gym_cut_in::draw_red(content, &frame, &images, k);
+                gym_cut_in::draw_red(content, &frame, &images, image(&self.backdrop()), k);
             } else {
                 let frame = gym_cut_in::frame(tick, *reduced);
                 gym_cut_in::draw(content, fonts, &frame, *cut_in, leader, &images, k);
@@ -1357,6 +1672,10 @@ impl View {
         let offset = (384.0 * k).round() as usize * content.width as usize;
         let end = (offset + bottom.pixels.len()).min(content.pixels.len());
         content.pixels[offset..end].copy_from_slice(&bottom.pixels[..end - offset]);
+        if look.black > 0.0 {
+            use pokeailday::ui::hgss::{Rect, fill_rect};
+            fill_rect(content, Rect::new(0.0, 0.0, 512.0, 768.0), 0, look.black, k);
+        }
     }
 
     /// The button under a lower-screen point (content coordinates), as `selected` counts it.
@@ -1461,6 +1780,24 @@ fn sheet_names(side: &Side, back: bool) -> Vec<String> {
     )
 }
 
+/// The sheets of the Pokémon's own species (before Transform).
+fn own_sheet_names(side: &Side, back: bool) -> Vec<String> {
+    let own = Side {
+        dex: side.own_dex,
+        ..side.clone()
+    };
+    sheet_names(&own, back)
+}
+
+/// `HGSSBattleBallSprite`'s ten cells of a ball.
+fn ball_files(ball: &str) -> impl Iterator<Item = String> {
+    (0..10).map(move |cell| ball_file(ball, cell))
+}
+
+fn ball_file(ball: &str, cell: usize) -> String {
+    format!("CaptureBalls/capture-{ball}-{cell:02}.png")
+}
+
 /// Pictures read for the battle, kept while the panel is open.
 #[derive(Default)]
 pub struct Art {
@@ -1469,7 +1806,7 @@ pub struct Art {
     /// `gym-leader-artwork-manifest.json`: the leaders' front cells and the party gauge.
     pub manifest: Option<entrance::Manifest>,
     /// `HGSSPokemonEntry.json`: each species' entry animation.
-    pub entry: Option<pokeailday::entry::Catalog>,
+    pub entry: Option<Rc<pokeailday::entry::Catalog>>,
 }
 
 /// What a worker read.
@@ -1660,6 +1997,10 @@ mod tests {
             shiny: false,
             ball: None,
             experience: 0.0,
+            own_dex: 4,
+            substitute: false,
+            vanished: false,
+            gone: hp == 0,
             moves: vec![pokeailday::adventure::MoveSlot {
                 name: "할퀴기".into(),
                 type_id: "normal".into(),
@@ -1690,16 +2031,7 @@ mod tests {
         let mut v = View::new(side(20), side(20), Language::Korean);
         let page = |m: &str, learning: Option<(String, u16)>| Page {
             learning,
-            level_up: None,
-            level_up_of: None,
-            defeat: false,
-            motion: None,
-            stage: None,
-            experience: None,
-            trainer: None,
-            message: m.into(),
-            player: side(20),
-            opponent: side(0),
+            ..Page::new(m, side(20), side(0))
         };
         let first = v.play(
             vec![page("offer", Some(("a".into(), 44))), page("next", None)],
@@ -1717,19 +2049,7 @@ mod tests {
     #[test]
     fn pages_play_then_the_commands_return() {
         let mut v = View::new(side(20), side(20), Language::Korean);
-        let page = |m: &str| Page {
-            learning: None,
-            level_up: None,
-            level_up_of: None,
-            defeat: false,
-            motion: None,
-            stage: None,
-            experience: None,
-            trainer: None,
-            message: m.into(),
-            player: side(20),
-            opponent: side(10),
-        };
+        let page = |m: &str| Page::new(m, side(20), side(10));
         v.play(vec![page("a"), page("b")], After::Command);
         assert_eq!(v.page.as_ref().map(|p| p.message.as_str()), Some("a"));
         assert_eq!(v.key(Key::Confirm), None);
@@ -1755,6 +2075,8 @@ mod tests {
         );
         v.play(Vec::new(), After::Leave("무사히 도망쳤다!".into(), true));
         assert!(v.playing());
+        assert_eq!(v.key(Key::Confirm), None, "the battle fades out first");
+        assert!(v.motion_tick().is_some() && v.page_ms() < PAGE_MS);
         assert_eq!(v.key(Key::Confirm), Some(Action::Leave(true)));
     }
 
@@ -1764,17 +2086,9 @@ mod tests {
     fn a_trainer_page_slides_then_stays_through_the_ending_line() {
         let mut v = View::new(side(20), side(20), Language::Korean);
         let page = |m: &str, trainer: Option<TrainerAppearance>, defeat: bool| Page {
-            learning: None,
-            level_up: None,
-            level_up_of: None,
             defeat,
-            motion: None,
-            stage: None,
-            experience: None,
             trainer: trainer.map(|a| (a, "zephyr".to_owned())),
-            message: m.into(),
-            player: side(0),
-            opponent: side(20),
+            ..Page::new(m, side(0), side(20))
         };
         v.play(
             vec![page("won", Some(TrainerAppearance::WonBattle), false)],
@@ -1841,19 +2155,11 @@ mod tests {
             move_id: Some(52),
             variant: 0,
             original: None,
+            ..Default::default()
         };
         let page = Page {
-            learning: None,
-            level_up: None,
-            level_up_of: None,
-            defeat: false,
             motion: Some(motion),
-            stage: None,
-            experience: None,
-            trainer: None,
-            message: "파이리의 불꽃세례!".into(),
-            player: side(20),
-            opponent: side(10),
+            ..Page::new("파이리의 불꽃세례!", side(20), side(10))
         };
         v.play(vec![page.clone(), page], After::Command);
         assert_eq!(v.move_request(), Some(vec![(52, true, 0)]));
@@ -1911,10 +2217,6 @@ mod tests {
     #[test]
     fn a_hit_from_other_hp_than_shown_is_reported_once() {
         let hit = |start: u32, end: u32| Page {
-            learning: None,
-            level_up: None,
-            level_up_of: None,
-            defeat: false,
             motion: Some(pokeailday::adventure::Motion {
                 player_hp: start,
                 opponent_hp: 20,
@@ -1925,13 +2227,9 @@ mod tests {
                 move_id: None,
                 variant: 0,
                 original: None,
+                ..Default::default()
             }),
-            stage: None,
-            experience: None,
-            trainer: None,
-            message: "hit".into(),
-            player: side(end),
-            opponent: side(20),
+            ..Page::new("hit", side(end), side(20))
         };
         let mut v = View::new(side(20), side(20), Language::Korean);
         *v.shown.borrow_mut() = Some(Shown {

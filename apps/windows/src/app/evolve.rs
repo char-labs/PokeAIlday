@@ -4,6 +4,7 @@
 use super::fight;
 use super::starter::resource_root;
 use pokeailday::canvas::{Canvas, Image};
+use pokeailday::entry::{Animation, Catalog, Sample};
 use pokeailday::l10n::Language;
 use pokeailday::ui::Assets;
 use pokeailday::ui::evolution::{self, Messages, Timeline};
@@ -17,6 +18,8 @@ pub struct Files {
     images: Vec<(String, Option<Image>)>,
     manifest: Vec<u8>,
     particles: Option<evolution::Particles>,
+    /// The source's and the evolved Pokémon's front animations.
+    animations: [Animation; 2],
 }
 
 pub enum Event {
@@ -49,6 +52,7 @@ pub struct Evolution {
     art: Option<(Assets, u32)>,
     /// The SPL particles; `None` without the artwork or with reduced motion.
     particles: Option<evolution::Particles>,
+    animations: [Animation; 2],
 }
 
 impl Evolution {
@@ -89,6 +93,7 @@ impl Evolution {
             learning_opened: false,
             art: None,
             particles: None,
+            animations: Default::default(),
         }
     }
 
@@ -100,7 +105,8 @@ impl Evolution {
     /// Reads the scene's pictures on a worker and posts `message` with a `Box<Files>`.
     pub fn fetch(&self, window: usize, message: u32) {
         let mut names: Vec<String> = evolution::files().iter().map(|&n| n.to_owned()).collect();
-        names.extend([self.sheet(self.source_dex), self.sheet(self.target_dex)]);
+        let species = [self.source_dex, self.target_dex];
+        names.extend(species.map(|dex| self.sheet(dex)));
         std::thread::spawn(move || {
             let Some(root) = resource_root() else {
                 return;
@@ -109,19 +115,19 @@ impl Evolution {
                 images: names
                     .into_iter()
                     .map(|n| {
-                        // A front sheet's first pose, 80 × 80.
-                        let image = fight::read(&root, &n).map(|i| {
-                            if n.starts_with("HGSSPokemonEntry/") {
-                                i.crop(0, 0, 80, 80)
-                            } else {
-                                i
-                            }
-                        });
+                        let image = fight::read(&root, &n);
                         (n, image)
                     })
                     .collect(),
                 manifest: std::fs::read(root.join(evolution::MANIFEST)).unwrap_or_default(),
                 particles: None,
+                animations: std::fs::read(root.join("HGSSPokemonEntry/HGSSPokemonEntry.json"))
+                    .ok()
+                    .and_then(|bytes| Catalog::parse(&bytes))
+                    .map(|c| {
+                        species.map(|dex| c.animation(dex, false).cloned().unwrap_or_default())
+                    })
+                    .unwrap_or_default(),
             };
             let mut files = files;
             // The SPL simulation and its textures, here so the UI thread only draws.
@@ -150,6 +156,9 @@ impl Evolution {
         let ink = evolution::ink(&files.manifest);
         self.art = Some((Assets::preloaded(files.images), ink));
         self.particles = files.particles.filter(|_| !self.reduced);
+        let [source, target] = &files.animations;
+        self.timeline.animate(source.duration(), target.duration());
+        self.animations = files.animations;
         self.start = now;
         self.tick = 0;
     }
@@ -255,6 +264,19 @@ impl Evolution {
             return;
         };
         let frame = self.timeline.frame(self.tick, self.cancelled, self.closed);
+        let samples = [
+            self.animations[0].sample(frame.source_tick.map(i64::from)),
+            self.animations[1].sample(frame.target_tick.map(i64::from)),
+        ];
+        let pose = |dex: u32, sample: &Sample| {
+            assets
+                .image(&self.sheet(dex))
+                .map(|sheet| sheet.crop(sample.pose * 80, 0, 80, 80))
+        };
+        let (source, target) = (
+            pose(self.source_dex, &samples[0]),
+            pose(self.target_dex, &samples[1]),
+        );
         let prompt = self.waits_to_start()
             || (self.waits_for_confirm() && !self.learning_opened && self.tick / 8 % 2 == 0);
         evolution::draw(
@@ -263,8 +285,8 @@ impl Evolution {
             assets,
             &frame,
             &self.messages,
-            assets.image(&self.sheet(self.source_dex)).as_deref(),
-            assets.image(&self.sheet(self.target_dex)).as_deref(),
+            (source.as_ref(), samples[0]),
+            (target.as_ref(), samples[1]),
             *ink,
             self.particles.as_ref(),
             self.reduced,

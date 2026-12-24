@@ -7,7 +7,7 @@
 - 페이지: Cloudflare Worker `pokeailday-dev-download`(소스 `apps/windows/dev-download/worker.js`)가 `dev.pokeailday.com` 커스텀 도메인으로 응답한다. DNS 레코드와 인증서는 Cloudflare가 커스텀 도메인과 함께 만든다(영역 `pokeailday.com`, 네임서버 Cloudflare).
 - 같은 Worker에 macOS 개발 빌드 안내도 있다. 다시 올리기 전에 지금 페이지를 읽고 `worker.js`의 `MACOS`를 맞춘다. 그러지 않으면 macOS 안내가 옛 빌드로 돌아간다.
 - 검색 차단: 모든 응답에 `X-Robots-Tag: noindex, nofollow`, HTML `robots` 메타, `/robots.txt`의 `Disallow: /`. 운영 사이트(`pokeailday.com`, Vercel)는 이 페이지로 링크하지 않는다.
-- 빌드: `make windows-dev-dist`가 x64·ARM64 zip과 `.sha256`을 `apps/windows/target/dev-download/`에 만든다. cargo 프로필 `dev-dist`는 release 최적화에 `debug-assertions`만 켠 것이라 분석이 디버그 Mixpanel 토큰과 `environment: development`를 쓴다. `debug_assertions`를 읽는 게임 코드는 없다. 빌드할 때 `POKEAILDAY_MIXPANEL_TOKEN_DEBUG`가 없으면 멈춘다. 토큰 값은 Git에 넣지 않는다.
+- 빌드: `make windows-dev-dist`가 x64·ARM64 zip과 `.sha256`을 `apps/windows/target/dev-download/`에 만든다. cargo 프로필 `dev-dist`는 release 최적화에 `debug-assertions`만 켠 것이라 분석이 디버그 Mixpanel 토큰과 `environment: development`를 쓴다. `debug_assertions`를 읽는 게임 코드는 없다. 빌드할 때 `POKEAILDAY_MIXPANEL_TOKEN_DEBUG`가 없으면 멈춘다. GitHub 프로필 펫의 연결 기능은 `POKEAILDAY_GITHUB_APP_CLIENT_ID`도 환경 변수로 넣어야 켜지고, 없으면 **GIF로 저장**만 보인다. 두 값 모두 Git에 넣지 않는다.
 - zip에는 `pokeailday.exe`와 그림·글꼴 폴더가 들어가고 `soak.ps1`은 빠진다.
 
 ## 올리기

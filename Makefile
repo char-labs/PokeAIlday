@@ -94,6 +94,7 @@ windows-build:
 	cp apps/macos/Projects/App/Resources/Fonts/Galmuri11.ttf apps/macos/Projects/App/Resources/Fonts/Galmuri11-Bold.ttf apps/macos/Projects/App/Resources/Fonts/Galmuri9.ttf apps/macos/Projects/App/Resources/Fonts/Galmuri-LICENSE.txt apps/windows/dist/Fonts/
 	$(foreach d,HGSSPokemonEntry HGSSBattlefieldArtwork HGSSBattlePartyArtwork HGSSPictureEffects HGSSPokemonPictureMetadata HGSSEvolutionArtwork HGSSMoveRelearnerArtwork HGSSMoveEffects HGSSBattleBackgrounds HGSSMoveSprites HGSSNativeWindowArtwork HGSSLoungeArtwork HGSSShopArtwork HGSSBoxArtwork HGSSTradeArtwork HGSSEggArtwork,rsync -a --delete private-assets/apps/macos/Projects/App/Resources/$(d)/ apps/windows/dist/$(d)/;)
 	cp private-assets/apps/macos/Projects/App/Resources/HGSSTrainerCardArtwork/intro-male.png private-assets/apps/macos/Projects/App/Resources/HGSSTrainerCardArtwork/intro-female.png private-assets/apps/macos/Projects/App/Resources/HGSSTrainerCardArtwork/lower-background.png private-assets/apps/macos/Projects/App/Resources/HGSSTrainerCardArtwork/card-front-0.png private-assets/apps/macos/Projects/App/Resources/HGSSTrainerCardArtwork/card-back-0.png private-assets/apps/macos/Projects/App/Resources/HGSSTrainerCardArtwork/card-trainer-male.png private-assets/apps/macos/Projects/App/Resources/HGSSTrainerCardArtwork/card-trainer-female.png private-assets/apps/macos/Projects/App/Resources/HGSSTrainerCardArtwork/badge-case-johto-kanto.png apps/windows/dist/HGSSTrainerCardArtwork/
+	cp private-assets/apps/macos/Projects/App/Resources/HGSSMovePresentationFlags.json apps/windows/dist/
 	rsync -a --delete private-assets/apps/macos/Projects/App/Resources/HGSSNamingArtwork/ apps/windows/dist/HGSSNamingArtwork/
 	rsync -a --delete private-assets/apps/macos/Projects/App/Resources/HGSSFieldWindowArtwork/ apps/windows/dist/HGSSFieldWindowArtwork/
 	mkdir -p apps/windows/dist/MenuUIIcons
@@ -121,6 +122,7 @@ windows-build:
 # Zips for the dev download page (x64 and ARM64), built with the debug Mixpanel token; see docs/operations/windows-dev-download.md.
 windows-dev-dist: windows-build
 	@test -n "$$POKEAILDAY_MIXPANEL_TOKEN_DEBUG" || { echo "windows-dev-dist: set POKEAILDAY_MIXPANEL_TOKEN_DEBUG" >&2; exit 1; }
+	@test -n "$$POKEAILDAY_GITHUB_APP_CLIENT_ID" || echo "windows-dev-dist: no POKEAILDAY_GITHUB_APP_CLIENT_ID, so the GitHub profile pet can only save its GIF" >&2
 	rm -rf apps/windows/target/dev-download && mkdir -p apps/windows/target/dev-download
 	set -e; cd apps/windows; for t in x86_64 aarch64; do \
 		cargo xwin build --profile dev-dist --target $$t-pc-windows-msvc; \

@@ -2,6 +2,7 @@
 //! message window) and the lower `HGSSBattleCommandScreen` (싸운다 / 가방 / 도망 / 포켓몬, the move grid).
 
 use super::entrance;
+use super::feedback::{self, Look, OPPONENT_TARGET, PLAYER_TARGET};
 use super::field;
 use super::field_wait;
 use super::hgss::{self, INK, Rect};
@@ -68,6 +69,8 @@ pub struct Fighter<'a> {
     pub entry: crate::entry::Sample,
     /// A move's task transform (`HGSSMoveTaskVisuals`): shake, slide, stretch, palette fade, hiding.
     pub task: crate::particle::visuals::Picture,
+    /// The substitute doll stands here: its picture has its own height and a small shadow.
+    pub doll: bool,
 }
 
 /// The `PartyUI` number art the HUDs print levels and HP with.
@@ -111,6 +114,15 @@ pub struct Scene<'a> {
     pub picture_copy: Option<(&'a crate::particle::moves::PictureCopy, Point)>,
     /// `BattleEntranceTimeline` while the battle starts.
     pub intro: Option<Intro<'a>>,
+    /// The page's feedback on this frame, and who has left the field.
+    pub look: Look,
+    /// The balls `look.ball` can show, by item id and cell (`HGSSBattleBallSprite`).
+    pub balls: &'a dyn Fn(&str, usize) -> Option<&'a Image>,
+    /// The ball the player's and the opponent's Pokémon were caught in.
+    pub caught_in: [&'a str; 2],
+    /// `HGSSMovePresentationFlags` of the move playing: no HP bars, no shadow.
+    pub hides_hud: bool,
+    pub hides_shadow: bool,
 }
 
 /// The battle start's frame and the pictures it names (`HGSSBattleIntroPlatforms`, `HGSSTrainerBackSprite`,
@@ -305,21 +317,8 @@ impl Intro<'_> {
             );
         }
         if visual.flash > 0.0 {
-            let centre = if visual.player {
-                PLAYER_TARGET
-            } else {
-                OPPONENT_TARGET
-            };
-            for index in 0..10 {
-                let angle = f64::from(index) * std::f64::consts::PI / 5.0;
-                let distance = 16.0 + (1.0 - visual.flash) * 28.0;
-                let (px, py) = (
-                    centre.0 + angle.cos() * distance,
-                    centre.1 + angle.sin() * distance,
-                );
-                let r = Rect::new((px / 2.0).floor() * 2.0, (py / 2.0).floor() * 2.0, 6.0, 6.0);
-                hgss::fill_rect(canvas, r, 0xFFFFFF, visual.flash, k);
-            }
+            let distance = 16.0 + (1.0 - visual.flash) * 28.0;
+            spark_ring(canvas, visual.player, 10, distance, visual.flash, k);
         }
     }
 
@@ -347,6 +346,24 @@ impl Intro<'_> {
                 }
             }
         }
+    }
+}
+
+/// White sparks around a side's target: a ball opening or closing.
+fn spark_ring(canvas: &mut Canvas, player: bool, count: u32, distance: f64, amount: f64, k: f64) {
+    let centre = if player {
+        PLAYER_TARGET
+    } else {
+        OPPONENT_TARGET
+    };
+    for index in 0..count {
+        let angle = f64::from(index) * std::f64::consts::TAU / f64::from(count);
+        let (px, py) = (
+            centre.0 + angle.cos() * distance,
+            centre.1 + angle.sin() * distance,
+        );
+        let r = Rect::new((px / 2.0).floor() * 2.0, (py / 2.0).floor() * 2.0, 6.0, 6.0);
+        hgss::fill_rect(canvas, r, 0xFFFFFF, amount, k);
     }
 }
 
@@ -451,10 +468,6 @@ pub struct Effect {
     pub progress: f64,
     pub targets_player: bool,
 }
-
-/// `HGSSBattleLayout.playerTarget` and `opponentTarget`.
-const PLAYER_TARGET: Point = (128.0, 220.0);
-const OPPONENT_TARGET: Point = (384.0, 120.0);
 
 impl Effect {
     /// The generic effect squares, as `fallbackEffects` fills them.
@@ -679,31 +692,38 @@ impl Scene<'_> {
                 canvas.draw_picture(plane, (0.0, 0.0), (512.0 * k, 384.0 * k), 1.0);
             }
         }
+        self.feedback(canvas, k);
         let (opponent_hud, player_hud) = self.intro.as_ref().map_or((0.0, 0.0), |i| {
             (i.frame.opponent_hud_x, i.frame.player_hud_x)
         });
-        hud(
-            canvas,
-            fonts,
-            language,
-            &self.opponent,
-            false,
-            &self.numbers,
-            self.experience,
-            (opponent_hud, 40.0),
-            k,
+        let (opponent_hud, player_hud) = (
+            opponent_hud.min(self.look.hud_x[1]),
+            player_hud.max(self.look.hud_x[0]),
         );
-        hud(
-            canvas,
-            fonts,
-            language,
-            &self.player,
-            true,
-            &self.numbers,
-            self.experience,
-            (256.0 + player_hud, 192.0),
-            k,
-        );
+        if !self.hides_hud {
+            hud(
+                canvas,
+                fonts,
+                language,
+                &self.opponent,
+                false,
+                &self.numbers,
+                self.experience,
+                (opponent_hud, 40.0),
+                k,
+            );
+            hud(
+                canvas,
+                fonts,
+                language,
+                &self.player,
+                true,
+                &self.numbers,
+                self.experience,
+                (256.0 + player_hud, 192.0),
+                k,
+            );
+        }
         if let Some(intro) = &self.intro {
             intro.gauges(canvas, k);
         }
@@ -718,14 +738,93 @@ impl Scene<'_> {
         field::dialogue_panel(canvas, fonts, &message, STAGE_HEIGHT, 512.0, k);
     }
 
+    /// `HGSSSwitchEffects` and `HGSSCaptureEffects`: the ball with its shadow, the recall beam and the sparks.
+    fn feedback(&self, canvas: &mut Canvas, k: f64) {
+        let look = &self.look;
+        if let Some((player, ball)) = &look.ball {
+            let item = ball
+                .item
+                .as_deref()
+                .unwrap_or(self.caught_in[feedback::side(*player)]);
+            if ball.shadow {
+                let points = (0..24)
+                    .map(|i| {
+                        let a = f64::from(i) * std::f64::consts::TAU / 24.0;
+                        (ball.point.0 + a.cos() * 12.0, 184.0 + a.sin() * 3.0)
+                    })
+                    .collect();
+                fill(canvas, points, 0, 0.22 * ball.opacity, k);
+            }
+            if let Some(image) =
+                (self.balls)(item, ball.cell).or_else(|| (self.balls)("pokeBall", ball.cell))
+            {
+                let size = f64::from(image.width) * 2.0;
+                let (x, y) = (
+                    (ball.point.0 / 2.0).floor() * 2.0,
+                    (ball.point.1 / 2.0).floor() * 2.0,
+                );
+                // It rocks about its bottom edge.
+                let (sin, cos) = ball.angle.to_radians().sin_cos();
+                let centre = (x + sin * size / 2.0, y + (1.0 - cos) * size / 2.0);
+                let dark = ball.locked.then(|| tinted(image, 0, 0.35));
+                super::badges::rotated(
+                    canvas,
+                    dark.as_ref().unwrap_or(image),
+                    centre,
+                    size,
+                    ball.angle,
+                    ball.opacity,
+                    k,
+                );
+            }
+        }
+        if let Some((player, amount)) = look.beam {
+            let (from, to_x) = if player {
+                (PLAYER_TARGET, 0.0)
+            } else {
+                (OPPONENT_TARGET, 512.0)
+            };
+            let to = (to_x, from.1 + 12.0);
+            let (dx, dy) = (to.0 - from.0, to.1 - from.1);
+            let length = dx.hypot(dy);
+            let (nx, ny) = (-dy / length * 2.0, dx / length * 2.0);
+            let line = vec![
+                (from.0 + nx, from.1 + ny),
+                (to.0 + nx, to.1 + ny),
+                (to.0 - nx, to.1 - ny),
+                (from.0 - nx, from.1 - ny),
+            ];
+            fill(canvas, line, 0xFF5980, amount, k);
+        }
+        if let Some((player, count, distance, amount)) = look.flash {
+            spark_ring(canvas, player, count, distance, amount, k);
+        }
+        if look.sparkle > 0.0 {
+            // SwiftUI .yellow.
+            for (x, y) in [(354.0, 140.0), (384.0, 128.0), (414.0, 140.0)] {
+                for r in [
+                    Rect::new(x - 2.0, y - 6.0, 4.0, 12.0),
+                    Rect::new(x - 6.0, y - 2.0, 12.0, 4.0),
+                ] {
+                    hgss::fill_rect(canvas, r, 0xFFCC00, look.sparkle, k);
+                }
+            }
+        }
+    }
+
     /// The front picture's shadow stays on the ground at 64 × 16 (`nativePokepicCommands`).
     fn shadow_under(&self, canvas: &mut Canvas, k: f64) {
-        let (Some(sheet), Some(m)) = (self.shadow, self.opponent.metrics) else {
+        let Some(sheet) = self.shadow else {
             return;
         };
-        let size = m.shadow_size.unwrap_or(0);
+        let (size, x_offset) = match self.opponent.metrics {
+            _ if self.opponent.doll => (1, 0),
+            Some(m) => (m.shadow_size.unwrap_or(0), m.shadow_x_offset),
+            None => return,
+        };
         // A cropped picture (Dig, Nightmare) hides its shadow.
-        if !(1..=3).contains(&size)
+        if self.hides_shadow
+            || !(1..=3).contains(&size)
             || self.opponent.picture.is_none()
             || self.opponent.task.crop.is_some()
         {
@@ -735,8 +834,12 @@ impl Scene<'_> {
         let opacity = self
             .intro
             .as_ref()
-            .map_or(1.0, |i| i.frame.opponent_opacity);
-        let x = 384.0 + self.opponent.dx + f64::from(m.shadow_x_offset * 2);
+            .map_or(1.0, |i| i.frame.opponent_opacity)
+            * self.look.opacity[1];
+        if opacity <= 0.0 {
+            return;
+        }
+        let x = 384.0 + self.opponent.dx + f64::from(x_offset * 2);
         // centre y = sourceY + (36 − yOffset + shadowHeight) × 2 with sourceY = (50 + yOffset − shadowHeight) × 2.
         let y = 172.0;
         canvas.draw_picture(
@@ -963,11 +1066,13 @@ impl Scene<'_> {
         let (cx, cy) = body_center(f, back);
         let (w, h) = (f64::from(image.width), f64::from(image.height));
         let left = cx + f.dx - (w / 2.0).floor() * 2.0;
-        let top = cy - (h / 2.0).floor() * 2.0;
+        let on = feedback::side(back);
+        let top = cy - (h / 2.0).floor() * 2.0 + self.look.dy[on];
         let task = f.task;
         let intro = self.intro.as_ref();
         let frame = intro.map(|i| i.frame);
         let opacity = task.opacity
+            * self.look.opacity[on]
             * frame.map_or(1.0, |fr| {
                 if back {
                     fr.player_opacity
@@ -980,7 +1085,7 @@ impl Scene<'_> {
         }
         // The send-out grows the picture from its centre in the ball's colour; the wild one fades from dark.
         let send_out = frame.and_then(|fr| fr.send_out.as_ref().filter(|v| v.player == back));
-        let scale = send_out.map_or(1.0, |v| v.scale);
+        let scale = send_out.map_or(1.0, |v| v.scale) * self.look.scale[on];
         let entry = f.entry;
         let darkness = frame.map_or(0.0, |fr| fr.opponent_darkness);
         let tint = match send_out {
@@ -992,6 +1097,9 @@ impl Scene<'_> {
                     "pokeBall"
                 };
                 Some((rgb555(entrance::fade_color(ball)), v.tint))
+            }
+            _ if self.look.tint[on].is_some_and(|t| t.1 > 0.0) => {
+                self.look.tint[on].map(|(rgb, amount)| (rgb555(rgb), amount))
             }
             _ if !back && darkness > 0.0 => Some((0, darkness)),
             // A move's palette fade (task 34).
@@ -1878,6 +1986,10 @@ pub fn defeat_scene(canvas: &mut Canvas, fonts: &Fonts, message: &str, k: f64) {
 
 /// The fighter's picture centre in points (`HGSSPokemonPictureMetadata.bodyCenter`), or the layout's default.
 pub fn body_center(f: &Fighter, back: bool) -> Point {
+    if f.doll {
+        // Measured on the reference capture: the doll has its own offsets.
+        return if back { (128.0, 256.0) } else { (384.0, 148.0) };
+    }
     f.metrics
         .and_then(|m| m.body_center(back, f.female == Some(true)))
         .unwrap_or(if back { (128.0, 224.0) } else { (384.0, 120.0) })

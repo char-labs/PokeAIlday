@@ -6,7 +6,7 @@ use super::effects::{self as fx, Weather};
 use super::fighter::Fighter;
 use super::gym::{self, GymBadge, GymState};
 use super::support::{self, control, damage as adv};
-use super::{CaptureResult, Conds, Cx, DefeatStage, ExperiencePage, Step};
+use super::{CaptureResult, Conds, Cx, DefeatStage, ExperiencePage, Step, Transition};
 use crate::items::Inventory;
 use crate::pokemon::{MoveSlot, PartyPokemon, Random};
 use serde::{Deserialize, Serialize};
@@ -695,7 +695,9 @@ impl Trainer {
         }
         self.register_participant(&mut current);
         self.prepare_context(cx, &mut current);
-        if let Some(replacement) = opponent_switch_index(&current) {
+        if let Some(replacement) =
+            combat::opponent_switch_index(cx, &mut current, &self.party[index])
+        {
             self.switch_opponent(cx, &mut current, replacement, index, slot, true, on_step);
         } else if self.use_opponent_item(cx, &mut current, index, on_step) {
             combat::player_turn_while_opponent_switches(
@@ -757,7 +759,7 @@ impl Trainer {
         }
         let mut outgoing = current.wild.clone();
         let mut s = Step::new(&self.party[index], &outgoing, cx.recall(&outgoing, false));
-        s.transition = Some(false);
+        s.transition = Some(Transition::Recall(false));
         on_step(s);
         if fx::effective_ability(cx, &outgoing, &current.oc).as_deref() == Some("natural-cure") {
             outgoing.status = None;
@@ -786,7 +788,7 @@ impl Trainer {
             &current.wild,
             cx.send_out(&current.wild, false),
         );
-        s.transition = Some(false);
+        s.transition = Some(Transition::SendOut(false));
         on_step(s);
         self.opponent_entry(cx, current, on_step);
         if pursuit || !player_acts {
@@ -1203,7 +1205,7 @@ impl Trainer {
                     cx.recall(outgoing, true)
                 };
                 let mut s = Step::new(outgoing, &current.wild, line);
-                s.transition = Some(true);
+                s.transition = Some(Transition::Recall(true));
                 on_step(s);
             }
             self.party[old].restore_temporary_form();
@@ -1241,12 +1243,12 @@ impl Trainer {
         self.party[index].battle_substitute = Some(current.pc.has("substitute-hp"));
         current.log = cx.send_out(&self.party[index], true);
         let mut s = Step::new(&self.party[index], &current.wild, current.log.clone());
-        s.transition = Some(true);
+        s.transition = Some(Transition::SendOut(true));
         on_step(s);
         self.apply_entry(cx, index, &mut current, on_step);
         if self.party[index].hp > 0 && (!forced || baton || pivot) {
             let replacement = if !baton && !pivot && current.link.is_some() && !pursuit {
-                opponent_switch_index(&current)
+                combat::opponent_switch_index(cx, &mut current, &self.party[index])
             } else {
                 None
             };
@@ -1391,6 +1393,12 @@ impl Trainer {
             if choices.is_empty() {
                 return;
             }
+            // The move already announced the forced switch: the exit page only plays the transition.
+            if let Some(outgoing) = self.active().filter(|a| a.hp > 0) {
+                let mut s = Step::new(outgoing, &current.wild, "");
+                s.transition = Some(Transition::ForcedExit(true));
+                on_step(s);
+            }
             if let Some(old) = self.active_index() {
                 self.party[old].restore_temporary_form();
             }
@@ -1404,7 +1412,7 @@ impl Trainer {
                 &current.wild,
                 cx.send_out(&self.party[next], true),
             );
-            s.transition = Some(true);
+            s.transition = Some(Transition::SendOut(true));
             on_step(s);
             self.apply_entry(cx, next, current, on_step);
         }
@@ -1419,12 +1427,20 @@ impl Trainer {
                 return;
             }
             let index = choices[random.next(choices.len())];
+            if !opponent_baton
+                && current.wild.hp > 0
+                && let Some(active) = self.active()
+            {
+                let mut s = Step::new(active, &current.wild, "");
+                s.transition = Some(Transition::ForcedExit(false));
+                on_step(s);
+            }
             if opponent_pivot
                 && current.wild.hp > 0
                 && let Some(active) = self.active()
             {
                 let mut s = Step::new(active, &current.wild, pivot_message(cx, &current.wild));
-                s.transition = Some(false);
+                s.transition = Some(Transition::Recall(false));
                 on_step(s);
             }
             current.wild.restore_temporary_form();
@@ -1450,7 +1466,7 @@ impl Trainer {
             current.log = cx.send_out(&current.wild, false);
             if let Some(active) = self.active() {
                 let mut s = Step::new(active, &current.wild, current.log.clone());
-                s.transition = Some(false);
+                s.transition = Some(Transition::SendOut(false));
                 on_step(s);
             }
             self.opponent_entry(cx, current, on_step);
@@ -1507,7 +1523,7 @@ impl Trainer {
             current.oc.set("healing-wish", 1);
         }
         let mut s = Step::new(&active, &current.wild, current.log.clone());
-        s.transition = Some(false);
+        s.transition = Some(Transition::SendOut(false));
         on_step(s);
         self.opponent_entry(cx, current, on_step);
         self.message = current.log.clone();
@@ -1679,6 +1695,8 @@ impl Trainer {
             message += &cx.s("마스터볼을 얻었다!");
             message += "\n";
             message += &cx.s("관장들이 한층 강해진 포켓몬으로 재대결을 기다린다는 소문이 들린다…");
+            message += "\n";
+            message += &cx.s("어딘가에 무시무시하게 강한 트레이너가 나타났다는 소문이 들린다…");
         }
         if expected_share {
             message += "\n";
@@ -2451,20 +2469,4 @@ fn participants_for(battle: &BattleState) -> Vec<String> {
         .and_then(|by| by.get(&battle.wild.id))
         .cloned()
         .unwrap_or_default()
-}
-
-/// `LocalCombat.opponentSwitchIndex`. Only a nearby battle's received switch; the gym AI never switches here.
-// ponytail: the gym and trainer AI's own switching (matchup risk, `switchCooldown`) is not ported; add it with
-// the gym parity fixtures.
-fn opponent_switch_index(battle: &BattleState) -> Option<usize> {
-    battle.link.as_ref()?;
-    let Some(super::link::Action::SwitchTo { _0: id }) = &battle.link_choice else {
-        return None;
-    };
-    battle
-        .gym
-        .as_ref()?
-        .remaining
-        .iter()
-        .position(|p| p.id.eq_ignore_ascii_case(id) && p.hp > 0)
 }

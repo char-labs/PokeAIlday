@@ -6,7 +6,7 @@
 use std::ffi::c_void;
 use std::ptr::null_mut;
 
-use pokeailday::notices::Rematch;
+use pokeailday::notices::{Click, Rematch, SCHEME};
 use windows_sys::Win32::Foundation::{FILETIME, SYSTEMTIME};
 use windows_sys::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
 use windows_sys::Win32::System::Registry::{HKEY_CURRENT_USER, REG_SZ, RegSetKeyValueW};
@@ -50,14 +50,14 @@ pub fn guide(notice: Option<(String, String)>, icon: Option<std::path::PathBuf>)
         // SAFETY: fills the struct.
         unsafe { GetSystemTimeAsFileTime(&mut now) };
         let now = (u64::from(now.dwHighDateTime) << 32 | u64::from(now.dwLowDateTime)) as i64;
-        for (id, seconds) in pokeailday::notices::FIRST_ACTIVITY {
-            let id = format!("{GUIDE_PREFIX}{id}");
+        for (code, seconds) in pokeailday::notices::FIRST_ACTIVITY {
+            let id = format!("{GUIDE_PREFIX}{code}");
             let _ = add(
                 rt,
                 &notifier,
                 &factory,
                 &id,
-                &content(&title, &body),
+                &content(&title, &body, Click::Guide(code)),
                 now + seconds * 10_000_000,
             );
         }
@@ -91,22 +91,37 @@ fn worker(
 /// The display name and icon of `APP_ID` (HKCU\Software\Classes\AppUserModelId), which unpackaged apps need for
 /// their toasts to show.
 fn register(icon: Option<&str>) {
-    let key = wide(&format!("Software\\Classes\\AppUserModelId\\{APP_ID}"));
-    let mut values = vec![("DisplayName", "PokeAIlday".to_string())];
-    values.extend(icon.map(|i| ("IconUri", i.to_string())));
-    for (name, value) in values {
-        let (name, value) = (wide(name), wide(&value));
-        // SAFETY: NUL-terminated strings; the byte count includes the terminator.
-        unsafe {
-            RegSetKeyValueW(
-                HKEY_CURRENT_USER,
-                key.as_ptr(),
-                name.as_ptr(),
-                REG_SZ,
-                value.as_ptr().cast(),
-                (value.len() * 2) as u32,
-            );
-        }
+    let app = format!("AppUserModelId\\{APP_ID}");
+    set_value(&app, "DisplayName", "PokeAIlday");
+    if let Some(icon) = icon {
+        set_value(&app, "IconUri", icon);
+    }
+    // What a clicked toast starts. The copy that ran last answers.
+    if let Ok(exe) = std::env::current_exe() {
+        set_value(SCHEME, "", "URL:PokeAIlday");
+        set_value(SCHEME, "URL Protocol", "");
+        set_value(
+            &format!("{SCHEME}\\shell\\open\\command"),
+            "",
+            &format!("\"{}\" \"%1\"", exe.display()),
+        );
+    }
+}
+
+/// Text value `name` of `key` under this user's `Software\Classes`.
+fn set_value(key: &str, name: &str, value: &str) {
+    let key = wide(&format!("Software\\Classes\\{key}"));
+    let (name, value) = (wide(name), wide(value));
+    // SAFETY: NUL-terminated strings; the byte count includes the terminator.
+    unsafe {
+        RegSetKeyValueW(
+            HKEY_CURRENT_USER,
+            key.as_ptr(),
+            name.as_ptr(),
+            REG_SZ,
+            value.as_ptr().cast(),
+            (value.len() * 2) as u32,
+        );
     }
 }
 
@@ -340,7 +355,11 @@ fn sync(rt: &Runtime, rematches: &[Rematch]) -> Option<()> {
                 continue;
             };
             let id = format!("{PREFIX}{}-{}", rematch.id, days / 7);
-            let xml = content(&rematch.notice.title, &rematch.notice.body);
+            let xml = content(
+                &rematch.notice.title,
+                &rematch.notice.body,
+                Click::Rematch(rematch.id),
+            );
             let _ = add(rt, &notifier, &factory, &id, &xml, when);
         }
     }
@@ -377,7 +396,8 @@ fn add(rt: &Runtime, notifier: &Com, factory: &Com, id: &str, xml: &str, when: i
 }
 
 /// The toast: the title and up to two lines of body (a rematch's slot and invitation), as macOS shows them.
-fn content(title: &str, body: &str) -> String {
+/// A click starts the app with the notice's URL.
+fn content(title: &str, body: &str, click: Click) -> String {
     let escape = |t: &str| {
         t.replace('&', "&amp;")
             .replace('<', "&lt;")
@@ -389,7 +409,10 @@ fn content(title: &str, body: &str) -> String {
         .take(3)
         .map(|l| format!("<text>{}</text>", escape(l)))
         .collect();
-    format!("<toast><visual><binding template=\"ToastGeneric\">{lines}</binding></visual></toast>")
+    format!(
+        "<toast activationType=\"protocol\" launch=\"{}\"><visual><binding template=\"ToastGeneric\">{lines}</binding></visual></toast>",
+        click.url()
+    )
 }
 
 /// `days` after today's date at `hour`:00 local time, as UTC 100 ns ticks since 1601 (WinRT `DateTime`), so a

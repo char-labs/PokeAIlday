@@ -268,12 +268,31 @@ pub struct Step {
     pub learning_move: Option<i64>,
     pub starts_battle: bool,
     pub defeat_stage: Option<DefeatStage>,
-    /// The send-out or recall of a switch (true: player side).
-    pub transition: Option<bool>,
+    /// The send-out, recall or forced exit of a switch.
+    pub transition: Option<Transition>,
     /// `trainerAppearance`: the defeated leader slides in (`Entering`) and stays (`Standing`).
     pub trainer_appearance: Option<TrainerAppearance>,
     /// `capture.deflectedBall`: the ball a gym leader knocked away.
     pub deflected_ball: Option<String>,
+}
+
+/// `LocalPokemonTransition.Kind` with its side (true: the player's).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Transition {
+    Recall(bool),
+    /// Roar or Whirlwind took it off: only the HUD slides out.
+    ForcedExit(bool),
+    SendOut(bool),
+}
+
+impl Transition {
+    fn mirrored(self) -> Transition {
+        match self {
+            Transition::Recall(p) => Transition::Recall(!p),
+            Transition::ForcedExit(p) => Transition::ForcedExit(!p),
+            Transition::SendOut(p) => Transition::SendOut(!p),
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -303,7 +322,7 @@ impl Step {
         s.player_acts = !s.player_acts;
         s.fainted_side_is_player = s.fainted_side_is_player.map(|p| !p);
         s.hit_steps = s.hit_steps.iter().map(Step::mirrored).collect();
-        s.transition = s.transition.map(|p| !p);
+        s.transition = s.transition.map(Transition::mirrored);
         s.confusion = s.confusion.map(|(p, phase)| (!p, phase));
         s.residual = s.residual.map(|(a, p, o)| (a, !p, o));
         if let Some(c) = s.stat_change.as_mut() {

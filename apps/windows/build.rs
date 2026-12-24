@@ -9,6 +9,8 @@ fn main() {
     // The Mixpanel project tokens are built in (`option_env!` in src/app/analytics.rs).
     println!("cargo:rerun-if-env-changed=POKEAILDAY_MIXPANEL_TOKEN_DEBUG");
     println!("cargo:rerun-if-env-changed=POKEAILDAY_MIXPANEL_TOKEN_RELEASE");
+    // The GitHub App Client ID (`option_env!` in src/app/github.rs).
+    println!("cargo:rerun-if-env-changed=POKEAILDAY_GITHUB_APP_CLIENT_ID");
     let windows = std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows");
     let msvc = std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc");
     if !(windows && msvc) {

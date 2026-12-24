@@ -396,7 +396,8 @@ impl Sparkle {
     }
 }
 
-/// (move id, actor is the player, animation variant): one original move animation.
+/// (move id, actor is the player, animation variant): one original move animation. A negative id is the common
+/// battle animation of that number (`HGSSCommonBattleAnimations.json`).
 pub type Key = (i64, bool, i64);
 
 /// The original animations of a turn's moves, simulated on a worker with their textures.
@@ -412,6 +413,8 @@ pub struct Effects {
     )>,
     /// `HGSSNativeWindowArtwork` groups 0–3 that tasks 80–83 of these moves show.
     windows: HashMap<i64, crate::canvas::Image>,
+    /// `HGSSMovePresentationFlags`: each move's attribute byte 11, by move id.
+    flags: Vec<i64>,
 }
 
 /// One copy of a picture to draw (`HGSSBattleScene.cloneCommands`), in points.
@@ -438,6 +441,40 @@ pub struct WindowDraw<'a> {
     pub layer: super::clone_tasks::WindowLayer,
     /// Tasks 80–83's artwork map (512 × 512), when the layer is artwork.
     pub artwork: Option<&'a crate::canvas::Image>,
+}
+
+/// `HGSSStatStageEffects.image`: a side's picture and the arrows that scroll inside its shape on `frame`. The
+/// window's art lies over black, then the picture blends over it.
+pub fn stat_window(
+    player: bool,
+    rises: bool,
+    frame: i64,
+    center: (f64, f64),
+    artwork: &crate::canvas::Image,
+) -> Option<(WindowDraw<'_>, CloneDraw)> {
+    let (task, group) = if rises { (80, 0) } else { (81, 1) };
+    let layer = super::clone_tasks::window_layer(task, &[group, 0], frame)?;
+    let super::clone_tasks::WindowLayer::Artwork { blend, .. } = &layer else {
+        return None;
+    };
+    let copy = |blend| CloneDraw {
+        player,
+        center,
+        pivot: (0.0, 0.0),
+        scale: (1.0, 1.0),
+        blend,
+        tone: None,
+        tint: None,
+        behind: false,
+        mask: Default::default(),
+    };
+    let over = copy((blend.1, 16));
+    let window = WindowDraw {
+        copies: vec![copy((16, 0))],
+        layer,
+        artwork: Some(artwork),
+    };
+    Some((window, over))
 }
 
 /// Opcode 31's BG2 copy of a picture (`HGSSBattleScene.nativeBG2Layer`).
@@ -490,10 +527,19 @@ impl Effects {
         let sprite_catalog = folder
             .parent()
             .and_then(|root| super::sprites::Catalog::read(&root.join("HGSSMoveSprites")));
+        let common = if keys.iter().any(|k| k.0 < 0) {
+            std::fs::read(folder.join("HGSSCommonBattleAnimations.json"))
+                .ok()
+                .and_then(|bytes| read_scripts(&bytes))
+                .unwrap_or_default()
+        } else {
+            HashMap::new()
+        };
         let playbacks: HashMap<Key, MovePlayback> = keys
             .iter()
             .filter_map(|&key| {
-                let script = catalog.scripts.get(&key.0.to_string())?;
+                let scripts = if key.0 < 0 { &common } else { &catalog.scripts };
+                let script = scripts.get(&key.0.abs().to_string())?;
                 Some((
                     key,
                     MovePlayback::with_variant(
@@ -572,12 +618,48 @@ impl Effects {
                     .collect()
             })
             .unwrap_or_default();
+        #[derive(serde::Deserialize)]
+        struct Flags {
+            flags: Vec<i64>,
+        }
+        let flags = folder
+            .parent()
+            .and_then(|root| std::fs::read(root.join("HGSSMovePresentationFlags.json")).ok())
+            .and_then(|bytes| serde_json::from_slice::<Flags>(&bytes).ok())
+            .map_or_else(Vec::new, |f| f.flags);
         Some(Effects {
+            flags,
             windows,
             sprites,
             backgrounds,
             textures: std::cell::RefCell::new(super::raster::Textures::preloaded(folder, &names)),
             playbacks,
+        })
+    }
+
+    fn flag(&self, key: Key) -> Option<i64> {
+        self.flags
+            .get(usize::try_from(key.0).ok().filter(|id| *id > 0)?)
+            .copied()
+    }
+
+    /// The HP bars are off during this move's animation, unless bit 0x40 keeps them.
+    pub fn hides_hud(&self, key: Key) -> bool {
+        self.flag(key).is_some_and(|f| f & 0x40 == 0)
+    }
+
+    /// Bit 0x80 takes the pictures' shadows away for the whole animation.
+    pub fn hides_shadow(&self, key: Key) -> bool {
+        self.flag(key).is_some_and(|f| f & 0x80 != 0)
+    }
+
+    /// Opcodes 68 and 69: which picture the acting side shows on `frame` (`HGSSMovePictureTracks`), when the move
+    /// swaps it.
+    pub fn actor_picture(&self, key: Key, frame: i64) -> Option<super::picture_tasks::Choice> {
+        let p = self.playbacks.get(&key)?;
+        let events = &p.script.pictures;
+        events.iter().any(|e| e.opcode == 68).then(|| {
+            super::picture_tasks::frame(events, frame, p.actor_is_player, p.target_is_actor).actor
         })
     }
 

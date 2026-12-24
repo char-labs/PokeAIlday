@@ -12,7 +12,7 @@ use super::keys::{self, Key};
 use super::nearby_blocks::{BlockPanel, Card, Outcome};
 use super::party::{Overlay, Party};
 use super::text::{self, Face, Fonts, Style};
-use super::trade::{CARD_BAND, CARD_EDGE, CARD_FILL, CARD_INK, fit, label};
+use super::trade::{CARD_BAND, CARD_EDGE, CARD_FILL, CARD_INK, NearbyPage, fit, label};
 use super::trainer_card::id_text;
 use crate::canvas::{Canvas, Image};
 use crate::l10n::Language;
@@ -20,8 +20,6 @@ use crate::link::battle::{Phase, explanation, party_needed, rule_name, size_name
 use crate::link::center::Status;
 use crate::link::message::{Rule, Size, Trainer};
 
-/// ponytail: three trainers fit under the player's own card, as on the trade list; more are counted, not scrolled.
-const VISIBLE_PEERS: usize = 3;
 /// The prompt bar under the 328-point grid, as on the TM screen.
 const BAR_Y: f64 = 334.0;
 const PROMPT_GOLD: u32 = 0xE8A308;
@@ -103,6 +101,8 @@ pub struct LinkBattleScreen {
     lower: Option<Rc<Image>>,
     cards: [Option<Rc<Image>>; 2],
     blocks: Option<BlockPanel>,
+    /// The lobby\'s trainers as last seen, to keep the cursor on the same one.
+    ids: Vec<String>,
 }
 
 /// An incoming question starts on No: it can replace a window the player was pressing Enter in.
@@ -127,6 +127,7 @@ impl LinkBattleScreen {
             lower: read("lower-background"),
             cards: [read("card-trainer-male"), read("card-trainer-female")],
             blocks: None,
+            ids: Vec::new(),
         }
     }
 
@@ -150,6 +151,13 @@ impl LinkBattleScreen {
             self.pages.clear();
             self.result_page = 0;
             self.blocks = None;
+        }
+        let ids: Vec<String> = snap.peers.iter().map(|p| p.trainer.id.clone()).collect();
+        if ids != self.ids {
+            if snap.phase.is_none() && self.blocks.is_none() && !self.asking() {
+                self.cursor = NearbyPage::relocated(self.cursor, &self.ids, &ids);
+            }
+            self.ids = ids;
         }
     }
 
@@ -189,12 +197,14 @@ impl LinkBattleScreen {
     }
 
     fn pick(&mut self, next: Option<Picking>, snap: &Snapshot, l: Language) {
-        self.cursor = next.as_ref().map_or(0, |p| {
-            self.options(p, snap, l)
-                .iter()
-                .position(|c| !c.dimmed)
-                .unwrap_or(0)
-        });
+        self.cursor = match &next {
+            Some(p) => {
+                let options = self.options(p, snap, l);
+                options.iter().position(|c| !c.dimmed).unwrap_or(0)
+            }
+            // Back on the trainer the windows were about.
+            None => self.focused().map_or(0, |f| Self::position(snap, &f)),
+        };
         self.picking = next;
     }
 
@@ -236,8 +246,20 @@ impl LinkBattleScreen {
         }
     }
 
-    fn shown(snap: &Snapshot) -> &[Peer] {
-        &snap.peers[..snap.peers.len().min(VISIBLE_PEERS)]
+    fn position(snap: &Snapshot, trainer: &Trainer) -> usize {
+        let same = |p: &Peer| p.trainer.id == trainer.id;
+        snap.peers.iter().position(same).unwrap_or(0)
+    }
+
+    /// While a window asks, the page of the trainer it is about.
+    fn page(&self, snap: &Snapshot) -> NearbyPage {
+        NearbyPage {
+            count: snap.peers.len(),
+            cursor: match self.focused().filter(|_| self.asking()) {
+                Some(f) => Self::position(snap, &f),
+                None => self.cursor,
+            },
+        }
     }
 
     fn asking(&self) -> bool {
@@ -246,15 +268,15 @@ impl LinkBattleScreen {
 
     /// Which list row sits in which slot: with a box open it covers the third slot, so two rows show.
     fn slots(&self, snap: &Snapshot) -> Vec<(usize, usize)> {
-        let shown = Self::shown(snap);
+        let page = self.page(snap);
+        let shown = page.shown();
         if !self.asking() || shown.len() <= 2 {
-            return (0..shown.len()).map(|i| (i, i)).collect();
+            return shown.enumerate().collect();
         }
-        let focus = self
-            .focused()
-            .as_ref()
-            .and_then(|f| shown.iter().position(|p| p.trainer.id == f.id));
-        let start = focus.unwrap_or(0).saturating_sub(1).min(shown.len() - 2);
+        let start = page
+            .cursor
+            .saturating_sub(1)
+            .clamp(shown.start, shown.end - 2);
         vec![(0, start), (1, start + 1)]
     }
 
@@ -355,13 +377,16 @@ impl LinkBattleScreen {
                 k,
             );
         }
-        let shown = Self::shown(snap);
+        let page = self.page(snap);
+        if !self.asking() {
+            page.draw(canvas, fonts, k);
+        }
         if !snap.peers.is_empty() {
             label(canvas, fonts, &l.s("근처 트레이너"), (12.0, 104.0), 18.0, k);
         }
         let focus = self.focused();
         for (slot, index) in self.slots(snap) {
-            let peer = &shown[index];
+            let peer = &snap.peers[index];
             let selected = if self.asking() {
                 focus.as_ref().is_some_and(|f| f.id == peer.trainer.id)
             } else {
@@ -404,11 +429,8 @@ impl LinkBattleScreen {
         }
         if !self.asking() {
             let line = snap.notice.clone().unwrap_or_else(|| {
-                if snap.peers.len() > shown.len() {
-                    l.t(
-                        "대전할 트레이너를 골라 주세요. (외 {count}명)",
-                        &[("count", &(snap.peers.len() - shown.len()).to_string())],
-                    )
+                if snap.peers.len() > page.shown().len() {
+                    l.s("← →로 목록을 넘겨요.")
                 } else if snap.peers.is_empty() {
                     String::new()
                 } else {
@@ -420,7 +442,7 @@ impl LinkBattleScreen {
                 fonts,
                 &line,
                 &[l.s("차단 관리"), l.s("돌아가기")],
-                self.cursor.checked_sub(shown.len()),
+                self.cursor.checked_sub(snap.peers.len()),
                 k,
             );
         }
@@ -875,8 +897,15 @@ impl LinkBattleScreen {
         }
         let count = match &self.picking {
             Some(p) => self.options(p, snap, l).len(),
-            None => Self::shown(snap).len() + 2,
+            None => snap.peers.len() + 2,
         };
+        if matches!(key, Key::Left | Key::Right)
+            && self.picking.is_none()
+            && let Some(cursor) = self.page(snap).turned(key == Key::Right)
+        {
+            self.cursor = cursor;
+            return None;
+        }
         match key {
             Key::Up | Key::Left => self.cursor = (self.cursor.min(count - 1) + count - 1) % count,
             Key::Down | Key::Right => self.cursor = (self.cursor.min(count - 1) + 1) % count,
@@ -897,13 +926,12 @@ impl LinkBattleScreen {
         if self.picking.is_some() {
             return self.choose_option(index, snap, l);
         }
-        let shown = Self::shown(snap).len();
-        match Self::shown(snap).get(index).cloned() {
+        match snap.peers.get(index).cloned() {
             Some(peer) => {
                 self.choose_peer(&peer, snap, l);
                 None
             }
-            None if index == shown => {
+            None if index == snap.peers.len() => {
                 self.blocks = Some(BlockPanel::new());
                 None
             }
@@ -1010,7 +1038,10 @@ impl LinkBattleScreen {
             }
             return None;
         }
-        let shown = Self::shown(snap).len();
+        if click && let Some(cursor) = self.page(snap).clicked(fonts, point) {
+            self.cursor = cursor;
+            return None;
+        }
         let row = self.slots(snap).into_iter().find_map(|(slot, index)| {
             Rect::new(8.0, 126.0 + 68.0 * slot as f64, 496.0, 60.0)
                 .contains(point)
@@ -1019,7 +1050,7 @@ impl LinkBattleScreen {
         let back = Self::strip_buttons(fonts, &[l.s("차단 관리"), l.s("돌아가기")])
             .iter()
             .position(|r| r.contains(point))
-            .map(|i| shown + i);
+            .map(|i| snap.peers.len() + i);
         let index = row.or(back)?;
         self.cursor = index;
         if click {

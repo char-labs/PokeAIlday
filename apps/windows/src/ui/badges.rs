@@ -791,6 +791,23 @@ impl Badges {
         self.focus = Focus::Badges;
     }
 
+    /// The cursor on leader `id`, when it can be selected.
+    pub fn select(&mut self, id: &str) {
+        let place = |page: Page, index: usize| {
+            let before = self.model.pages.iter().take_while(|p| p.0 != page);
+            self.model
+                .pages
+                .iter()
+                .any(|p| p.0 == page)
+                .then(|| before.map(|p| p.1).sum::<usize>() + index)
+        };
+        let kanto = IDS.iter().position(|k| *k == id);
+        let johto = JohtoGymBadge::ALL.iter().position(|b| b.raw() == id);
+        self.selection = kanto
+            .and_then(|i| place(Page::Kanto, i))
+            .or_else(|| johto.and_then(|i| place(Page::Johto, i)));
+    }
+
     /// `slot(_:game:)`: the selection when selectable, else the current challenge.
     pub fn slot(&self) -> usize {
         match self.selection {
@@ -1945,6 +1962,11 @@ mod tests {
         assert_eq!(b.location().0, Page::Kanto, "◀ lands on Kanto");
         b.turn(3);
         assert_eq!(b.slot(), 21, "▶ to the bosses lands on their first slot");
+        // A clicked rematch toast.
+        b.select("cascade");
+        assert_eq!(b.location(), (Page::Kanto, 1));
+        b.select(JohtoGymBadge::ALL[2].raw());
+        assert_eq!(b.location(), (Page::Johto, 2));
     }
 
     #[test]

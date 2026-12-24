@@ -3,11 +3,13 @@
 //! shell renders that picture; this lays it out), beside one options window whose switch lines and size slider
 //! change it. Unpinned, the pet walks the stage and now and then hops.
 
+use super::github as github_window;
 use super::hgss::{self, ButtonState, INK, Rect, WHITE};
 use super::keys::{self, Key};
 use super::options;
 use super::text::{self, Face, Fonts, Style};
 use crate::canvas::{Canvas, Image};
+use crate::github::coordinator as github;
 use crate::l10n::Language;
 use crate::save::Display;
 
@@ -21,6 +23,7 @@ pub enum Item {
     Experience,
     Larger,
     Smaller,
+    GitHub,
     Quit,
 }
 
@@ -35,6 +38,7 @@ impl Item {
             Item::Experience => "experience",
             Item::Larger => "larger",
             Item::Smaller => "smaller",
+            Item::GitHub => "github",
             Item::Quit => "quit",
         }
     }
@@ -49,6 +53,7 @@ impl Item {
             Item::Experience => "경험치 표시",
             Item::Larger => "크게",
             Item::Smaller => "작게",
+            Item::GitHub => "GitHub 프로필에 펫 올리기",
             Item::Quit => "종료",
         }
     }
@@ -74,15 +79,17 @@ pub mod from {
 }
 
 /// The page's lines, top to bottom, one cursor stop each; `BACK` is 돌아가기.
-pub const ROWS: [Item; 5] = [
+pub const ROWS: [Item; 6] = [
     Item::Pin,
     Item::Mini,
     Item::Name,
     Item::Experience,
     Item::Larger,
+    Item::GitHub,
 ];
 pub const BACK: usize = ROWS.len();
 const SIZE_ROW: usize = 4;
+const GITHUB_ROW: usize = 5;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Action {
@@ -95,6 +102,10 @@ pub enum Action {
         from: u8,
         to: u8,
     },
+    /// A button of the GitHub window.
+    GitHub(github::Action),
+    /// 돌아가기 from the GitHub window to the options; a disconnect question does not outlive it.
+    CloseGitHub,
     Back,
 }
 
@@ -102,6 +113,7 @@ pub enum Action {
 pub fn item_for(row: usize, right: bool) -> Option<(Item, Option<bool>)> {
     match ROWS.get(row)? {
         Item::Larger => Some((if right { Item::Larger } else { Item::Smaller }, None)),
+        Item::GitHub => Some((Item::GitHub, None)),
         &item => Some((item, Some(right))),
     }
 }
@@ -156,7 +168,7 @@ pub struct StagePose {
 }
 
 const STAGE: Rect = Rect::new(12.0, 38.0, 208.0, 282.0);
-const OPTIONS: Rect = Rect::new(232.0, 38.0, 268.0, 282.0);
+pub const OPTIONS: Rect = Rect::new(232.0, 38.0, 268.0, 282.0);
 const BACK_RECT: Rect = Rect::new(408.0, 332.0, 96.0, 44.0);
 const PROMPT_GOLD: u32 = 0xE8A308;
 /// `HGSS.shopBlue`, the slider's filled part.
@@ -165,13 +177,14 @@ const SHOP_BLUE: u32 = 0x3098FF;
 const STAGE_FILL: f64 = 0.85;
 const FLOOR: f64 = 12.0;
 
-/// Line `i` of the options window: four switch lines, then the taller size line.
+/// Line `i` of the options window: four switch lines, the taller size line, then the GitHub line.
 fn row_rect(i: usize) -> Rect {
+    let tall = 60.0 - options::ROW_HEIGHT;
     let y = OPTIONS.y + 8.0 + i as f64 * (options::ROW_HEIGHT + 4.0);
-    let h = if i == SIZE_ROW {
-        60.0
-    } else {
-        options::ROW_HEIGHT
+    let (y, h) = match i {
+        SIZE_ROW => (y, 60.0),
+        GITHUB_ROW => (y + tall, options::ROW_HEIGHT),
+        _ => (y, options::ROW_HEIGHT),
     };
     Rect::new(OPTIONS.x + 8.0, y, OPTIONS.w - 16.0, h)
 }
@@ -190,6 +203,8 @@ fn slider_fraction(x: f64) -> f64 {
 
 pub struct PetPage {
     pub cursor: usize,
+    /// The GitHub window in place of the options while it is open, with its state.
+    pub github: Option<github::View>,
     /// The scale a slider drag started from, while it lasts.
     drag_from: Option<u8>,
     /// When the walk began, on the panel's clock.
@@ -204,6 +219,7 @@ impl PetPage {
     pub fn new(now: f64, seed: u32) -> PetPage {
         let mut page = PetPage {
             cursor: 0,
+            github: None,
             drag_from: None,
             walk_start: now,
             next_hop: now,
@@ -217,6 +233,37 @@ impl PetPage {
     fn schedule_hop(&mut self, after: f64) {
         let wait = 8.0 + (crate::lounge::field::roll(&mut self.random) % 1201) as f64 / 100.0;
         self.next_hop = after + wait;
+    }
+
+    /// Opens the GitHub window on `view`; its buttons start at the top.
+    pub fn open_github(&mut self, view: github::View) {
+        self.github = Some(view);
+        self.cursor = 0;
+    }
+
+    /// A new state may have fewer buttons, or a question whose answers start at the top.
+    pub fn show_github(&mut self, view: github::View) {
+        if let Some(old) = &mut self.github {
+            let asks = github::Status::ConfirmingDisconnect;
+            if (view.status == asks) != (old.status == asks) {
+                self.cursor = 0;
+            }
+            self.cursor = self.cursor.min(github_window::actions(&view).len());
+            *old = view;
+        }
+    }
+
+    fn close_github(&mut self) -> Action {
+        self.github = None;
+        self.cursor = GITHUB_ROW;
+        Action::CloseGitHub
+    }
+
+    /// 돌아가기's cursor stop: under the options, or under the GitHub window's buttons.
+    fn back_stop(&self) -> usize {
+        self.github
+            .as_ref()
+            .map_or(BACK, |view| github_window::actions(view).len())
     }
 
     /// Starts the walk over from the middle (it was pinned, or the page just opened).
@@ -270,9 +317,17 @@ impl PetPage {
     pub fn key(&mut self, key: Key, display: &Display) -> Option<Action> {
         match key {
             Key::Up | Key::Down => {
-                let stops: Vec<i32> = (0..=BACK as i32).collect();
+                let stops: Vec<i32> = (0..=self.back_stop() as i32).collect();
                 self.cursor = keys::list_move(key, self.cursor as i32, &stops) as usize;
                 None
+            }
+            Key::Cancel | Key::Back if self.github.is_some() => Some(self.close_github()),
+            Key::Confirm if self.github.is_some() && self.cursor == self.back_stop() => {
+                Some(self.close_github())
+            }
+            _ if self.github.is_some() => {
+                let view = self.github.as_ref()?;
+                github_window::key(view, self.cursor, key).map(Action::GitHub)
             }
             Key::Left | Key::Right => {
                 let (item, turns_on) = item_for(self.cursor, key == Key::Right)?;
@@ -299,6 +354,16 @@ impl PetPage {
         click: bool,
         display: &Display,
     ) -> Option<Action> {
+        if let Some(view) = &self.github {
+            if !click {
+                return None;
+            }
+            if BACK_RECT.contains(point) {
+                return Some(self.close_github());
+            }
+            self.cursor = github_window::hit(view, OPTIONS, point)?;
+            return github_window::key(view, self.cursor, Key::Confirm).map(Action::GitHub);
+        }
         let current = display.scale_quarters;
         let on_slider = slider_rect().inset(-4.0).contains(point);
         if click {
@@ -313,7 +378,7 @@ impl PetPage {
             if BACK_RECT.contains(point) {
                 return Some(Action::Back);
             }
-            let row = (0..SIZE_ROW).find(|&i| row_rect(i).contains(point))?;
+            let row = (0..ROWS.len()).find(|&i| row_rect(i).contains(point))?;
             self.cursor = row;
             return Some(Action::Perform(ROWS[row]));
         }
@@ -374,12 +439,25 @@ impl PetPage {
             k,
         );
         hgss::stroke_frame(canvas, OPTIONS, hgss::RADIUS_PANEL, 1.0, 2.0, INK, 1.0, k);
-        for (i, item) in ROWS.iter().enumerate().take(SIZE_ROW) {
-            let on = item.is_on(display).unwrap_or(false);
-            let title = language.s(item.title());
-            options::switch_row(canvas, fonts, row_rect(i), &title, on, self.cursor == i, k);
+        if let Some(view) = &self.github {
+            github_window::draw(canvas, fonts, language, view, OPTIONS, self.cursor, k);
+        } else {
+            for (i, item) in ROWS.iter().enumerate().take(SIZE_ROW) {
+                let on = item.is_on(display).unwrap_or(false);
+                let title = language.s(item.title());
+                options::switch_row(canvas, fonts, row_rect(i), &title, on, self.cursor == i, k);
+            }
+            self.draw_size(canvas, fonts, language, display, k);
+            let line = row_rect(GITHUB_ROW);
+            if self.cursor == GITHUB_ROW {
+                options::focus(canvas, line, k);
+            }
+            let title = language.s(Item::GitHub.title());
+            let style = Style::new(Face::Bold, 16.0, INK);
+            let style = super::trade::fit(fonts, style, &title, line.w - 20.0);
+            let y = line.y + (line.h - fonts.line_height(style.face, style.size)) / 2.0;
+            text::draw(fonts, canvas, style, &title, (line.x + 10.0, y), k, 1.0);
         }
-        self.draw_size(canvas, fonts, language, display, k);
 
         // HGSSPromptBar with 돌아가기.
         let bar = Rect::new(8.0, BACK_RECT.y, BACK_RECT.x - 16.0, 44.0);
@@ -394,9 +472,13 @@ impl PetPage {
             1.0,
             k,
         );
-        let prompt = language.s("바탕화면의 펫을 우클릭해도 바꿀 수 있어요.");
+        let prompt = language.s(if self.github.is_some() {
+            "GitHub 프로필 README에 대표 펫을 올려요."
+        } else {
+            "바탕화면의 펫을 우클릭해도 바꿀 수 있어요."
+        });
         options::prompt(canvas, fonts, bar, &prompt, k);
-        let state = if self.cursor == BACK {
+        let state = if self.cursor == self.back_stop() {
             ButtonState::Selected
         } else {
             ButtonState::Normal
@@ -544,7 +626,7 @@ mod tests {
         Display::default()
     }
 
-    /// `handlePetPageKey`: ↑/↓ walk five lines and 돌아가기; ←/→ only change what is not already so; Enter flips,
+    /// `handlePetPageKey`: ↑/↓ walk six lines and 돌아가기; ←/→ only change what is not already so; Enter flips,
     /// grows or goes back.
     #[test]
     fn keys_walk_the_lines_and_set_switches_by_direction() {
@@ -572,6 +654,10 @@ mod tests {
             page.key(Key::Confirm, &d),
             Some(Action::Perform(Item::Larger))
         );
+        page.key(Key::Down, &d);
+        for key in [Key::Left, Key::Right, Key::Confirm] {
+            assert_eq!(page.key(key, &d), Some(Action::Perform(Item::GitHub)));
+        }
         page.key(Key::Down, &d);
         assert_eq!(page.cursor, BACK);
         assert_eq!(page.key(Key::Left, &d), None);
@@ -622,6 +708,36 @@ mod tests {
             page.pointer((line.x + 20.0, line.y + 10.0), true, false, &d),
             None
         );
+    }
+
+    /// `handleGitHubPetKey`: the window has its own stops, and leaving it returns to its line of the options.
+    #[test]
+    fn the_github_window_opens_over_the_options_and_returns() {
+        let mut page = PetPage::new(0.0, 1);
+        let d = display();
+        page.open_github(super::super::github::tests::connected());
+        assert_eq!(
+            page.key(Key::Confirm, &d),
+            Some(Action::GitHub(github::Action::PublishNow))
+        );
+        page.key(Key::Up, &d);
+        assert_eq!(page.cursor, 8);
+        // Fewer buttons while it works: the cursor stays on one that is there.
+        page.show_github(github::View {
+            status: github::Status::Working,
+            ..page.github.clone().unwrap()
+        });
+        assert_eq!(page.cursor, 0);
+        assert_eq!(page.key(Key::Confirm, &d), Some(Action::CloseGitHub));
+        assert!(page.github.is_none() && page.cursor == GITHUB_ROW);
+        page.open_github(super::super::github::tests::connected());
+        assert_eq!(
+            page.pointer((OPTIONS.x + 20.0, OPTIONS.y + 266.0), false, true, &d),
+            Some(Action::GitHub(github::Action::Remove))
+        );
+        assert_eq!(page.key(Key::Cancel, &d), Some(Action::CloseGitHub));
+        assert_eq!(page.key(Key::Cancel, &d), Some(Action::Back));
+        assert!(row_rect(GITHUB_ROW).y + row_rect(GITHUB_ROW).h < OPTIONS.y + OPTIONS.h);
     }
 
     /// `PetStageWalkTests`: right first from the middle, turning at each end; a hop rises and lands.
@@ -714,36 +830,50 @@ mod tests {
             }
         }
         if let Some(folder) = std::env::var_os("PET_PAGE_PNG") {
-            let mut canvas = Canvas::new(512, 384, 0xFF00_0000);
-            let pose = StagePose {
-                x: 0.0,
-                facing: None,
-                lift: 0.0,
-            };
-            page.draw(
-                &mut canvas,
-                &fonts,
-                Language::Korean,
-                &display(),
-                None,
-                Some(&figure),
-                pose,
-                1.0,
+            let mut pages = vec![("options", None)];
+            pages.extend(
+                super::super::github::tests::states()
+                    .into_iter()
+                    .map(|(n, v)| (n, Some(v))),
             );
-            let file =
-                std::fs::File::create(std::path::Path::new(&folder).join("pet-page.png")).unwrap();
-            let mut encoder = png::Encoder::new(file, 512, 384);
-            encoder.set_color(png::ColorType::Rgb);
-            let bytes: Vec<u8> = canvas
-                .pixels
-                .iter()
-                .flat_map(|p| [(p >> 16) as u8, (p >> 8) as u8, *p as u8])
-                .collect();
-            encoder
-                .write_header()
-                .unwrap()
-                .write_image_data(&bytes)
-                .unwrap();
+            for language in [Language::Korean, Language::English] {
+                for (name, view) in &pages {
+                    let mut page = PetPage::new(0.0, 1);
+                    page.github = view.clone();
+                    let mut canvas = Canvas::new(1024, 768, 0xFF00_0000);
+                    let pose = StagePose {
+                        x: 0.0,
+                        facing: None,
+                        lift: 0.0,
+                    };
+                    let figure = Some(&figure);
+                    page.draw(
+                        &mut canvas,
+                        &fonts,
+                        language,
+                        &display(),
+                        None,
+                        figure,
+                        pose,
+                        2.0,
+                    );
+                    let path =
+                        std::path::Path::new(&folder).join(format!("{name}-{language:?}.png"));
+                    let file = std::fs::File::create(path).unwrap();
+                    let mut encoder = png::Encoder::new(file, 1024, 768);
+                    encoder.set_color(png::ColorType::Rgb);
+                    let bytes: Vec<u8> = canvas
+                        .pixels
+                        .iter()
+                        .flat_map(|p| [(p >> 16) as u8, (p >> 8) as u8, *p as u8])
+                        .collect();
+                    encoder
+                        .write_header()
+                        .unwrap()
+                        .write_image_data(&bytes)
+                        .unwrap();
+                }
+            }
         }
     }
 }
