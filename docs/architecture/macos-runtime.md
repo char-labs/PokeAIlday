@@ -1,8 +1,8 @@
 # macOS 상태·표시·자원 수명
 
-## 선택형 계정과 독립 실행 (2026-12-23)
+## 선택형 계정과 독립 실행 (2026-12-24)
 
-[책임 명세](../specs/2026-11-09-client-server-responsibilities.md)와 [선택형 온라인 기능](../specs/2026-12-23-offline-first-services.md)을 따른다. 기본 빌드는 서버 주소가 없어도 시작한다. `POKEAILDAY_CLOUD_ORIGIN`으로 유효한 HTTPS 출처를 설정한 경우에만 메뉴 막대에서 **계정 및 클라우드 저장** 창을 연다. Debug 빌드에서는 `POKEAILDAY_API_URL`로 출처를 바꿀 수 있고 루프백 HTTP도 허용한다.
+[책임 명세](../specs/2026-11-09-client-server-responsibilities.md)와 [선택형 온라인 기능](../specs/2026-12-23-offline-first-services.md)을 따른다. 기본 빌드는 서버 주소가 없어도 시작한다. 메뉴 막대와 설정에서 **로그인 및 클라우드 저장**을 연다. `POKEAILDAY_CLOUD_ORIGIN`으로 HTTPS 출처를 지정하면 Google·GitHub 로그인을 시작할 수 있다. 미설정 빌드에서는 로컬 플레이 안내를 표시한다. Debug 빌드에서는 `POKEAILDAY_API_URL`로 출처를 바꿀 수 있고 루프백 HTTP도 허용한다.
 
 `CloudAccount`는 `TokenUsageStore`의 변경을 구독한다. 계정에 연결해도 `onlineSession`은 비워 두고 기존 로컬 저장과 게임 명령을 그대로 사용한다. 서버 오류·타임아웃·세션 만료가 성장, 조우, 배틀, 로컬 저장/복원, 근처 대전과 교환을 차단하지 않는다. GitHub 프로필 펫도 별도 인증으로 GitHub에 직접 연결한다.
 
