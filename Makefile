@@ -4,7 +4,7 @@ export DEVELOPER_DIR
 
 .DEFAULT_GOAL := help
 
-.PHONY: help web-build contract-lint api-lint api-test api-load-test api-load-constrained api-load-k6 macos-test macos-release-verify macos-audit-en ui-check web-deploy layout-check check harness-setup harness-sync claude-setup
+.PHONY: help web-build contract-lint api-lint api-test api-load-test api-load-constrained api-load-k6 macos-test macos-release-verify macos-audit-en ui-check web-footage web-deploy layout-check check harness-setup harness-sync claude-setup
 
 help:
 	@printf '%s\n' 'PokeAIlday monorepo commands:' \
@@ -19,6 +19,7 @@ help:
 		'  make macos-release-verify    Check signed macOS release artifacts and Finder replacement' \
 		'  make macos-audit-en Render audited macOS screens in English for overflow review' \
 		'  make ui-check      Run render and geometry tests for changed macOS UI files' \
+		'  make web-footage   Draw the website game clips offscreen with the app screens' \
 		'  make web-deploy    Build the web locally and deploy it to Vercel production (owner only)' \
 		'  make layout-check  Validate monorepo boundaries' \
 		'  make check         Run all non-macOS checks' \
@@ -86,6 +87,12 @@ macos-audit-en:
 
 ui-check:
 	python3 scripts/ui-check.py
+
+# Draws the website's game clips offscreen with the app's own screens (WebFootageTests) and installs them for the web build.
+web-footage:
+	cd apps/macos && tuist generate --no-open && TEST_RUNNER_POKEAILDAY_WEB_FOOTAGE=1 xcodebuild -workspace PokeAIlday.xcworkspace -scheme PetPresentation -destination 'platform=macOS' -only-testing:PetPresentationTests/WebFootageTests test
+	mkdir -p apps/web/public/sprites/footage
+	cp docs/generated/web-footage/*.mp4 docs/generated/web-footage/*.png apps/web/public/sprites/footage/
 
 web-deploy:
 	sh scripts/web-deploy.sh
