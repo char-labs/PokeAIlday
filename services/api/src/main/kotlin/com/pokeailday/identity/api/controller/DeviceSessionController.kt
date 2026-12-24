@@ -6,6 +6,7 @@ import com.pokeailday.identity.api.request.ExchangeRequest
 import com.pokeailday.identity.api.response.DeviceInfoResponse
 import com.pokeailday.identity.api.response.DeviceSessionResponse
 import com.pokeailday.identity.application.AccountDeletionService
+import com.pokeailday.identity.application.BrowserLoginService
 import com.pokeailday.identity.application.DeviceSessionService
 import jakarta.servlet.http.HttpServletRequest
 import org.springframework.http.ResponseEntity
@@ -24,6 +25,7 @@ import java.util.UUID
 class DeviceSessionController(
     private val service: DeviceSessionService,
     private val accounts: AccountDeletionService,
+    private val login: BrowserLoginService,
 ) {
     @DeleteMapping("/account")
     fun deleteAccount(
@@ -36,7 +38,7 @@ class DeviceSessionController(
     @PostMapping("/session/exchange")
     fun exchange(
         @RequestBody body: ExchangeRequest,
-    ): DeviceSessionResponse = service.exchange(body.code, body.deviceId)
+    ): DeviceSessionResponse = login.exchange(body)
 
     @PostMapping("/session/refresh")
     fun refresh(

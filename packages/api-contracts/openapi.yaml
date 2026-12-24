@@ -2,7 +2,7 @@ openapi: 3.1.1
 info:
   title: PokeAIlday API
   version: 0.1.0
-  description: GitHub account sessions and versioned game-save synchronization.
+  description: Google and GitHub account sessions with versioned game-save synchronization.
   license:
     name: Proprietary
     identifier: LicenseRef-Proprietary
@@ -86,10 +86,15 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [userId, githubLogin]
+                required: [userId, providers]
                 properties:
                   userId: { type: string, format: uuid }
-                  githubLogin: { type: string }
+                  githubLogin: { type: [string, "null"] }
+                  providers:
+                    type: array
+                    minItems: 1
+                    uniqueItems: true
+                    items: { type: string, enum: [google, github] }
         "401": { description: Device session required. }
   /v1/cloud/save:
     get:
@@ -647,19 +652,56 @@ paths:
               schema: { $ref: "#/components/schemas/GamePolicy" }
         "400": { description: The policy request is invalid. }
         "503": { description: The configured policy is unavailable. }
+  /v1/auth/attempts:
+    post:
+      operationId: createAppLoginAttempt
+      summary: Bind a five-minute login attempt to a device and S256 challenge.
+      description: Linking requires a live native session on this device. Ordinary login is anonymous.
+      security:
+        - {}
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [deviceId, deviceName, codeChallenge, state]
+              properties:
+                deviceId: { type: string, format: uuid }
+                deviceName: { type: string, minLength: 1, maxLength: 100 }
+                codeChallenge: { type: string, pattern: "^[A-Za-z0-9_-]{43}$" }
+                state: { type: string, pattern: "^[A-Za-z0-9_-]{43}$" }
+                linkProvider: { type: string, enum: [google, github] }
+      responses:
+        "200":
+          description: Single-use reference for the app login page fragment.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [attemptId]
+                properties:
+                  attemptId: { type: string, pattern: "^[A-Za-z0-9_-]{43}$" }
+        "400": { description: "Invalid device, challenge or provider." }
+        "401": { description: Linking requires the initiating device session. }
+        "403": { description: A web session cannot link accounts. }
+        "429": { description: Too many outstanding authentication requests. }
   /v1/auth/github/start:
     get:
       operationId: startGitHubLogin
       summary: Start GitHub OAuth for a macOS device or an enabled same-origin dashboard.
       security: []
+      description: Use the opaque attempt alone for native login. The same-origin browser dashboard sends format=json, deviceId, deviceName and callbackUri instead.
       parameters:
+        - name: attempt
+          in: query
+          schema: { type: string, pattern: "^[A-Za-z0-9_-]{43}$" }
         - name: deviceId
           in: query
-          required: true
           schema: { type: string, format: uuid }
         - name: deviceName
           in: query
-          required: true
           schema: { type: string, maxLength: 120 }
         - name: callbackUri
           in: query
@@ -680,17 +722,81 @@ paths:
                 properties:
                   url: { type: string, format: uri }
         "400": { description: Invalid device parameters. }
+        "410": { description: Attempt expired or already consumed. }
         "429": { description: The shared capacity for pending OAuth attempts has been reached. }
         "503": { description: GitHub OAuth is not configured. }
   /v1/auth/github/callback:
     get:
       operationId: completeGitHubLogin
-      summary: Complete GitHub OAuth and return a device session to the app.
+      summary: Complete GitHub OAuth and return a one-time login code.
       security: []
       parameters:
+        - name: error
+          in: query
+          schema: { type: string }
         - name: code
           in: query
+          schema: { type: string }
+        - name: state
+          in: query
           required: true
+          schema: { type: string }
+      responses:
+        "302":
+          {
+            description: Redirects to the app with a one-time code or to the same-origin dashboard with a code in its fragment.,
+          }
+        "200": { description: OAuth flow completed. }
+        "400": { description: Invalid or expired OAuth state. }
+  /v1/auth/google/start:
+    get:
+      operationId: startGoogleLogin
+      summary: Start Google OAuth for a macOS device or an enabled same-origin dashboard.
+      security: []
+      description: Use the opaque attempt alone for native login. The same-origin browser dashboard sends format=json, deviceId, deviceName and callbackUri instead.
+      parameters:
+        - name: attempt
+          in: query
+          schema: { type: string, pattern: "^[A-Za-z0-9_-]{43}$" }
+        - name: deviceId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: deviceName
+          in: query
+          schema: { type: string, maxLength: 120 }
+        - name: callbackUri
+          in: query
+          schema: { type: string, enum: [web, web-en] }
+        - name: format
+          in: query
+          schema: { type: string, enum: [json] }
+          description: For web callbacks only. Obtain the authorization URL before navigating away from the editor.
+      responses:
+        "302": { description: Redirects to Google authorization. }
+        "200":
+          description: Google authorization URL for a browser attempt.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [url]
+                properties:
+                  url: { type: string, format: uri }
+        "400": { description: Invalid device parameters. }
+        "410": { description: Attempt expired or already consumed. }
+        "429": { description: The shared capacity for pending OAuth attempts has been reached. }
+        "503": { description: Google OAuth is not configured. }
+  /v1/auth/google/callback:
+    get:
+      operationId: completeGoogleLogin
+      summary: Complete Google OAuth and return a one-time login code.
+      security: []
+      parameters:
+        - name: error
+          in: query
+          schema: { type: string }
+        - name: code
+          in: query
           schema: { type: string }
         - name: state
           in: query
@@ -720,14 +826,19 @@ paths:
                 deviceId:
                   type: string
                   format: uuid
-                  description: Required only for browser login. Supply the fresh UUID from the initiating browser tab.
+                  description: Device UUID for app login or the initiating tab UUID for web login.
+                codeVerifier:
+                  type: string
+                  pattern: "^[A-Za-z0-9_-]{43}$"
+                  description: Required for app tickets. Never send this to the browser.
       responses:
         "200":
           description: Device session created. Browser sessions last one hour and only allow account lookup, dashboard settings, history and logout.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/DeviceSession" }
-        "401": { description: Login code is invalid or expired. }
+        "401": { description: "Invalid, expired or consumed login code, verifier or device binding." }
+        "409": { description: Identity already belongs to another account or would replace a linked provider. }
   /v1/auth/session/refresh:
     post:
       operationId: refreshDeviceSession

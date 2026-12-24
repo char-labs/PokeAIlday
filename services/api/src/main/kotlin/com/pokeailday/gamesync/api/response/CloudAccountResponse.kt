@@ -4,5 +4,6 @@ import java.util.UUID
 
 data class CloudAccountResponse(
     val userId: UUID,
-    val githubLogin: String,
+    val githubLogin: String?,
+    val providers: List<String>,
 )

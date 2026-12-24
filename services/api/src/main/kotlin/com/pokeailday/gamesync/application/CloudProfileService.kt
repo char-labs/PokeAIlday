@@ -24,7 +24,7 @@ class CloudProfileService(
 ) {
     fun account(owner: UUID): CloudAccountResponse {
         val profile = accounts.profiles(setOf(owner))[owner] ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED)
-        return CloudAccountResponse(owner, profile.nickname)
+        return CloudAccountResponse(owner, profile.githubLogin, profile.providers)
     }
 
     fun read(
