@@ -62,6 +62,11 @@ class GitHubOAuthService(
                 Instant.now().plusSeconds(600),
             )
         }
+        return authorize(state)
+    }
+
+    fun authorize(state: String): String {
+        requireConfigured()
         val authorization =
             UriComponentsBuilder
                 .fromUriString("https://github.com/login/oauth/authorize")
@@ -87,6 +92,31 @@ class GitHubOAuthService(
             repository.consumeOAuthState(TokenHash.sha256(state))
                 ?: return "pokeailday://auth/callback?error=invalid_state"
 
+        val (githubId, login) = identity(code, state)
+        val userId = repository.upsertGitHubUser(githubId, login)
+        val webRoute =
+            when (stateRow.third) {
+                "web" -> "/"
+                "web-en" -> "/en/"
+                "pokeailday://auth/callback" -> null
+                else -> throw ResponseStatusException(HttpStatus.BAD_REQUEST)
+            }
+        val oneTimeCode = if (webRoute == null) randomSecret() else "web." + randomSecret()
+        repository.insertLoginCode(
+            TokenHash.sha256(oneTimeCode),
+            userId,
+            stateRow.first,
+            stateRow.second,
+            Instant.now().plusSeconds(120),
+        )
+        return if (webRoute == null) "pokeailday://auth/callback?code=$oneTimeCode" else "$webRoute#dashboard-code=$oneTimeCode"
+    }
+
+    fun identity(
+        code: String,
+        state: String,
+    ): Pair<Long, String> {
+        requireConfigured()
         val tokenResponse =
             http
                 .post()
@@ -117,23 +147,7 @@ class GitHubOAuthService(
         val githubId = profile.path("id").asLong()
         val login = profile.path("login").asString().take(100)
         require(githubId > 0 && login.isNotBlank())
-        val userId = repository.upsertGitHubUser(githubId, login)
-        val webRoute =
-            when (stateRow.third) {
-                "web" -> "/"
-                "web-en" -> "/en/"
-                "pokeailday://auth/callback" -> null
-                else -> throw ResponseStatusException(HttpStatus.BAD_REQUEST)
-            }
-        val oneTimeCode = if (webRoute == null) randomSecret() else "web." + randomSecret()
-        repository.insertLoginCode(
-            TokenHash.sha256(oneTimeCode),
-            userId,
-            stateRow.first,
-            stateRow.second,
-            Instant.now().plusSeconds(120),
-        )
-        return if (webRoute == null) "pokeailday://auth/callback?code=$oneTimeCode" else "$webRoute#dashboard-code=$oneTimeCode"
+        return githubId to login
     }
 
     private fun requireConfigured() {

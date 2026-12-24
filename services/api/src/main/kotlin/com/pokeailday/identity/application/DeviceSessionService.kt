@@ -4,6 +4,7 @@ import com.pokeailday.identity.AuthenticatedDevice
 import com.pokeailday.identity.api.response.DeviceInfoResponse
 import com.pokeailday.identity.api.response.DeviceSessionResponse
 import com.pokeailday.identity.application.port.IdentityRepository
+import com.pokeailday.identity.application.port.PendingLogin
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -31,6 +32,22 @@ class DeviceSessionService(
             throw ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid login binding")
         }
         return createSession(login.first, login.second, login.third, web = deviceId != null)
+    }
+
+    @Transactional
+    fun issueVerified(pending: PendingLogin): DeviceSessionResponse {
+        val flow = pending.flow
+        val user =
+            repository.resolveIdentity(
+                flow.provider,
+                pending.subject,
+                pending.githubLogin,
+                flow.attempt?.linkSessionId,
+                pending.existingOwner,
+            )
+        // Linking replaces this Mac's credential. A later logout must not leave the old session usable.
+        flow.attempt?.linkSessionId?.let(repository::revokeSession)
+        return createSession(user, flow.deviceId, flow.deviceName, web = flow.attempt == null)
     }
 
     @Transactional

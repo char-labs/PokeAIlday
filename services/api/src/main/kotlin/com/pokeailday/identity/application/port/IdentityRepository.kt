@@ -46,6 +46,35 @@ interface IdentityRepository {
 
     fun hasOAuthStateCapacity(maximum: Int): Boolean
 
+    fun putAttempt(
+        hash: String,
+        attempt: LoginAttempt,
+    )
+
+    fun takeAttempt(hash: String): LoginAttempt?
+
+    fun putFlow(
+        hash: String,
+        flow: ProviderFlow,
+    )
+
+    fun takeFlow(hash: String): ProviderFlow?
+
+    fun putPending(
+        hash: String,
+        pending: PendingLogin,
+    )
+
+    fun takePending(hash: String): PendingLogin?
+
+    fun resolveIdentity(
+        provider: String,
+        subject: String,
+        githubLogin: String?,
+        linkSessionId: UUID?,
+        existingOwner: UUID? = null,
+    ): UUID
+
     fun insertOAuthState(
         hash: String,
         deviceId: UUID,
