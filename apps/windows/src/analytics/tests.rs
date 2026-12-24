@@ -363,8 +363,8 @@ fn desktop_share_buckets_match_macos() {
     assert_eq!(desktop_contribution((100, Some(50))), "mixed");
     assert_eq!(desktop_contribution((100, None)), "unknown");
     let mut e = crate::adventure::Encounter::default();
-    e.credit_tokens(100);
-    e.credit_desktop(10);
+    e.credit_tokens(100, (1, 1));
+    e.credit_desktop(10, (1, 1));
     assert!(
         e.desktop_units
             .is_some_and(|d| d > 0 && d < e.gauge_units())

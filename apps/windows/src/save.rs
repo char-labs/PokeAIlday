@@ -48,6 +48,10 @@ pub struct Display {
     pub battle_requests_off: bool,
     /// `first-activity-notices-pending`: the two first-activity toasts wait for the first activity growth.
     pub first_activity_pending: bool,
+    /// `game-panel-zoom` in thousandths: the game panel keeps the size the user gave it.
+    pub panel_zoom: u16,
+    /// `game-panel-zoom-dragged`: sized by dragging an edge, so it is kept as dragged.
+    pub panel_dragged: bool,
 }
 
 /// `LanguagePreference`: follow Windows, or a fixed language.
@@ -125,6 +129,8 @@ impl Default for Display {
             trade_requests_off: false,
             battle_requests_off: false,
             first_activity_pending: false,
+            panel_zoom: 1000,
+            panel_dragged: false,
         }
     }
 }
@@ -288,23 +294,23 @@ fn decode(bytes: &[u8]) -> Option<GameSave> {
 }
 
 #[cfg(windows)]
-fn seal(plain: &[u8]) -> io::Result<Vec<u8>> {
+pub fn seal(plain: &[u8]) -> io::Result<Vec<u8>> {
     dpapi::protect(plain)
 }
 
 #[cfg(windows)]
-fn unseal(sealed: &[u8]) -> Option<Vec<u8>> {
+pub fn unseal(sealed: &[u8]) -> Option<Vec<u8>> {
     dpapi::unprotect(sealed)
 }
 
 // ponytail: other platforms only run the unit tests, so the bytes pass through unsealed there.
 #[cfg(not(windows))]
-fn seal(plain: &[u8]) -> io::Result<Vec<u8>> {
+pub fn seal(plain: &[u8]) -> io::Result<Vec<u8>> {
     Ok(plain.to_vec())
 }
 
 #[cfg(not(windows))]
-fn unseal(sealed: &[u8]) -> Option<Vec<u8>> {
+pub fn unseal(sealed: &[u8]) -> Option<Vec<u8>> {
     Some(sealed.to_vec())
 }
 

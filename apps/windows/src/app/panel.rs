@@ -11,6 +11,7 @@ use super::starter::{
 };
 use super::{wide, window_dpi};
 use pokeailday::canvas::{Canvas, Image};
+use pokeailday::github::coordinator::{Action as GitHubAction, Event as GitHubEvent};
 use pokeailday::l10n::Language;
 use pokeailday::lounge::field::{Facing, Walker};
 use pokeailday::lounge::view::{self as lounge, View as Lounge};
@@ -321,6 +322,10 @@ struct Panel {
     zoom: f64,
     /// The user sized the panel by an edge: the size stays as dragged instead of a whole-pixel step.
     dragged: bool,
+    /// `game-panel-top-left`: where the user left the panel, until the app quits.
+    top_left: Option<POINT>,
+    /// The window's rectangle when a move or resize by the user began.
+    grabbed: RECT,
     hovered: shell::Button,
     pressed: shell::Button,
     tracking: bool,
@@ -342,6 +347,10 @@ struct Panel {
     reopen_settings: bool,
     /// A nearby request's notice was clicked: its screen opens once the panel shows (`Some(battle)`).
     request: Option<bool>,
+    /// A menu's GitHub 프로필에 펫 올리기: its window opens once the panel shows.
+    github_request: bool,
+    /// A clicked rematch toast's leader, whose badge the panel shows.
+    badge_request: Option<&'static str>,
     /// When the Lounge's frames started counting, and how many have run.
     lounge_clock: Option<(std::time::Instant, u64)>,
     /// `redRewardSession`: 나중에 받기 holds the reward until the panel opens again.
@@ -360,7 +369,7 @@ fn with_panel(f: impl FnOnce(&mut Panel)) -> bool {
 }
 
 /// Makes the hidden panel window; `destroy` releases it.
-pub(super) fn create(language: Language) {
+pub(super) fn create(language: Language, zoom: f64, dragged: bool) {
     // SAFETY: standard class and window creation; the procedure only touches PANEL through try_borrow_mut.
     let window = unsafe {
         let instance = GetModuleHandleW(std::ptr::null());
@@ -408,8 +417,10 @@ pub(super) fn create(language: Language) {
             art: fight::Art::default(),
             chrome: None,
             clock: std::time::Instant::now(),
-            zoom: 1.0,
-            dragged: false,
+            zoom: zoom.clamp(shell::ZOOM_RANGE.0, shell::ZOOM_RANGE.1),
+            dragged,
+            top_left: None,
+            grabbed: RECT::default(),
             hovered: shell::Button::None,
             pressed: shell::Button::None,
             tracking: false,
@@ -428,6 +439,8 @@ pub(super) fn create(language: Language) {
             lounge_clock: None,
             reopen_settings: false,
             request: None,
+            github_request: false,
+            badge_request: None,
             red_session: RedRewardSession::default(),
         })
     });
@@ -464,6 +477,21 @@ pub(super) fn destroy() {
 /// A nearby request's notice was clicked: the panel opens on its screen (macOS `pendingCommunication`).
 pub(super) fn open_request(battle: bool) {
     with_panel(|p| p.request = Some(battle));
+}
+
+/// A menu's GitHub 프로필에 펫 올리기: the panel opens on the Pet page's GitHub window.
+pub(super) fn request_github() {
+    with_panel(|p| p.github_request = true);
+}
+
+/// A rematch toast was clicked: the panel opens on the badge case with this leader (`.gymRematch`).
+pub(super) fn request_badge(badge: &'static str) {
+    with_panel(|p| p.badge_request = Some(badge));
+}
+
+/// Our window, or null before it exists.
+pub(super) fn window() -> HWND {
+    PANEL_WINDOW.load(std::sync::atomic::Ordering::Relaxed) as HWND
 }
 
 /// The panel is already open when the notice is clicked.
@@ -746,8 +774,57 @@ impl Panel {
         self.go_to_request();
     }
 
+    /// From the main menu, settings, the card, the badge case or the Pet page; a battle or another screen the player
+    /// is in the middle of stays.
+    fn go_to_github(&mut self) {
+        let Some(loaded) = &mut self.loaded else {
+            return;
+        };
+        if loaded.pet_page.is_none() {
+            loaded.settings = None;
+            if loaded.confirm.is_none() && loaded.battle.is_none() {
+                (loaded.in_card, loaded.in_badges) = (false, false);
+            }
+            if !at_home(loaded) {
+                self.refresh();
+                return;
+            }
+            self.open_pet_page();
+        }
+        self.open_github_window();
+        self.refresh();
+    }
+
+    /// The Pet page's GitHub window; a pinned pet starts walking from the middle.
+    fn open_github_window(&mut self) {
+        let now = self.clock.elapsed().as_secs_f64();
+        if let Some(stage) = self.loaded.as_mut().and_then(|l| l.pet_page.as_mut()) {
+            stage.page.open_github(super::github::view());
+            if stage.display.pinned {
+                stage.page.restart_walk(now);
+            }
+        }
+    }
+
     /// Opens the clicked request's screen unless a trade or battle screen is already up.
     fn go_to_request(&mut self) {
+        if std::mem::take(&mut self.github_request) {
+            self.go_to_github();
+        }
+        if let Some(badge) = self.badge_request.take()
+            && let Some(loaded) = &mut self.loaded
+        {
+            // Settings and the card give way; a battle, a trade or a scene stays up.
+            loaded.in_card = false;
+            loaded.settings = None;
+            if loaded.confirm.is_none() && at_home(loaded) {
+                self.open_badges();
+                if let Some(loaded) = &mut self.loaded {
+                    loaded.badges.select(badge);
+                }
+            }
+            self.refresh();
+        }
         let Some(battle) = self.request.take() else {
             return;
         };
@@ -766,7 +843,20 @@ impl Panel {
         self.refresh();
     }
 
-    /// `PixelPanelPlacement.frame`: 12 points right of the pet (left when it does not fit), centred on it
+    /// `savePanel`: the user moved the panel or gave it a size, and it opens that way again.
+    fn remember_frame(&mut self) {
+        let mut frame = RECT::default();
+        // SAFETY: plain query about our own window.
+        if unsafe { GetWindowRect(self.window, &mut frame) } != 0 {
+            self.top_left = Some(POINT {
+                x: frame.left,
+                y: frame.top,
+            });
+        }
+        super::save_panel_size(self.zoom, self.dragged);
+    }
+
+    /// `PixelPanelPlacement.frame`, or where the user left the panel, pulled inside the screen: 12 points right of the pet (left when it does not fit), centred on it
     /// vertically, inside the pet's work area less 8 points.
     fn show(&mut self) {
         let k = self.k();
@@ -774,6 +864,12 @@ impl Panel {
         let (w, h) = ((w * k).round() as i32, (h * k).round() as i32);
         let scale = f64::from(window_dpi(self.window).max(96)) / 96.0;
         let (gap, inset) = ((12.0 * scale) as i32, (8.0 * scale) as i32);
+        let near = self.top_left.map_or(self.anchor, |at| RECT {
+            left: at.x,
+            top: at.y,
+            right: at.x + w,
+            bottom: at.y + h,
+        });
         let mut monitor = MONITORINFO {
             cbSize: size_of::<MONITORINFO>() as u32,
             ..Default::default()
@@ -781,7 +877,7 @@ impl Panel {
         // SAFETY: plain queries.
         unsafe {
             GetMonitorInfoW(
-                MonitorFromRect(&self.anchor, MONITOR_DEFAULTTONEAREST),
+                MonitorFromRect(&near, MONITOR_DEFAULTTONEAREST),
                 &mut monitor,
             )
         };
@@ -795,9 +891,15 @@ impl Panel {
             self.anchor.left - gap - w
         };
         let middle = (self.anchor.top + self.anchor.bottom) / 2;
-        let at = POINT {
-            x: x.min(right - w).max(left),
-            y: (middle - h / 2).min(bottom - h).max(top),
+        let at = match self.top_left {
+            Some(at) => POINT {
+                x: at.x.min(area.right - w).max(area.left),
+                y: at.y.min(area.bottom - h).max(area.top),
+            },
+            None => POINT {
+                x: x.min(right - w).max(left),
+                y: (middle - h / 2).min(bottom - h).max(top),
+            },
         };
         self.draw(Some(at));
         // SAFETY: shows our own window and brings it forward for the keyboard.
@@ -1704,7 +1806,7 @@ impl Panel {
                         (member.level, member.hp, member.max_hp) =
                             (side.level, side.hp, side.max_hp);
                     }
-                    // The recovery screen reads these: current HP and PP.
+                    // The recovery screen reads these: current HP, status and PP.
                     for ((pokemon, data), (_, side)) in self
                         .pokemon
                         .iter_mut()
@@ -1712,6 +1814,7 @@ impl Panel {
                         .zip(&view.roster)
                     {
                         (pokemon.hp, data.hp) = (side.hp, side.hp);
+                        pokemon.status.clone_from(&side.status);
                         for ((m, row), slot) in pokemon
                             .moves
                             .iter_mut()
@@ -2022,7 +2125,7 @@ impl Panel {
             self.art.manifest = fetched.manifest;
         }
         if fetched.entry.is_some() {
-            self.art.entry = fetched.entry;
+            self.art.entry = fetched.entry.map(Rc::new);
         }
         if let Some(moves) = fetched.moves
             && let Some(view) = self.loaded.as_mut().and_then(|l| l.battle.as_mut())
@@ -2663,7 +2766,6 @@ impl Panel {
                     .as_ref()
                     .and_then(|l| l.evolution.as_ref())
                     .and_then(|s| s.stone.clone());
-                // ponytail: a refused stone just leaves the stone in the bag; macOS also shows a line for it.
                 let member = match &stone {
                     Some(item) => super::use_stone(index, item).map(|(member, inventory)| {
                         self.pockets =
@@ -2680,6 +2782,15 @@ impl Panel {
                         loaded.learning = learning_rows(&self.pokemon, self.language);
                         loaded.deferred = None;
                     }
+                } else if let Some(item) = stone
+                    && let Some(loaded) = &mut self.loaded
+                {
+                    // The refused stone stays in the bag: back to its party with the reason.
+                    let able = super::stone_targets(&item);
+                    let mut screen = Stone::new(item, able);
+                    screen.failed(self.language);
+                    loaded.stone = Some(screen);
+                    loaded.evolution = None;
                 }
             }
             Some(evolve::Event::OpenLearning) => self.evolution_learning(),
@@ -3229,16 +3340,20 @@ impl Panel {
                     return;
                 };
                 if loaded.battle.is_some() {
-                    // `useRecovery` in battle: back to the battle, where the item takes the turn.
-                    let command = pokeailday::adventure::Command::UseItem {
-                        item: flow.item.id.clone(),
-                        target: target.pokemon.id.clone(),
+                    let Some((line, healed)) = super::preview_item(
+                        &flow.item,
+                        &target.pokemon,
                         slot,
+                        &target.name,
+                        target.max_hp,
+                        language,
+                    ) else {
+                        return;
                     };
-                    loaded.recovery = None;
-                    loaded.party.recovery = None;
-                    self.bounce(false);
-                    self.battle_action(Some(fight::Action::Command(command)));
+                    flow.previewed(&target.pokemon, (index, slot), line, now);
+                    *after = Some(healed);
+                    // SAFETY: as below.
+                    unsafe { SetCoalescableTimer(self.window, TIMER_RISE, 16, None, 0) };
                     return;
                 }
                 let Some((line, used, inventory)) = super::use_item(
@@ -3266,6 +3381,22 @@ impl Panel {
                 // SAFETY: a timer on our own window, killed when the rise ends or the panel closes.
                 unsafe { SetCoalescableTimer(self.window, TIMER_RISE, 16, None, 0) };
             }
+            Some(recovery::Action::Spend { index, slot }) => {
+                // `useRecovery` in battle: back to the battle, where the item takes the turn.
+                let Some((flow, targets, _)) = loaded.recovery.take() else {
+                    return;
+                };
+                loaded.party.recovery = None;
+                self.bounce(false);
+                if let Some(target) = targets.get(index) {
+                    let command = pokeailday::adventure::Command::UseItem {
+                        item: flow.item.id,
+                        target: target.pokemon.id.clone(),
+                        slot,
+                    };
+                    self.battle_action(Some(fight::Action::Command(command)));
+                }
+            }
             None => {}
         }
     }
@@ -3280,9 +3411,14 @@ impl Panel {
                 .iter()
                 .position(|t| t.pokemon.id == after.id)
                 .unwrap_or(0);
-            targets
-                .get_mut(index)
-                .is_some_and(|t| flow.frame(t, after, now))
+            targets.get_mut(index).is_some_and(|t| {
+                let running = flow.frame(t, after, now);
+                // `withRisingHP`: the battle's own bar rises with the card.
+                if let Some(view) = loaded.battle.as_mut().filter(|v| v.active == after.id) {
+                    view.player.hp = t.pokemon.hp;
+                }
+                running
+            })
         });
         if !running {
             // SAFETY: killing our own timer.
@@ -3558,7 +3694,15 @@ impl Panel {
                     loaded.pet_page = None;
                 }
             }
-            pet_page::Action::Perform(item) => super::pet_page_perform(item),
+            pet_page::Action::Perform(item) => {
+                super::pet_page_perform(item);
+                let page = self.loaded.as_ref().and_then(|l| l.pet_page.as_ref());
+                if item == pet_page::Item::GitHub && page.is_some_and(|s| s.has_pet) {
+                    self.open_github_window();
+                }
+            }
+            pet_page::Action::GitHub(action) => super::github::press(action),
+            pet_page::Action::CloseGitHub => super::github::press(GitHubAction::CancelDisconnect),
             pet_page::Action::SetScale(quarters) => super::pet_page_scale(quarters, None),
             pet_page::Action::Resized { from, to } => super::pet_page_scale(to, Some(from)),
         }
@@ -3588,7 +3732,10 @@ impl Panel {
             (stage.display, stage.has_pet) = (display, has_pet);
         }
         let display = stage.display;
-        let walks = stage.has_pet && !display.pinned && animations_on();
+        stage.page.show_github(super::github::view());
+        // The profile pet always walks, so it does while its window is open.
+        let roams = !display.pinned || stage.page.github.is_some();
+        let walks = stage.has_pet && roams && animations_on();
         stage.pose = stage.page.pose(&display, now, walks);
         let screen = k * PetPage::stage_fit(&display);
         let key = (stage.pose.facing, screen.to_bits(), display);
@@ -5555,6 +5702,7 @@ impl Panel {
         });
         self.chrome = None;
         self.draw(at);
+        self.remember_frame();
     }
 
     fn resized(&mut self, width: i32) {
@@ -5678,6 +5826,24 @@ unsafe extern "system" fn panel_proc(
             with_panel(|p| p.dragged = true);
             return 1;
         }
+        WM_ENTERSIZEMOVE => {
+            with_panel(|p| {
+                // SAFETY: plain query about our own window.
+                unsafe { GetWindowRect(p.window, &mut p.grabbed) };
+            });
+        }
+        WM_EXITSIZEMOVE => {
+            with_panel(|p| {
+                let mut now = RECT::default();
+                // SAFETY: plain query about our own window.
+                unsafe { GetWindowRect(p.window, &mut now) };
+                let edges = |r: &RECT| (r.left, r.top, r.right, r.bottom);
+                // A click on the title bar moves nothing.
+                if edges(&now) != edges(&p.grabbed) {
+                    p.remember_frame();
+                }
+            });
+        }
         WM_SIZE => {
             let width = (lparam & 0xFFFF) as i32;
             with_panel(|p| p.resized(width));
@@ -5746,6 +5912,8 @@ unsafe extern "system" fn panel_proc(
             with_panel(Panel::refresh);
             return 0;
         }
+        // Perhaps back from the browser with the repository made or the app installed.
+        WM_ACTIVATE if wparam & 0xFFFF != 0 => super::github::send(GitHubEvent::Returned),
         WM_TIMER if wparam == TIMER_RISE => {
             with_panel(Panel::rise_frame);
             return 0;

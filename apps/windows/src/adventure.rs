@@ -328,6 +328,15 @@ pub struct Side {
     /// 0…1 of the level (`experienceFraction`).
     pub experience: f64,
     pub moves: Vec<MoveSlot>,
+    /// The number of its own species: Transform shows it until its animation swaps the picture.
+    // ponytail: a second Transform starts from the own species, not the earlier copy.
+    pub own_dex: u32,
+    /// `battleSubstitute`: the doll stands in for it.
+    pub substitute: bool,
+    /// `battleVanished`: Fly, Dig and the like, or a move that took it off the field.
+    pub vanished: bool,
+    /// It left the field and its HUD slid out: it fainted on an earlier page, was caught or passed the baton.
+    pub gone: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -342,6 +351,7 @@ pub struct MoveSlot {
 /// A page of battle text with both sides as they stand when it shows.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Page {
+    /// Empty only on a page that plays something and moves on by itself.
     pub message: String,
     pub player: Side,
     pub opponent: Side,
@@ -361,6 +371,32 @@ pub struct Page {
     pub experience: Option<(i64, i64)>,
     /// `trainerAppearance` with the battle's `gymID` (`LocalTrainerVictoryPresentation` needs both).
     pub trainer: Option<(crate::battle::TrainerAppearance, String)>,
+    /// A switch, ball, faint, stat stage, weather, residual or confusion page; it plays instead of `motion`, which
+    /// then only holds the HP before the page.
+    pub feedback: Option<crate::ui::feedback::Feedback>,
+    /// The next page follows as soon as this one has played.
+    pub flows: bool,
+}
+
+impl Page {
+    /// A plain line of text.
+    pub fn new(message: impl Into<String>, player: Side, opponent: Side) -> Page {
+        Page {
+            message: message.into(),
+            player,
+            opponent,
+            level_up: None,
+            level_up_of: None,
+            defeat: false,
+            learning: None,
+            motion: None,
+            stage: None,
+            experience: None,
+            trainer: None,
+            feedback: None,
+            flows: false,
+        }
+    }
 }
 
 /// `BattleExperienceTimeline`'s segments: one per level, filling over 36…90 ticks, holding a full rail 12 ticks.
@@ -442,7 +478,7 @@ pub fn defeat_fades(stage: crate::battle::DefeatStage, tick: u32) -> (f64, f64, 
 /// `LocalMoveTimeline`: the original HGSS animation when there is one, otherwise a 6-tick windup and 24 ticks of
 /// the generic effect when a move animates, then 18 ticks of HP scrolling from the HP before the page. Ticks run
 /// at 30 Hz, one original frame each.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Motion {
     pub player_hp: u32,
     pub opponent_hp: u32,
@@ -458,6 +494,10 @@ pub struct Motion {
     pub variant: i64,
     /// The original animation's length in frames, once it is simulated.
     pub original: Option<u32>,
+    /// `initialPlayerSubstitute` and the opponent's: the doll until the animation ends.
+    pub substitute: [Option<bool>; 2],
+    /// Whether a side is off the field until the animation starts, when the move changes that.
+    pub vanished: [Option<bool>; 2],
 }
 
 impl Motion {
@@ -529,7 +569,27 @@ fn motion(s: &crate::battle::Step) -> Option<Motion> {
             _ => "impact",
         }
     });
+    let mut vanished = [None; 2];
+    if let Some(id) = animated.and_then(|m| m.id) {
+        let side = |player: bool| usize::from(!player);
+        // Until its animation plays, a charge shows its user and a strike keeps it hidden.
+        if [19, 91, 291, 340, 467].contains(&id) {
+            vanished[side(s.player_acts)] = Some(s.animation_variant == 1);
+        }
+        // Teleport and Baton Pass take the user off the field; Whirlwind and Roar the target.
+        match id {
+            100 | 226 => vanished[side(s.player_acts)] = Some(false),
+            18 | 46 => vanished[side(!s.player_acts)] = Some(false),
+            _ => {}
+        }
+    }
     Some(Motion {
+        substitute: if animated.is_some() {
+            [s.initial_player_substitute, s.initial_opponent_substitute]
+        } else {
+            [None; 2]
+        },
+        vanished,
         player_hp: player_hp.max(0) as u32,
         opponent_hp: opponent_hp.max(0) as u32,
         effect,
@@ -1027,6 +1087,10 @@ fn side(cx: &crate::battle::Cx, f: &Fighter) -> Side {
                 }
             })
             .collect(),
+        own_dex: cx.d.dex(&f.species).unwrap_or(0),
+        substitute: f.battle_substitute == Some(true),
+        vanished: f.battle_vanished == Some(true),
+        gone: f.hp <= 0,
     }
 }
 
@@ -1086,17 +1150,10 @@ pub fn command(
     }
     store(&t, save);
     check_evolutions(save, &data.catalog);
-    let mut outcome = view(&cx, &t, &steps);
     // The battle that just ended is gone from `t`: its pages keep the gym they were fought in
     // (`before.battle?.gym?.gymId`).
     let gym = gym_before.or_else(|| gym_id(&t));
-    for (page, step) in outcome
-        .pages
-        .iter_mut()
-        .zip(steps.iter().filter(|s| !s.message.is_empty()))
-    {
-        page.trainer = step.trainer_appearance.zip(gym.clone());
-    }
+    let outcome = view_in(&cx, &t, &steps, gym.as_deref());
     Outcome {
         inventory: save.inventory.clone(),
         members: save.party.clone(),
@@ -1112,45 +1169,94 @@ fn gym_id(t: &Trainer) -> Option<String> {
 
 /// The battle screens' pages and sides for `steps` on `t` (also a nearby battle's `viewerGame`).
 pub fn view(cx: &crate::battle::Cx, t: &Trainer, steps: &[Step]) -> Outcome {
+    view_in(cx, t, steps, gym_id(t).as_deref())
+}
+
+/// The pages of `steps`: one per step, one per hit of a multi-hit move, none for a step without a line that plays
+/// nothing.
+fn pages(cx: &crate::battle::Cx, steps: &[Step], gym: Option<&str>) -> Vec<Page> {
+    let mut pages = Vec::new();
+    for (index, step) in steps.iter().enumerate() {
+        // A queued KO stays visible until its own faint page.
+        let falls_later = |f: &Fighter| {
+            steps[index + 1..]
+                .iter()
+                .any(|s| match s.fainted_side_is_player {
+                    Some(true) => s.player.id == f.id,
+                    Some(false) => s.opponent.id == f.id,
+                    None => false,
+                })
+        };
+        if step.hit_steps.is_empty() {
+            pages.extend(page(cx, step, gym, &falls_later));
+            continue;
+        }
+        let from = pages.len();
+        for hit in &step.hit_steps {
+            pages.extend(page(cx, hit, gym, &falls_later));
+        }
+        let last = pages.len().saturating_sub(1);
+        for hit in pages.iter_mut().take(last).skip(from) {
+            hit.flows = true;
+        }
+    }
+    pages
+}
+
+fn page(
+    cx: &crate::battle::Cx,
+    s: &Step,
+    gym: Option<&str>,
+    falls_later: &dyn Fn(&Fighter) -> bool,
+) -> Option<Page> {
+    use crate::battle::DefeatStage::{ExitFade, Recovered, Rescue, RescueExit, SceneFade};
+    let feedback = crate::ui::feedback::Feedback::of(s);
+    let motion = motion(s);
+    // HGSS animates the gauge only for the Pokémon on the field (`Task_GetExp`).
+    let experience = s
+        .experience
+        .filter(|_| {
+            s.experience_recipient
+                .as_ref()
+                .is_none_or(|r| r.id == s.player.id)
+        })
+        .map(|e| (e.initial_experience, e.final_experience));
+    let plays = feedback.is_some() || motion.is_some() || experience.is_some();
+    if s.message.is_empty() && !plays {
+        return None;
+    }
+    let (mut player, mut opponent) = (side(cx, &s.player), side(cx, &s.opponent));
+    player.gone &= !falls_later(&s.player);
+    opponent.gone &= !falls_later(&s.opponent);
+    opponent.gone |= s.opponent_captured;
+    Some(Page {
+        learning: s.learning_move.and_then(|id| {
+            let recipient = s.experience_recipient.as_ref()?;
+            Some((recipient.id.clone(), u16::try_from(id).ok()?))
+        }),
+        level_up: s.level_up,
+        level_up_of: s
+            .level_up
+            .and(s.experience_recipient.as_ref())
+            .map(|r| r.id.clone()),
+        defeat: matches!(s.defeat_stage, Some(Rescue | RescueExit | Recovered)),
+        // `LocalDefeatStage.advancesAutomatically`: a fade needs no reading.
+        flows: s.message.is_empty()
+            || feedback.as_ref().is_some_and(|f| f.flows())
+            || matches!(s.defeat_stage, Some(SceneFade | ExitFade | RescueExit)),
+        motion,
+        stage: s.defeat_stage,
+        experience,
+        trainer: s.trainer_appearance.zip(gym.map(str::to_owned)),
+        feedback,
+        ..Page::new(s.message.clone(), player, opponent)
+    })
+}
+
+fn view_in(cx: &crate::battle::Cx, t: &Trainer, steps: &[Step], gym: Option<&str>) -> Outcome {
+    let passing = |pending: Option<&String>| pending.is_some_and(|p| p == "baton-pass");
     Outcome {
-        pages: steps
-            .iter()
-            .filter(|s| !s.message.is_empty())
-            .map(|s| Page {
-                learning: s.learning_move.and_then(|id| {
-                    let recipient = s.experience_recipient.as_ref()?;
-                    Some((recipient.id.clone(), u16::try_from(id).ok()?))
-                }),
-                level_up: s.level_up,
-                level_up_of: s
-                    .level_up
-                    .and(s.experience_recipient.as_ref())
-                    .map(|r| r.id.clone()),
-                defeat: matches!(
-                    s.defeat_stage,
-                    Some(
-                        crate::battle::DefeatStage::Rescue
-                            | crate::battle::DefeatStage::RescueExit
-                            | crate::battle::DefeatStage::Recovered
-                    )
-                ),
-                motion: motion(s),
-                stage: s.defeat_stage,
-                // HGSS animates the gauge only for the Pokémon on the field (`Task_GetExp`).
-                experience: s
-                    .experience
-                    .filter(|_| {
-                        s.experience_recipient
-                            .as_ref()
-                            .is_none_or(|r| r.id == s.player.id)
-                    })
-                    .map(|e| (e.initial_experience, e.final_experience)),
-                trainer: s.trainer_appearance.zip(gym_id(t)),
-                message: s.message.clone(),
-                player: side(cx, &s.player),
-                opponent: side(cx, &s.opponent),
-            })
-            .collect(),
+        pages: pages(cx, steps, gym),
         message: t.message.clone(),
         inventory: Default::default(),
         members: Vec::new(),
@@ -1166,18 +1272,21 @@ pub fn view(cx: &crate::battle::Cx, t: &Trainer, steps: &[Step]) -> Outcome {
             .as_ref()
             .is_some_and(|b| b.pending_player_switch.is_some()),
         trapped: t.player_switch_trapped(cx),
-        battle: t
-            .battle
-            .as_ref()
-            .and_then(|b| Some((side(cx, t.active()?), side(cx, &b.wild)))),
+        // subscript_0114_BatonPass takes the passer off the field before the party list opens.
+        battle: t.battle.as_ref().and_then(|b| {
+            let (mut player, mut opponent) = (side(cx, t.active()?), side(cx, &b.wild));
+            player.gone |= passing(b.pending_player_switch.as_ref());
+            opponent.gone |= passing(b.pending_opponent_switch.as_ref());
+            Some((player, opponent))
+        }),
     }
 }
 
 impl Encounter {
     /// The encounter part of `applyTokens`: every 100 tokens is a credit for the gauge. A waiting wild Pokémon
     /// empties it. Returns whether the gauge moved.
-    // ponytail: Illuminate and Stench double or halve the credit on macOS; the save keeps no ability id yet.
-    pub fn credit_tokens(&mut self, tokens: u64) -> bool {
+    /// `lure` is the lead's `encounter_lure`.
+    pub fn credit_tokens(&mut self, tokens: u64, lure: (i64, i64)) -> bool {
         let total = self.token_remainder + tokens;
         self.token_remainder = total % 100;
         if self.pending.is_some() {
@@ -1188,8 +1297,8 @@ impl Encounter {
         if gained == 0 {
             return false;
         }
-        let units =
-            (ENCOUNTER_CREDITS * UNITS_PER_CREDIT).min(self.units() + gained * UNITS_PER_CREDIT);
+        let gained = gained * UNITS_PER_CREDIT * lure.0 / lure.1;
+        let units = (ENCOUNTER_CREDITS * UNITS_PER_CREDIT).min(self.units() + gained);
         self.advance(units, false)
     }
 
@@ -1250,7 +1359,7 @@ impl Encounter {
 
     /// `applyDesktopEncounterActivity`: 1…30 seconds of a supported desktop app in use advance the gauge so
     /// that 300 seconds fill it (`desktopEncounterDuration`). A waiting wild Pokémon empties it instead.
-    pub fn credit_desktop(&mut self, seconds: u32) -> bool {
+    pub fn credit_desktop(&mut self, seconds: u32, lure: (i64, i64)) -> bool {
         if !(1..=30).contains(&seconds) {
             return false;
         }
@@ -1258,8 +1367,8 @@ impl Encounter {
             (self.xp, self.remainder) = (0, 0);
             return false;
         }
-        let gained =
-            i64::from(seconds) * ENCOUNTER_CREDITS * UNITS_PER_CREDIT / DESKTOP_ENCOUNTER_SECONDS;
+        let gained = i64::from(seconds) * ENCOUNTER_CREDITS * UNITS_PER_CREDIT * lure.0
+            / (DESKTOP_ENCOUNTER_SECONDS * lure.1);
         let units = (ENCOUNTER_CREDITS * UNITS_PER_CREDIT).min(self.units() + gained);
         self.advance(units, true)
     }
@@ -1293,6 +1402,19 @@ impl Encounter {
             && self
                 .last_resolved_at
                 .is_none_or(|t| now - t >= ENCOUNTER_COOLDOWN_SECONDS)
+    }
+}
+
+/// How the lead's ability moves the gauge, as (times, over): Illuminate doubles it, Stench halves it.
+pub fn encounter_lure(catalog: &crate::pokemon::Catalog, species: &str, slot: u8) -> (i64, i64) {
+    let ability = catalog
+        .species(species)
+        .and_then(|s| s.abilities.iter().find(|a| a.0 == slot))
+        .and_then(|a| catalog.abilities.iter().find(|x| x.id == a.1));
+    match ability.map(|a| a.identifier.as_str()) {
+        Some("illuminate") => (2, 1),
+        Some("stench") => (1, 2),
+        _ => (1, 1),
     }
 }
 
@@ -1697,6 +1819,55 @@ mod tests {
     }
 
     #[test]
+    fn steps_become_pages_that_know_who_is_still_on_the_field() {
+        use crate::battle::Transition;
+        let data = Data::load();
+        let cx = crate::battle::Cx {
+            d: &data,
+            lang: crate::l10n::Language::Korean,
+            link: false,
+            mirrored: false,
+            foe: None,
+        };
+        let fighter = |name: &str| Fighter::new(&data, name, 5, name.into());
+        let (player, mut foe) = (fighter("Charmander"), fighter("Pidgey"));
+        let start = foe.hp;
+        let mut hits = Step::new(&player, &foe, "hits");
+        for left in [start / 2, 0] {
+            let before = foe.hp;
+            foe.hp = left;
+            hits.hit_steps
+                .push(Step::new(&player, &foe, "hit").hp(Some(player.hp), Some(before)));
+        }
+        hits.opponent = foe.clone();
+        let line = Step::new(&player, &foe, "twice");
+        let mut faint = Step::new(&player, &foe, "faints");
+        faint.fainted_side_is_player = Some(false);
+        let after = Step::new(&player, &foe, "won");
+        let mut exit = Step::new(&player, &foe, "");
+        exit.transition = Some(Transition::ForcedExit(true));
+        let silent = Step::new(&player, &foe, "");
+        let steps = [hits, line, faint, after, exit, silent];
+        let pages = pages(&cx, &steps, None);
+        let shown: Vec<_> = pages
+            .iter()
+            .map(|p| (p.message.as_str(), p.flows, p.opponent.gone))
+            .collect();
+        assert_eq!(
+            shown,
+            [
+                ("hit", true, false),
+                ("hit", false, false),
+                ("twice", false, false),
+                // Its own page moves it off; from then on it stays away.
+                ("faints", false, true),
+                ("won", false, true),
+                ("", true, true),
+            ]
+        );
+    }
+
+    #[test]
     fn a_move_page_scrolls_hp_after_its_effect() {
         let m = Motion {
             player_hp: 20,
@@ -1708,6 +1879,7 @@ mod tests {
             move_id: Some(33),
             variant: 0,
             original: None,
+            ..Default::default()
         };
         // `LocalMoveTimeline`: 6 windup + 24 effect + 18 HP ticks.
         assert_eq!(m.duration(), 48);
@@ -2012,11 +2184,11 @@ mod tests {
             ..GameSave::default()
         };
         let e = &mut save.encounter;
-        assert!(!e.credit_tokens(99));
-        assert!(e.credit_tokens(1));
+        assert!(!e.credit_tokens(99, (1, 1)));
+        assert!(e.credit_tokens(1, (1, 1)));
         assert_eq!((e.xp, e.token_remainder), (1, 0));
         assert!((e.progress(0) - 1.0 / 300.0).abs() < 1e-9);
-        e.credit_tokens(30_000);
+        e.credit_tokens(30_000, (1, 1));
         assert_eq!(e.xp, ENCOUNTER_CREDITS);
         assert!(create_encounter(
             &mut save,
@@ -2026,8 +2198,38 @@ mod tests {
         ));
         assert!(save.encounter.pending.is_some());
         assert_eq!(save.encounter.progress(1_000), 1.0);
-        assert!(!save.encounter.credit_tokens(500));
+        assert!(!save.encounter.credit_tokens(500, (1, 1)));
         assert_eq!(save.encounter.xp, 0);
+    }
+
+    #[test]
+    fn illuminate_doubles_and_stench_halves_the_gauge() {
+        let catalog = crate::pokemon::Catalog::load();
+        let slot = |species: &str, ability: &str| {
+            let id = catalog
+                .abilities
+                .iter()
+                .find(|a| a.identifier == ability)
+                .unwrap()
+                .id;
+            let entry = catalog.species(species).unwrap();
+            entry.abilities.iter().find(|a| a.1 == id).unwrap().0
+        };
+        let lure = |species: &str, ability: &str| {
+            encounter_lure(&catalog, species, slot(species, ability))
+        };
+        assert_eq!(lure("Staryu", "illuminate"), (2, 1));
+        assert_eq!(lure("Grimer", "stench"), (1, 2));
+        assert_eq!(lure("Staryu", "natural-cure"), (1, 1));
+        let gained = |lure| {
+            let (mut tokens, mut desktop) = (Encounter::default(), Encounter::default());
+            tokens.credit_tokens(1_000, lure);
+            desktop.credit_desktop(10, lure);
+            (tokens.units(), desktop.units())
+        };
+        let (plain, bright, foul) = (gained((1, 1)), gained((2, 1)), gained((1, 2)));
+        assert_eq!(bright, (plain.0 * 2, plain.1 * 2));
+        assert_eq!(foul, (plain.0 / 2, plain.1 / 2));
     }
 
     #[test]
@@ -2325,20 +2527,20 @@ mod tests {
     #[test]
     fn thirty_thousand_tokens_or_mixed_desktop_use_fill_the_gauge() {
         let mut encounter = Encounter::default();
-        encounter.credit_tokens(29_999);
+        encounter.credit_tokens(29_999, (1, 1));
         assert!(!encounter.is_full());
-        encounter.credit_tokens(1);
+        encounter.credit_tokens(1, (1, 1));
         assert!(encounter.is_full());
 
         let mut mixed = Encounter::default();
-        mixed.credit_tokens(10_000);
+        mixed.credit_tokens(10_000, (1, 1));
         for _ in 0..6 {
-            mixed.credit_desktop(30);
+            mixed.credit_desktop(30, (1, 1));
         }
-        mixed.credit_desktop(19);
+        mixed.credit_desktop(19, (1, 1));
         assert_eq!((mixed.xp, mixed.remainder), (299, 0));
         assert!(!mixed.is_full());
-        mixed.credit_desktop(1);
+        mixed.credit_desktop(1, (1, 1));
         assert!(mixed.is_full());
     }
 
@@ -2349,13 +2551,13 @@ mod tests {
             last_resolved_at: Some(1_000),
             ..Encounter::default()
         };
-        e.credit_tokens(15_000);
+        e.credit_tokens(15_000, (1, 1));
         assert_eq!(
             e.cooldown_left(1_090),
             None,
             "half a gauge waits for tokens, not a timer"
         );
-        e.credit_tokens(15_000);
+        e.credit_tokens(15_000, (1, 1));
         assert_eq!(e.cooldown_left(1_090), Some(90));
         assert!((e.progress(1_090) - 0.5).abs() < 1e-9);
         assert!(!e.ready(1_179));
@@ -2367,12 +2569,12 @@ mod tests {
     fn five_minutes_of_desktop_use_fill_the_encounter_gauge() {
         let mut encounter = Encounter::default();
         for _ in 0..9 {
-            assert!(encounter.credit_desktop(30));
+            assert!(encounter.credit_desktop(30, (1, 1)));
         }
         assert!(encounter.xp < ENCOUNTER_CREDITS);
-        assert!(encounter.credit_desktop(30));
+        assert!(encounter.credit_desktop(30, (1, 1)));
         assert_eq!(encounter.xp, ENCOUNTER_CREDITS);
-        assert!(!encounter.credit_desktop(31));
-        assert!(!encounter.credit_desktop(0));
+        assert!(!encounter.credit_desktop(31, (1, 1)));
+        assert!(!encounter.credit_desktop(0, (1, 1)));
     }
 }

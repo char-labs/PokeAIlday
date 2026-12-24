@@ -33,6 +33,9 @@ pub struct Frame {
     pub message: Option<Message>,
     pub message_elapsed: i32,
     pub particle_frame: Option<i32>,
+    /// Tick of the front animation the source or evolved Pokémon is playing.
+    pub source_tick: Option<i32>,
+    pub target_tick: Option<i32>,
 }
 
 impl Default for Frame {
@@ -48,6 +51,8 @@ impl Default for Frame {
             message: None,
             message_elapsed: 0,
             particle_frame: None,
+            source_tick: None,
+            target_tick: None,
         }
     }
 }
@@ -64,6 +69,7 @@ pub const SWIRL_LENGTH: i32 = 201;
 pub const FINALE_LENGTH: i32 = 72;
 /// `HGSSEvolutionScreen`: a Pokémon's front animation lasts 40…120 frames, a message settles for 10.
 const MINIMUM_ANIMATION: i32 = 40;
+const MAXIMUM_ANIMATION: i64 = 120;
 const MESSAGE_SETTLE: i32 = 10;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -126,7 +132,7 @@ pub const MESSAGE_FRAME: i32 = 1 + (FADE_LEVELS / 2 - 1) * 2;
 pub const CLOSE_LENGTH: i32 = MESSAGE_FRAME;
 
 impl Timeline {
-    /// `HGSSEvolutionScreen.timeline` with still pictures: the animations take their minimum.
+    /// `HGSSEvolutionScreen.timeline` before the front animations are read (`animate`).
     pub fn new(evolving_message: &str, reduced: bool) -> Timeline {
         Timeline {
             intro_length: MINIMUM_ANIMATION
@@ -136,6 +142,13 @@ impl Timeline {
             reveal_length: MINIMUM_ANIMATION,
             reduced,
         }
+    }
+
+    /// Both front animations play whole, up to 120 frames each.
+    pub fn animate(&mut self, source: i64, target: i64) {
+        let length = |frames: i64| frames.clamp(0, MAXIMUM_ANIMATION) as i32;
+        self.intro_length = self.intro_length.max(length(source));
+        self.reveal_length = self.reveal_length.max(length(target));
     }
 
     pub fn intro_end(&self) -> i32 {
@@ -210,6 +223,7 @@ impl Timeline {
         if tick >= MESSAGE_FRAME {
             frame.message = Some(Message::Evolving);
             frame.message_elapsed = tick - MESSAGE_FRAME;
+            frame.source_tick = (tick < self.intro_end()).then_some(tick - MESSAGE_FRAME);
         }
         if let Some(cancel) = cancelled.filter(|&c| tick >= c) {
             return self.cancelled(frame, tick, cancel);
@@ -236,6 +250,9 @@ impl Timeline {
             }
             frame.window_bottom = WINDOW_HEIGHT - frame.window_top;
         }
+        if (self.reveal()..self.commit()).contains(&tick) {
+            frame.target_tick = Some(tick - self.reveal());
+        }
         if tick >= self.commit() {
             frame.message = Some(Message::Congratulations);
             frame.message_elapsed = tick - self.commit();
@@ -258,6 +275,10 @@ impl Timeline {
         if !self.reduced {
             frame.background_white = palette_fade(tick - restore, 0, false);
             frame.sprite_white = sprite_fade(tick - restore, 0, false);
+        }
+        let animation = tick - restore - if self.reduced { 0 } else { FADE_LEVELS };
+        if animation >= 0 && tick < message {
+            frame.source_tick = Some(animation);
         }
         if tick >= message {
             frame.message = Some(Message::Stopped);
@@ -404,7 +425,7 @@ pub fn files() -> [&'static str; 2] {
 }
 
 /// `HGSSEvolutionScene`: one frame on the 512 × 384 main screen. `source` and `target` are the 80 × 80 front
-/// pictures; `printed` shows every character at once; `prompt` draws the ▼.
+/// pictures in the pose of their sample; `printed` shows every character at once; `prompt` draws the ▼.
 #[allow(clippy::too_many_arguments)]
 pub fn draw(
     canvas: &mut Canvas,
@@ -412,8 +433,8 @@ pub fn draw(
     assets: &Assets,
     frame: &Frame,
     messages: &Messages,
-    source: Option<&Image>,
-    target: Option<&Image>,
+    source: (Option<&Image>, crate::entry::Sample),
+    target: (Option<&Image>, crate::entry::Sample),
     ink: u32,
     particles: Option<&Particles>,
     printed: bool,
@@ -435,25 +456,35 @@ pub fn draw(
             f64::from(frame.background_white) / f64::from(FADE_LEVELS),
         );
     }
-    // ponytail: the front animations are not played; the Pokepics stand still.
-    for (picture, scale) in [(source, frame.source_scale), (target, frame.target_scale)] {
+    for ((picture, sample), scale) in [(source, frame.source_scale), (target, frame.target_scale)] {
         let Some(picture) = picture else { continue };
         // `PokepicManager_DrawAll`: an integer quad (size · scale) >> 8 wide, from centre − size / 2.
-        let w = (picture.width as i32 * scale) >> 8;
-        let h = (picture.height as i32 * scale) >> 8;
+        let side =
+            |size: u32, stretch: f64| (f64::from((size as i32 * scale) >> 8) * stretch) as i32;
+        let (w, h) = (
+            side(picture.width, sample.scale_x),
+            side(picture.height, sample.scale_y),
+        );
         if w <= 0 || h <= 0 {
             continue;
         }
-        let left = f64::from(SPRITE_CENTRE.0 - w / 2) * 2.0;
-        let top = f64::from(SPRITE_CENTRE.1 - h / 2) * 2.0;
+        let centre = (
+            (f64::from(SPRITE_CENTRE.0) + sample.x) * 2.0,
+            (f64::from(SPRITE_CENTRE.1) + sample.y) * 2.0,
+        );
+        let left = centre.0 - f64::from(w / 2) * 2.0;
+        let top = centre.1 - f64::from(h / 2) * 2.0;
         let whitened = whiten(
             picture,
             f64::from(frame.sprite_white) / f64::from(FADE_LEVELS),
         );
-        plane.draw_picture(
+        plane.draw_affine(
             &whitened,
             (left * k, top * k),
             (f64::from(w) * 2.0 * k, f64::from(h) * 2.0 * k),
+            (1.0, 1.0),
+            sample.rotation,
+            (centre.0 * k, centre.1 * k),
             1.0,
         );
     }
@@ -562,6 +593,15 @@ mod tests {
         let stopped = timeline.frame(timeline.cancel_end(cancel) - 20, Some(cancel), None);
         assert_eq!(stopped.message, Some(Message::Stopped));
         assert_eq!(timeline.cancel_frame(timeline.commit()), None);
+        // The source plays in the opening, the evolved one before the congratulations, each to its end.
+        assert_eq!((shown.source_tick, shown.target_tick), (Some(0), None));
+        let mut longer = Timeline::new("오잉..? 파이리의 상태가...!", false);
+        longer.animate(70, 500);
+        assert_eq!((longer.intro_length, longer.reveal_length), (70, 120));
+        let last = longer.frame(longer.commit() - 1, None, None);
+        assert_eq!((last.source_tick, last.target_tick), (None, Some(119)));
+        let restored = timeline.frame(timeline.cancel_message(cancel) - 1, Some(cancel), None);
+        assert_eq!(restored.source_tick, Some(timeline.reveal_length - 1));
         assert_eq!(alternation(32), (0, 0x100));
         assert_eq!(alternation(64), (0x100, 0));
     }

@@ -722,6 +722,74 @@ mod tests {
         assert_eq!(index(&battle, &gyarados), None);
     }
 
+    /// macOS `gymStaysInWhenTrappedCommittedOrWithoutASafeReserve` and the cooldown of
+    /// `gymSwitchesOutOfABadMatchup`.
+    #[test]
+    fn a_trainer_leaves_a_bad_matchup_unless_held_or_without_a_safe_reserve() {
+        let data = Data::load();
+        let cx = Cx {
+            d: &data,
+            lang: Language::Korean,
+            link: false,
+            mirrored: false,
+            foe: None,
+        };
+        let pet = |species: &str, level: i64, moves: &[i64]| {
+            let mut f = Fighter::new(cx.d, species, level, format!("{species}-id"));
+            f.refresh_stats(cx.d, &mut Random(1), Some([15; 6]), Some("hardy"));
+            f.ability = None;
+            f.moves = moves
+                .iter()
+                .filter_map(|&id| cx.d.callable(id).cloned())
+                .collect();
+            f
+        };
+        let player = pet("Squirtle", 20, &[55]);
+        let mut t = lead(&cx, "Mewtwo", 70);
+        assert!(t.start_gym(&cx, Boulder, 3, &mut |_| {}));
+        let mut b = t.battle.take().unwrap();
+        b.wild = pet("Geodude", 25, &[33]);
+        b.gym.as_mut().unwrap().remaining = vec![pet("Bulbasaur", 25, &[22])];
+        (b.pc, b.oc) = Default::default();
+        crate::battle::combat::plan_opponent(
+            &cx,
+            &mut b,
+            &player,
+            std::slice::from_ref(&player),
+            91,
+        );
+        let pick = |b: &mut crate::battle::BattleState| {
+            crate::battle::combat::opponent_switch_index(&cx, b, &player)
+        };
+        for held in [
+            &[("trap", 2)][..],
+            &[("mean-look", 1)],
+            &[("ingrain", 1)],
+            &[("recharge", 1)],
+            &[("charging-slot", 1), ("charging-move", 33)],
+        ] {
+            b.oc = Default::default();
+            for (key, value) in held {
+                b.oc.set(key, *value);
+            }
+            assert_eq!(pick(&mut b), None, "{held:?}");
+        }
+        b.oc = Default::default();
+        assert_eq!(pick(&mut b), Some(0));
+        b.strategy.as_mut().unwrap().switch_cooldown = Some(2);
+        assert_eq!(
+            [pick(&mut b), pick(&mut b), pick(&mut b)],
+            [None, None, Some(0)]
+        );
+        b.gym.as_mut().unwrap().remaining[0].hp = 1;
+        b.oc.set("spikes", 1);
+        assert_eq!(pick(&mut b), None);
+        b.gym.as_mut().unwrap().remaining = vec![pet("Onix", 25, &[33])];
+        assert_eq!(pick(&mut b), None);
+        b.gym = None;
+        assert_eq!(pick(&mut b), None);
+    }
+
     #[test]
     fn giovanni_keeps_fixed_moves_and_others_use_level_up_moves() {
         let data = Data::load();

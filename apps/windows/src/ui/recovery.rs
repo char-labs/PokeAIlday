@@ -39,6 +39,11 @@ pub enum Action {
         index: usize,
         slot: Option<usize>,
     },
+    /// The input after a battle preview (`onNextInput`): now the item is used and takes the turn.
+    Spend {
+        index: usize,
+        slot: Option<usize>,
+    },
 }
 
 /// `updateDisplay`: HP rises over 24 steps 25 ms apart; `countUp`: PP rises one a frame.
@@ -56,6 +61,8 @@ pub struct Recovery {
     no_effect: bool,
     /// The values before the use, the line to show after the rise, and when it began.
     rise: Option<Rise>,
+    /// `restoreInBattle`: the target and move slot of a use only shown so far.
+    preview: Option<(usize, Option<usize>)>,
 }
 
 impl Recovery {
@@ -65,6 +72,7 @@ impl Recovery {
             step: Step::Party,
             no_effect: false,
             rise: None,
+            preview: None,
         }
     }
 
@@ -145,9 +153,14 @@ impl Recovery {
             full_background: false,
             compatibility: Vec::new(),
             extra: None,
-            result: (self.step == Step::Result)
-                .then(|| self.rise.as_ref().map(|r| (r.2.clone(), true)))
-                .flatten(),
+            // In battle the line is up while the card rises.
+            result: (self.step == Step::Result
+                || self.step == Step::Rising && self.preview.is_some())
+            .then(|| {
+                let waits = self.step == Step::Result;
+                self.rise.as_ref().map(|r| (r.2.clone(), waits))
+            })
+            .flatten(),
         });
     }
 
@@ -156,7 +169,11 @@ impl Recovery {
             return None;
         }
         if self.step == Step::Result {
-            return matches!(key, Key::Confirm | Key::Cancel | Key::Back).then_some(Action::Back);
+            let next = match self.preview {
+                Some((index, slot)) => Action::Spend { index, slot },
+                None => Action::Back,
+            };
+            return matches!(key, Key::Confirm | Key::Cancel | Key::Back).then_some(next);
         }
         self.no_effect = false;
         let index = party.selected.min(targets.len().saturating_sub(1));
@@ -282,6 +299,19 @@ impl Recovery {
         self.step = Step::Rising;
     }
 
+    /// In battle the card (and the battle's HP bar) rises first, one HP a frame, and nothing is used until the next
+    /// input (`BattlePartyTask_UseRestorationItem`).
+    pub fn previewed(
+        &mut self,
+        before: &PartyPokemon,
+        target: (usize, Option<usize>),
+        line: String,
+        now: f64,
+    ) {
+        self.used(before, target.1, line, now);
+        self.preview = Some(target);
+    }
+
     /// The shown HP and PP at `now` for the target `after`; false once the rise has ended and the line shows.
     pub fn frame(&mut self, target: &mut Target, after: &PartyPokemon, now: f64) -> bool {
         let Some((hp, pp, _, start)) = &self.rise else {
@@ -296,6 +326,10 @@ impl Recovery {
                 m.pp = shown;
             }
             done &= shown >= to;
+        } else if self.preview.is_some() {
+            let shown = hp.saturating_add((t / PP_STEP_S) as u32).min(after.hp);
+            target.pokemon.hp = shown;
+            done &= shown >= after.hp;
         } else {
             let tick = (t / HP_STEP_S).floor().min(HP_STEPS);
             let shown = f64::from(*hp) + (f64::from(after.hp) - f64::from(*hp)) * tick / HP_STEPS;
@@ -389,6 +423,35 @@ mod tests {
         assert_eq!(
             r.key(Key::Confirm, &mut party, &targets),
             Some(Action::Back)
+        );
+    }
+
+    /// In battle the HP rises one a frame and the item is only used by the input after it.
+    #[test]
+    fn a_battle_use_is_shown_before_it_is_spent() {
+        let mut party = Party::load(&super::super::Assets::preloaded(Vec::new()), Vec::new());
+        let mut targets = [target(9)];
+        let before = targets[0].pokemon.clone();
+        let after = PartyPokemon {
+            hp: 15,
+            ..before.clone()
+        };
+        let mut r = Recovery::new(item("potion"));
+        r.previewed(&before, (0, None), "line".into(), 0.0);
+        assert!(r.frame(&mut targets[0], &after, 0.055));
+        assert_eq!(targets[0].pokemon.hp, 12);
+        r.overlay(&mut party, &targets, Language::Korean);
+        let line = party.recovery.as_ref().and_then(|o| o.result.clone());
+        assert_eq!(line, Some(("line".into(), false)), "no ▼ yet");
+        assert_eq!(r.key(Key::Confirm, &mut party, &targets), None);
+        assert!(!r.frame(&mut targets[0], &after, 0.11));
+        assert_eq!(targets[0].pokemon.hp, 15);
+        assert_eq!(
+            r.key(Key::Confirm, &mut party, &targets),
+            Some(Action::Spend {
+                index: 0,
+                slot: None
+            })
         );
     }
 

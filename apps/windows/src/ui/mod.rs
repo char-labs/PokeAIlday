@@ -12,8 +12,10 @@ pub mod confirm;
 pub mod egg_hatch;
 pub mod entrance;
 pub mod evolution;
+pub mod feedback;
 pub mod field;
 pub mod field_wait;
+pub mod github;
 pub mod gym_cut_in;
 pub mod hangul;
 pub mod held;
@@ -1129,6 +1131,7 @@ mod tests {
             metrics: None,
             entry: Default::default(),
             task: Default::default(),
+            doll: false,
         };
         let wild = entrance::Timeline::new(false, true, false, None);
         let gym = entrance::Timeline::new(
@@ -1181,12 +1184,171 @@ mod tests {
                     picture_copy: None,
                     raster: None,
                     background: Default::default(),
+                    look: Default::default(),
+                    balls: &|_, _| None,
+                    caught_in: ["pokeBall"; 2],
+                    hides_hud: false,
+                    hides_shadow: false,
                 };
                 let mut canvas = Canvas::new(512, 384, 0);
                 scene.draw(&mut canvas, &fonts, crate::l10n::Language::Korean, 1.0);
                 reference::save(&format!("entrance-{label}-{tick:03}"), &canvas);
             }
         }
+    }
+
+    /// The feedback pages over the original pictures: PNGs to look at, and what must have moved.
+    #[test]
+    fn feedback_pages_draw_balls_arrows_and_the_doll() {
+        use crate::battle::{Transition, WeatherPhase};
+        use battle::{Fighter, Numbers, Scene};
+        use feedback::{Feedback, Kind};
+        let (fonts, assets) = (reference::fonts(), reference::assets());
+        let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../private-assets/apps/macos/Projects/App/Resources");
+        let pose = |file: &str| assets.image(file).map(|s| s.crop(0, 0, 80, 80));
+        let (Some(back), Some(front), Some(doll)) = (
+            pose("HGSSPokemonEntry/004-back-male.png"),
+            pose("HGSSPokemonEntry/016-front-male.png"),
+            pose("HGSSPictureEffects/substitute-front.png"),
+        ) else {
+            return;
+        };
+        let keys = [(-19, true, 0), (-6, false, 0), (-32, false, 0)];
+        let effects =
+            crate::particle::moves::Effects::read(&root.join("HGSSMoveEffects"), &keys).unwrap();
+        for key in keys {
+            assert!(effects.duration(key).is_some_and(|d| d > 10), "{key:?}");
+            assert!(
+                !effects.hides_hud(key),
+                "common animations keep the HP bars"
+            );
+        }
+        // Pound keeps the HP bars; Mega Punch hides them, Fly's shadow goes.
+        assert!(!effects.hides_hud((1, true, 0)) && effects.hides_hud((5, true, 0)));
+        assert!(effects.hides_shadow((19, true, 0)) && !effects.hides_shadow((1, true, 0)));
+        let load = |name: &str| crate::canvas::Image::load(&root.join(name));
+        let balls: std::collections::HashMap<(String, usize), _> = ["pokeBall", "greatBall"]
+            .into_iter()
+            .flat_map(|b| (0..10).map(move |c| (b.to_owned(), c)))
+            .filter_map(|(b, c)| {
+                let image = load(&format!("CaptureBalls/capture-{b}-{c:02}.png"))?;
+                Some(((b, c), image))
+            })
+            .collect();
+        assert_eq!(balls.len(), 20);
+        let arrows = [0, 1].map(|g| {
+            load(&format!("HGSSNativeWindowArtwork/native-window-{g}.png")).expect("arrows")
+        });
+        let backdrop = assets.image("HGSSBattlefieldArtwork/battlefield-general-0.png");
+        let shadow = assets.image("HGSSPictureEffects/shadow.png");
+        let ball = |success, shakes| Kind::Capture {
+            ball: "greatBall".into(),
+            success,
+            shakes,
+            deflected: false,
+        };
+        let render = |label: &str, kind: Kind, tick: i64, doll_stands: bool| {
+            let page = Feedback {
+                animation: matches!(kind, Kind::Weather(_)).then_some((19, true)),
+                frames: effects.duration((-19, true, 0)),
+                kind,
+            };
+            let look = page.look(tick, false, 0);
+            let particles = look.animation.and_then(|frame| {
+                Some(crate::canvas::Image {
+                    width: 256,
+                    height: 192,
+                    pixels: effects.plane((-19, true, 0), frame)?,
+                })
+            });
+            let stat = look.stat.and_then(|(player, up, frame)| {
+                let center = if player {
+                    (128.0, 224.0)
+                } else {
+                    (384.0, 120.0)
+                };
+                let art = &arrows[usize::from(!up)];
+                crate::particle::moves::stat_window(player, up, frame, center, art)
+            });
+            let (window, clones) = stat.map_or((None, Vec::new()), |(w, c)| (Some(w), vec![c]));
+            let fighter = |name: &str, picture, doll| Fighter {
+                name: name.into(),
+                level: 5,
+                hp: 20,
+                dx: 0.0,
+                max_hp: 20,
+                female: Some(false),
+                status: None,
+                picture: Some(picture),
+                metrics: None,
+                entry: Default::default(),
+                task: Default::default(),
+                doll,
+            };
+            let mut canvas = Canvas::new(512, 384, 0);
+            Scene {
+                look,
+                balls: &|item, cell| balls.get(&(item.to_owned(), cell)),
+                caught_in: ["greatBall", "pokeBall"],
+                hides_hud: false,
+                hides_shadow: false,
+                intro: None,
+                player: fighter("파이리", &back, false),
+                opponent: fighter(
+                    "구구",
+                    if doll_stands { &doll } else { &front },
+                    doll_stands,
+                ),
+                message: label.into(),
+                experience: 0.0,
+                backdrop: backdrop.as_deref(),
+                shadow: shadow.as_deref(),
+                numbers: Numbers {
+                    digits: vec![None; 10],
+                    level: None,
+                    slash: None,
+                },
+                effect: None,
+                particles: particles.as_ref(),
+                move_background: None,
+                sprites: &[],
+                clones: &clones,
+                window: window.as_ref(),
+                brightness: (0.0, 0),
+                picture_copy: None,
+                raster: None,
+                background: Default::default(),
+            }
+            .draw(&mut canvas, &fonts, crate::l10n::Language::Korean, 1.0);
+            reference::save(&format!("feedback-{label}-{tick:03}"), &canvas);
+            canvas
+        };
+        let rest = render("rest", Kind::Exit, 0, false);
+        for (label, kind, ticks) in [
+            (
+                "recall",
+                Kind::Switch(Transition::Recall(true)),
+                &[14i64, 24, 42][..],
+            ),
+            (
+                "sendout",
+                Kind::Switch(Transition::SendOut(false)),
+                &[12, 38, 52, 80][..],
+            ),
+            ("catch", ball(true, 4), &[12, 40, 60, 100, 123, 246][..]),
+            ("escape", ball(false, 1), &[175][..]),
+            ("faint", Kind::Faint(false), &[15, 40][..]),
+            ("rises", Kind::Stat(true, true), &[18][..]),
+            ("falls", Kind::Stat(false, false), &[18][..]),
+            ("rain", Kind::Weather(WeatherPhase::Continues), &[45][..]),
+        ] {
+            for &tick in ticks {
+                let shown = render(label, kind.clone(), tick, false);
+                assert!(shown.pixels != rest.pixels, "{label} {tick}");
+            }
+        }
+        render("doll", Kind::Exit, 0, true);
     }
 
     #[test]
@@ -1223,6 +1385,11 @@ mod tests {
             assets.image("PartyUI/party-number-slash.png"),
         );
         let scene = |hp: u32, status: Option<&str>, message: &str| Scene {
+            look: Default::default(),
+            balls: &|_, _| None,
+            caught_in: ["pokeBall"; 2],
+            hides_hud: false,
+            hides_shadow: false,
             intro: None,
             player: Fighter {
                 name: "파이리".into(),
@@ -1236,6 +1403,7 @@ mod tests {
                 metrics: catalog.records.get("4").copied(),
                 entry: Default::default(),
                 task: Default::default(),
+                doll: false,
             },
             opponent: Fighter {
                 name: "구구".into(),
@@ -1249,6 +1417,7 @@ mod tests {
                 metrics: catalog.records.get("16").copied(),
                 entry: Default::default(),
                 task: Default::default(),
+                doll: false,
             },
             message: message.into(),
             experience: 0.0,
@@ -1656,8 +1825,8 @@ mod tests {
                 &assets,
                 &frame,
                 &messages,
-                source.as_ref(),
-                target.as_ref(),
+                (source.as_ref(), Default::default()),
+                (target.as_ref(), Default::default()),
                 0x52525A,
                 None,
                 false,

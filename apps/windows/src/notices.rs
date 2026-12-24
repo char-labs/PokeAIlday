@@ -76,6 +76,55 @@ pub fn first_activity(name: &str, language: Language) -> (String, String) {
     )
 }
 
+/// The URL scheme a clicked toast starts the app with: `pokeailday-pet:<30m|1d|badge id>`.
+pub const SCHEME: &str = "pokeailday-pet";
+
+/// What a clicked toast opens.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Click {
+    /// `openFirstActivityNotice`: which of `FIRST_ACTIVITY`.
+    Guide(&'static str),
+    /// `.gymRematch`: the badge case on this leader.
+    Rematch(&'static str),
+}
+
+impl Click {
+    /// Every target, in the order the number sent to a running app counts them.
+    fn all() -> impl Iterator<Item = Click> {
+        use crate::battle::{gym::GymBadge, johto::JohtoGymBadge};
+        let kanto = GymBadge::ALL.into_iter().map(|b| Click::Rematch(b.raw()));
+        let johto = JohtoGymBadge::ALL
+            .into_iter()
+            .map(|b| Click::Rematch(b.raw()));
+        let guides = FIRST_ACTIVITY.into_iter().map(|(id, _)| Click::Guide(id));
+        guides.chain(kanto).chain(johto)
+    }
+
+    fn id(self) -> &'static str {
+        match self {
+            Click::Guide(id) | Click::Rematch(id) => id,
+        }
+    }
+
+    pub fn number(self) -> usize {
+        Click::all().position(|c| c == self).unwrap_or(0)
+    }
+
+    pub fn from_number(number: usize) -> Option<Click> {
+        Click::all().nth(number)
+    }
+
+    pub fn url(self) -> String {
+        format!("{SCHEME}:{}", self.id())
+    }
+
+    /// Any program or page can call the scheme, so only the known targets count.
+    pub fn from_url(url: &str) -> Option<Click> {
+        let id = url.strip_prefix(SCHEME)?.strip_prefix(':')?;
+        Click::all().find(|c| c.id() == id.trim_matches('/'))
+    }
+}
+
 /// One leader's weekly rematch notice: the gym id, its local weekday (1 = Sunday) and opening hour, and the text.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Rematch {
@@ -281,6 +330,23 @@ mod tests {
     /// Launch learns what is pending; later each new happening is announced once, and one that comes back with
     /// the same key stays quiet (`ledger.seen`).
     /// `GameNotificationCoordinator.scheduleRematches`' text.
+    #[test]
+    fn a_clicked_toast_only_opens_known_targets() {
+        let all: Vec<Click> = Click::all().collect();
+        assert_eq!(all.len(), 18);
+        for click in all {
+            assert_eq!(Click::from_url(&click.url()), Some(click));
+            assert_eq!(Click::from_number(click.number()), Some(click));
+        }
+        assert_eq!(
+            Click::from_url("pokeailday-pet://1d/"),
+            Some(Click::Guide("1d"))
+        );
+        assert_eq!(Click::from_url("pokeailday-pet:--quit"), None);
+        assert_eq!(Click::from_url("https:boulder"), None);
+        assert_eq!(Click::from_number(18), None);
+    }
+
     #[test]
     fn the_rematch_notice_names_the_slot_and_the_gym() {
         let n = rematch(crate::battle::gym::GymBadge::Boulder, Language::Korean);

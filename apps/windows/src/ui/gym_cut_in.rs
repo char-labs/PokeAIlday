@@ -86,7 +86,6 @@ pub fn total_ticks(leader: Leader, reduced: bool) -> u32 {
 const RED_LENGTH: u32 = 68;
 /// `redTransition`'s one 128 × 128 cell, origin (−64, −64), at DS (128, 96).
 const RED_TRANSITION: &str = "HGSSGymLeaderArtwork/red-transition-0.png";
-const RED_BACKDROP: &str = "HGSSBattlefieldArtwork/battlefield-general-0.png";
 
 /// `HGSSGymCutInTimeline(red: true)`: ov120_0225F1E8 swaps each of the first 47 of 48 tiles with any tile.
 pub fn red_tile_order(seed: u32) -> [usize; 48] {
@@ -127,11 +126,17 @@ pub fn red_frame(tick: u32, reduced: bool, seed: u32) -> RedFrame {
 
 /// Red's wipe over the 512 × 288 stage: the battlefield, the black tiles, the emblem, the pulse.
 /// `images` are `files(red)` in order.
-pub fn draw_red(canvas: &mut Canvas, frame: &RedFrame, images: &[Option<&Image>], k: f64) {
+pub fn draw_red(
+    canvas: &mut Canvas,
+    frame: &RedFrame,
+    images: &[Option<&Image>],
+    backdrop: Option<&Image>,
+    k: f64,
+) {
     let stage = Rect::new(0.0, 0.0, 512.0, 288.0);
     hgss::fill_rect(canvas, stage, 0, 1.0, k);
     let image = |i: usize| images.get(i).copied().flatten();
-    if let Some(backdrop) = image(1) {
+    if let Some(backdrop) = backdrop {
         canvas.draw_picture(backdrop, (0.0, 0.0), (512.0 * k, 384.0 * k), 1.0);
     }
     for &tile in &frame.tiles {
@@ -152,7 +157,7 @@ pub fn draw_red(canvas: &mut Canvas, frame: &RedFrame, images: &[Option<&Image>]
 /// The pictures for `leader`'s cut-in.
 pub fn files(leader: Leader) -> Vec<String> {
     if leader.red.is_some() {
-        return vec![RED_TRANSITION.into(), RED_BACKDROP.into()];
+        return vec![RED_TRANSITION.into()];
     }
     vec![
         format!("HGSSGymLeaderArtwork/gym-banner-{}.png", leader.banner),

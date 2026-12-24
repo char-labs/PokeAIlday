@@ -25,8 +25,84 @@ pub const CARD_BAND: u32 = 0xFFCEC5;
 pub const CARD_EDGE: u32 = 0xD65229;
 /// `HGSSTrainerCardScreen.ink`.
 pub(super) const CARD_INK: u32 = 0x4A4A4A;
-/// ponytail: three trainers fit under the player's own card; more are counted, not scrolled.
-const VISIBLE_PEERS: usize = 3;
+
+/// `NearbyPage`: three trainers fit under the player's own card. The cursor indexes the whole list, followed by
+/// the footer buttons.
+#[derive(Clone, Copy)]
+pub(super) struct NearbyPage {
+    pub count: usize,
+    pub cursor: usize,
+}
+
+impl NearbyPage {
+    const SIZE: usize = 3;
+
+    fn last(self) -> usize {
+        self.count.saturating_sub(1) / Self::SIZE
+    }
+
+    fn number(self) -> usize {
+        self.last().min(self.cursor / Self::SIZE)
+    }
+
+    /// The list indices on this page.
+    pub fn shown(self) -> std::ops::Range<usize> {
+        let start = self.number() * Self::SIZE;
+        start..(start + Self::SIZE).min(self.count)
+    }
+
+    /// The cursor one page back or on, around the ends; `None` with one page.
+    pub fn turned(self, forward: bool) -> Option<usize> {
+        let pages = self.last() + 1;
+        let end = self.count.saturating_sub(1);
+        let page = (self.number() + if forward { 1 } else { pages - 1 }) % pages;
+        (pages > 1).then(|| end.min(page * Self::SIZE + self.cursor.min(end) % Self::SIZE))
+    }
+
+    /// The cursor after the list changed: on the same trainer, or on the footer when they left, so the next Enter
+    /// does not ask someone else.
+    pub fn relocated(cursor: usize, old: &[String], new: &[String]) -> usize {
+        match old.get(cursor) {
+            Some(id) => new.iter().position(|n| n == id).unwrap_or(new.len()),
+            None if old.is_empty() => 0,
+            None => new.len() + cursor - old.len(),
+        }
+    }
+
+    /// `NearbyPageButtons`: ◀ and ▶ at the right of the title line.
+    fn arrows(self, fonts: &Fonts) -> [Rect; 2] {
+        let label = fonts.width(Style::medium(18.0, WHITE), &self.label());
+        [
+            Rect::new(504.0 - 28.0 - 8.0 - label - 8.0 - 28.0, 0.0, 28.0, 36.0),
+            Rect::new(504.0 - 28.0, 0.0, 28.0, 36.0),
+        ]
+    }
+
+    fn label(self) -> String {
+        format!("{} / {}", self.number() + 1, self.last() + 1)
+    }
+
+    pub fn draw(self, canvas: &mut Canvas, fonts: &Fonts, k: f64) {
+        if self.last() == 0 {
+            return;
+        }
+        let [previous, next] = self.arrows(fonts);
+        let style = Style::medium(18.0, WHITE);
+        let y = 8.0;
+        for (rect, glyph) in [(previous, "◀"), (next, "▶")] {
+            let x = rect.x + (rect.w - fonts.width(style, glyph)) / 2.0;
+            text::draw(fonts, canvas, style, glyph, (x, y), k, 1.0);
+        }
+        let x = previous.x + previous.w + 8.0;
+        text::draw(fonts, canvas, style, &self.label(), (x, y), k, 1.0);
+    }
+
+    /// The cursor after a click on an arrow.
+    pub fn clicked(self, fonts: &Fonts, point: (f64, f64)) -> Option<usize> {
+        let side = self.arrows(fonts).iter().position(|r| r.contains(point))?;
+        self.turned(side == 1)
+    }
+}
 
 /// A party member as the choosing list shows it.
 #[derive(Clone, Debug, PartialEq)]
@@ -103,6 +179,8 @@ pub struct TradeScreen {
     icons: std::cell::RefCell<std::collections::HashMap<String, Option<Rc<Image>>>>,
     assets: Rc<Assets>,
     blocks: Option<BlockPanel>,
+    /// The lobby\'s trainers as last seen, to keep the cursor on the same one.
+    ids: Vec<String>,
 }
 
 /// The pictures the screen reads, for a worker to read ahead.
@@ -165,6 +243,7 @@ impl TradeScreen {
             icons: Default::default(),
             assets,
             blocks: None,
+            ids: Vec::new(),
         }
     }
 
@@ -187,6 +266,13 @@ impl TradeScreen {
             self.input = None;
             self.notice = None;
             self.blocks = None;
+        }
+        let ids: Vec<String> = snap.rows.iter().map(|r| r.0.id.clone()).collect();
+        if ids != self.ids {
+            if phase.is_none() && self.blocks.is_none() {
+                self.cursor = NearbyPage::relocated(self.cursor, &self.ids, &ids);
+            }
+            self.ids = ids;
         }
     }
 
@@ -487,8 +573,16 @@ impl TradeScreen {
         }
     }
 
-    fn rows(snap: &Snapshot) -> &[(Trainer, bool)] {
-        &snap.rows[..snap.rows.len().min(VISIBLE_PEERS)]
+    fn page(&self, snap: &Snapshot) -> NearbyPage {
+        NearbyPage {
+            count: snap.rows.len(),
+            cursor: self.cursor,
+        }
+    }
+
+    /// The lobby is up, not a session, a result or the reason trading is closed.
+    fn in_lobby(snap: &Snapshot) -> bool {
+        snap.session.is_none() && snap.completed.is_none() && snap.block.is_none()
     }
 
     fn lobby(
@@ -521,11 +615,13 @@ impl TradeScreen {
             String::new()
         };
         label(canvas, fonts, &heading, (12.0, 104.0), 18.0, k);
-        let shown = Self::rows(snap);
-        for (i, (trainer, blocked)) in shown.iter().enumerate() {
+        let page = self.page(snap);
+        page.draw(canvas, fonts, k);
+        for (slot, i) in page.shown().enumerate() {
+            let (trainer, blocked) = &snap.rows[i];
             let caption = blocked.then(|| language.s("차단한 트레이너"));
             let opacity = if *blocked { 0.6 } else { 1.0 };
-            let y = 126.0 + 68.0 * i as f64;
+            let y = 126.0 + 68.0 * slot as f64;
             self.row(
                 canvas,
                 fonts,
@@ -562,12 +658,8 @@ impl TradeScreen {
             language.s(Rejection::PendingTrade.message())
         } else if let Some(notice) = &snap.notice {
             notice.clone()
-        } else if nearby > shown.len() {
-            let more = (nearby - shown.len()).to_string();
-            language.t(
-                "교환할 상대를 골라 주세요. (외 {count}명)",
-                &[("count", &more)],
-            )
+        } else if nearby > page.shown().len() {
+            language.s("← →로 목록을 넘겨요.")
         } else if open == 0 {
             String::new()
         } else {
@@ -578,7 +670,7 @@ impl TradeScreen {
             fonts,
             &line,
             &[language.s("차단 관리"), language.s("돌아가기")],
-            shown.len(),
+            nearby,
             false,
             k,
         );
@@ -703,7 +795,7 @@ impl TradeScreen {
         let line = self
             .notice
             .clone()
-            .unwrap_or_else(|| status_text(session, language));
+            .unwrap_or_else(|| status_text(session, &snap.names, language));
         let buttons = if session.phase == Phase::Settled {
             vec![]
         } else {
@@ -892,7 +984,7 @@ impl TradeScreen {
             return vec![act(Action::Close)];
         }
         let Some(session) = &snap.session else {
-            let rows = Self::rows(snap).iter().map(|(t, blocked)| {
+            let rows = snap.rows.iter().map(|(t, blocked)| {
                 if *blocked {
                     Some(Pick::Ask(Card {
                         id: t.id.clone(),
@@ -967,6 +1059,13 @@ impl TradeScreen {
             let outcome = blocks.key(key, &snap.blocks, snap.blocked_count);
             return self.blocks_outcome(outcome);
         }
+        if matches!(key, Key::Left | Key::Right)
+            && Self::in_lobby(snap)
+            && let Some(cursor) = self.page(snap).turned(key == Key::Right)
+        {
+            self.cursor = cursor;
+            return None;
+        }
         let actions = self.actions(snap);
         let count = actions.len().max(1);
         let cursor = self.cursor.min(count - 1);
@@ -1006,8 +1105,14 @@ impl TradeScreen {
             return Self::dialogue_buttons(1);
         }
         let Some(session) = &snap.session else {
-            let rows = (0..Self::rows(snap).len())
-                .map(|i| Rect::new(8.0, 126.0 + 68.0 * i as f64, 496.0, 60.0));
+            // Trainers on the other pages have no rectangle to hit.
+            let shown = self.page(snap).shown();
+            let rows = (0..snap.rows.len()).map(|i| match i.checked_sub(shown.start) {
+                Some(slot) if i < shown.end => {
+                    Rect::new(8.0, 126.0 + 68.0 * slot as f64, 496.0, 60.0)
+                }
+                _ => Rect::new(0.0, 0.0, 0.0, 0.0),
+            });
             let strip = [language.s("차단 관리"), language.s("돌아가기")];
             return rows.chain(Self::strip_buttons(fonts, &strip)).collect();
         };
@@ -1069,6 +1174,12 @@ impl TradeScreen {
                 .1;
             return self.blocks_outcome(outcome);
         }
+        if Self::in_lobby(snap)
+            && let Some(cursor) = self.page(snap).clicked(fonts, point)
+        {
+            self.cursor = cursor;
+            return None;
+        }
         let hit = self
             .targets(fonts, snap, language)
             .iter()
@@ -1102,8 +1213,36 @@ pub fn empty_text(status: Option<Status>, language: Language) -> String {
     }
 }
 
+/// Says before confirming that the received Pokémon evolves and uses its item up (spec 2026-12-17 Johto §3).
+fn evolution_notice(
+    offer: &GamePokemon,
+    names: &[(u32, String, String)],
+    language: Language,
+) -> Option<String> {
+    let dex = names
+        .iter()
+        .find(|n| n.1 == offer.progression.profile.species_name)?
+        .0;
+    let held = offer.held_item.as_deref()?;
+    let target = crate::pokemon::HELD_ITEM_TRADE_EVOLUTIONS
+        .iter()
+        .find(|e| e.0 == dex && e.1 == held)?
+        .2;
+    let target = &names.iter().find(|n| n.0 == target)?.2;
+    let catalog = crate::items::catalog();
+    let item = crate::items::held(&catalog, held)?.name(language);
+    Some(language.t(
+        "받으면 {target|으로/로} 진화하고\n{item|은/는} 없어져요.",
+        &[("target", target), ("item", item)],
+    ))
+}
+
 /// `HGSSTradeScreen.status(_:)`.
-pub fn status_text(session: &Session, language: Language) -> String {
+pub fn status_text(
+    session: &Session,
+    names: &[(u32, String, String)],
+    language: Language,
+) -> String {
     let name = [("name", session.peer.name.as_str())];
     if session.phase == Phase::Settled {
         language.s("교환하고 있어요…")
@@ -1117,6 +1256,12 @@ pub fn status_text(session: &Session, language: Language) -> String {
         language.t("{name|이/가} 포켓몬을 고르고 있어요…", &name)
     } else if session.i_confirmed {
         language.t("{name}의 확인을 기다리고 있어요…", &name)
+    } else if let Some(line) = session
+        .their_offer
+        .as_ref()
+        .and_then(|p| evolution_notice(p, names, language))
+    {
+        line
     } else if session.they_confirmed {
         language.t("{name|이/가} 확인했어요. 교환할까요?", &name)
     } else {
@@ -1184,12 +1329,80 @@ mod tests {
         }
     }
 
+    #[test]
+    fn a_long_list_turns_by_threes() {
+        let page = |cursor| NearbyPage { count: 7, cursor };
+        assert_eq!((page(1).shown(), page(4).shown()), (0..3, 3..6));
+        // The footer keeps the last page up.
+        assert_eq!((page(6).shown(), page(8).shown()), (6..7, 6..7));
+        assert_eq!(
+            (page(1).turned(true), page(4).turned(true)),
+            (Some(4), Some(6))
+        );
+        assert_eq!(
+            (page(0).turned(false), page(6).turned(true)),
+            (Some(6), Some(0))
+        );
+        let one = NearbyPage {
+            count: 3,
+            cursor: 1,
+        };
+        assert_eq!(one.turned(true), None);
+        let ids = |names: &[&str]| names.iter().map(|n| n.to_string()).collect::<Vec<_>>();
+        let (old, new) = (ids(&["a", "b", "c"]), ids(&["c", "a"]));
+        let moved = |cursor| NearbyPage::relocated(cursor, &old, &new);
+        assert_eq!(
+            (moved(2), moved(1), moved(4)),
+            (0, 2, 3),
+            "stays, left, footer"
+        );
+
+        let mut snap = snapshot();
+        snap.rows = (2..9)
+            .map(|n| (card(&format!("친구{n}"), n, "male"), false))
+            .collect();
+        let mut screen = TradeScreen::new(Rc::new(reference::assets()));
+        screen.sync(&snap);
+        screen.key(Key::Right, &snap);
+        assert_eq!(screen.cursor, 3);
+        render(&screen, &snap, "trade-lobby-page-2");
+        let fonts = reference::fonts();
+        let l = Language::Korean;
+        // The second row of page two asks its own trainer.
+        let picked = screen.click((20.0, 200.0), &fonts, &snap, l);
+        assert_eq!(picked, Some(Action::Request(snap.rows[4].0.clone())));
+        screen.click((495.0, 10.0), &fonts, &snap, l);
+        assert_eq!(screen.cursor, 6);
+        snap.rows.remove(0);
+        screen.sync(&snap);
+        assert_eq!(screen.cursor, 5, "still on the same trainer");
+    }
+
     fn render(screen: &TradeScreen, snap: &Snapshot, name: &str) -> Canvas {
         let fonts = reference::fonts();
         let mut canvas = Canvas::new(512, 384, 0xFF00_0000);
         screen.draw(&mut canvas, &fonts, snap, Language::Korean, 1.0);
         reference::save(name, &canvas);
         canvas
+    }
+
+    #[test]
+    fn an_offer_that_evolves_by_its_item_says_so() {
+        let names = [
+            (95, "Onix".to_owned(), "롱스톤".to_owned()),
+            (208, "Steelix".to_owned(), "강철톤".to_owned()),
+        ];
+        let mut offer = samples().remove(0);
+        offer.progression.profile.species_name = "Onix".into();
+        offer.held_item = None;
+        assert_eq!(evolution_notice(&offer, &names, Language::Korean), None);
+        offer.held_item = Some("kings-rock".into());
+        assert_eq!(evolution_notice(&offer, &names, Language::Korean), None);
+        offer.held_item = Some("metal-coat".into());
+        assert_eq!(
+            evolution_notice(&offer, &names, Language::Korean).as_deref(),
+            Some("받으면 강철톤으로 진화하고\n금속코트는 없어져요.")
+        );
     }
 
     /// Every step draws without leaving the 512 × 384 screen blank, and the keys walk the same targets as clicks.

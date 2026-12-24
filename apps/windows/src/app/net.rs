@@ -1,6 +1,7 @@
-//! WinHTTP on a worker, 10 s at each step, no cookies. The update check (docs/specs/2026-12-13-windows-settings.md)
+//! WinHTTP on a worker, 10 s at each step unless asked otherwise, no cookies. The update check (docs/specs/2026-12-13-windows-settings.md)
 //! is a plain GET of the release feed with no user or device data, at most `update::MAX_BYTES`; analytics
-//! (docs/specs/2026-12-14-windows-analytics.md) POSTs its JSON batches.
+//! (docs/specs/2026-12-14-windows-analytics.md) POSTs its JSON batches; the GitHub
+//! profile pet (docs/specs/2026-12-23-windows-github-profile-pet.md) talks to GitHub once the user connected it.
 
 use super::wide;
 use windows_sys::Win32::Networking::WinHttp::*;
@@ -17,26 +18,67 @@ impl Drop for Handle {
     }
 }
 
+/// One request. `headers` are `Name: value\r\n` lines.
+pub struct Call<'a> {
+    pub verb: &'a str,
+    pub host: &'a str,
+    pub port: u16,
+    pub secure: bool,
+    pub path: &'a str,
+    pub headers: &'a str,
+    pub body: &'a [u8],
+    /// For each step: resolving, connecting, sending, receiving.
+    pub timeout_ms: i32,
+    pub max_bytes: usize,
+}
+
+impl Default for Call<'_> {
+    fn default() -> Self {
+        Call {
+            verb: "GET",
+            host: "",
+            port: INTERNET_DEFAULT_HTTPS_PORT,
+            secure: true,
+            path: "/",
+            headers: "",
+            body: &[],
+            timeout_ms: 10_000,
+            max_bytes: pokeailday::update::MAX_BYTES,
+        }
+    }
+}
+
 /// The body of `https://{host}{path}` when it answers 200; None on any failure.
 pub fn get(host: &str, path: &str) -> Option<Vec<u8>> {
-    request("GET", host, INTERNET_DEFAULT_HTTPS_PORT, true, path, None)
+    ok(&Call {
+        host,
+        path,
+        ..Call::default()
+    })
 }
 
 /// POSTs a JSON `body` to `{host}:{port}{path}`; the reply body when it answers 200.
 pub fn post_json(host: &str, port: u16, secure: bool, path: &str, body: &[u8]) -> Option<Vec<u8>> {
-    request("POST", host, port, secure, path, Some(body))
+    ok(&Call {
+        verb: "POST",
+        host,
+        port,
+        secure,
+        path,
+        headers: "Content-Type: application/json\r\n",
+        body,
+        ..Call::default()
+    })
 }
 
-fn request(
-    verb: &str,
-    host: &str,
-    port: u16,
-    secure: bool,
-    path: &str,
-    body: Option<&[u8]>,
-) -> Option<Vec<u8>> {
-    let (agent, host, verb, path) = (wide("PokeAIlday"), wide(host), wide(verb), wide(path));
-    let headers = wide("Content-Type: application/json\r\n");
+fn ok(call: &Call) -> Option<Vec<u8>> {
+    send(call).filter(|(s, _)| *s == 200).map(|(_, body)| body)
+}
+
+/// The answer's status and body; None when none came or it is over `max_bytes`.
+pub fn send(call: &Call) -> Option<(u32, Vec<u8>)> {
+    let (agent, host) = (wide("PokeAIlday"), wide(call.host));
+    let (verb, path, headers) = (wide(call.verb), wide(call.path), wide(call.headers));
     // SAFETY: WinHTTP calls on our own strings and handles; each handle closes when its guard drops.
     unsafe {
         let session = Handle(WinHttpOpen(
@@ -62,8 +104,14 @@ fn request(
         } else {
             session
         };
-        WinHttpSetTimeouts(session.0, 10_000, 10_000, 10_000, 10_000);
-        let connection = Handle(WinHttpConnect(session.0, host.as_ptr(), port, 0));
+        WinHttpSetTimeouts(
+            session.0,
+            call.timeout_ms,
+            call.timeout_ms,
+            call.timeout_ms,
+            call.timeout_ms,
+        );
+        let connection = Handle(WinHttpConnect(session.0, host.as_ptr(), call.port, 0));
         if connection.0.is_null() {
             return None;
         }
@@ -74,15 +122,18 @@ fn request(
             std::ptr::null(),
             std::ptr::null(),
             std::ptr::null(),
-            if secure { WINHTTP_FLAG_SECURE } else { 0 },
+            if call.secure { WINHTTP_FLAG_SECURE } else { 0 },
         ));
-        let (header, header_len) = match body {
-            Some(_) => (headers.as_ptr(), u32::MAX),
-            None => (std::ptr::null(), 0),
+        let (header, header_len) = if call.headers.is_empty() {
+            (std::ptr::null(), 0)
+        } else {
+            (headers.as_ptr(), u32::MAX)
         };
-        let (data, len) = body.map_or((std::ptr::null(), 0), |b| {
-            (b.as_ptr().cast(), b.len() as u32)
-        });
+        let (data, len) = if call.body.is_empty() {
+            (std::ptr::null(), 0)
+        } else {
+            (call.body.as_ptr().cast(), call.body.len() as u32)
+        };
         if request.0.is_null()
             || WinHttpSendRequest(request.0, header, header_len, data, len, len, 0) == 0
             || WinHttpReceiveResponse(request.0, std::ptr::null_mut()) == 0
@@ -98,7 +149,6 @@ fn request(
             &mut size,
             std::ptr::null_mut(),
         ) == 0
-            || status != 200
         {
             return None;
         }
@@ -116,10 +166,10 @@ fn request(
                 return None;
             }
             if read == 0 {
-                return Some(body);
+                return Some((status, body));
             }
             body.extend_from_slice(&chunk[..read as usize]);
-            if body.len() > pokeailday::update::MAX_BYTES {
+            if body.len() > call.max_bytes {
                 return None;
             }
         }

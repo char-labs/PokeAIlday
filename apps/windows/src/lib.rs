@@ -9,6 +9,7 @@ pub mod battle;
 pub mod briefcase;
 pub mod canvas;
 pub mod entry;
+pub mod github;
 pub mod growth;
 pub mod items;
 pub mod l10n;

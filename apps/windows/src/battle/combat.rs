@@ -3182,7 +3182,77 @@ pub fn opponent_replacement_index(
     if battle.link.is_some() || battle.strategy.is_none() || player.hp <= 0 {
         return None;
     }
-    let gym = battle.gym.as_ref()?;
+    best_reserve(reserve_matchups(cx, battle, player).1)
+}
+
+/// `LocalCombat.opponentSwitchIndex`: a nearby trainer's received switch, or the gym and trainer AI leaving a bad
+/// matchup, at most once every three turns.
+pub fn opponent_switch_index(cx: &Cx, battle: &mut BattleState, player: &Fighter) -> Option<usize> {
+    if battle.link.is_some() {
+        let Some(super::link::Action::SwitchTo { _0: id }) = &battle.link_choice else {
+            return None;
+        };
+        return battle
+            .gym
+            .as_ref()?
+            .remaining
+            .iter()
+            .position(|p| p.id.eq_ignore_ascii_case(id) && p.hp > 0);
+    }
+    battle.gym.as_ref()?;
+    let strategy = battle.strategy.as_mut()?;
+    if let Some(cooldown) = strategy.switch_cooldown.filter(|&c| c > 0) {
+        strategy.switch_cooldown = Some(cooldown - 1);
+        return None;
+    }
+    let own = &battle.oc;
+    let (mut active, mut attacker) = (battle.wild.clone(), player.clone());
+    active.ability = fx::copied_ability(cx, &battle.wild, own);
+    attacker.ability = fx::copied_ability(cx, player, &battle.pc);
+    if ["ingrain", "trap", "mean-look"].iter().any(|k| own.has(k))
+        || fx::trapped(cx, &active, &attacker)
+        || support::forced_action(&active, own).is_some()
+    {
+        return None;
+    }
+    let (active_risk, reserves) = reserve_matchups(cx, battle, player);
+    if active_risk <= 1.0 {
+        return None;
+    }
+    best_reserve(
+        reserves
+            .into_iter()
+            .filter(|r| -r.risk < active_risk && r.offense > 0.0)
+            .collect(),
+    )
+}
+
+/// A reserve that survives entering: `risk` is the player's strongest type matchup negated (higher is safer),
+/// `offense` its own strongest matchup against the player.
+struct Matchup {
+    index: usize,
+    risk: f64,
+    offense: f64,
+    health: f64,
+}
+
+/// The first of equals wins: party order breaks the tie.
+fn best_reserve(reserves: Vec<Matchup>) -> Option<usize> {
+    let key = |m: &Matchup| (m.risk, m.offense, m.health);
+    let mut best: Option<Matchup> = None;
+    for reserve in reserves {
+        if best.as_ref().is_none_or(|b| key(&reserve) > key(b)) {
+            best = Some(reserve);
+        }
+    }
+    best.map(|b| b.index)
+}
+
+/// `reserveMatchups`: the player's strongest type matchup against the active opponent, and each usable reserve's.
+fn reserve_matchups(cx: &Cx, battle: &BattleState, player: &Fighter) -> (f64, Vec<Matchup>) {
+    let Some(gym) = battle.gym.as_ref() else {
+        return (0.0, Vec::new());
+    };
     let (own, other) = (&battle.oc, &battle.pc);
     let mut attacker = player.clone();
     attacker.ability = fx::copied_ability(cx, player, other);
@@ -3223,8 +3293,9 @@ pub fn opponent_replacement_index(
     let mut active = battle.wild.clone();
     active.ability = fx::copied_ability(cx, &battle.wild, own);
     let threats = attack_types(&attacker, &active, other, own);
+    let active_risk = strongest(&threats, &attacker, &active, other, own);
     let bench = control::after_switch(own);
-    let mut best: Option<(f64, f64, f64, usize)> = None;
+    let mut reserves = Vec::new();
     for (index, reserve) in gym.remaining.iter().enumerate() {
         let (mut pet, mut conditions, mut logs) = (reserve.clone(), bench.clone(), Vec::new());
         if pet.hp <= 0 {
@@ -3239,12 +3310,14 @@ pub fn opponent_replacement_index(
         let moves = attack_types(&pet, &attacker, &conditions, other);
         let offense = strongest(&moves, &pet, &attacker, &conditions, other);
         let health = pet.hp as f64 / pet.max_hp().max(1) as f64;
-        // The first of equals wins: party order breaks the tie.
-        if best.is_none_or(|(r, o, h, _)| (risk, offense, health) > (r, o, h)) {
-            best = Some((risk, offense, health, index));
-        }
+        reserves.push(Matchup {
+            index,
+            risk,
+            offense,
+            health,
+        });
     }
-    best.map(|b| b.3)
+    (active_risk, reserves)
 }
 
 /// `forecast`: eight fixed samples of the move on copies; never touches the real battle's random state.

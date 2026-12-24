@@ -5,6 +5,7 @@
 mod analytics;
 mod evolve;
 mod fight;
+mod github;
 mod link_battle;
 mod net;
 mod nickname;
@@ -84,6 +85,8 @@ const WM_APP_PET_ART: u32 = WM_APP + 5;
 const WM_APP_FOREGROUND: u32 = WM_APP + 6;
 /// A trade notice was clicked: open the panel (outside the `APP` borrow), which comes back to the trade.
 const WM_APP_OPEN_PANEL: u32 = WM_APP + 18;
+/// A scheduled toast was clicked: wparam is its `notices::Click` number.
+const WM_APP_TOAST: u32 = WM_APP + 20;
 
 const TIMER_DANCE: usize = 1;
 const TIMER_SAVE: usize = 3;
@@ -117,6 +120,7 @@ const MENU_LARGER: usize = 7;
 const MENU_SMALLER: usize = 8;
 /// "게임 열기" in the tray menu.
 const MENU_OPEN: usize = 9;
+const MENU_GITHUB: usize = 10;
 /// A separator line in `show_menu`.
 const MENU_SEPARATOR: usize = 0;
 
@@ -161,6 +165,8 @@ struct App {
     /// Nearby battle: kept while the panel is hidden, ended when its screens close.
     link_battle: link_battle::Runtime,
     saver: saver::Saver,
+    /// What the GitHub profile pet's worker was last told, so only a change is sent.
+    github: Option<GitHubPet>,
     /// `app_quit`'s reason, set by the way out taken.
     quit_reason: Option<&'static str>,
     game: GameSave,
@@ -172,6 +178,8 @@ struct App {
     display: pokeailday::analytics::display::Tracker,
     /// The lead's species and Dex number, so token growth does not load the catalog for every credit.
     lead_dex: Option<(String, u32)>,
+    /// The lead's species and ability slot with its `encounter_lure`, cached for the same reason.
+    lead_lure: Option<(String, u8, (i64, i64))>,
     picture: Option<Bitmap>,
     /// Points per art pixel of `picture` before the pet's scale (`pet_layout::design`).
     design: f64,
@@ -275,6 +283,7 @@ fn agent_found(provider: Provider) -> bool {
 pub fn run() {
     wait_for_previous();
     let quit = std::env::args().any(|a| a == "--quit");
+    let clicked = std::env::args().find_map(|a| pokeailday::notices::Click::from_url(&a));
     let class = wide(CLASS_NAME);
     // SAFETY: the mutex lives for the process; the OS closes it on exit.
     unsafe {
@@ -285,6 +294,12 @@ pub fn run() {
         );
         if GetLastError() == ERROR_ALREADY_EXISTS || quit {
             let mut running = FindWindowW(class.as_ptr(), std::ptr::null());
+            if let Some(click) = clicked.filter(|_| !running.is_null() && !quit) {
+                // The click made this process the foreground one; the running app opens its panel instead.
+                AllowSetForegroundWindow(ASFW_ANY);
+                PostMessageW(running, WM_APP_TOAST, click.number(), 0);
+                return;
+            }
             if running.is_null() {
                 // Still choosing a starter: the desktop briefcase answers instead.
                 running = FindWindowW(wide(starter::INVITE_CLASS).as_ptr(), std::ptr::null());
@@ -447,12 +462,14 @@ pub fn run() {
             link_battle: link_battle::Runtime::default(),
             saver: saver::Saver::start(store, analytics.clone()),
             quit_reason: None,
+            github: None,
             seen: pokeailday::analytics::transition::Snapshot::of(&game),
             display: pokeailday::analytics::display::Tracker::new(&game),
             game,
             dirty,
             analytics,
             lead_dex: None,
+            lead_lure: None,
             picture,
             design,
             balloon_icon: std::ptr::null_mut(),
@@ -503,6 +520,9 @@ pub fn run() {
         }
         // What is pending at launch was there before: the first look only learns it.
         app.notify();
+        if let Some(click) = clicked {
+            PostMessageW(window, WM_APP_TOAST, click.number(), 0);
+        }
         for guid in [
             &GUID_CONSOLE_DISPLAY_STATE,
             &GUID_POWER_SAVING_STATUS,
@@ -531,11 +551,19 @@ pub fn run() {
         if app.dirty {
             app.flush();
         }
-        panel::create(if text.korean {
+        let language = if text.korean {
             Language::Korean
         } else {
             Language::English
-        });
+        };
+        let display = &app.game.display;
+        panel::create(
+            language,
+            f64::from(display.panel_zoom) / 1000.0,
+            display.panel_dragged,
+        );
+        github::start(window);
+        app.tell_github();
         // macOS 0.4.2: the card is advertised while the app runs, so requests arrive outside the lobby.
         app.nearby_presence(true);
         APP.with(|slot| *slot.borrow_mut() = Some(app));
@@ -670,6 +698,14 @@ struct PetArt {
     alerts: Alerts,
 }
 
+/// What the GitHub profile pet follows.
+#[derive(PartialEq)]
+struct GitHubPet {
+    pet: Option<pokeailday::github::coordinator::Pet>,
+    shows_name: bool,
+    shows_level: bool,
+}
+
 /// The desktop pet's alert pictures (`desktopPet`).
 #[derive(Default)]
 struct Alerts {
@@ -685,6 +721,12 @@ enum AlertKind {
     Fainted,
     Evolution,
     Encounter,
+}
+
+/// `DesktopPetLayout.mirrorsSprite`: Metapod's and Hitmonlee's sprites (and only Metapod's menu icon) already face
+/// right; the others look left.
+fn faces_right(species: &str, mini: bool) -> bool {
+    species == "Metapod" || (species == "Hitmonlee" && !mini)
 }
 
 fn pet_art(
@@ -871,10 +913,9 @@ impl App {
             (Some(icon), true) => (icon, nameplate::mini_pixels(regular, scale, icon)),
             _ => (regular, scale),
         };
-        // `DesktopPetLayout.mirrorsSprite`: face the walking direction. Metapod's and Hitmonlee's sprites (and only
-        // Metapod's menu icon) already face right.
+        // `DesktopPetLayout.mirrorsSprite`: face the walking direction.
         let species = self.game.pet.as_ref().map_or("", |p| p.species.as_str());
-        let faces_right = species == "Metapod" || (species == "Hitmonlee" && !display.mini);
+        let faces_right = faces_right(species, display.mini);
         let art = pokeailday::canvas::Image::from_bitmap(Bitmap {
             width: art.width,
             height: art.height,
@@ -1215,6 +1256,23 @@ impl App {
         }
     }
 
+    /// `encounter_lure` of the lead.
+    fn lure(&mut self) -> (i64, i64) {
+        let (Some(pet), Some(member)) = (&self.game.pet, self.game.party.first()) else {
+            return (1, 1);
+        };
+        let slot = member.ability_slot;
+        if let Some((species, s, lure)) = &self.lead_lure
+            && *species == pet.species
+            && *s == slot
+        {
+            return *lure;
+        }
+        let lure = pokeailday::adventure::encounter_lure(&Catalog::load(), &pet.species, slot);
+        self.lead_lure = Some((pet.species.clone(), slot, lure));
+        lure
+    }
+
     /// `recordTokenGrowth` for the lead: the tokens and the XP they actually gave, and an evolution they unlocked.
     fn record_token_growth(
         &mut self,
@@ -1286,6 +1344,33 @@ impl App {
             // SAFETY: one-shot timer on our own window.
             unsafe { SetCoalescableTimer(self.window, TIMER_SAVE, SAVE_AFTER_MS, None, 5_000) };
         }
+        self.tell_github();
+    }
+
+    /// Hands the profile pet's worker what its GIF shows, when that changed.
+    fn tell_github(&mut self) {
+        use pokeailday::github::coordinator::{Event, Pet};
+        let lead = self.game.party.first();
+        let shown = GitHubPet {
+            pet: self.game.pet.as_ref().map(|p| Pet {
+                species: p.species.clone(),
+                form: lead.and_then(|l| l.unown_form.clone()),
+                shiny: lead.is_some_and(|l| l.shiny),
+                level: p.level,
+                korean: self.text.korean,
+            }),
+            shows_name: self.game.display.shows_name,
+            shows_level: self.game.display.shows_experience,
+        };
+        if self.github.as_ref() == Some(&shown) {
+            return;
+        }
+        github::send(Event::Pet {
+            pet: shown.pet.clone(),
+            shows_name: shown.shows_name,
+            shows_level: shown.shows_level,
+        });
+        self.github = Some(shown);
     }
 
     /// The guide is over: its toasts that have not shown yet go.
@@ -1403,7 +1488,8 @@ impl App {
         }
         let now = unix_now();
         let was_full = self.game.encounter.is_full();
-        if self.game.encounter.credit_tokens(tokens)
+        let lure = self.lure();
+        if self.game.encounter.credit_tokens(tokens, lure)
             | self.game.encounter.credit_heal(tokens)
             | self.game.encounter.credit_egg(tokens)
         {
@@ -1613,7 +1699,7 @@ impl App {
         let switch = |id: usize, title: &str, on: bool| {
             MenuItem::new(id, language.s(title), check(on) | grey(has_pet))
         };
-        vec![
+        let mut items = vec![
             MenuItem::new(MENU_OPEN, language.s("게임 열기"), 0),
             MenuItem::new(MENU_TOGGLE, toggle.to_owned(), 0),
             MenuItem::separator(),
@@ -1633,8 +1719,17 @@ impl App {
                 grey(has_pet && display.can_step(-1)),
             ),
             MenuItem::separator(),
-            MenuItem::new(MENU_QUIT, language.s("종료"), 0),
-        ]
+        ];
+        // The GitHub page shows the party's first Pokémon, so the item is left out without one.
+        if has_pet {
+            items.push(MenuItem::new(
+                MENU_GITHUB,
+                language.s("GitHub 프로필에 펫 올리기"),
+                0,
+            ));
+        }
+        items.push(MenuItem::new(MENU_QUIT, language.s("종료"), 0));
+        items
     }
 
     /// macOS `PetView.petSurface` context menu, in its order; the shortcut moves to the right column as Windows
@@ -1670,6 +1765,7 @@ impl App {
             ),
             MenuItem::new(MENU_SMALLER, language.s("작게"), grey(display.can_step(-1))),
             MenuItem::separator(),
+            MenuItem::new(MENU_GITHUB, language.s("GitHub 프로필에 펫 올리기"), 0),
             MenuItem::new(MENU_QUIT, language.s("종료"), 0),
         ]
     }
@@ -1712,6 +1808,7 @@ impl App {
             MENU_EXPERIENCE => Some(Item::Experience),
             MENU_LARGER => Some(Item::Larger),
             MENU_SMALLER => Some(Item::Smaller),
+            MENU_GITHUB => Some(Item::GitHub),
             MENU_QUIT => Some(Item::Quit),
             _ => None,
         };
@@ -1719,7 +1816,10 @@ impl App {
         if needs_pet && self.game.pet.is_none() {
             return;
         }
-        self.menu_command(command);
+        // The Pet page opens its own GitHub window; the panel is busy with that press now.
+        if command != MENU_GITHUB || from != Some(pokeailday::ui::pet_page::from::PAGE) {
+            self.menu_command(command);
+        }
         if let (Some(item), Some(from)) = (item, from) {
             self.analytics.record(pokeailday::analytics::Event::new(
                 "pet_menu_used",
@@ -1826,6 +1926,12 @@ impl App {
                 // SAFETY: a post to our own window; the panel opens once this handler returns.
                 unsafe { PostMessageW(self.window, WM_APP_OPEN_PANEL, 0, 0) };
             }
+            MENU_GITHUB => {
+                self.set_shown(true);
+                panel::request_github();
+                // SAFETY: as above.
+                unsafe { PostMessageW(self.window, WM_APP_OPEN_PANEL, 0, 0) };
+            }
             MENU_LARGER => self.step_scale(1),
             MENU_SMALLER => self.step_scale(-1),
             // SAFETY: asks our own window to close through the normal path.
@@ -1908,6 +2014,7 @@ impl App {
             self.mark_dirty();
             return false;
         }
+        github::forget();
         // If the new process cannot start the save is already gone, so the app opens fresh by hand.
         if let Ok(exe) = std::env::current_exe() {
             let _ = std::process::Command::new(exe)
@@ -1983,7 +2090,8 @@ impl App {
             if self.desktop_seconds > 0 && (self.desktop_seconds >= 10 || !self.desktop.active) {
                 let seconds = std::mem::take(&mut self.desktop_seconds);
                 let was_full = self.game.encounter.is_full();
-                if self.game.encounter.credit_desktop(seconds) {
+                let lure = self.lure();
+                if self.game.encounter.credit_desktop(seconds, lure) {
                     pokeailday::adventure::raise_friendship_if_filled(&mut self.game, was_full);
                     self.mark_dirty();
                 }
@@ -2168,6 +2276,34 @@ fn use_item(
         app.mark_changed(by("useItem"));
         Some(result)
     })
+}
+
+/// `battlePartyItemEffect`: the result line and the Pokémon after `item`, with nothing used or saved.
+fn preview_item(
+    item: &pokeailday::items::ItemData,
+    pokemon: &PartyPokemon,
+    slot: Option<usize>,
+    name: &str,
+    max_hp: u32,
+    language: Language,
+) -> Option<(String, PartyPokemon)> {
+    let mut inventory = with_app(|app| Some(app.game.inventory.clone()))?;
+    let mut after = pokemon.clone();
+    let line = pokeailday::recovery::apply(
+        item,
+        &mut after,
+        name,
+        max_hp,
+        slot,
+        &mut inventory,
+        language,
+    )?;
+    let line = if pokemon.hp == 0 {
+        language.t("{pokemon|은/는} 기절에서 회복했다!", &[("pokemon", name)])
+    } else {
+        line
+    };
+    Some((line, after))
 }
 
 /// What the Lounge reads from the save when it opens: `healProgress()` (0…1), the money and whether the
@@ -2364,6 +2500,7 @@ fn pet_page_perform(item: pokeailday::ui::pet_page::Item) {
         Item::Experience => MENU_EXPERIENCE,
         Item::Larger => MENU_LARGER,
         Item::Smaller => MENU_SMALLER,
+        Item::GitHub => MENU_GITHUB,
         Item::Quit => MENU_QUIT,
     };
     with_app(|app| {
@@ -2394,6 +2531,19 @@ fn pet_page_scale(quarters: u8, record: Option<u8>) {
                 "pet_menu_used",
                 vec![("item", item.raw().into()), ("from", from::PAGE.into())],
             ));
+        }
+        Some(())
+    });
+}
+
+/// The user gave the game panel this size (`savePanel`).
+fn save_panel_size(zoom: f64, dragged: bool) {
+    let zoom = (zoom * 1000.0).round() as u16;
+    with_app(|app| {
+        let display = &mut app.game.display;
+        if (display.panel_zoom, display.panel_dragged) != (zoom, dragged) {
+            (display.panel_zoom, display.panel_dragged) = (zoom, dragged);
+            app.mark_dirty();
         }
         Some(())
     });
@@ -3323,6 +3473,24 @@ fn handle(app: &mut App, message: u32, wparam: WPARAM, lparam: LPARAM) -> Option
         }
         WM_APP_SHOW => {
             app.set_shown(true);
+            Some(0)
+        }
+        WM_APP_TOAST => {
+            use pokeailday::notices::Click;
+            if let Some(click) = Click::from_number(wparam) {
+                app.set_shown(true);
+                match click {
+                    Click::Guide(code) => {
+                        app.analytics.record(pokeailday::analytics::Event::new(
+                            "activity_guide_opened",
+                            vec![("notice", code.into())],
+                        ));
+                    }
+                    Click::Rematch(badge) => panel::request_badge(badge),
+                }
+                // SAFETY: a post to our own window.
+                unsafe { PostMessageW(app.window, WM_APP_OPEN_PANEL, 0, 0) };
+            }
             Some(0)
         }
         // Ctrl+Q from the panel; Ctrl+/Ctrl− zoom the panel itself.
