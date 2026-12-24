@@ -54,6 +54,11 @@ final class PetMenuBarItem: NSObject, NSMenuDelegate {
         let petEnabled = hasPokemon()
         let scale = PetDisplayPreferences.petScale()
         menu.addItem(item(.open, enabled: true))
+        if openCloud != nil {
+            let account = NSMenuItem(title: L10n.t("로그인 및 클라우드 저장"), action: #selector(showCloud), keyEquivalent: "")
+            account.target = self
+            menu.addItem(account)
+        }
         menu.addItem(.separator())
         for toggle in PetMenuItem.toggles {
             let entry = item(toggle, enabled: petEnabled)
@@ -66,12 +71,6 @@ final class PetMenuBarItem: NSObject, NSMenuDelegate {
         menu.addItem(.separator())
         if PetMenuItem.github.isShown(hasPokemon: petEnabled) {
             menu.addItem(item(.github, enabled: true))
-            menu.addItem(.separator())
-        }
-        if openCloud != nil {
-            let account = NSMenuItem(title: L10n.t("계정 및 클라우드 저장"), action: #selector(showCloud), keyEquivalent: "")
-            account.target = self
-            menu.addItem(account)
             menu.addItem(.separator())
         }
         menu.addItem(item(.quit, enabled: true))

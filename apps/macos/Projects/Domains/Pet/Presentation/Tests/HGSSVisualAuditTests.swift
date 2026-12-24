@@ -1481,17 +1481,23 @@ struct HGSSVisualAuditTests {
         for option in LanguagePreference.all {
             let defaults = try #require(UserDefaults(suiteName: "hgss-audit-language-\(UUID().uuidString)"))
             defaults.set(option.storedValue, forKey: LanguagePreference.storageKey)
-            try render(VStack(alignment: .leading, spacing: 16) {
+            // The live panel scrolls. Capture the full list at the actual canvas width.
+            let list = VStack(alignment: .leading, spacing: 16) {
                 Text(L10n.t("이 Mac의 모험")).font(HGSS.font(18, bold: true))
                 Text(L10n.t("모험은 이 Mac에 자동으로 저장됩니다.")).font(HGSS.font(14))
+                Button(L10n.t("로그인 및 클라우드 저장")) {}.buttonStyle(HGSSButtonStyle(selected: true))
                 Button(L10n.t("알림 설정")) {}
                 LanguageSettingRow()
                 LoungeSettingRow(onSelect: { _ in })
                 AppUpdateSettingsRow(version: "0.1.18", onCheck: {})
             }
             .padding(16).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background(HGSS.paper).defaultAppStorage(defaults),
-                name: "\(prefix)-settings-language-\(option.storedValue)")
+            .background(HGSS.paper).defaultAppStorage(defaults)
+            let width = HGSS.Metrics.canvas.width
+            let preview = ImageRenderer(content: list.buttonStyle(HGSSButtonStyle()).frame(width: width))
+            let height = try #require(preview.cgImage).height
+            try render(list, name: "\(prefix)-settings-language-\(option.storedValue)",
+                       size: CGSize(width: width, height: CGFloat(height)))
         }
     }
 

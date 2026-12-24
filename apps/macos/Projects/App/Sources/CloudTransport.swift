@@ -1,9 +1,11 @@
 import AppKit
 import AppUpdates
 import AuthenticationServices
+import CryptoKit
 import Foundation
+import PetDomain
 
-enum CloudError: Error { case http(Int), invalidResponse, expired }
+enum CloudError: Error { case http(Int), invalidResponse, expired, signInFailed, accountInUse }
 
 /// A short-lived HTTP operation may fail, but it never switches the game into server-authoritative mode.
 @MainActor
@@ -16,6 +18,8 @@ final class CloudTransport: NSObject, ASWebAuthenticationPresentationContextProv
     let origin: URL
     private let session: URLSession
     private let persist: (String?) throws -> Void
+    private var authenticating = false
+    private let browser: ((URL) async throws -> URL)?
     private var auth: ASWebAuthenticationSession?
     private var credentials: Session?
     var owner: UUID? { credentials?.userId }
@@ -27,6 +31,10 @@ final class CloudTransport: NSObject, ASWebAuthenticationPresentationContextProv
         #if DEBUG
         value = ProcessInfo.processInfo.environment["POKEAILDAY_API_URL"] ?? value
         #endif
+        return validatedOrigin(value)
+    }
+
+    static func validatedOrigin(_ value: String?) -> URL? {
         guard let value, let url = URL(string: value), let host = url.host, !host.isEmpty,
               url.user == nil, url.password == nil, url.fragment == nil, url.query == nil,
               url.path.isEmpty || url.path == "/" else { return nil }
@@ -37,7 +45,9 @@ final class CloudTransport: NSObject, ASWebAuthenticationPresentationContextProv
     }
 
     init(origin: URL, defaults: UserDefaults, session: URLSession = URLSession(configuration: .ephemeral),
-         read: (() -> String?)? = nil, persist: ((String?) throws -> Void)? = nil) {
+         read: (() -> String?)? = nil, persist: ((String?) throws -> Void)? = nil,
+         browser: ((URL) async throws -> URL)? = nil) {
+        self.browser = browser
         self.origin = origin
         self.session = session
         let key = "cloud.\(Bundle.main.bundleIdentifier ?? "mac").\(origin.absoluteString)"
@@ -58,26 +68,102 @@ final class CloudTransport: NSObject, ASWebAuthenticationPresentationContextProv
         NSApp.keyWindow ?? NSApp.windows.first ?? ASPresentationAnchor()
     }
 
-    func login() async throws {
-        guard var components = URLComponents(url: origin.appending(path: "v1/auth/github/start"), resolvingAgainstBaseURL: false)
-        else { throw CloudError.invalidResponse }
-        components.queryItems = [URLQueryItem(name: "deviceId", value: device.uuidString),
-                                 URLQueryItem(name: "deviceName", value: "Mac \(device.uuidString.prefix(6))")]
-        guard let url = components.url else { throw CloudError.invalidResponse }
+    enum Provider: String, Codable, CaseIterable { case github, google }
+
+    /// Only the opaque attempt ID goes to the website. The verifier and state belong to this invocation.
+    struct Attempt {
+        let verifier = randomToken()
+        let state = randomToken()
+
+        private static func randomToken() -> String {
+            var generator = SystemRandomNumberGenerator()
+            return encode(Data((0..<32).map { _ in UInt8.random(in: .min ... .max, using: &generator) }))
+        }
+
+        private static func encode(_ data: Data) -> String {
+            data.base64EncodedString().replacingOccurrences(of: "+", with: "-")
+                .replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
+        }
+
+        var challenge: String { Self.encode(Data(SHA256.hash(data: Data(verifier.utf8)))) }
+
+        private static func isToken(_ value: String) -> Bool {
+            value.utf8.count == 43 && value.utf8.allSatisfy { byte in
+                (65...90).contains(byte) || (97...122).contains(byte) || (48...57).contains(byte) || byte == 45 || byte == 95
+            }
+        }
+
+        func website(id: String, linking provider: Provider?, language: AppLanguage) throws -> URL {
+            guard Self.isToken(id) else { throw CloudError.invalidResponse }
+            let path = language == .english ? "/en/login/" : "/login/"
+            let link = provider.map { "&provider=\($0.rawValue)" } ?? ""
+            guard let url = URL(string: "https://pokeailday.com\(path)#attempt=\(id)\(link)") else { throw CloudError.invalidResponse }
+            return url
+        }
+
+        func code(from callback: URL) throws -> String {
+            guard let url = URLComponents(url: callback, resolvingAgainstBaseURL: false),
+                  url.scheme == "pokeailday", url.host == "auth", url.percentEncodedPath == "/callback",
+                  url.fragment == nil, url.user == nil, url.password == nil, url.port == nil,
+                  let items = url.queryItems, items.count == 2,
+                  items.first(where: { $0.name == "state" })?.value == state else { throw CloudError.signInFailed }
+            if items.first(where: { $0.name == "error" })?.value == "access_denied" { throw CancellationError() }
+            guard let code = items.first(where: { $0.name == "code" })?.value,
+                  code.hasPrefix("app."), Self.isToken(String(code.dropFirst(4))) else { throw CloudError.signInFailed }
+            return code
+        }
+    }
+
+    func login(linking provider: Provider? = nil) async throws {
+        struct Reply: Decodable { let attemptId: String }
+        let original = owner
+        guard (provider == nil) == (original == nil), !authenticating else { throw CloudError.signInFailed }
+        authenticating = true
+        defer { authenticating = false }
+        let attempt = Attempt()
+        var fields = ["deviceId": device.uuidString, "deviceName": "Mac \(device.uuidString.prefix(6))",
+                      "codeChallenge": attempt.challenge, "state": attempt.state]
+        fields["linkProvider"] = provider?.rawValue
+        let body = try JSONEncoder().encode(fields)
+        let response: Data
+        if provider != nil {
+            response = try await authorized("/v1/auth/attempts", method: "POST", body: body)
+        } else {
+            response = try await send("/v1/auth/attempts", method: "POST", body: body)
+        }
+        let id = try JSONDecoder().decode(Reply.self, from: response).attemptId
+        let url = try attempt.website(id: id, linking: provider, language: L10n.language)
+        let callback: URL
+        if let browser { callback = try await browser(url) }
+        else { callback = try await authenticate(url) }
+        let code = try attempt.code(from: callback)
+        guard original == owner else { throw CloudError.signInFailed }
+        let exchange = ["code": code, "deviceId": device.uuidString, "codeVerifier": attempt.verifier]
+        do {
+            let data = try await send("/v1/auth/session/exchange", method: "POST", body: JSONEncoder().encode(exchange))
+            guard original == owner else { throw CloudError.signInFailed }
+            try accept(data)
+        } catch CloudError.http(409) {
+            throw CloudError.accountInUse
+        } catch {
+            // Failure of a one-use login code says nothing about the existing session.
+            throw CloudError.signInFailed
+        }
+    }
+
+    private func authenticate(_ url: URL) async throws -> URL {
         defer { auth = nil }
-        let code: String = try await withCheckedThrowingContinuation { result in
+        return try await withCheckedThrowingContinuation { result in
             let web = ASWebAuthenticationSession(url: url, callbackURLScheme: "pokeailday") { callback, error in
-                guard let callback, callback.scheme == "pokeailday", callback.host == "auth", callback.path == "/callback",
-                      let code = URLComponents(url: callback, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "code" })?.value,
-                      !code.isEmpty else { result.resume(throwing: error ?? CloudError.invalidResponse); return }
-                result.resume(returning: code)
+                if let callback { result.resume(returning: callback) }
+                else if (error as? ASWebAuthenticationSessionError)?.code == .canceledLogin {
+                    result.resume(throwing: CancellationError())
+                } else { result.resume(throwing: CloudError.signInFailed) }
             }
             web.presentationContextProvider = self
             auth = web
-            if !web.start() { result.resume(throwing: CloudError.invalidResponse) }
+            if !web.start() { result.resume(throwing: CloudError.signInFailed) }
         }
-        let data = try await send("/v1/auth/session/exchange", method: "POST", body: JSONEncoder().encode(["code": code]))
-        try accept(data)
     }
 
     func clear() {

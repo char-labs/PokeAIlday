@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import GameNotifications
 @testable import PetDomain
@@ -9,11 +10,26 @@ private final class CloudProtocol: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var responseBody = Data()
     nonisolated(unsafe) static var methods: [String] = []
     nonisolated(unsafe) static var putResponse: Data?
+    nonisolated(unsafe) static var responses: [String: Data] = [:]
+    nonisolated(unsafe) static var bodies: [[String: String]] = []
+    nonisolated(unsafe) static var authorization: [String] = []
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func startLoading() {
         guard let url = request.url, let method = request.httpMethod else { return }
         Self.methods.append("\(method) \(url.path)")
+        Self.authorization.append(request.value(forHTTPHeaderField: "Authorization") ?? "")
+        if method == "POST" {
+            var body = request.httpBody ?? Data()
+            if let stream = request.httpBodyStream {
+                stream.open()
+                defer { stream.close() }
+                var bytes = [UInt8](repeating: 0, count: 4096)
+                let count = stream.read(&bytes, maxLength: bytes.count)
+                if count > 0 { body = Data(bytes.prefix(count)) }
+            }
+            Self.bodies.append((try? JSONDecoder().decode([String: String].self, from: body)) ?? [:])
+        }
         if Self.status == 0 {
             client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet))
             return
@@ -21,7 +37,7 @@ private final class CloudProtocol: URLProtocol, @unchecked Sendable {
         let put = method == "PUT" ? Self.putResponse : nil
         guard let response = HTTPURLResponse(url: url, statusCode: put == nil ? Self.status : 200, httpVersion: nil, headerFields: nil) else { return }
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: put ?? Self.responseBody)
+        client?.urlProtocol(self, didLoad: put ?? Self.responses[url.path] ?? Self.responseBody)
         client?.urlProtocolDidFinishLoading(self)
     }
     override func stopLoading() {}
@@ -318,7 +334,8 @@ struct CloudAccountTests {
         }
     }
 
-    private func withAccount(consent: Bool = true, _ test: (CloudAccount) async throws -> Void) async throws {
+    private func withAccount(consent: Bool = true, signedIn: Bool = true, browser: ((URL) async throws -> URL)? = nil,
+                             _ test: (CloudAccount) async throws -> Void) async throws {
         let suite = "cloud-test-\(UUID())"
         let defaults = try #require(UserDefaults(suiteName: suite))
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
@@ -332,15 +349,18 @@ struct CloudAccountTests {
             session.invalidateAndCancel()
         }
         CloudProtocol.methods = []
+        CloudProtocol.responses = [:]
+        CloudProtocol.bodies = []
+        CloudProtocol.authorization = []
         CloudProtocol.status = 200
         CloudProtocol.putResponse = nil
         let credentials = CloudTransport.Session(userId: UUID(), token: "test", expiresAt: Date().addingTimeInterval(200000))
         let scope = "cloud.\(Bundle.main.bundleIdentifier ?? "mac").\(origin.absoluteString)"
-        defaults.set(true, forKey: scope + ".signedIn")
+        defaults.set(signedIn, forKey: scope + ".signedIn")
         defaults.set(consent, forKey: scope + ".\(credentials.userId).consent")
         let data = try JSONEncoder().encode(credentials)
         let client = CloudTransport(origin: origin, defaults: defaults, session: session,
-                                    read: { String(decoding: data, as: UTF8.self) }, persist: { _ in })
+                                    read: { String(decoding: data, as: UTF8.self) }, persist: { _ in }, browser: browser)
         let store = TokenUsageStore(defaults: defaults, localSaveURL: folder.appendingPathComponent("game.json"),
             notificationTransport: CloudNotifications(),
             reader: LocalTokenUsageReader(claudeRoot: folder.appendingPathComponent("claude"), codexRoot: folder.appendingPathComponent("codex")))
@@ -352,6 +372,106 @@ struct CloudAccountTests {
             "state": JSONSerialization.jsonObject(with: CloudSnapshot(game).data),
             "schemaVersion": 1, "version": version,
         ])
+    }
+
+    @Test func missingOrInvalidServerLeavesAccountsUnconfigured() {
+        #expect(CloudTransport.validatedOrigin(nil) == nil)
+        for value in ["", "http://remote.example", "https://user@remote.example", "https://remote.example/login/",
+                      "https://remote.example?token=secret", "https://remote.example#fragment"] {
+            #expect(CloudTransport.validatedOrigin(value) == nil)
+        }
+        #expect(CloudTransport.validatedOrigin("https://api.example")?.host == "api.example")
+    }
+
+    @Test func unavailableLoginDoesNotOpenBrowserOrAffectLocalAdventure() async throws {
+        try await withAccount(signedIn: false, browser: { _ in
+            Issue.record("Unexpected browser launch")
+            throw CancellationError()
+        }) { account in
+            account.store.chooseStarter("Bulbasaur")
+            CloudProtocol.status = 503
+            await #expect(throws: CloudError.self) { try await account.signIn() }
+            #expect(account.owner == nil && !account.enabled)
+            #expect(account.store.isLocalOnly && !account.store.localSaveBlocked)
+            let saved = try account.store.localSave?.load()?.snapshot.game
+            #expect(saved?.active?.name == "Bulbasaur")
+            #expect(CloudProtocol.methods == ["POST /v1/auth/attempts"])
+        }
+    }
+
+    @Test func signInUsesOnlyThisAttemptAndAnAppCode() throws {
+        let attempt = CloudTransport.Attempt()
+        let id = String(repeating: "a", count: 43)
+        #expect(attempt.state.count == 43 && attempt.verifier.count == 43 && attempt.challenge.count == 43)
+        #expect(attempt.state != attempt.verifier && attempt.state != CloudTransport.Attempt().state)
+        #expect(try attempt.website(id: id, linking: nil, language: .korean).absoluteString ==
+                "https://pokeailday.com/login/#attempt=\(id)")
+        #expect(try attempt.website(id: id, linking: .google, language: .english).absoluteString ==
+                "https://pokeailday.com/en/login/#attempt=\(id)&provider=google")
+        #expect(throws: CloudError.self) { try attempt.website(id: id + "&provider=github", linking: nil, language: .english) }
+        let callback = "pokeailday://auth/callback"
+        let query = "code=app.\(id)&state=\(attempt.state)"
+        #expect(try attempt.code(from: #require(URL(string: "\(callback)?\(query)"))) == "app.\(id)")
+        for value in ["https://auth/callback?\(query)", "pokeailday://wrong/callback?\(query)",
+                      "pokeailday://user@auth/callback?\(query)", "\(callback)?\(query)&state=other",
+                      "\(callback)?code=app.\(id)", "\(callback)?code=app.\(id)&state=other",
+                      "\(callback)?code=web.\(id)&state=\(attempt.state)", "\(callback)?\(query)#extra",
+                      "\(callback)?error=authentication_failed&state=\(attempt.state)"] {
+            let url = try #require(URL(string: value))
+            #expect(throws: CloudError.self) { try attempt.code(from: url) }
+        }
+        let denied = try #require(URL(string: "\(callback)?error=access_denied&state=\(attempt.state)"))
+        #expect(throws: CancellationError.self) { try attempt.code(from: denied) }
+    }
+
+    @Test func websiteLoginThenLinkUsesSameDeviceAndNeverEnablesUploads() async throws {
+        let id = String(repeating: "x", count: 43)
+        let user = UUID()
+        var opened: [URL] = []
+        let browser: (URL) async throws -> URL = { url in
+            opened.append(url)
+            let state = try #require(CloudProtocol.bodies.last?["state"])
+            return try #require(URL(string: "pokeailday://auth/callback?code=app.\(id)&state=\(state)"))
+        }
+        try await withAccount(signedIn: false, browser: browser) { account in
+            func mock(_ path: String, _ data: Any) throws {
+                CloudProtocol.responses["/v1/" + path] = try JSONSerialization.data(withJSONObject: data)
+            }
+            func exchange(_ owner: UUID) throws {
+                try mock("auth/session/exchange", ["userId": owner.uuidString, "token": "new", "expiresAt": "2099-01-01T00:00:00Z"])
+            }
+            try mock("auth/attempts", ["attemptId": id])
+            try exchange(user)
+            try mock("cloud/account", ["userId": user.uuidString, "providers": ["google"]])
+            try mock("auth/sessions", [])
+            try mock("cloud/history", ["onlineWins": 0, "onlineLosses": 0, "onlineDraws": 0, "rematchWins": 0, "leagueWins": 0])
+            try await account.signIn()
+            #expect(account.owner == user && account.login == nil && account.providers == [.google])
+            #expect(!account.enabled && account.store.isLocalOnly)
+            let device = account.api.device.uuidString
+            let first = try #require(CloudProtocol.bodies.first)
+            let second = try #require(CloudProtocol.bodies.dropFirst().first)
+            #expect(first["deviceId"] == device && second["deviceId"] == device && first["linkProvider"] == nil)
+            #expect(second["code"] == "app.\(id)")
+            let verifier = try #require(second["codeVerifier"])
+            let challenge = Data(SHA256.hash(data: Data(verifier.utf8))).base64EncodedString()
+                .replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
+            #expect(first["codeChallenge"] == challenge)
+            #expect(opened.first?.fragment == "attempt=\(id)" && opened.first?.query == nil)
+            #expect(CloudProtocol.authorization.prefix(2) == ["", ""])
+            try exchange(UUID())
+            await #expect(throws: CloudError.self) { try await account.signIn(linking: .github) }
+            #expect(account.owner == user && account.api.owner == user && account.providers == [.google])
+            try exchange(user)
+            try mock("cloud/account", ["userId": user.uuidString, "githubLogin": "tester", "providers": ["github", "google"]])
+            try await account.signIn(linking: .github)
+            #expect(account.owner == user && account.login == "tester" && !account.enabled)
+            #expect(account.providers == [.github, .google])
+            #expect(CloudProtocol.bodies.dropLast().last?["linkProvider"] == "github")
+            #expect(CloudProtocol.authorization.suffix(5).prefix(2) == ["Bearer new", ""])
+            #expect(opened.last?.fragment == "attempt=\(id)&provider=github")
+            #expect(!CloudProtocol.methods.contains { $0.contains("/save") })
+        }
     }
 
     @Test func loginAloneNeverUploadsOrChangesLocalGameMode() async throws {

@@ -7,7 +7,11 @@ import SwiftUI
 @MainActor
 @Observable
 final class CloudAccount {
-    struct Identity: Decodable { let userId: UUID; let githubLogin: String }
+    struct Identity: Decodable {
+        let userId: UUID
+        let githubLogin: String?
+        let providers: [CloudTransport.Provider]
+    }
     struct Device: Decodable { let deviceId: UUID; let deviceName: String }
     struct History: Decodable {
         let onlineWins: Int
@@ -33,6 +37,7 @@ final class CloudAccount {
     private(set) var busy = false
     var message: String?
     private(set) var login: String?
+    private(set) var providers: [CloudTransport.Provider] = []
     private(set) var devices: [Device] = []
     private(set) var history: History?
     private(set) var conflict: Conflict?
@@ -72,16 +77,40 @@ final class CloudAccount {
         perform { try await self.synchronize() }
     }
 
+    static func makeOpener(store: TokenUsageStore) -> () -> Void {
+        guard let origin = CloudTransport.configuredOrigin else {
+            var window: NSWindow?
+            return {
+                if let window { present(window); return }
+                let panel = NSWindow(contentViewController: NSHostingController(rootView: CloudUnavailableView()))
+                panel.isReleasedWhenClosed = false
+                panel.center()
+                window = panel
+                present(panel)
+            }
+        }
+        let account = CloudAccount(store: store, api: CloudTransport(origin: origin, defaults: store.defaults))
+        account.start()
+        return { account.show() }
+    }
+
+    private static func present(_ panel: NSWindow) {
+        panel.title = L10n.t("계정 및 클라우드 저장")
+        // Settings stays open at dock + 2. Do not let it cover the account window.
+        panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.dockWindow)) + 3)
+        panel.hidesOnDeactivate = true
+        NSApp.activate()
+        panel.makeKeyAndOrderFront(nil)
+    }
+
     func show() {
         if window == nil {
             let panel = NSWindow(contentViewController: NSHostingController(rootView: CloudAccountView(model: self)))
-            panel.title = L10n.t("계정 및 클라우드 저장")
             panel.isReleasedWhenClosed = false
             panel.center()
             window = panel
         }
-        NSApp.activate(ignoringOtherApps: true)
-        window?.makeKeyAndOrderFront(nil)
+        if let window { Self.present(window) }
         if owner != nil { perform { try await self.loadAccount() } }
     }
 
@@ -91,7 +120,13 @@ final class CloudAccount {
         Task {
             defer { busy = false }
             do { try await action() }
-            catch CloudError.http(401), CloudError.expired {
+            catch is CancellationError {
+                message = nil
+            } catch CloudError.accountInUse {
+                message = L10n.t("이미 다른 계정에 연결된 로그인 방법이에요. 기존 계정을 그대로 사용해 주세요.")
+            } catch CloudError.signInFailed {
+                message = L10n.t("로그인을 마치지 못했어요. 이 Mac의 모험은 그대로예요. 다시 시도해 주세요.")
+            } catch CloudError.http(401), CloudError.expired {
                 forget()
                 message = L10n.t("다시 로그인해 주세요. 이 Mac의 모험은 그대로예요.")
             } catch CloudSnapshot.Issue.busy {
@@ -113,11 +148,17 @@ final class CloudAccount {
         try await api.authorized(path, method: method, body: body)
     }
 
-    func signIn() async throws {
-        try await api.login()
-        owner = api.owner
-        store.defaults.set(true, forKey: api.scope + ".signedIn")
-        store.defaults.removeObject(forKey: prefix + ".consent")
+    func signIn(linking provider: CloudTransport.Provider? = nil) async throws {
+        do {
+            try await api.login(linking: provider)
+        } catch CloudError.http(409) {
+            throw CloudError.accountInUse
+        }
+        if provider == nil {
+            owner = api.owner
+            store.defaults.set(true, forKey: api.scope + ".signedIn")
+            store.defaults.removeObject(forKey: prefix + ".consent")
+        }
         message = nil
         try await loadAccount()
     }
@@ -125,7 +166,8 @@ final class CloudAccount {
     func loadAccount() async throws {
         let account = try await JSONDecoder().decode(Identity.self, from: request("/v1/cloud/account"))
         guard owner == account.userId else { throw CloudError.expired }
-        login = account.githubLogin
+        providers = account.providers
+        login = providers.contains(.github) ? account.githubLogin : nil
         devices = try await JSONDecoder().decode([Device].self, from: request("/v1/auth/sessions"))
         history = try await JSONDecoder().decode(History.self, from: request("/v1/cloud/history"))
     }
@@ -158,6 +200,7 @@ final class CloudAccount {
         conflict = nil
         lastSync = nil
         login = nil
+        providers = []
     }
 
     func setConsent(_ value: Bool) {
