@@ -30,7 +30,8 @@ private struct PixelGamePanelPresenter<Content: View>: NSViewRepresentable {
         coordinator.isPresented = $isPresented
         coordinator.dualScreen = dualScreen
         coordinator.dismissesOnOutsideClick = !dualScreen && !keepsWaitingPanelOpen
-        coordinator.content = AnyView(content)
+        // The panel is its own window, so it takes the asset bundle along (the app's is the default; tests set theirs).
+        coordinator.content = AnyView(content.environment(\.hgssAssetBundle, context.environment.hgssAssetBundle))
         // NSViewRepresentable updates must not synchronously mutate the presentation binding.
         DispatchQueue.main.async { [weak coordinator] in coordinator?.synchronize() }
     }

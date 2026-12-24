@@ -422,12 +422,14 @@ final class FakeRecoveryStore: TokenUsageViewState {
     func takeEvolutionStoneShopNotice() -> String? { nil }
     func purchase(_ item: InventoryItem, quantity: Int) {}
     func useItem(_ item: InventoryItem, moveSlot: Int?) {}
-    func useItem(_ item: InventoryItem, on pokemonID: UUID, moveSlot: Int?) {}
+    var onUseItem: ((InventoryItem, UUID) -> Void)?
+    func useItem(_ item: InventoryItem, on pokemonID: UUID, moveSlot: Int?) { onUseItem?(item, pokemonID) }
     func loadRecoveryOptions(for item: InventoryItem) async {}
     func throwBall(_ ball: InventoryItem) {}
     func usePotion() {}
     func useEther() {}
-    func healAtCenter() -> CenterHealOutcome { .notReady }
+    var onHeal: (() -> CenterHealOutcome)?
+    func healAtCenter() -> CenterHealOutcome { onHeal?() ?? .notReady }
     func receiveEgg() -> Bool { false }
     var hatchRequests = 0
     func hatchEgg() -> GamePokemon? { hatchRequests += 1; return nil }

@@ -1,7 +1,7 @@
 import AppKit
 import AVFoundation
 import CoreText
-import PetDomain
+@testable import PetDomain
 import SwiftUI
 import Testing
 @testable import PetPresentation
@@ -123,6 +123,175 @@ struct WebFootageTests {
         }
     }
 
+    // MARK: - Guide page (docs/specs/2026-12-25-web-guide-page.md)
+
+    @Test(arguments: [AppLanguage.korean, .english])
+    func starter(language: AppLanguage) async throws {
+        let bundle = try resources()
+        try await record("starter", language) { film in
+            @MainActor func view(_ state: StarterSelectionState, _ tick: Int) -> some View {
+                StarterBriefcaseView(initialState: state, snapshotElapsed: Double(tick) / 30, reducedMotion: false,
+                                     sprite: { HGSSBattleSpriteStore.image(name: $0, back: false, bundle: bundle) }, onChoose: { _ in false })
+            }
+            var state = StarterSelectionState(johto: true)
+            for tick in 0..<36 { try film.add(view(state, tick)) }
+            state.moveCase(to: 1)
+            for tick in 0..<30 { try film.add(view(state, tick)) }
+            state.moveCase(to: 0)
+            for tick in 0..<24 { try film.add(view(state, tick)) }
+            try film.still()
+            state.openCase(at: 0)
+            for tick in 0...Int(StarterCaseOpening.duration * 30) { try film.add(view(state, tick)) }
+            state.skipTransition()
+            for ball in [0, 1, 2, 1] {
+                state.move(to: ball)
+                for tick in 0..<30 { try film.add(view(state, tick)) }
+            }
+            state.preview(at: 0)
+            for tick in 0..<60 { try film.add(view(state, tick)) }
+        }
+    }
+
+    /// The menu, then the bag: a potion on the hurt lead.
+    @Test(arguments: [AppLanguage.korean, .english])
+    func bag(language: AppLanguage) async throws {
+        try await recordPanel("bag", language) { stage in
+            try await stage.wait(1)
+            try await stage.press(.right, .down, .left, .down, .up, .up)
+            try await stage.open("3", keyCode: 20)
+            try await stage.wait(0.8)
+            try await stage.press(.right, .down, .left, .up)
+            stage.still()
+            try await stage.press(.confirm, after: 0.9) // The item's menu: USE.
+            try await stage.press(.confirm, after: 0.9) // The party.
+            try await stage.press(.confirm, after: 0.9) // YES/NO.
+            try await stage.press(.confirm, after: 2.4) // The HP rises.
+        }
+    }
+
+    /// The 펫 page: unpinned, mini and back, then larger.
+    @Test(arguments: [AppLanguage.korean, .english])
+    func pet(language: AppLanguage) async throws {
+        try await recordPanel("pet", language) { stage in
+            try await stage.open("7", keyCode: 26)
+            try await stage.wait(1)
+            try await stage.press(.confirm, after: 3)
+            stage.still()
+            try await stage.press(.down, after: 0.5)
+            try await stage.press(.confirm, after: 2.5)
+            try await stage.press(.confirm, after: 1)
+            try await stage.press(.down, .down, .down)
+            try await stage.press(.right, .right, after: 0.8)
+            try await stage.wait(1.5)
+        }
+    }
+
+    /// The Lounge: from the door to the nurse, who heals the party.
+    @Test(arguments: [AppLanguage.korean, .english])
+    func lounge(language: AppLanguage) async throws {
+        try await recordPanel("lounge", language) { stage in
+            try await stage.open("4", keyCode: 21)
+            try await stage.wait(1.2)
+            try stage.click(CGPoint(x: 196, y: 38)) // The nurse, straight above the door.
+            try await stage.wait(3)
+            stage.still()
+            for _ in 0..<3 { try await stage.press(.confirm, after: 1.4) }
+            try await stage.wait(8)
+            for _ in 0..<2 { try await stage.press(.confirm, after: 1.6) }
+        }
+    }
+
+    private enum Key: UInt16 { case left = 123, right = 124, down = 125, up = 126, confirm = 36 }
+
+    /// The real game panel over a test save, played by key presses and filmed at 30 Hz.
+    @MainActor private final class Stage {
+        let panel: NSWindow, film: Film
+        init(panel: NSWindow, film: Film) { self.panel = panel; self.film = film }
+
+        func wait(_ seconds: TimeInterval) async throws {
+            let view = try #require(panel.contentView)
+            let start = ContinuousClock.now
+            for tick in 1...max(1, Int(seconds * 30)) {
+                view.layoutSubtreeIfNeeded()
+                try film.add(view)
+                try await Task.sleep(until: start + .seconds(Double(tick) / 30), clock: .continuous)
+            }
+        }
+        func press(_ keys: Key..., after seconds: TimeInterval = 0.45) async throws {
+            for key in keys {
+                try send(key.rawValue)
+                try await wait(seconds)
+            }
+        }
+        func open(_ digit: String, keyCode: UInt16) async throws { try send(keyCode, command: digit) }
+        /// `point` from the panel's top left.
+        func click(_ point: CGPoint) throws {
+            let height = try #require(panel.contentView).bounds.height
+            for type: NSEvent.EventType in [.leftMouseDown, .leftMouseUp] {
+                panel.sendEvent(try #require(NSEvent.mouseEvent(with: type, location: NSPoint(x: point.x, y: height - point.y), modifierFlags: [],
+                    timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)))
+            }
+        }
+        func still() { try? film.still() }
+
+        private func send(_ code: UInt16, command: String? = nil) throws {
+            let event = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: command == nil ? [] : .command,
+                timestamp: 0, windowNumber: panel.windowNumber, context: nil, characters: command ?? "",
+                charactersIgnoringModifiers: command ?? "", isARepeat: false, keyCode: code))
+            #expect(GameKeyboardRouter.shared.route(event, in: panel))
+        }
+    }
+
+    private func recordPanel(_ name: String, _ language: AppLanguage, _ play: (Stage) async throws -> Void) async throws {
+        let bundle = try resources()
+        let fresh: [String: Any] = [PetPage.seenKey: true, LoungeIntro.seenKey: true, PetDisplayPreferences.walkingKey: false,
+            PetDisplayPreferences.miniPetKey: false, PetDisplayPreferences.petScaleKey: 1.0]
+        let keys = Array(fresh.keys) + [LoungeSetting.storageKey, PetDisplayPreferences.panelZoomKey]
+        let saved = keys.map { UserDefaults.standard.object(forKey: $0) }
+        defer { for (key, value) in zip(keys, saved) { UserDefaults.standard.set(value, forKey: key) } }
+        for key in keys { UserDefaults.standard.set(fresh[key], forKey: key) }
+        // The window draws outside this task, so the task-scoped override does not reach it.
+        let spoken = L10n.language
+        defer { L10n.language = spoken }
+        L10n.language = language
+        var party = ["Pikachu", "Charizard", "Eevee", "Lapras", "Gengar", "Dragonite"].map { GamePokemon(species: $0, level: 24) }
+        party[0].hp = party[0].maxHP / 4
+        let store = try FakeRecoveryStore(party: party, item: .potion)
+        for item in [InventoryItem.superPotion, .fullHeal, .ether, .pokeBall, .greatBall] { store.game.inventory.add(item, count: 5) }
+        store.game.inventory.add(.potion, count: 4)
+        store.game.setTrainer(name: "Gold", appearance: .male)
+        store.onUseItem = { item, _ in _ = store.game.useItem(item) }
+        store.onHeal = { store.game.healAtCenter(now: Date()) }
+        // The app's desktop picture of the lead: the sheet's first frame (25.json), as PokemonSpriteLoader crops it.
+        let sheet = try #require(bundle.url(forResource: "25", withExtension: "png").flatMap(NSImage.init(contentsOf:)))
+        let frame = try #require(sheet.cgImage(forProposedRect: nil, context: nil, hints: nil)?.cropping(to: CGRect(x: 0, y: 0, width: 46, height: 46)))
+        let pikachu = NSImage(cgImage: frame, size: NSSize(width: 46, height: 46))
+        let app = NSApplication.shared, existing = Set(app.windows.map(\.windowNumber))
+        let host = NSHostingView(rootView: PetView(tokenUsageStore: store,
+            sprite: { _ in pikachu }, menuIcon: { self.menuIcon($0) }).environment(\.hgssAssetBundle, bundle))
+        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 160, height: 160), styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        window.orderFront(nil)
+        defer { window.close() }
+        host.layoutSubtreeIfNeeded()
+        try await Task.sleep(for: .seconds(0.3))
+        for type: NSEvent.EventType in [.leftMouseDown, .leftMouseUp] {
+            window.sendEvent(try #require(NSEvent.mouseEvent(with: type, location: NSPoint(x: 60, y: 60), modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)))
+        }
+        try await Task.sleep(for: .seconds(1))
+        let panel = try #require(app.windows.first { $0 is NSPanel && $0.isVisible && !existing.contains($0.windowNumber) })
+        defer { panel.close() }
+        let size = try #require(panel.contentView).bounds.size
+        print("panel \(name) \(size) @\(panel.backingScaleFactor)")
+        let film = try Film(url: folder().appendingPathComponent("\(name)-\(language.rawValue).mp4"),
+            pixels: CGSize(width: Int(size.width) * 2 / 2 * 2, height: Int(size.height) * 2 / 2 * 2), bitRate: 700_000,
+            framesPerSecond: Self.framesPerSecond, bundle: bundle)
+        try await play(Stage(panel: panel, film: film))
+        try await film.finish()
+    }
+
     // MARK: - Playback
 
     /// One move page as `PetView.playLocalMove` plays it: the original HGSS animation, then the HP scroll, at 30 Hz.
@@ -174,7 +343,7 @@ struct WebFootageTests {
 
     // MARK: - Recording
 
-    private func record(_ name: String, _ language: AppLanguage, height: Int = 384, _ shoot: (Film) throws -> Void) async throws {
+    private func folder() throws -> URL {
         var root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         while !FileManager.default.fileExists(atPath: root.appendingPathComponent("AGENTS.md").path) {
             guard root.path != "/" else { throw CocoaError(.fileNoSuchFile) }
@@ -182,38 +351,44 @@ struct WebFootageTests {
         }
         let folder = root.appendingPathComponent("docs/generated/web-footage")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let film = try Film(url: folder.appendingPathComponent("\(name)-\(language.rawValue).mp4"), height: height,
+        return folder
+    }
+
+    private func record(_ name: String, _ language: AppLanguage, height: Int = 384, _ shoot: (Film) throws -> Void) async throws {
+        let film = try Film(url: folder().appendingPathComponent("\(name)-\(language.rawValue).mp4"),
+                            pixels: CGSize(width: 1024, height: height * 2), bitRate: height > 384 ? 1_000_000 : 600_000,
                             framesPerSecond: Self.framesPerSecond, bundle: Bundle(for: WebFootageResources.self))
         try L10n.with(language) { try shoot(film) }
         try await film.finish()
     }
 
-    /// Writes 512-point-wide views as an H.264 film at 2× nearest neighbour, so 4:2:0 colour keeps the pixel edges.
+    /// Writes 512-point-wide views, or a window's content, as an H.264 film at 2×, so 4:2:0 colour keeps the pixel edges.
     @MainActor private final class Film {
         private let writer: AVAssetWriter, input: AVAssetWriterInput, adaptor: AVAssetWriterInputPixelBufferAdaptor
-        private let width = 1024, height: Int, framesPerSecond: Int32, bundle: Bundle
+        private let width: Int, height: Int, framesPerSecond: Int32, bundle: Bundle
         private var count: Int64 = 0
         private var last: CGImage?
 
-        init(url: URL, height: Int, framesPerSecond: Int32, bundle: Bundle) throws {
-            self.height = height * 2
+        init(url: URL, pixels: CGSize, bitRate: Int, framesPerSecond: Int32, bundle: Bundle) throws {
+            width = Int(pixels.width)
+            height = Int(pixels.height)
             self.framesPerSecond = framesPerSecond
             self.bundle = bundle
             try? FileManager.default.removeItem(at: url)
             writer = try AVAssetWriter(outputURL: url, fileType: .mp4)
             writer.shouldOptimizeForNetworkUse = true
             input = AVAssetWriterInput(mediaType: .video, outputSettings: [
-                AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: width, AVVideoHeightKey: self.height,
+                AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: width, AVVideoHeightKey: height,
                 AVVideoColorPropertiesKey: [AVVideoColorPrimariesKey: AVVideoColorPrimaries_ITU_R_709_2,
                                             AVVideoTransferFunctionKey: AVVideoTransferFunction_ITU_R_709_2,
                                             AVVideoYCbCrMatrixKey: AVVideoYCbCrMatrix_ITU_R_709_2],
-                AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: height > 384 ? 1_000_000 : 600_000,
+                AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: bitRate,
                                                   AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel,
                                                   AVVideoMaxKeyFrameIntervalKey: 90],
             ])
             adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input, sourcePixelBufferAttributes: [
                 kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
-                kCVPixelBufferWidthKey as String: width, kCVPixelBufferHeightKey as String: self.height,
+                kCVPixelBufferWidthKey as String: width, kCVPixelBufferHeightKey as String: height,
             ])
             writer.add(input)
             guard writer.startWriting() else { throw writer.error ?? CocoaError(.fileWriteUnknown) }
@@ -225,9 +400,24 @@ struct WebFootageTests {
         func hold(_ view: some View, frames: Int) throws {
             try autoreleasepool {
                 let renderer = ImageRenderer(content: view.environment(\.hgssAssetBundle, bundle).environment(\.colorScheme, .light))
-                renderer.scale = 1
+                renderer.scale = 2 // As on a Retina screen, so the lettering is drawn as finely as in the app.
                 let image = try #require(renderer.cgImage)
-                try #require(image.width * 2 == width && image.height * 2 == height)
+                try #require(image.width == width && image.height == height)
+                try append(image, frames: frames)
+            }
+        }
+
+        /// A window's content as it stands on screen.
+        func add(_ view: NSView) throws {
+            try autoreleasepool {
+                let bitmap = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+                view.cacheDisplay(in: view.bounds, to: bitmap)
+                try append(try #require(bitmap.cgImage), frames: 1)
+            }
+        }
+
+        private func append(_ image: CGImage, frames: Int) throws {
+            do {
                 var buffer: CVPixelBuffer?
                 CVPixelBufferPoolCreatePixelBuffer(nil, try #require(adaptor.pixelBufferPool), &buffer)
                 let pixels = try #require(buffer)
