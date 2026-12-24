@@ -2161,6 +2161,140 @@ tbody th {
   font-size: 15px;
 }
 
+/* Guide page: a clip of the app beside the steps that make it happen. */
+.guide-head {
+  padding-top: 72px;
+}
+.guide-head h1 {
+  font-size: clamp(34px, 4vw, 52px);
+  line-height: 1.35;
+  letter-spacing: -0.03em;
+}
+.guide-head > p {
+  margin-top: 12px;
+  font-size: 18px;
+  line-height: 1.8;
+  word-break: keep-all;
+}
+.guide-head nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+  margin-top: 20px;
+}
+.guide-head nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  text-underline-offset: 6px;
+}
+.guide-head nav a:hover {
+  color: var(--heading-accent);
+}
+.guide-page > section {
+  scroll-margin-top: 24px;
+}
+.guide-install {
+  margin-top: 56px;
+}
+.guide-install > p,
+.guide-keys p {
+  margin-top: 12px;
+  color: var(--text-muted);
+}
+.guide-install .guide-console {
+  margin-top: 28px;
+}
+.guide-chapter {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 6fr);
+  gap: 56px;
+  align-items: center;
+  margin-top: 104px;
+}
+.guide-chapter h2 {
+  font-size: clamp(26px, 2.6vw, 34px);
+  text-wrap: balance;
+  word-break: keep-all;
+}
+.guide-chapter h2 + p {
+  margin-top: 14px;
+  line-height: 1.85;
+  text-wrap: pretty;
+  word-break: keep-all;
+}
+.guide-chapter ol {
+  margin-top: 24px;
+  counter-reset: step;
+}
+.guide-chapter li {
+  position: relative;
+  padding: 14px 0 14px 36px;
+  border-top: 2px dotted var(--soft-rule);
+  line-height: 1.8;
+  text-wrap: pretty;
+  word-break: keep-all;
+  counter-increment: step;
+}
+.guide-chapter li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  color: var(--heading-accent);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.45;
+}
+.guide-note {
+  padding-top: 14px;
+  border-top: 2px dotted var(--soft-rule);
+  color: var(--text-muted);
+  font-size: 15px;
+  line-height: 1.8;
+  word-break: keep-all;
+}
+/* Inline, so a Korean particle after a key never wraps onto the next line alone. */
+.guide-page kbd {
+  margin-inline: 1px 3px;
+  padding: 1px 7px;
+  border: 2px solid var(--edge);
+  background: var(--panel);
+  box-shadow: 0 2px 0 var(--edge);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.85em;
+  white-space: nowrap;
+}
+.guide-keys {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 9fr);
+  gap: 56px;
+  margin-top: 104px;
+}
+.guide-keys dl > div {
+  display: grid;
+  grid-template-columns: minmax(0, 220px) minmax(0, 1fr);
+  gap: 24px;
+  align-items: center;
+  padding: 14px 0;
+  border-bottom: 2px dotted var(--soft-rule);
+}
+.guide-keys dt {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.guide-keys dt kbd {
+  font-weight: 400;
+}
+.guide-more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 32px;
+  margin-top: 72px;
+}
+
 /* Updates and FAQ sit side by side. */
 .news-faq {
   display: grid;
@@ -2408,6 +2542,15 @@ footer p {
   .play > .footage {
     max-width: 440px;
   }
+  .guide-chapter,
+  .guide-keys {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+    margin-top: 80px;
+  }
+  .guide-chapter .footage {
+    max-width: 560px;
+  }
   .release-line-head {
     position: static;
   }
@@ -2481,8 +2624,13 @@ footer p {
     grid-template-columns: 1fr;
     gap: 28px;
   }
-  .releases-head {
+  .releases-head,
+  .guide-head {
     padding-top: 40px;
+  }
+  .guide-keys dl > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
   }
   .releases-head nav {
     margin-left: -12px;

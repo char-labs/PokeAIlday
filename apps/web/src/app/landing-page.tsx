@@ -1,7 +1,6 @@
 import { messages, type Locale } from "./messages";
-import DownloadLink, { MacAction, OpenInstalledApp, WebPageVisit } from "./download-link";
+import DownloadLink, { MacAction, WebPageVisit } from "./download-link";
 import PartyPreview from "./party-preview";
-import GuideSteps from "./guide-steps";
 import GitHubPetPreview from "./github-pet-preview";
 import { ExpCutscene, LevelCutscene, WorkCutscene } from "./cutscenes";
 import PlayWhenVisible from "./play-when-visible";
@@ -162,7 +161,7 @@ export default function LandingPage({ locale }: { locale: Locale }) {
               {copy.heroCompanion}
             </p>
             <div className="hero-actions">
-              <a className="text-link" href="#guide">
+              <a className="text-link" href={`${home}guide/`}>
                 {copy.viewGuide}
               </a>
             </div>
@@ -275,47 +274,6 @@ export default function LandingPage({ locale }: { locale: Locale }) {
               </tbody>
             </table>
           </div>
-        </section>
-
-        <section className="section wrap guide" id="guide">
-          <div className="section-head">
-            <h2>{copy.guideTitle}</h2>
-            <p>
-              {copy.guideBody}
-              <br />
-              {downloadUrl ? copy.downloadAvailableNote : copy.guideRelease}
-            </p>
-          </div>
-          <GuideSteps
-            steps={[
-              {
-                title: copy.getInstaller,
-                body: downloadUrl ? undefined : copy.getInstallerBody,
-                action: downloadUrl ? (
-                  <DownloadLink
-                    className="button compact"
-                    href={downloadUrl}
-                    locale={locale}
-                    placement="guide"
-                  >
-                    {copy.downloadApp}
-                  </DownloadLink>
-                ) : (
-                  <a className="text-link" href="#download">
-                    {copy.releaseLink}
-                  </a>
-                ),
-              },
-              { title: copy.moveApp, body: copy.moveAppBody },
-              {
-                title: copy.openApp,
-                body: copy.openAppBody,
-                action: downloadUrl ? (
-                  <OpenInstalledApp>{copy.openInstalledApp}</OpenInstalledApp>
-                ) : undefined,
-              },
-            ]}
-          />
         </section>
 
         <section className="section wrap github-pet" id="github-pet" aria-labelledby="github-pet-title">

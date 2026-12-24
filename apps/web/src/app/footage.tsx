@@ -4,6 +4,14 @@ import { messages, type Locale } from "./messages";
 
 export type Clip = keyof (typeof messages)["ko"]["footage"];
 
+// Drawn sizes, so the page keeps its place before a clip loads. The rest are one 512×384 screen.
+const sizes: Partial<Record<Clip, [number, number]>> = {
+  battle: [512, 768],
+  bag: [399, 324],
+  pet: [399, 324],
+  lounge: [399, 324],
+};
+
 // A clip drawn by the app's own screens (`make web-footage`). It downloads and plays only while in view; reduced motion
 // keeps the still until the visitor presses play, and a visitor's pause is kept while scrolling.
 export default function Footage({ clip, locale }: { clip: Clip; locale: Locale }) {
@@ -33,6 +41,7 @@ export default function Footage({ clip, locale }: { clip: Clip; locale: Locale }
     if (node.paused) node.play().catch(() => {});
     else node.pause();
   }
+  const [width, height] = sizes[clip] ?? [512, 384];
   const source = `/sprites/footage/${clip}-${locale}`;
   return (
     <div className="footage">
@@ -40,8 +49,8 @@ export default function Footage({ clip, locale }: { clip: Clip; locale: Locale }
         ref={video}
         src={`${source}.mp4`}
         poster={`${source}.png`}
-        width="512"
-        height={clip === "battle" ? 768 : 384}
+        width={width}
+        height={height}
         aria-label={copy.footage[clip]}
         muted
         loop

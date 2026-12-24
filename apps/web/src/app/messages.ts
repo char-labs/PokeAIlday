@@ -30,6 +30,10 @@ const ko = {
     encounter: "풀숲을 지켜보던 피카츄 앞에 야생 잠만보가 나타나는 게임 화면",
     evolution: "이브이가 블래키로 진화하는 게임 화면",
     gym: "체육관 관장 유빈의 팬텀과 리자몽이 마주 서는 게임 화면",
+    starter: "관동 가방과 성도 가방 중 하나를 열고 몬스터볼을 골라 첫 포켓몬을 확인하는 앱 화면",
+    pet: "펫 화면에서 고정을 풀고 미니 펫과 크기를 바꾸는 앱 화면",
+    bag: "메뉴에서 가방을 열고 상처약으로 피카츄를 회복하는 앱 화면",
+    lounge: "라운지에서 간호사에게 걸어가 파티를 회복하는 앱 화면",
     hatch: "알에서 토게피가 태어나는 게임 화면",
   },
   noticeLabel: "알림",
@@ -78,8 +82,6 @@ const ko = {
   chatTools: "ChatGPT · Claude 채팅",
   desktopActivity: "채팅만 하면 오르지 않아요",
   desktopNote: "경험치는 오르지 않지만 앱을 앞에 두고 쓰는 시간만큼 야생 포켓몬이 가까워져요.",
-  guideTitle: "첫 동료를 만나는 세 단계",
-  guideBody: "설치하고 첫 포켓몬을 골라 보세요.",
   guideRelease: "설치 파일이 공개되면 여기서 받을 수 있어요.",
   releaseLink: "배포 상태 확인 ↗",
   getInstaller: "설치 파일 받기",
@@ -129,9 +131,9 @@ const ko = {
   faqTokensQuestion: "ChatGPT나 Claude를 웹에서 써도 포켓몬이 자라나요?",
   faqTokensAnswer:
     "Mac에서 실행한 Claude Code·Codex 작업, 그리고 Mac에 기록이 남는 Claude Desktop의 Code·Work 세션과 Codex Desktop 채팅이 경험치가 돼요. ChatGPT·Claude 채팅과 웹·클라우드에서 실행한 Claude Code·Codex 작업(Claude 앱의 클라우드 세션, Codex Cloud 포함)은 Mac에 기록이 남지 않아 경험치가 오르지 않아요.",
-  faqPrivacyQuestion: "내 대화나 코드도 보내나요?",
+  faqPrivacyQuestion: "내 대화나 코드 내용이 서버에 전송되나요?",
   faqPrivacyAnswer:
-    "PokeAIlday는 대화와 코드를 보내지 않아요. 제품 분석에는 앱을 열거나 스타터를 고른 시점 같은 사용 이벤트를 보내요.",
+    "PokeAIlday는 대화와 코드 내용을 서버에 보내지 않아요. 내 Mac에서 돌아가는 로컬 기반 데스크톱 앱이고, 더 나은 업데이트를 위해 앱을 열거나 첫 포켓몬을 고른 시점 같은 분석 이벤트만 보내요.",
   faqInstallQuestion: "지금 바로 설치할 수 있나요?",
   faqInstallAnswer:
     "지금은 공개 설치 파일을 준비 중이에요. 준비되면 아래에서 받을 수 있어요.",
@@ -259,6 +261,10 @@ const en: SiteCopy = {
     encounter: "Game screen: a wild Snorlax appears before Pikachu, who was watching the grass",
     evolution: "Game screen: Eevee evolves into Umbreon",
     gym: "Game screen: Gym Leader Morty's Gengar faces Charizard",
+    starter: "App screen: opening the Kanto case and choosing a Poké Ball to see the first Pokémon",
+    pet: "App screen: letting the pet walk, making it mini and changing its size on the Pet page",
+    bag: "App screen: opening the Bag from the menu and healing Pikachu with a Potion",
+    lounge: "App screen: walking to the nurse in the Lounge, who heals the party",
     hatch: "Game screen: Togepi hatches from an Egg",
   },
   noticeLabel: "Notice",
@@ -307,8 +313,6 @@ const en: SiteCopy = {
   chatTools: "ChatGPT · Claude chats",
   desktopActivity: "Chats earn no XP",
   desktopNote: "They earn no XP, but time with the app in front brings the next wild Pokémon closer.",
-  guideTitle: "Meet your first Pokémon in three steps",
-  guideBody: "Install the app, then pick your starter.",
   guideRelease: "The Mac installer will be here when it’s ready.",
   releaseLink: "Check release status ↗",
   getInstaller: "Download the installer",
@@ -359,9 +363,9 @@ const en: SiteCopy = {
     "Will using ChatGPT or Claude on the web help my Pokémon grow?",
   faqTokensAnswer:
     "Claude Code and Codex work that runs on your Mac earns XP, and so do Claude Desktop Code and Work sessions and Codex Desktop chats that leave a record on your Mac. Chats in ChatGPT or Claude, and Claude Code or Codex tasks run on the web or in the cloud (including cloud sessions in the Claude app and Codex Cloud), leave no record on your Mac, so they don’t earn XP.",
-  faqPrivacyQuestion: "Do you send my chats or code anywhere?",
+  faqPrivacyQuestion: "Are my conversations or code sent to a server?",
   faqPrivacyAnswer:
-    "PokeAIlday keeps your chats and code private. Product analytics records actions like opening the app or choosing a starter.",
+    "PokeAIlday does not send your conversations or code to a server. It is a desktop app that runs locally on your Mac, and it only sends analytics events, such as opening the app or choosing a starter, to help improve updates.",
   faqInstallQuestion: "Can I install it now?",
   faqInstallAnswer:
     "The public installer is on its way. You’ll find it below when it’s ready.",

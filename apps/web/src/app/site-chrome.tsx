@@ -21,7 +21,7 @@ export function SiteHeader({
   downloadUrl,
 }: {
   locale: Locale;
-  page?: "updates/";
+  page?: "guide/" | "updates/";
   downloadUrl: string | undefined;
 }) {
   const copy = messages[locale];
@@ -31,8 +31,10 @@ export function SiteHeader({
       <Brand home={home} label={copy.home} />
       <nav aria-label={copy.mainNavigation}>
         <a href={`${home}#about`}>{copy.aboutLink}</a>
-        <a href={`${home}#guide`}>{copy.guideLink}</a>
-        <a href={`${home}updates/`} aria-current={page ? "page" : undefined}>
+        <a href={`${home}guide/`} aria-current={page === "guide/" ? "page" : undefined}>
+          {copy.guideLink}
+        </a>
+        <a href={`${home}updates/`} aria-current={page === "updates/" ? "page" : undefined}>
           {copy.updatesLink}
         </a>
         <a href={`${home}#faq`}>FAQ</a>

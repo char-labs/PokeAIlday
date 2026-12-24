@@ -4,8 +4,8 @@ import updates, { changes, updateDate, type Update } from "./updates";
 import { SmartDownload } from "./download-link";
 import { macDownloadUrl } from "./landing-page";
 import Footage, { type Clip } from "./footage";
+import { pageMetadata } from "./page-metadata";
 import { homePath, SiteFooter, SiteHeader } from "./site-chrome";
-import { shareImageAlt, shareImageSize } from "./share-image";
 
 // What each 0.x line was about, with a clip of something it brought. A new line shows its number until it is added here.
 const lines: Record<string, { title: Record<Locale, string>; clip: Clip }> = {
@@ -39,28 +39,8 @@ const groups = updates.reduce<{ line: string; entries: Update[] }[]>((result, en
   return result;
 }, []);
 
-export function releaseMetadata(locale: Locale): Metadata {
-  const copy = messages[locale];
-  const home = homePath(locale);
-  const shared = { title: copy.releasesSeoTitle, description: copy.releasesDescription };
-  const images = [{ url: `${home}og-image.png`, ...shareImageSize, alt: shareImageAlt(locale) }];
-  return {
-    ...shared,
-    alternates: {
-      canonical: `${home}updates/`,
-      languages: { ko: "/updates/", en: "/en/updates/", "x-default": "/updates/" },
-    },
-    openGraph: {
-      ...shared,
-      type: "website",
-      siteName: "PokeAIlday",
-      url: `${home}updates/`,
-      locale: locale === "ko" ? "ko_KR" : "en_US",
-      images,
-    },
-    twitter: { ...shared, card: "summary_large_image", images },
-  };
-}
+export const releaseMetadata = (locale: Locale): Metadata =>
+  pageMetadata(locale, "updates/", messages[locale].releasesSeoTitle, messages[locale].releasesDescription);
 
 export default function ReleaseNotes({ locale }: { locale: Locale }) {
   const copy = messages[locale];
