@@ -257,6 +257,16 @@ Link previews use a 1200×630 OG/Twitter image per language (`/og-image.png`, `/
 
 기존 README 미리보기 아래에서 **README 꾸미기**를 열면 밝은 게임 창 안에 템플릿·정렬과 결과가 나란히 놓인다. 880px 이하에서는 조작부터 세로로 놓는다. 기본·작게·트레이너는 GIF 폭을 각각 640·320·480px로 설정한다. 예시 표시는 실제 프로필과 구분하고, 이 기기에서 연 GIF는 브라우저 밖으로 보내지 않는다. 사용자는 앱이 관리하는 주석과 Mac 식별자를 그대로 둔 채 이미지가 든 `<div>` 부분만 교체한다. 편집기에서 GitHub 저장소를 직접 수정하지 않는다.
 
-기본 정적 빌드는 로그인 없이 동작한다. 별도 클라우드 빌드(`NEXT_PUBLIC_CLOUD_ENABLED=1 make web-build`)에서는 같은 HTTPS 출처의 `/v1` API, 서버의 `GITHUB_WEB_LOGIN_ENABLED=true`, 해당 출처의 `/v1/auth/github/callback` 설정이 모두 필요하다. GitHub 로그인은 웹 전용 세션을 만든다. 일회용 코드는 URL 조각에서 즉시 지우고 세션 토큰은 탭 메모리에만 둔다. 로그인한 사람의 공개 GIF는 버튼을 누른 경우에만 GitHub에서 읽는다. 계정에는 템플릿과 정렬만 저장한다. 온라인 전적을 넣는 선택은 저장하지 않으며 트레이너 카드에서 직접 선택한 경우에만 당시 전적을 HTML에 담는다. 서버에 연결하지 못해도 열어 둔 편집기에서 템플릿을 바꾸고 HTML을 복사할 수 있다.
+기본 정적 빌드는 로그인 없이 동작한다. 별도 클라우드 빌드(`NEXT_PUBLIC_CLOUD_ENABLED=1 make web-build`)에서는 같은 HTTPS 출처의 `/v1` API, 서버의 `GITHUB_WEB_LOGIN_ENABLED=true`, 해당 출처의 `/v1/auth/github/callback`과 `/v1/auth/google/callback` 설정이 필요하다. 웹에서 GitHub 또는 Google로 로그인하면 대시보드 전용 세션을 만든다. Google만 연결한 계정에는 GitHub 미연결 상태를 표시하고 저장소 링크와 공개 GIF 조회를 숨긴다. 일회용 코드는 URL 조각에서 즉시 지우고 세션 토큰은 탭 메모리에만 둔다. 로그인한 사람의 공개 GIF는 버튼을 누른 경우에만 GitHub에서 읽는다. 계정에는 템플릿과 정렬만 저장한다. 온라인 전적을 넣는 선택은 저장하지 않으며 트레이너 카드에서 직접 선택한 경우에만 당시 전적을 HTML에 담는다. 서버에 연결하지 못해도 열어 둔 편집기에서 템플릿을 바꾸고 HTML을 복사할 수 있다.
 
-템플릿 출력 검증은 루트에서 Node 24로 `node --test apps/web/tests/pet-template.test.mjs`를 실행한다.
+## 로그인 화면
+
+한국어 `/login/`과 영어 `/en/login/`은 항상 정적으로 빌드한다. 일반 웹 로그인은 대시보드가 활성화된 같은 출처에서만 시작한다. 편집하던 템플릿과 정렬은 현재 탭에서 복구한다.
+
+Mac 앱은 URL 조각에 43자 시도 ID(`#attempt=…`)를 담는다. 이미 로그인한 계정에 다른 방법을 추가할 때만 `&provider=github` 또는 `&provider=google`을 붙이고 지정한 방법만 표시한다. 앱 요청은 빌드 시 정한 HTTPS `NEXT_PUBLIC_API_ORIGIN`이 있어야 하며, 사용자가 버튼을 누른 뒤에만 해당 API로 이동한다. 운영용 사설 API를 공개하는 프록시는 추가하지 않는다. 기본 빌드에서는 버튼을 끄고 로컬 게임을 계속할 수 있다고 안내한다.
+
+로그인과 계정 연결 버튼은 [Google G](https://www.gstatic.com/images/branding/productlogos/googleg/v6/24px.svg)와 [GitHub Invertocat](https://github.com/logos)의 공식 SVG를 `public/auth/`에서 불러온다. 버튼의 텍스트가 접근 가능한 이름을 제공하므로 로고의 대체 텍스트는 비운다.
+
+로그인 화면은 URL 조각을 주소창에서 제거하고 분석 이벤트를 보내지 않는다. Vercel의 두 로그인 경로에 `Referrer-Policy: no-referrer`와 `Cache-Control: no-store`를 지정한다. 잘못된 요청은 일반 로그인으로 전환하지 않는다. 로그인으로 게임 업로드나 GitHub 저장소 쓰기 권한이 생기지 않는다.
+
+검증은 루트에서 Node 24로 `node --test apps/web/tests/*.test.mjs`를 실행한다.

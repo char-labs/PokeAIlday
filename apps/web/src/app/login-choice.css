@@ -1,0 +1,86 @@
+.login-page {
+  min-height: 100vh;
+  background: var(--bands) top / 100% 300px no-repeat;
+}
+.login-inner {
+  max-width: 490px;
+  padding-block: 20px 48px;
+}
+.login-inner header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.login-field {
+  display: grid;
+  justify-content: center;
+  align-items: end;
+  height: 174px;
+}
+.login-field .on-platform img {
+  width: 144px;
+  height: 144px;
+  /* Exclude the transparent rows below the feet from the platform baseline. */
+  margin-bottom: -22px;
+}
+.login-field .on-platform::before {
+  width: 224px;
+  height: 70px;
+  bottom: -14px;
+}
+.login-window {
+  display: grid;
+  gap: 14px;
+  margin: 32px 0 16px;
+  padding: clamp(16px, 5vw, 32px);
+  border: 6px double var(--ink);
+  box-shadow: 4px 4px 0 var(--edge);
+  background: var(--panel);
+  color: var(--ink);
+  word-break: keep-all;
+  text-wrap: pretty;
+}
+.login-window h1 {
+  font-size: clamp(22px, 5vw, 28px);
+  line-height: 1.35;
+}
+.login-actions {
+  display: grid;
+  gap: 12px;
+  margin-block: 8px;
+}
+.login-actions button {
+  min-height: 52px;
+  gap: 10px;
+  padding-inline: 12px;
+  background: #fff;
+  color: #1f1f1f;
+}
+.login-actions button[data-provider="github"] {
+  background: #24292f;
+  color: #fff;
+}
+.login-actions button img {
+  flex: none;
+  image-rendering: auto;
+  object-fit: contain;
+}
+.login-actions button:enabled:hover {
+  border-color: var(--accent);
+}
+.login-actions button:disabled {
+  opacity: 0.65;
+  border-style: dashed;
+  cursor: default;
+  box-shadow: none;
+  transform: none;
+}
+.login-page .login-actions button:focus-visible {
+  outline-color: var(--ink);
+}
+.login-note {
+  border-top: 2px dotted var(--line);
+  padding-top: 12px;
+  color: var(--ink-muted);
+  font-size: 14px;
+}

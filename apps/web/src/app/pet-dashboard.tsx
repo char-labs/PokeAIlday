@@ -8,7 +8,8 @@ import {
   loadHistory,
   loadLayout,
   saveLayout,
-  signIn,
+  openLogin,
+  takeDraft,
   signOut,
   takeCallback,
   type Account,
@@ -46,7 +47,19 @@ export default function PetDashboard({ locale, copy, sample }: Props) {
   const editor = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!cloudEnabled || !location.hash.startsWith("#dashboard-code=")) return;
+    if (!cloudEnabled) return;
+    if (location.hash === "#github-pet") {
+      try {
+        const draft = takeDraft();
+        if (draft) {
+          setLayout(draft);
+          setOpen(true);
+        }
+      } catch {
+        /* Storage is optional when using the local editor. */
+      }
+    }
+    if (!/^#dashboard-(code|error)=/.test(location.hash)) return;
     setOpen(true);
     editor.current?.scrollIntoView({ block: "start", behavior: "instant" });
     async function resume() {
@@ -54,9 +67,17 @@ export default function PetDashboard({ locale, copy, sample }: Props) {
       try {
         const callback = takeCallback();
         if (!callback) return;
-        const { code, deviceId, draft } = callback;
+        const draft = takeDraft();
         if (draft) setLayout(draft);
-        const session = await exchange({ code, deviceId });
+        if ("error" in callback) {
+          setNotice(
+            callback.error === "access_denied"
+              ? copy.cancelled
+              : copy.loginFailed,
+          );
+          return;
+        }
+        const session = await exchange(callback);
         setAccount(session);
         const [prefs, history] = await Promise.allSettled([
           loadLayout(session.token),
@@ -76,7 +97,7 @@ export default function PetDashboard({ locale, copy, sample }: Props) {
       }
     }
     void resume();
-  }, [copy.failed]);
+  }, [copy.cancelled, copy.failed, copy.loginFailed]);
 
   useEffect(
     () => () => {
@@ -89,7 +110,9 @@ export default function PetDashboard({ locale, copy, sample }: Props) {
     stats &&
     `${copy.online} · ${stats.onlineWins}${copy.wins} ${stats.onlineLosses}${copy.losses} ${stats.onlineDraws}${copy.draws}`;
   const trainer = layout.template === "trainer";
-  const heading = account ? `@${account.githubLogin}` : copy.trainerTitle;
+  const heading = account?.githubLogin
+    ? `@${account.githubLogin}`
+    : copy.trainerTitle;
   const html = petMarkup(
     layout,
     copy.alt,
@@ -161,17 +184,23 @@ export default function PetDashboard({ locale, copy, sample }: Props) {
           <div className="editor-account">
             {account ? (
               <>
-                <strong>@{account.githubLogin}</strong>
-                <button
-                  type="button"
-                  onClick={() =>
-                    changePreview(
-                      `https://raw.githubusercontent.com/${account.githubLogin}/${account.githubLogin}/HEAD/pokeailday-pet.gif`,
-                    )
-                  }
-                >
-                  {copy.previewProfile}
-                </button>
+                <strong>
+                  {account.githubLogin
+                    ? `@${account.githubLogin}`
+                    : copy.noGithub}
+                </strong>
+                {account.githubLogin && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      changePreview(
+                        `https://raw.githubusercontent.com/${account.githubLogin}/${account.githubLogin}/HEAD/pokeailday-pet.gif`,
+                      )
+                    }
+                  >
+                    {copy.previewProfile}
+                  </button>
+                )}
                 <button type="button" onClick={disconnect} disabled={busy}>
                   {copy.logout}
                 </button>
@@ -181,15 +210,13 @@ export default function PetDashboard({ locale, copy, sample }: Props) {
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={async () => {
-                    setBusy(true);
+                  onClick={() => {
                     try {
-                      await signIn(
+                      openLogin(
                         locale,
                         layout === initialLayout ? undefined : layout,
                       );
                     } catch {
-                      setBusy(false);
                       setNotice(copy.failed);
                     }
                   }}
@@ -367,7 +394,7 @@ export default function PetDashboard({ locale, copy, sample }: Props) {
             />
             <p>{copy.apply}</p>
             <p>{copy.manual}</p>
-            {account && (
+            {account?.githubLogin && (
               <a
                 target="_blank"
                 rel="noreferrer"

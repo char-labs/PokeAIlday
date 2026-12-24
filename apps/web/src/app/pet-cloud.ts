@@ -1,58 +1,69 @@
 import type { Locale } from "./messages";
+import {
+  isProvider,
+  webAuthorizationURL,
+  type Provider,
+} from "./login-options";
 import { isLayout, isLogin, type Layout } from "./pet-template";
 
 export const cloudEnabled = process.env.NEXT_PUBLIC_CLOUD_ENABLED === "1";
 const pendingLogin = "pokeailday.dashboard.pending";
 
-export async function signIn(locale: Locale, draft?: Layout) {
-  const deviceId = crypto.randomUUID();
+const draftKey = "pokeailday.dashboard.draft";
 
+export function openLogin(locale: Locale, draft?: Layout) {
+  sessionStorage.removeItem(pendingLogin);
+  if (draft) sessionStorage.setItem(draftKey, JSON.stringify(draft));
+  else sessionStorage.removeItem(draftKey);
+  location.assign(locale === "en" ? "/en/login/" : "/login/");
+}
+
+export function takeDraft(): Layout | undefined {
+  const data = sessionStorage.getItem(draftKey);
+  if (!data) return;
+  sessionStorage.removeItem(draftKey);
+  const draft = JSON.parse(data);
+  if (isLayout(draft))
+    return { template: draft.template, alignment: draft.alignment };
+}
+
+export async function signIn(locale: Locale, provider: Provider) {
+  if (!cloudEnabled || !isProvider(provider)) throw new Error("Login disabled");
+  const deviceId = crypto.randomUUID();
   const params = new URLSearchParams({
     deviceId,
     deviceName: "Web",
     format: "json",
     callbackUri: locale === "en" ? "web-en" : "web",
   });
-  // Stay on this page, including an unsaved layout, when the API is down.
   const { url } = await (
-    await request(`auth/github/start?${params}`, "GET")
+    await request(`auth/${provider}/start?${params}`, "GET")
   ).json();
-  const destination = new URL(url);
-  if (
-    destination.origin !== "https://github.com" ||
-    destination.pathname !== "/login/oauth/authorize" ||
-    !destination.searchParams.get("state") ||
-    destination.searchParams.get("redirect_uri") !==
-      location.origin + "/v1/auth/github/callback"
-  ) {
-    throw new Error("Unexpected login endpoint");
-  }
-  sessionStorage.setItem(pendingLogin, JSON.stringify({ deviceId, draft }));
-  location.assign(destination.href);
+  const destination = webAuthorizationURL(provider, url, location.origin);
+  sessionStorage.setItem(pendingLogin, deviceId);
+  location.assign(destination);
 }
 
 export function takeCallback() {
-  if (!cloudEnabled || !location.hash.startsWith("#dashboard-code=")) return;
-  const code = new URLSearchParams(location.hash.slice(1)).get(
-    "dashboard-code",
-  );
+  if (!cloudEnabled) return;
+  const params = new URLSearchParams(location.hash.slice(1));
+  const code = params.get("dashboard-code");
   history.replaceState(history.state, "", "#github-pet");
   const pending = sessionStorage.getItem(pendingLogin);
   sessionStorage.removeItem(pendingLogin);
+  if (pending && params.has("dashboard-error")) {
+    return { error: params.get("dashboard-error") };
+  }
   if (!pending || !code?.startsWith("web."))
     throw new Error("Missing sign-in request");
-  const { deviceId, draft } = JSON.parse(pending);
-  if (typeof deviceId !== "string") throw new Error("Invalid sign-in request");
-  return {
-    code,
-    deviceId,
-    draft: isLayout(draft)
-      ? { template: draft.template, alignment: draft.alignment }
-      : undefined,
-  };
+  return { code, deviceId: pending };
 }
 
-export type Account = { token: string; githubLogin: string };
+export type Account = {
+  token: string;
+  githubLogin?: string;
+  providers: Provider[];
+};
 const recordKeys = [
   "onlineWins",
   "onlineLosses",
@@ -71,6 +82,7 @@ async function request(
   const response = await fetch(`/v1/${path}`, {
     method,
     mode: "same-origin",
+    referrerPolicy: "no-referrer",
     credentials: "omit",
     redirect: "error",
     cache: "no-store",
@@ -95,11 +107,20 @@ export async function exchange(callback: {
   ).json();
   if (typeof token !== "string" || !token) throw new Error("Missing session");
   try {
-    const { githubLogin } = await (
+    const { githubLogin, providers } = await (
       await request("cloud/account", "GET", token)
     ).json();
-    if (!isLogin(githubLogin)) throw new Error("Invalid GitHub login");
-    return { token, githubLogin };
+    // During a rolling upgrade the original API only returns a GitHub login.
+    const linked = providers ?? (isLogin(githubLogin) ? ["github"] : []);
+    if (
+      !Array.isArray(linked) ||
+      !linked.length ||
+      !linked.every(isProvider) ||
+      (linked.includes("github") ? !isLogin(githubLogin) : githubLogin != null)
+    ) {
+      throw new Error("Invalid account");
+    }
+    return { token, githubLogin: githubLogin ?? undefined, providers: linked };
   } catch (error) {
     void signOut(token).catch(() => {});
     throw error;

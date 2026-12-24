@@ -90,6 +90,7 @@ export function WebPageVisit({ locale }: { locale: Locale }) {
   useEffect(() => {
     if (recorded.current) return;
     recorded.current = true;
+    if (/^#dashboard-(code|error)=/.test(window.location.hash)) return;
     trackWebEvent("web_page_viewed", locale);
   }, [locale]);
   return null;
