@@ -125,7 +125,8 @@ windows-dev-dist: windows-build
 	@test -n "$$POKEAILDAY_GITHUB_APP_CLIENT_ID" || echo "windows-dev-dist: no POKEAILDAY_GITHUB_APP_CLIENT_ID, so the GitHub profile pet can only save its GIF" >&2
 	rm -rf apps/windows/target/dev-download && mkdir -p apps/windows/target/dev-download
 	set -e; cd apps/windows; for t in x86_64 aarch64; do \
-		cargo xwin build --profile dev-dist --target $$t-pc-windows-msvc; \
+		cargo xwin build --profile dev-dist --target $$t-pc-windows-msvc --config "target.'cfg(all(windows, target_env = \"msvc\"))'.rustflags=['--remap-path-prefix=$$HOME=~']"; \
+		! grep -qaF "$$HOME" target/$$t-pc-windows-msvc/dev-dist/pokeailday.exe || { echo "windows-dev-dist: the exe names this computer's home folder" >&2; exit 1; }; \
 		d=target/dev-download/PokeAIlday-windows-$$t; mkdir -p $$d; \
 		rsync -a --exclude soak.ps1 --exclude pokeailday.exe --exclude 'classic-*.png' dist/ $$d/; \
 		cp target/$$t-pc-windows-msvc/dev-dist/pokeailday.exe $$d/; \

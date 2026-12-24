@@ -1,15 +1,17 @@
 // dev.pokeailday.com: the unlisted dev build download page, macOS and Windows (docs/operations/windows-dev-download.md).
 // Both sessions deploy this Worker: read the live page first and keep the other platform's part.
 const MACOS = {
-  version: "0.4.5 (61)",
-  url: "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.4.5-dev.61/pokeAIlday.dmg",
+  version: "0.4.5 (64)",
+  url: "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.4.5-dev.64/pokeAIlday.dmg",
 };
 // Set DOWNLOADS once the zips are hosted; an empty URL shows the button as not ready.
 const DOWNLOADS = {
-  version: "",
-  x64: "",
-  arm64: "",
+  version: "0.1.0 dev.1",
+  x64: "https://github.com/char-labs/PokeAIlday-downloads/releases/download/windows-v0.1.0-dev.1/PokeAIlday-windows-x86_64.zip",
+  arm64: "https://github.com/char-labs/PokeAIlday-downloads/releases/download/windows-v0.1.0-dev.1/PokeAIlday-windows-aarch64.zip",
 };
+// Whether the build has the debug Mixpanel token (`NO_ANALYTICS=1` leaves it out).
+const ANALYTICS = false;
 
 const page = () => `<!doctype html>
 <html lang="ko">
@@ -48,7 +50,7 @@ const page = () => `<!doctype html>
 <p class="note">
   테스트용 개발 빌드예요. 코드 서명이 없어서 처음 실행할 때 Windows SmartScreen 경고가 떠요.
   <b>추가 정보 → 실행</b>을 눌러 주세요. S 모드 PC에서는 실행되지 않아요.
-  사용 기록은 개발용 분석 프로젝트로만 보내요.
+  ${ANALYTICS ? "사용 기록은 개발용 분석 프로젝트로만 보내요." : "이 빌드는 사용 기록을 보내지 않아요."}
 </p>
 <div class="buttons">
   ${link(DOWNLOADS.x64, "일반 PC (x64)")}
