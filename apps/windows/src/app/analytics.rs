@@ -30,6 +30,8 @@ enum Message {
     Event(Event),
     /// The pet settings now: every later event carries them (spec 2026-12-17-pet-settings-analytics).
     PetSettings(PetSettings),
+    /// `githubPetStatus` from now on.
+    GitHubStatus(&'static str),
     /// Answered once everything before it is in the queue file.
     Flush(Sender<()>),
 }
@@ -62,6 +64,7 @@ impl Analytics {
             app_version: env!("CARGO_PKG_VERSION").to_owned(),
             profile_origin: None,
             pet: None,
+            github: "none",
         };
         let (sender, receiver) = mpsc::channel();
         let started = std::thread::Builder::new()
@@ -85,6 +88,11 @@ impl Analytics {
     /// `pet_menu_used` sent next carries the result of its change.
     pub fn pet_settings(&self, settings: PetSettings) {
         self.send(Message::PetSettings(settings));
+    }
+
+    /// Registers where the GitHub profile pet stands for the events after this one.
+    pub fn github_status(&self, status: &'static str) {
+        self.send(Message::GitHubStatus(status));
     }
 
     /// Waits, at most `timeout`, until what was recorded is in the queue file, so a quit keeps `app_quit`; the next
@@ -172,7 +180,7 @@ fn run(folder: &Path, mut context: Context, receiver: &Receiver<Message>) {
     let mut due: Option<Instant> = (!queue.items.is_empty()).then(Instant::now);
     let mut retry = FIRST_RETRY;
     // The pet settings last put on the profile, so `$set` goes only when they change.
-    let mut profile_pet: Option<PetSettings> = None;
+    let mut profile_pet: Option<(PetSettings, &'static str)> = None;
     loop {
         let mut messages: Vec<Message> = pending.drain(..).map(Message::Event).collect();
         let wait = due.map(|d| d.saturating_duration_since(Instant::now()));
@@ -210,6 +218,10 @@ fn run(folder: &Path, mut context: Context, receiver: &Receiver<Message>) {
                 Message::Flush(done) => flushed.push(done),
                 Message::PetSettings(settings) => {
                     context.pet = Some(settings);
+                    set_profile_pet(&context, &mut queue, &mut profile_pet);
+                }
+                Message::GitHubStatus(status) => {
+                    context.github = status;
                     set_profile_pet(&context, &mut queue, &mut profile_pet);
                 }
                 Message::Event(event) => {
@@ -262,9 +274,14 @@ fn run(folder: &Path, mut context: Context, receiver: &Receiver<Message>) {
 }
 
 /// `people.set` of the pet settings once the profile is known (not in a QA run), and again only when they change.
-fn set_profile_pet(context: &Context, queue: &mut Queue, last: &mut Option<PetSettings>) {
+fn set_profile_pet(
+    context: &Context,
+    queue: &mut Queue,
+    last: &mut Option<(PetSettings, &'static str)>,
+) {
     let identified = !context.qa && context.distinct_id.is_some();
-    let Some(pet) = context.pet.filter(|p| identified && *last != Some(*p)) else {
+    let now = |p: &PetSettings| Some((*p, context.github));
+    let Some(pet) = context.pet.filter(|p| identified && *last != now(p)) else {
         return;
     };
     queue.push(Queued {
@@ -272,7 +289,7 @@ fn set_profile_pet(context: &Context, queue: &mut Queue, last: &mut Option<PetSe
         time_ms: analytics::now_ms(),
         body: context.set_pet(&pet),
     });
-    *last = Some(pet);
+    *last = now(&pet);
 }
 
 /// `$os_version`: the real build (`GetVersionEx` reports 6.2 to unmanifested callers), e.g. `10.0.22631`.

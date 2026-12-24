@@ -5,6 +5,7 @@ use super::readme;
 use crate::l10n::Language;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+use std::cell::Cell;
 
 const COMMIT_MESSAGE: &str = "chore: update PokeAIlday pet";
 /// Refresh a little before the access token's end so a request never starts with a dying token.
@@ -94,6 +95,8 @@ struct File {
 pub struct Client<T> {
     pub client_id: String,
     pub transport: T,
+    /// Whether the README still showed the GIF at the last publish; None before one.
+    pub readme_shows_pet: Cell<Option<bool>>,
 }
 
 impl<T: Transport> Client<T> {
@@ -322,11 +325,15 @@ impl<T: Transport> Client<T> {
         now: i64,
     ) -> Outcome {
         self.run(tokens, now, &|token, login| {
-            if mode == Mode::Automatic
-                && let Some(file) = self.file(token, login, README)?
-                && readme::is_owned_by_another(readme_text(&file)?, owner)
-            {
-                return Ok(Outcome::TakenOver);
+            if mode == Mode::Automatic {
+                let file = self.file(token, login, README)?;
+                let text = file.as_ref().map(readme_text).transpose()?.unwrap_or("");
+                if readme::is_owned_by_another(text, owner) {
+                    return Ok(Outcome::TakenOver);
+                }
+                // The file name rather than the markers: the user may have kept only the image.
+                self.readme_shows_pet
+                    .set(Some(text.contains(readme::GIF_PATH)));
             }
             let mut changed =
                 self.write(token, login, readme::GIF_PATH, |_| Ok(Some(gif.to_vec())))?;
@@ -335,6 +342,7 @@ impl<T: Transport> Client<T> {
                     let text = current.map(readme_text).transpose()?;
                     Ok(readme::inserting(text, language, owner, gif).map(String::into_bytes))
                 })?;
+                self.readme_shows_pet.set(Some(true));
             }
             Ok(if changed {
                 Outcome::Published
@@ -704,6 +712,7 @@ pub mod tests {
         Client {
             client_id: "id".into(),
             transport: fake,
+            readme_shows_pet: Default::default(),
         }
     }
 

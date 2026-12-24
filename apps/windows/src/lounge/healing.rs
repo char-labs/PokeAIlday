@@ -168,6 +168,16 @@ pub fn pattern_texture(keys: &[[u32; 2]], frame: u32) -> usize {
         .map_or(0, |k| k[1] as usize)
 }
 
+/// `chargeLine`: what the nurse says of a charge that is not full yet, in words and never the numbers behind it.
+pub fn charge_line(progress: f64) -> &'static str {
+    match progress {
+        p if p < 0.2 => "회복 기계가 이제 막\n충전을 시작했습니다.",
+        p if p < 0.5 => "회복 기계가 충전되고 있습니다.\n아직 절반은 되지 않았습니다.",
+        p if p < 0.8 => "회복 기계가\n절반 넘게 충전됐습니다.",
+        _ => "회복 기계가 거의 다 충전됐습니다.\n조금만 더 기다려 주십시오.",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

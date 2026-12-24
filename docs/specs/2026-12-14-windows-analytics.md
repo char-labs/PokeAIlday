@@ -5,7 +5,7 @@
 
 ## 계약
 
-- 이벤트·속성 이름과 값, 한글 값 표기(`AnalyticsValueLabel`), `$insert_id`·`time`(ms)·`metricDefinitionVersion`(1)·`eventSchemaVersion`(6)·`profileOrigin`·`clockAnomaly`·`environment`·`traffic_type`은 macOS([계측 계획](../plans/2026-11-11-product-value-metrics-instrumentation.md), [지표 명세](2026-11-09-product-value-metrics.md))와 같다. 같은 Mixpanel 프로젝트(Debug는 개발, Release는 운영)로 보낸다.
+- 이벤트·속성 이름과 값, 한글 값 표기(`AnalyticsValueLabel`), `$insert_id`·`time`(ms)·`metricDefinitionVersion`(1)·`eventSchemaVersion`(7)·`profileOrigin`·`clockAnomaly`·`environment`·`traffic_type`은 macOS([계측 계획](../plans/2026-11-11-product-value-metrics-instrumentation.md), [지표 명세](2026-11-09-product-value-metrics.md))와 같다. 같은 Mixpanel 프로젝트(Debug는 개발, Release는 운영)로 보낸다.
 - 기기 구분: Windows 이벤트는 `$os`에 `Windows`를 보낸다. macOS SDK는 이미 `$os`에 `macOS`를 자동으로 붙이므로, 기존 macOS 데이터도 같은 속성으로 나뉜다. `mp_lib`는 `pokeailday-windows`(macOS SDK는 `swift`), `$os_version`은 Windows 빌드 번호, `$app_version_string`은 Windows 앱 버전이다. 앱 버전 문자열은 두 앱이 따로 매기므로 버전으로 집계할 때는 `$os`와 함께 거른다.
 - ID: 분석 프로필 ID(`distinct_id`)와 `$device_id`, 이벤트·마일스톤·조우·성장 구간 ID는 모두 Windows에서 새로 만든 UUID v4다. Windows 세이브는 macOS 세이브를 가져오지 않으므로 macOS 프로필 ID와 겹치지 않는다. 프로필은 세이브(`GameSave.analytics`)에 두어 재실행·백업 복구에서 유지한다. 처음 실행이면 `newAdventure`, 분석 이전 세이브에 포켓몬이 있으면 `existingSave`이며, 사용자 프로필에 `profileOrigin`을 `$set_once`로 등록한다.
 - 토큰: 빌드할 때 `POKEAILDAY_MIXPANEL_TOKEN_DEBUG`(debug 빌드)·`POKEAILDAY_MIXPANEL_TOKEN_RELEASE`(release 빌드) 환경 변수를 실행 파일에 넣는다. 없으면 아무것도 보내지 않는다. `POKEAILDAY_ANALYTICS_QA=1`이면 `traffic_type`이 `qa`이고 무작위 ID로 보낸다. debug 빌드만 `POKEAILDAY_MIXPANEL_SERVER_URL`로 전송 주소를 바꿀 수 있다(`scripts/analytics-capture-server.py`).

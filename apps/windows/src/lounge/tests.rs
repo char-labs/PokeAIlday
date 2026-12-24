@@ -428,6 +428,22 @@ fn an_uncharged_machine_only_explains_the_wait() {
     assert!(!v.talking() && v.walker.healing.is_none());
 }
 
+/// macOS d83133a0: the nurse says how far the charge is, with an English line for each step.
+#[test]
+fn the_nurse_says_how_far_the_machine_is_charged() {
+    use super::healing::charge_line;
+    use crate::l10n::Language;
+    let steps = [(0.0, 0.19), (0.2, 0.49), (0.5, 0.79), (0.8, 0.99)];
+    let lines = steps.map(|(from, to)| {
+        assert_eq!(charge_line(from), charge_line(to));
+        charge_line(from)
+    });
+    for (i, line) in lines.iter().enumerate() {
+        assert!(!lines[..i].contains(line));
+        assert_ne!(Language::English.s(line), *line);
+    }
+}
+
 /// `aClickMapsToTheTileDrawnUnderIt` and the nurse half of `spritesStandSixUnitsSouthOfTheirTileLikeTheOriginal`.
 #[test]
 fn a_click_maps_to_the_tile_drawn_under_it() {

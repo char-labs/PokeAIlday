@@ -167,6 +167,8 @@ struct App {
     saver: saver::Saver,
     /// What the GitHub profile pet's worker was last told, so only a change is sent.
     github: Option<GitHubPet>,
+    /// The Pokémon the desktop picture shows: when the first one faints or is healed, another picture is read.
+    lead: Option<String>,
     /// `app_quit`'s reason, set by the way out taken.
     quit_reason: Option<&'static str>,
     game: GameSave,
@@ -180,6 +182,7 @@ struct App {
     lead_dex: Option<(String, u32)>,
     /// The lead's species and ability slot with its `encounter_lure`, cached for the same reason.
     lead_lure: Option<(String, u8, (i64, i64))>,
+    lead_facts: Option<LeadFacts>,
     picture: Option<Bitmap>,
     /// Points per art pixel of `picture` before the pet's scale (`pet_layout::design`).
     design: f64,
@@ -368,6 +371,7 @@ pub fn run() {
         }
     }
     analytics.pet_settings(pokeailday::analytics::PetSettings::of(&game.display));
+    analytics.github_status(github::analytics_status());
     if let Some(profile) = &game.analytics.profile {
         analytics.identify(profile);
     }
@@ -412,9 +416,12 @@ pub fn run() {
     for event in launch {
         analytics.record(event);
     }
-    let nickname = game.party.first().and_then(|p| p.nickname.clone());
-    let shiny = game.party.first().is_some_and(|p| p.shiny);
-    let form = game.party.first().and_then(|p| p.unown_form.clone());
+    let species = game.lead_growth().map_or(species, |g| g.species.clone());
+    let lead = game.lead();
+    let nickname = lead.and_then(|p| p.nickname.clone());
+    let shiny = lead.is_some_and(|p| p.shiny);
+    let form = lead.and_then(|p| p.unown_form.clone());
+    let lead = lead.map(|p| p.id.clone());
     let PetArt {
         picture,
         design,
@@ -463,6 +470,7 @@ pub fn run() {
             saver: saver::Saver::start(store, analytics.clone()),
             quit_reason: None,
             github: None,
+            lead,
             seen: pokeailday::analytics::transition::Snapshot::of(&game),
             display: pokeailday::analytics::display::Tracker::new(&game),
             game,
@@ -470,6 +478,7 @@ pub fn run() {
             analytics,
             lead_dex: None,
             lead_lure: None,
+            lead_facts: None,
             picture,
             design,
             balloon_icon: std::ptr::null_mut(),
@@ -562,7 +571,7 @@ pub fn run() {
             f64::from(display.panel_zoom) / 1000.0,
             display.panel_dragged,
         );
-        github::start(window);
+        github::start(window, app.analytics.clone());
         app.tell_github();
         // macOS 0.4.2: the card is advertised while the app runs, so requests arrive outside the lobby.
         app.nearby_presence(true);
@@ -698,10 +707,20 @@ struct PetArt {
     alerts: Alerts,
 }
 
+/// What `App::lead_facts` keeps of the last lead.
+struct LeadFacts {
+    id: String,
+    species: String,
+    female: bool,
+    /// Its Korean name.
+    name: String,
+}
+
 /// What the GitHub profile pet follows.
 #[derive(PartialEq)]
 struct GitHubPet {
     pet: Option<pokeailday::github::coordinator::Pet>,
+    stand_in: Option<String>,
     shows_name: bool,
     shows_level: bool,
 }
@@ -849,7 +868,7 @@ impl App {
     /// made here is released before returning; dancing only moves the window afterwards.
     /// EXP progress inside the level as the bar shows it, or `None` when "경험치 표시" is off.
     fn experience_fraction(&self) -> Option<f64> {
-        let pet = self.game.pet.as_ref()?;
+        let pet = self.game.lead_growth()?;
         self.game.display.shows_experience.then(|| {
             if pet.level >= 100 {
                 0.0
@@ -861,7 +880,7 @@ impl App {
 
     /// `desktopPet`'s state: the faint wins, then a pending evolution, then a waiting wild Pokémon.
     fn alert_kind(&self) -> AlertKind {
-        let lead = self.game.party.first();
+        let lead = self.game.lead();
         if lead.is_some_and(|p| p.hp == 0) {
             AlertKind::Fainted
         } else if lead.is_some_and(|p| p.pending_evolution.is_some()) {
@@ -914,7 +933,7 @@ impl App {
             _ => (regular, scale),
         };
         // `DesktopPetLayout.mirrorsSprite`: face the walking direction.
-        let species = self.game.pet.as_ref().map_or("", |p| p.species.as_str());
+        let species = self.game.lead_growth().map_or("", |p| p.species.as_str());
         let faces_right = faces_right(species, display.mini);
         let art = pokeailday::canvas::Image::from_bitmap(Bitmap {
             width: art.width,
@@ -1258,7 +1277,7 @@ impl App {
 
     /// `encounter_lure` of the lead.
     fn lure(&mut self) -> (i64, i64) {
-        let (Some(pet), Some(member)) = (&self.game.pet, self.game.party.first()) else {
+        let (Some(pet), Some(member)) = (self.game.lead_growth(), self.game.lead()) else {
             return (1, 1);
         };
         let slot = member.ability_slot;
@@ -1289,7 +1308,7 @@ impl App {
                 .map(|s| (species.to_owned(), s.dex));
         }
         let (Some((_, dex)), Some(member), Some(pet)) =
-            (&self.lead_dex, self.game.party.first(), &self.game.pet)
+            (&self.lead_dex, self.game.lead(), self.game.lead_growth())
         else {
             return;
         };
@@ -1345,19 +1364,60 @@ impl App {
             unsafe { SetCoalescableTimer(self.window, TIMER_SAVE, SAVE_AFTER_MS, None, 5_000) };
         }
         self.tell_github();
+        // The first Pokémon fainted or stands again: the desktop shows the new lead.
+        let lead = self.game.lead().map(|p| p.id.clone());
+        if lead != self.lead {
+            self.lead = lead;
+            self.reload_pet();
+        }
+    }
+
+    /// Whether the lead is female and its species' name in the app's language; the catalog is read only for another
+    /// Pokémon, since this runs with every change of the save.
+    fn lead_facts(&mut self) -> (bool, String) {
+        let (Some(member), Some(growth)) = (self.game.lead(), self.game.lead_growth()) else {
+            return (false, String::new());
+        };
+        let known = |f: &LeadFacts| f.id == member.id && f.species == growth.species;
+        if !self.lead_facts.as_ref().is_some_and(known) {
+            let catalog = Catalog::load();
+            self.lead_facts = Some(LeadFacts {
+                id: member.id.clone(),
+                species: growth.species.clone(),
+                female: member.gender(&catalog, &growth.species)
+                    == pokeailday::pokemon::Gender::Female,
+                name: catalog
+                    .species(&growth.species)
+                    .map_or_else(|| growth.species.clone(), |s| s.korean.clone()),
+            });
+        }
+        self.lead_facts.as_ref().map_or_else(Default::default, |f| {
+            let name = if self.text.korean {
+                &f.name
+            } else {
+                &f.species
+            };
+            (f.female, name.clone())
+        })
     }
 
     /// Hands the profile pet's worker what its GIF shows, when that changed.
     fn tell_github(&mut self) {
         use pokeailday::github::coordinator::{Event, Pet};
-        let lead = self.game.party.first();
+        let korean = self.text.korean;
+        let (female, name) = self.lead_facts();
+        let lead = self.game.lead();
+        let stand_in = (self.game.lead_index() > 0)
+            .then(|| lead.and_then(|l| l.nickname.clone()).unwrap_or(name));
         let shown = GitHubPet {
-            pet: self.game.pet.as_ref().map(|p| Pet {
+            stand_in,
+            pet: self.game.lead_growth().map(|p| Pet {
                 species: p.species.clone(),
                 form: lead.and_then(|l| l.unown_form.clone()),
                 shiny: lead.is_some_and(|l| l.shiny),
+                female,
                 level: p.level,
-                korean: self.text.korean,
+                korean,
             }),
             shows_name: self.game.display.shows_name,
             shows_level: self.game.display.shows_experience,
@@ -1367,6 +1427,7 @@ impl App {
         }
         github::send(Event::Pet {
             pet: shown.pet.clone(),
+            stand_in: shown.stand_in.clone(),
             shows_name: shown.shows_name,
             shows_level: shown.shows_level,
         });
@@ -1435,20 +1496,22 @@ impl App {
     fn earn(&mut self, tokens: u64) {
         let credited = self
             .game
-            .pet
-            .as_ref()
+            .lead_growth()
             .map(|p| (p.species.clone(), p.level, p.experience));
-        let pending = self
-            .game
-            .party
-            .first()
-            .and_then(|m| m.pending_evolution.clone());
+        let pending = self.game.lead().and_then(|m| m.pending_evolution.clone());
         let mut grew_to = None;
-        if let Some(pet) = &mut self.game.pet {
+        let mut changed = false;
+        // `applyTokens`: the lead grows, so not a fainted first Pokémon while another one stands.
+        let index = self.game.lead_index();
+        let mut growth = match index {
+            0 => self.game.pet.take(),
+            i => self.game.party[i].growth.take(),
+        };
+        if let Some(pet) = &mut growth {
             let before = (pet.level, pet.experience, pet.remaining_tokens);
             let levels = pet.apply_tokens(pokeailday::battle::game::growth_tokens(tokens));
             if levels > 0
-                && let Some(member) = self.game.party.first_mut()
+                && let Some(member) = self.game.party.get_mut(index)
             {
                 let catalog = Catalog::load();
                 member.level_changed(&catalog, &pet.species, before.0, pet.level);
@@ -1462,16 +1525,21 @@ impl App {
             if levels > 0 {
                 grew_to = Some(pet.level);
             }
-            if before != (pet.level, pet.experience, pet.remaining_tokens) {
-                self.mark_dirty();
-            }
+            changed = before != (pet.level, pet.experience, pet.remaining_tokens);
+        }
+        match index {
+            0 => self.game.pet = growth,
+            i => self.game.party[i].growth = growth,
+        }
+        if changed {
+            self.mark_dirty();
         }
         if let Some((species, level, experience)) = credited {
             self.record_token_growth(tokens, &species, level, experience, pending);
         }
         if let Some(level) = grew_to {
             self.tray(NIM_MODIFY);
-            if let Some(id) = self.game.party.first().map(|m| m.id.clone()) {
+            if let Some(id) = self.game.lead().map(|m| m.id.clone()) {
                 let notice =
                     pokeailday::notices::level_up(&id, &self.label, level, self.language());
                 if self.notices.once(&notice.key) {
@@ -1656,7 +1724,7 @@ impl App {
             hIcon: app_icon(true),
             ..Default::default()
         };
-        let tip = match &self.game.pet {
+        let tip = match self.game.lead_growth() {
             Some(pet) => format!("PokeAIlday · {} Lv.{}", self.label, pet.level),
             None => "PokeAIlday".to_owned(),
         };
@@ -1830,12 +1898,13 @@ impl App {
 
     /// The lead evolved or was renamed: its pictures and name are read on a worker (`WM_APP_PET_ART`).
     fn reload_pet(&self) {
-        let Some(species) = self.game.pet.as_ref().map(|p| p.species.clone()) else {
+        let Some(species) = self.game.lead_growth().map(|p| p.species.clone()) else {
             return;
         };
-        let nickname = self.game.party.first().and_then(|p| p.nickname.clone());
-        let shiny = self.game.party.first().is_some_and(|p| p.shiny);
-        let form = self.game.party.first().and_then(|p| p.unown_form.clone());
+        let lead = self.game.lead();
+        let nickname = lead.and_then(|p| p.nickname.clone());
+        let shiny = lead.is_some_and(|p| p.shiny);
+        let form = lead.and_then(|p| p.unown_form.clone());
         let (window, korean) = (self.window as usize, self.text.korean);
         std::thread::spawn(move || {
             let art = Box::into_raw(Box::new(pet_art(&species, nickname, korean, shiny, form)));
@@ -3042,7 +3111,7 @@ fn settle_nickname(id: &str, text: Option<&str>) -> bool {
         let done = match text {
             Some(text) => {
                 let renamed = pokeailday::adventure::rename(&mut app.game, id, text);
-                if renamed && app.game.party.first().is_some_and(|p| p.id == id) {
+                if renamed && app.game.lead().is_some_and(|p| p.id == id) {
                     app.reload_pet();
                 }
                 renamed
@@ -3104,7 +3173,7 @@ fn settle_evolution(index: usize, accept: bool) -> Option<pokeailday::pokemon::P
         } else {
             "cancelEvolution"
         }));
-        if index == 0 && changed.0 != changed.1 {
+        if index == app.game.lead_index() && changed.0 != changed.1 {
             app.reload_pet();
         }
         app.draw();
@@ -3174,7 +3243,7 @@ fn use_stone(
             return None;
         }
         app.mark_dirty();
-        if index == 0 {
+        if index == app.game.lead_index() {
             app.reload_pet();
         }
         app.draw();

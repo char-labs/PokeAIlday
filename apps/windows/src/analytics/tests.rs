@@ -19,6 +19,7 @@ fn context() -> Context {
         app_version: "0.1.0".into(),
         profile_origin: Some("newAdventure".into()),
         pet: None,
+        github: "none",
     }
 }
 
@@ -47,6 +48,7 @@ fn every_event_carries_the_current_pet_settings() {
         ..Display::default()
     };
     cx.pet = Some(PetSettings::of(&changed));
+    cx.github = "paused";
     let used = Event::new(
         "pet_menu_used",
         vec![("item", "mini".into()), ("from", "menuBar".into())],
@@ -64,6 +66,7 @@ fn every_event_carries_the_current_pet_settings() {
         ),
         (&json!(false), &json!(true), &json!(false), &json!(true))
     );
+    assert_eq!(p["githubPetStatus"], "자동 반영 꺼짐");
     assert_eq!(p["eventSchemaVersion"], EVENT_SCHEMA_VERSION);
     let growth = cx.track(&Event::new("token_growth_daily", vec![]), false);
     for key in PetSettings::KEYS {
@@ -71,7 +74,9 @@ fn every_event_carries_the_current_pet_settings() {
     }
     let set = cx.set_pet(&PetSettings::of(&changed));
     assert_eq!(set["$set"]["petScalePercent"], 175);
-    assert_eq!(set["$set"].as_object().map(|o| o.len()), Some(5));
+    assert_eq!(set["$set"].as_object().map(|o| o.len()), Some(6));
+    assert_eq!(set["$set"]["githubPetStatus"], "자동 반영 꺼짐");
+    assert!(growth["properties"]["githubPetStatus"].is_null());
 }
 
 fn names(events: &[Event]) -> Vec<&str> {

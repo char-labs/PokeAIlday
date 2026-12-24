@@ -1531,7 +1531,7 @@ fn grid_move(key: Key, current: usize, available: &[usize]) -> usize {
 }
 
 /// `HGSSGymChallengeView.trimmed`: the picture cropped to its opaque pixels.
-fn trimmed(image: &Image) -> Image {
+pub(crate) fn trimmed(image: &Image) -> Image {
     let (mut x0, mut y0, mut x1, mut y1) = (image.width, image.height, 0, 0);
     for y in 0..image.height {
         for x in 0..image.width {

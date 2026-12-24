@@ -1,12 +1,13 @@
 //! The GitHub profile pet's worker (docs/specs/2026-12-23-windows-github-profile-pet.md): it owns the coordinator, so
 //! GitHub, drawing the GIF, the quiet minute and the save dialog never hold the UI thread. The panel reads `view`.
 
-use super::{net, panel, wide};
+use super::{analytics::Analytics, net, panel, wide};
 use pokeailday::canvas::Image;
 use pokeailday::github::api::{Client, Request, Response, TokenStore, Tokens, Transport};
 use pokeailday::github::coordinator::{Action, Coordinator, Event, Host, Settings, Shown, View};
 use pokeailday::github::{gif, readme};
 use pokeailday::nameplate;
+use pokeailday::pokemon::Catalog;
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::sync::{Mutex, MutexGuard, PoisonError};
@@ -35,13 +36,13 @@ fn folder() -> Option<PathBuf> {
 }
 
 /// Starts the worker; `window` is the app's, which owns what the worker copies.
-pub(super) fn start(window: HWND) {
+pub(super) fn start(window: HWND, analytics: Analytics) {
     let (sender, receiver) = channel();
     *lock(&SENDER) = Some(sender.clone());
     let window = window as usize;
     let _ = std::thread::Builder::new()
         .name("github".into())
-        .spawn(move || run(window as HWND, sender, &receiver));
+        .spawn(move || run(window as HWND, analytics, sender, &receiver));
 }
 
 pub(super) fn send(event: Event) {
@@ -76,20 +77,28 @@ pub(super) fn forget() {
     }
 }
 
-fn run(window: HWND, sender: Sender<Event>, receiver: &Receiver<Event>) {
+fn stored() -> Option<Settings> {
+    let bytes = std::fs::read(folder()?.join("state.json")).ok()?;
+    serde_json::from_slice(&bytes).ok()
+}
+
+/// `githubPetStatus` for the events recorded before the worker runs.
+pub(super) fn analytics_status() -> &'static str {
+    stored().map_or("none", |s| s.analytics_status())
+}
+
+fn run(window: HWND, analytics: Analytics, sender: Sender<Event>, receiver: &Receiver<Event>) {
     let client = CLIENT_ID.filter(|id| !id.is_empty()).map(|id| Client {
         client_id: id.to_owned(),
         transport: Https,
+        readme_shows_pet: Default::default(),
     });
     if client.is_some() {
         watch_network(sender);
     }
-    let stored = folder()
-        .and_then(|f| std::fs::read(f.join("state.json")).ok())
-        .and_then(|bytes| serde_json::from_slice::<Settings>(&bytes).ok());
-    let host = Shell { window };
+    let host = Shell { window, analytics };
     let version = env!("CARGO_PKG_VERSION");
-    let mut coordinator = Coordinator::new(client, Sealed, host, stored, version);
+    let mut coordinator = Coordinator::new(client, Sealed, host, stored(), version);
     loop {
         let next = match coordinator.deadline() {
             Some(at) => {
@@ -188,6 +197,7 @@ impl TokenStore for Sealed {
 
 struct Shell {
     window: HWND,
+    analytics: Analytics,
 }
 
 impl Host for Shell {
@@ -195,18 +205,23 @@ impl Host for Shell {
         super::unix_now()
     }
 
-    fn local_time(&self, at: i64) -> String {
-        local_time(at).unwrap_or_default()
+    fn local_time(&self, at: i64, korean: bool) -> String {
+        local_time(at, korean).unwrap_or_default()
     }
 
     fn render(&mut self, shown: &Shown) -> Option<Vec<u8>> {
         let (pet, look) = (&shown.pet, shown.look);
         // Without the nickname the label is the species' name.
         let art = super::pet_art(&pet.species, None, pet.korean, pet.shiny, pet.form.clone());
-        let picture = if look.mini {
-            art.mini_icon
+        let dex = Catalog::load().species(&pet.species)?.dex;
+        let (picture, faces_right) = if look.mini {
+            let icon = art.mini_icon.map(Image::from_bitmap);
+            (icon, super::faces_right(&pet.species, true))
         } else {
-            art.picture
+            let sprites = super::sprite_folder()?;
+            let form = pet.form.as_deref();
+            let front = gif::front(sprites.parent()?, dex, form, pet.female, pet.shiny);
+            (front, gif::front_faces_right(dex))
         };
         let lines: Vec<String> = [
             look.shows_name.then_some(art.label),
@@ -225,8 +240,7 @@ impl Host for Shell {
             .iter()
             .filter_map(|line| nameplate::name_image(&font, line).map(Image::from_bitmap))
             .collect();
-        let faces_right = super::faces_right(&pet.species, look.mini);
-        gif::render(&Image::from_bitmap(picture?), &plates, look, faces_right)
+        gif::render(&picture?, &plates, look, faces_right)
     }
 
     fn copy(&mut self, text: &str) {
@@ -256,10 +270,15 @@ impl Host for Shell {
             panel::pet_display_changed();
         }
     }
+
+    fn record(&mut self, status: &'static str, event: pokeailday::analytics::Event) {
+        self.analytics.github_status(status);
+        self.analytics.record(event);
+    }
 }
 
-/// The user's short date and time.
-fn local_time(at: i64) -> Option<String> {
+/// The short date and time in the app's language.
+fn local_time(at: i64, korean: bool) -> Option<String> {
     use windows_sys::Win32::Foundation::FILETIME;
     use windows_sys::Win32::Globalization::{
         DATE_SHORTDATE, GetDateFormatEx, GetTimeFormatEx, TIME_NOSECONDS,
@@ -272,8 +291,9 @@ fn local_time(at: i64) -> Option<String> {
     };
     let (mut utc, mut local) = (SYSTEMTIME::default(), SYSTEMTIME::default());
     let (mut date, mut time) = ([0u16; 80], [0u16; 80]);
-    let locale = std::ptr::null();
-    // SAFETY: each call fills a buffer of ours of the given length; a null locale is the user's.
+    let name = wide(if korean { "ko-KR" } else { "en-US" });
+    let locale = name.as_ptr();
+    // SAFETY: each call fills a buffer of ours of the given length; the locale name outlives them.
     let (dates, times) = unsafe {
         if FileTimeToSystemTime(&file, &mut utc) == 0
             || SystemTimeToTzSpecificLocalTime(std::ptr::null(), &utc, &mut local) == 0
