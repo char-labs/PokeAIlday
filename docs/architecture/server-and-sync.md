@@ -12,12 +12,12 @@
 
 ### API 접속 경계
 
-Mac의 운영 주소는 웹 호스팅과 독립된 HTTPS 출처다. [운영용 ARM 구성](../../infra/arm/HOST.md)은 Nginx에서 TLS를 종료하고 허용한 Mac API만 내부로 전달한다. 인터넷으로 포트를 열지 않는다. 기존 Vercel 정적 웹에 API 프록시를 두지 않으며 이 구성에서는 웹 로그인도 끈다. 사설망 연결을 제공하기 전에는 다른 기기의 온라인 기능을 활성화할 수 없다. 로컬 개발에서는 API를 루프백에 직접 연결한다.
+Mac의 운영 주소는 웹 호스팅과 독립된 HTTPS 출처다. [운영용 ARM 구성](../../infra/arm/HOST.md)은 Nginx에서 TLS를 종료하고 허용한 Mac API만 내부로 전달한다. 인터넷으로 포트를 열지 않는다. 기존 Vercel 정적 웹에 API 프록시를 두지 않으며 이 구성에서는 대시보드용 웹 세션을 끈다. 앱에서 연 로그인 선택 페이지는 API의 인증 시작 주소로 브라우저를 이동할 수 있다. 사설망 연결을 제공하기 전에는 다른 기기의 온라인 기능을 활성화할 수 없다. 로컬 개발에서는 API를 루프백에 직접 연결한다.
 
 ### 장애와 동의
 
 - 게임 서버가 중단돼도 성장·조우·NPC전·로컬 저장/복원·근처 대전과 교환을 계속한다. GitHub 프로필 펫은 GitHub에 직접 게시하므로 GitHub 자체의 연결과 권한이 필요하다.
-- GitHub OAuth 로그인은 사용자 계정과 기기 세션을 만든다. 세이브 업로드에는 별도 동의가 필요하다. 게임 서버는 README 저장소 쓰기 권한을 받지 않는다.
+- Google 또는 GitHub로 처음 로그인하면 계정과 기기 세션을 만든다. 세이브 업로드에는 별도 동의가 필요하다. 게임 서버는 README 저장소 쓰기 권한을 받지 않는다.
 - 동기화 실패 시 로컬 기록을 보존하고 나중에 재시도한다. 로그인·회원탈퇴·전적 조회·온라인 대전·교환은 서버 응답이 필요하다. 결과를 모르면 기존 요청이나 거래의 서버 상태부터 확인한다.
 
 ### 클라우드 저장과 복구
@@ -79,14 +79,14 @@ JPA Open Session in View는 비활성화한다. HTTP 응답은 DTO로 구성하�
 
 ### 레거시 세이브와 공통 원칙
 
-1. GitHub OAuth로 계정을 연결하고 기기별 세션을 발급한다. GitHub access token은 보관하지 않는다.
+1. Google 또는 GitHub로 계정을 연결하고 기기별 세션을 발급한다. GitHub access token은 보관하지 않는다.
 2. macOS 앱은 게임 데이터를 로컬에 먼저 저장한 뒤, 저장 문서 전체를 `expectedVersion`과 함께 전송한다.
 3. 서버는 인증 세션의 사용자 ID를 기준으로 버전을 검사하고 DB 트랜잭션에서 저장한다.
 4. 버전이 다르면 `409 STALE_STATE_VERSION`과 서버 스냅샷을 반환한다. 클라이언트는 로컬/서버본을 보존해 사용자가 선택하게 한다.
 5. 재시도 중에도 로컬 데이터는 지우지 않는다. AI 원본 로그와 토큰별 카운터는 서버로 전송하지 않는다.
 6. 서버본과 로컬본이 모두 있으면 최초 로그인에서도 사용자 선택을 받는다. 변경되지 않은 세이브는
    지문으로 판별해 업로드하지 않으며, 실패한 변경은 앱 활성 중 30초 간격으로 재시도한다.
-7. 세션은 30일 만료이며 만료 7일 전부터 API 요청 시 회전한다. 이미 만료된 세션은 GitHub 로그인을 다시 한다.
+7. 세션은 30일 만료이며 만료 7일 전부터 API 요청 시 회전한다. 이미 만료된 세션은 연결된 제공자로 다시 로그인한다.
 8. 게임 정책은 서버가 버전과 함께 제공하고 쓰기 경계에서 다시 검사한다. 클라이언트는 정책을 표시할 수 있지만 최종 규칙 판정을 하지 않는다.
 9. 야생 조우·볼 구매·포획은 `/v1/game/commands`를 사용한다. 서버 명령이 적용된 이후의
    잔액·아이템·조우·전투·파티 구성·HP·개체값은 전체 세이브 PUT으로 덮어쓸 수 없다.
@@ -119,7 +119,7 @@ WebSocket·APNs 전달 보장은 추가하지 않는다. 상대 선택은 확정
 
 ### 기존 게임·인증 데이터
 
-- `app_users`: GitHub 식별자와 제품 사용자 ID.
+- `app_users`: 제품 사용자 ID와 연결된 Google sub 또는 GitHub 숫자 ID·로그인명. 제공자별로 한 계정만 연결한다.
 - `device_sessions`: 해시된 기기 세션 토큰, 기기 식별자, 폐기/만료 시각.
 - `game_saves`: 계정별 JSON 스냅샷, 스키마 버전, optimistic lock 버전.
 - `oauth_states`, `login_codes`: 짧은 만료 시간을 갖는 일회성 OAuth state와 앱 교환 코드.
@@ -151,17 +151,18 @@ WebSocket·APNs 전달 보장은 추가하지 않는다. 상대 선택은 확정
 초기 세이브 PUT과 지연 실시간 버전 이벤트도 같은 계정 행을 먼저 잠근다.
 탈퇴가 먼저 커밋된 계정의 PUT은 401로 종료되고, 지연 이벤트는 버전 프로젝션을 만들지 않고 완료된다.
 
-### GitHub OAuth 운영 설정
+### 앱에서 시작한 Google·GitHub 로그인
 
-API 환경에 `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GITHUB_CALLBACK_URL`을 설정한다.
-Callback URL은 API의 `/v1/auth/github/callback`이어야 한다. 앱에는 client secret을 포함하지 않는다.
-macOS 로그인은 `ASWebAuthenticationSession`을 사용하고 `pokeailday://auth/callback`으로 복귀한다.
-새 계정 창의 HTTPS 출처는 `POKEAILDAY_CLOUD_ORIGIN`으로 설정한다. Debug 빌드에서만 `POKEAILDAY_API_URL`로 덮어쓸 수 있다. `PokeAIldayAPIBaseURL`은 기존 경로의 설정이다.
-DB에는 GitHub 숫자 ID/로그인 이름, 해시된 일회용 코드와 세션만 보관하고 GitHub access token은 폐기한다.
-OAuth 시작 상태는 10분 만료이며 성공한 교환에서 한 번만 사용된다.
-시작 요청과 60초 주기 정리에서 만료 상태를 삭제한다. API 인스턴스는 DB에서
-승인을 직렬화하며, 동시에 유효한 상태가 10,000개면 신규 시작에 HTTP 429를 반환한다.
-만료된 콜백은 GitHub에 요청하지 않고 `invalid_state`로 돌아간다.
+1. Mac은 기기 ID, 임의의 상태값과 S256 챌린지를 `POST /v1/auth/attempts`로 보낸다. 5분 유효한 일회용 시도 ID만 `https://pokeailday.com/login/#attempt=…` 또는 `/en/login/`의 URL 조각으로 전달한다. 검증용 원문은 Mac 메모리에 남는다.
+2. 웹이 조각을 지우고 사용자가 제공자를 선택하면 빌드에 지정된 HTTPS API의 `/v1/auth/{provider}/start`로 이동한다. 앱 연결 요청은 `provider` 조각으로 표시할 버튼을 한정하고 서버가 실제 요청과 대조한다. 사용자가 입력한 임의의 서버 주소로 이동하지 않는다.
+3. 서버는 제공자별 10분짜리 상태를 한 번만 소비한다. GitHub 사용자 ID 또는 Google의 서명·발급자·대상·만료·nonce를 검증한 ID 토큰의 sub로 식별한다. 이메일을 요청하거나 자동 병합에 사용하지 않는다. 제공자 토큰은 보관하지 않는다.
+4. 브라우저는 `pokeailday://auth/callback`으로 복귀한다. 앱은 상태를 확인한 뒤 2분짜리 코드와 기기 ID, 검증용 원문을 `POST /v1/auth/session/exchange`로 보낸다. 새 앱 코드는 잘못된 증명에도 재사용할 수 없다. 성공한 세션은 Keychain에 저장한다.
+5. 기존 사용자에게 다른 제공자를 연결하려면 시작 시 해당 Mac의 유효한 세션과 `linkProvider`를 보낸다. 교환 시에도 세션과 소유자를 재확인하고 같은 사용자 ID로 세션을 교체한다. 다른 사용자에게 연결된 식별자나 기존 제공자 교체는 409로 거절한다. 이미 별도로 생성한 계정끼리 저장을 합치지 않는다.
+6. 기존 GitHub 사용자의 UUID와 저장 관계를 V23에서 유지한다. Google 단독 계정에는 GitHub 로그인명이 없다. `GET /v1/cloud/account`는 연결된 `providers`를 반환한다. 로그인 방법과 GitHub 프로필 펫 쓰기 권한은 별도다.
+
+기존 GitHub 세션과 제한된 대시보드 경로는 유지한다. Nginx는 앱 시도 ID가 없는 제공자 시작 경로를 전달하지 않는다. 유효한 인증 상태와 티켓은 합산 10,000개까지 허용하고 만료 자료는 시작 시점 및 60초 주기로 정리한다.
+
+API는 `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GITHUB_CALLBACK_URL`과 같은 형식의 `GOOGLE_*` 설정을 쓴다. HTTPS 콜백은 각각 `/v1/auth/github/callback`, `/v1/auth/google/callback`이다. 앱과 웹에는 비밀값을 넣지 않는다. [운영 설정](../../infra/arm/HOST.md)을 참고한다.
 
 ## Virtual threads and save locking
 
