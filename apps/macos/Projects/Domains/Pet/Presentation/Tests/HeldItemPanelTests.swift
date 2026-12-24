@@ -123,9 +123,15 @@ struct HeldItemPanelTests {
         let empty = try image(holder)
         holder.heldItem = "potion"
         let held = try image(holder)
+        // Two renders of the same card can differ by 1/255 on the letters' smoothed edges, so only a visible change counts.
+        func differs(_ a: NSColor?, _ b: NSColor?) -> Bool {
+            guard let a, let b else { return a != b }
+            return zip([a.redComponent, a.greenComponent, a.blueComponent, a.alphaComponent],
+                       [b.redComponent, b.greenComponent, b.blueComponent, b.alphaComponent]).contains { abs($0 - $1) > 2.5 / 255 }
+        }
         var changed: [CGPoint] = []
         for y in 0..<empty.pixelsHigh {
-            for x in 0..<empty.pixelsWide where empty.colorAt(x: x, y: y) != held.colorAt(x: x, y: y) { changed.append(CGPoint(x: x, y: y)) }
+            for x in 0..<empty.pixelsWide where differs(empty.colorAt(x: x, y: y), held.colorAt(x: x, y: y)) { changed.append(CGPoint(x: x, y: y)) }
         }
         #expect(!changed.isEmpty)
         #expect(changed.allSatisfy { CGRect(x: 60, y: 48, width: 16, height: 16).contains($0) })
