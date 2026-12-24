@@ -121,13 +121,13 @@ windows-build:
 
 # Zips for the dev download page (x64 and ARM64), built with the debug Mixpanel token; see docs/operations/windows-dev-download.md.
 windows-dev-dist: windows-build
-	@test -n "$$POKEAILDAY_MIXPANEL_TOKEN_DEBUG" || { echo "windows-dev-dist: set POKEAILDAY_MIXPANEL_TOKEN_DEBUG" >&2; exit 1; }
+	@test -n "$$POKEAILDAY_MIXPANEL_TOKEN_DEBUG" || test -n "$(NO_ANALYTICS)" || { echo "windows-dev-dist: set POKEAILDAY_MIXPANEL_TOKEN_DEBUG, or NO_ANALYTICS=1 for a build that records nothing" >&2; exit 1; }
 	@test -n "$$POKEAILDAY_GITHUB_APP_CLIENT_ID" || echo "windows-dev-dist: no POKEAILDAY_GITHUB_APP_CLIENT_ID, so the GitHub profile pet can only save its GIF" >&2
 	rm -rf apps/windows/target/dev-download && mkdir -p apps/windows/target/dev-download
 	set -e; cd apps/windows; for t in x86_64 aarch64; do \
 		cargo xwin build --profile dev-dist --target $$t-pc-windows-msvc; \
 		d=target/dev-download/PokeAIlday-windows-$$t; mkdir -p $$d; \
-		rsync -a --exclude soak.ps1 --exclude pokeailday.exe dist/ $$d/; \
+		rsync -a --exclude soak.ps1 --exclude pokeailday.exe --exclude 'classic-*.png' dist/ $$d/; \
 		cp target/$$t-pc-windows-msvc/dev-dist/pokeailday.exe $$d/; \
 		(cd target/dev-download && zip -qr -X PokeAIlday-windows-$$t.zip PokeAIlday-windows-$$t && shasum -a 256 PokeAIlday-windows-$$t.zip > PokeAIlday-windows-$$t.zip.sha256); \
 	done
