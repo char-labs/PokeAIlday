@@ -6,6 +6,7 @@ services:
     restart: unless-stopped
     networks: [default, edge]
     environment:
+      GOOGLE_CALLBACK_URL: https://${ARM_API_DOMAIN:?set API hostname}/v1/auth/google/callback
       GITHUB_CALLBACK_URL: https://${ARM_API_DOMAIN:?set API hostname}/v1/auth/github/callback
       GITHUB_WEB_LOGIN_ENABLED: "false"
   nginx:

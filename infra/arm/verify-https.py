@@ -75,6 +75,19 @@ subjectAltName = DNS:localhost
             assert get(path)[0] == 404, path
         assert get("/v1/cloud/save", host="wrong.invalid")[0] == 404
         assert get("/v1/cloud/save")[0] == 401
+        for provider in ("github", "google"):
+            path = f"/v1/auth/{provider}/start"
+            assert get(path)[0] == 404
+            assert get(path + "?attempt=" + "x" * 43)[0] == 410
+        conn = HTTPSConnection("localhost", port, context=context, timeout=5)
+        try:
+            body = dict(deviceId="fa1f828f-f89b-46ac-8397-28426c2024ff", deviceName="Mac",
+                        codeChallenge=secrets.token_urlsafe(32), state=secrets.token_urlsafe(32))
+            conn.request("POST", "/v1/auth/attempts", json.dumps(body), {"Content-Type":"application/json"})
+            response = conn.getresponse()
+            assert response.status == 200 and len(json.load(response)["attemptId"]) == 43
+        finally:
+            conn.close()
         token = secrets.token_hex(32)
         digest = hashlib.sha256(token.encode()).hexdigest()
         compose("exec", "-T", "db", "psql", "-XAtq", "-v", "ON_ERROR_STOP=1", "-U", "pokeailday",

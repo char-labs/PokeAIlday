@@ -8,11 +8,16 @@ upstream game_api {
 limit_req_zone $login_key zone=login:1m rate=2r/s;
 map $uri $game_route {
     default deny;
-    ~^/v1/auth/(github/(start|callback)|session/exchange)$ login;
+    ~^/v1/auth/(attempts|(google|github)/(start|callback)|session/exchange)$ login;
     ~^/v1/auth/(account|session/refresh|sessions(/[0-9a-fA-F-]+)?)$ session;
     ~^/v1/cloud/(account|save|history|trades(/[0-9a-fA-F-]+)?)$ session;
     ~^/v1/battle-invitations(/[0-9a-fA-F-]+/response)?$ session;
     ~^/v1/pvp/(current|[0-9a-fA-F-]+/actions)$ session;
+}
+# Native sign-in must use an app-issued attempt. The legacy unbound start route stays private.
+map "$uri:$arg_attempt" $missing_attempt {
+    default 0;
+    ~^/v1/auth/(github|google)/start:$ 1;
 }
 map "$game_route:$http_authorization" $missing_token {
     default 0;
@@ -48,6 +53,7 @@ server {
 
     location / {
         if ($game_route = deny) { return 404; }
+        if ($missing_attempt) { return 404; }
         if ($missing_token) { return 401; }
         proxy_hide_header Cache-Control;
         proxy_set_header Host $host;
