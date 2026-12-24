@@ -20,6 +20,32 @@ const MARGIN: f64 = 4.0;
 const HOP_HEIGHT: f64 = 28.0;
 const RISE: f64 = 6.0;
 
+/// The HGSS front pictures whose body points right; the others point left or straight ahead (macOS looked at all 251,
+/// 2026-12-24). Lapras, Eevee, Meganium, Furret and Houndour only turn their heads left.
+const FRONTS_FACING_RIGHT: [u32; 9] = [8, 94, 97, 131, 133, 154, 162, 228, 245];
+
+pub fn front_faces_right(dex: u32) -> bool {
+    FRONTS_FACING_RIGHT.contains(&dex)
+}
+
+/// `frontPicture`: the picture the game's own screens show (`HGSSPokemonEntry`), trimmed so the feet touch the text.
+pub fn front(
+    resources: &std::path::Path,
+    dex: u32,
+    form: Option<&str>,
+    female: bool,
+    shiny: bool,
+) -> Option<Image> {
+    let mut names = crate::entry::sheet_names(dex, form, female, shiny, false);
+    if shiny {
+        names.extend(crate::entry::sheet_names(dex, form, female, false, false));
+    }
+    let sheet = names.iter().find_map(|n| Image::load(&resources.join(n)))?;
+    Some(crate::ui::badges::trimmed(&crate::entry::first_pose(
+        &sheet,
+    )))
+}
+
 /// What the GIF shows besides the pet itself.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Look {
@@ -637,7 +663,6 @@ pub mod tests {
         use crate::nameplate::name_image;
         let assets = crate::ui::reference::assets();
         let resources = assets.root();
-        let sprites = resources.join("PokemonSprites");
         let font = concat!(
             env!("CARGO_MANIFEST_DIR"),
             "/../macos/Projects/App/Resources/Fonts/Galmuri9.ttf"
@@ -650,7 +675,8 @@ pub mod tests {
             (249, "루기아"),
             (95, "롱스톤"),
         ] {
-            let sprite = Image::first_frame(&sprites, dex).unwrap();
+            let sprite = front(resources, dex, None, false, dex == 249).unwrap();
+            assert!(sprite.width <= 80 && sprite.height <= 80);
             assert_eq!(Palette::of(std::iter::once(&sprite)).mask, 0xFF_FFFF);
             let icon = resources.join(format!("PokemonMenuIcons/menu-{dex}.png"));
             let icon = Image::load(&icon).unwrap();

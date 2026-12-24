@@ -14,8 +14,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value as Json, json};
 
 pub const METRIC_DEFINITION_VERSION: i64 = 1;
-/// macOS `MixpanelAnalyticsRecorder.eventSchemaVersion`: 5 adds the pet settings to every event.
-pub const EVENT_SCHEMA_VERSION: i64 = 6;
+/// macOS `MixpanelAnalyticsRecorder.eventSchemaVersion`: 5 adds the pet settings to every event, 7 `githubPetStatus`.
+pub const EVENT_SCHEMA_VERSION: i64 = 7;
 /// What the device properties say this is; macOS's Mixpanel SDK sends `macOS` and `swift`.
 pub const OS: &str = "Windows";
 pub const LIB: &str = "pokeailday-windows";
@@ -304,6 +304,7 @@ pub fn korean(property: &str, value: &str) -> String {
             ("experience", "경험치 표시"),
             ("larger", "크게"),
             ("smaller", "작게"),
+            ("github", "GitHub 프로필 펫"),
             ("quit", "종료"),
         ],
         // Windows sends `menuBar` for the tray icon's menu, macOS's menu bar icon's counterpart.
@@ -374,6 +375,40 @@ pub fn korean(property: &str, value: &str) -> String {
             ("requiresApproval", "승인 필요"),
             ("failed", "실패"),
         ],
+        GITHUB_STATUS_KEY => &[
+            ("none", "연결 안 함"),
+            ("connected", "연결만 함"),
+            ("paused", "자동 반영 꺼짐"),
+            ("published", "사용 중"),
+        ],
+        "trigger" => &[
+            ("manual", "직접"),
+            ("automatic", "자동"),
+            ("remove", "제거"),
+        ],
+        "connectFailure" => &[
+            ("expired", "코드 만료"),
+            ("denied", "거절"),
+            ("network", "네트워크·응답 오류"),
+        ],
+        "publishFailure" => &[
+            ("forbidden", "쓰기 거부"),
+            ("conflict", "충돌"),
+            ("http", "HTTP 오류"),
+            ("network", "네트워크·응답 오류"),
+        ],
+        "setupNeed" => &[
+            ("profileRepo", "프로필 저장소 없음"),
+            ("install", "GitHub 앱 설치 필요"),
+        ],
+        "removedFrom" => &[
+            ("app", "앱에서 제거"),
+            ("disconnect", "연결 해제하며 제거"),
+            ("readme", "README에서 직접 삭제"),
+        ],
+        "disconnectReason" => &[("user", "직접 해제"), ("expired", "인증 만료·취소")],
+        // One value for both apps, so the report has one row.
+        "autoPublishReason" => &[("user", "직접"), ("anotherMac", "다른 Mac에서 연결")],
         "failedStage" => &[
             ("checking", "확인"),
             ("downloading", "다운로드"),
@@ -391,6 +426,9 @@ pub fn korean(property: &str, value: &str) -> String {
         .find(|(code, _)| *code == value)
         .map_or_else(|| value.to_owned(), |(_, label)| (*label).to_owned())
 }
+
+/// Where the GitHub profile pet stands, sent with the pet settings (spec 2026-12-23-github-pet-analytics).
+const GITHUB_STATUS_KEY: &str = "githubPetStatus";
 
 /// The pet settings in use now, sent with every event as super properties and kept on the profile
 /// (docs/specs/2026-12-17-pet-settings-analytics.md). Only these five values; never the place, size or species.
@@ -450,6 +488,8 @@ pub struct Context {
     pub profile_origin: Option<String>,
     /// The pet settings as last registered; None until the app sends them.
     pub pet: Option<PetSettings>,
+    /// `githubPetStatus`: none, connected, paused or published.
+    pub github: &'static str,
 }
 
 impl Context {
@@ -504,10 +544,12 @@ impl Context {
             for key in PetSettings::KEYS {
                 p.insert(key.into(), Json::Null);
             }
+            p.insert(GITHUB_STATUS_KEY.into(), Json::Null);
         } else if let Some(pet) = &self.pet {
             for (key, value) in PetSettings::KEYS.into_iter().zip(pet.values()) {
                 p.insert(key.into(), value);
             }
+            p.insert(GITHUB_STATUS_KEY.into(), self.github_status());
         }
         if clock_anomaly {
             p.insert("clockAnomaly".into(), json!(true));
@@ -515,13 +557,18 @@ impl Context {
         json!({ "event": event.name, "properties": p })
     }
 
+    fn github_status(&self) -> Json {
+        json!(korean(GITHUB_STATUS_KEY, self.github))
+    }
+
     /// `people.set` of the pet settings: the profile keeps the last ones used.
     pub fn set_pet(&self, pet: &PetSettings) -> Json {
-        let values: Map<String, Json> = PetSettings::KEYS
+        let mut values: Map<String, Json> = PetSettings::KEYS
             .into_iter()
             .map(String::from)
             .zip(pet.values())
             .collect();
+        values.insert(GITHUB_STATUS_KEY.into(), self.github_status());
         json!({
             "$token": self.token,
             "$distinct_id": self.distinct(),

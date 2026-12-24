@@ -2,6 +2,7 @@
 //! Writes go to a temporary file first; the previous good save is kept as `game.backup.json`.
 
 use crate::growth::Pet;
+use crate::pokemon::PartyPokemon;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::io::{self, Write};
@@ -387,9 +388,56 @@ fn is_zero(value: &u32) -> bool {
     *value == 0
 }
 
+impl GameSave {
+    /// `TrainerGame.lead`: the first Pokémon that has not fainted, or the first of all. The desktop pet, the tokens and
+    /// the GitHub profile pet follow it; the party's order stays.
+    pub fn lead_index(&self) -> usize {
+        self.party.iter().position(|p| p.hp > 0).unwrap_or(0)
+    }
+
+    pub fn lead(&self) -> Option<&PartyPokemon> {
+        self.party.get(self.lead_index())
+    }
+
+    /// Species, level and experience of the lead: `pet` holds the first member's, the others carry their own.
+    pub fn lead_growth(&self) -> Option<&Pet> {
+        match self.lead_index() {
+            0 => self.pet.as_ref(),
+            i => self.party[i].growth.as_ref(),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// macOS `TrainerGame.lead`: a fainted first Pokémon hands over to the next healthy one and gets it back healed.
+    #[test]
+    fn the_lead_is_the_first_pokemon_that_can_stand() {
+        let member = |hp, species: Option<&str>| PartyPokemon {
+            hp,
+            growth: species.map(Pet::starter),
+            ..PartyPokemon::default()
+        };
+        let mut save = GameSave {
+            pet: Some(Pet::starter("Charmander")),
+            party: vec![
+                member(0, None),
+                member(0, Some("Eevee")),
+                member(5, Some("Pikachu")),
+            ],
+            ..GameSave::default()
+        };
+        let species = |s: &GameSave| s.lead_growth().map(|g| g.species.clone());
+        assert_eq!(species(&save).as_deref(), Some("Pikachu"));
+        save.party[2].hp = 0;
+        assert_eq!(species(&save).as_deref(), Some("Charmander"));
+        save.party[0].hp = 9;
+        save.party[2].hp = 9;
+        assert_eq!(save.lead_index(), 0);
+        assert!(GameSave::default().lead().is_none());
+    }
 
     #[test]
     /// macOS e25fc1a1: 크게/작게 visit every 25% step, 100% to 75% included, and stop at the range's ends.

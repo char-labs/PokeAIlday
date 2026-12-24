@@ -569,7 +569,7 @@ impl View {
                     if ready {
                         "포켓몬을 쉬게 하겠습니까?"
                     } else {
-                        "지금은 회복을 준비하고 있습니다."
+                        super::healing::charge_line(self.charge)
                     },
                 ];
                 if !ready {

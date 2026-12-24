@@ -1,29 +1,37 @@
-//! macOS `GitHubPetCoordinator`: keeps the GitHub profile pet in step with the first party slot. One device login,
+//! macOS `GitHubPetCoordinator`: keeps the GitHub profile pet in step with the party's lead. One device login,
 //! then every change of what the GIF shows is published after a quiet minute. It runs on one worker: `handle` takes
 //! what happened, `tick` runs what is due at `deadline`, and `Host::show` hands the screen its state.
 
 use super::api::{Client, DeviceCode, Error, Mode, Outcome, TokenStore, Transport};
 use super::gif::Look;
 use super::readme;
+use crate::analytics::{Event as Record, Value};
 use crate::l10n::Language;
 use serde::{Deserialize, Serialize};
 
 /// How long the pet must stay the same before it is published, so a run of level-ups makes one commit.
 const QUIET: i64 = 60;
-/// A failed publish is tried again this often, or when the network changes.
-const RETRY: i64 = 15 * 60;
+/// Retries of one picture, `QUIET` apart; then only a change, the user, a connection that came back or a relaunch
+/// tries again (2026-12-23 user decision: no endless retries).
+const MAX_RETRIES: u32 = 3;
 /// While the user makes the profile repository or installs the app in the browser, it is looked for this often.
 const SETUP_CHECK: i64 = 5;
 /// 10 minutes of checks; after that 「다시 확인」 or coming back to the app starts them again.
 const SETUP_CHECKS: u32 = 120;
 const INSTALLATIONS: &str = "https://github.com/settings/installations";
 
-/// What the GIF shows of the first party slot (`PublicPet`); the nickname stays private.
+/// The retries of `Failed` that are over.
+const GAVE_UP: u32 = MAX_RETRIES + 1;
+
+/// What the GIF shows of the lead (`PublicPet`); the nickname stays private.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Pet {
     pub species: String,
     pub form: Option<String>,
     pub shiny: bool,
+    /// Some species' pictures differ between male and female.
+    #[serde(default)]
+    pub female: bool,
     pub level: u32,
     pub korean: bool,
 }
@@ -51,6 +59,8 @@ enum Failure {
     TakenOver,
     Forbidden,
     Other,
+    /// Not tried again by itself.
+    GaveUp,
 }
 
 impl Failure {
@@ -59,6 +69,7 @@ impl Failure {
             Failure::TakenOver => "다른 기기에서 연결해서 자동 반영을 껐어요.",
             Failure::Forbidden => "저장소에 쓸 수 없어요. 브랜치 보호 설정을 확인해 주세요.",
             Failure::Other => "반영하지 못했어요. 잠시 뒤 다시 해 볼게요.",
+            Failure::GaveUp => "반영하지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요.",
         }
     }
 }
@@ -76,8 +87,25 @@ pub struct Settings {
     auto: bool,
     /// Another device publishes the pet; 자동 반영 is off meanwhile.
     taken_over: bool,
+    /// The README has no pet: taken off in the app, or found deleted on GitHub.
+    off_readme: bool,
     mini: bool,
     scale: u8,
+}
+
+impl Settings {
+    /// `analyticsStatus`: where this PC stands, sent with every event.
+    pub fn analytics_status(&self) -> &'static str {
+        if self.login.is_none() {
+            "none"
+        } else if self.published.is_none() || self.off_readme {
+            "connected"
+        } else if self.auto {
+            "published"
+        } else {
+            "paused"
+        }
+    }
 }
 
 impl Default for Settings {
@@ -90,6 +118,7 @@ impl Default for Settings {
             failure: None,
             auto: true,
             taken_over: false,
+            off_readme: false,
             mini: false,
             scale: 2,
         }
@@ -121,6 +150,8 @@ pub struct View {
     pub last_published: Option<String>,
     pub failure: Option<&'static str>,
     pub message: Option<&'static str>,
+    /// The Pokémon on the profile while the first of the party is fainted.
+    pub stand_in: Option<String>,
     pub auto: bool,
     pub mini: bool,
     pub scale: u8,
@@ -147,9 +178,11 @@ pub enum Action {
 }
 
 pub enum Event {
-    /// The first party slot and the desktop pet's 이름 표시 and 경험치 표시, which the README pet follows.
+    /// The lead and the desktop pet's 이름 표시 and 경험치 표시, which the README pet follows. `stand_in`: the lead's
+    /// name while the first of the party is fainted.
     Pet {
         pet: Option<Pet>,
+        stand_in: Option<String>,
         shows_name: bool,
         shows_level: bool,
     },
@@ -162,8 +195,8 @@ pub enum Event {
 /// The shell's side.
 pub trait Host {
     fn now(&self) -> i64;
-    /// `at` as the user's local date and time.
-    fn local_time(&self, at: i64) -> String;
+    /// `at` as the local date and time in the app's language.
+    fn local_time(&self, at: i64, korean: bool) -> String;
     fn render(&mut self, shown: &Shown) -> Option<Vec<u8>>;
     fn copy(&mut self, text: &str);
     fn open(&mut self, link: &str);
@@ -171,6 +204,9 @@ pub trait Host {
     fn save_gif(&mut self, gif: &[u8]) -> Option<bool>;
     fn store(&mut self, settings: &Settings);
     fn show(&mut self, view: View);
+    /// Product analytics (spec 2026-12-23-github-pet-analytics) with `analytics_status` after the change; never the
+    /// login, the repository or an error's text.
+    fn record(&mut self, status: &'static str, event: Record);
 }
 
 struct Poll {
@@ -184,7 +220,13 @@ struct Scheduled {
     at: i64,
     /// `FirstOrManual` only for retrying one of those, so its README block still gets there.
     mode: Mode,
-    retry: bool,
+}
+
+/// The picture that failed to publish and how many times in a row.
+struct Failed {
+    shown: Shown,
+    count: u32,
+    offline: bool,
 }
 
 pub struct Coordinator<T, S, H> {
@@ -197,9 +239,11 @@ pub struct Coordinator<T, S, H> {
     uninstall: Option<String>,
     version: String,
     pet: Option<Pet>,
+    stand_in: Option<String>,
     shows_name: bool,
     shows_level: bool,
     scheduled: Option<Scheduled>,
+    failed: Option<Failed>,
     poll: Option<Poll>,
     /// The next check for the profile repository or the installation, and how many are left.
     setup: Option<(i64, u32)>,
@@ -215,6 +259,13 @@ enum By {
     User,
     /// A setup check, which leaves the screen alone until something changed.
     Setup,
+}
+
+fn trigger(mode: Mode) -> &'static str {
+    match mode {
+        Mode::Automatic => "automatic",
+        Mode::FirstOrManual => "manual",
+    }
 }
 
 const OFFLINE: &str = "GitHub에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.";
@@ -249,9 +300,11 @@ impl<T: Transport, S: TokenStore, H: Host> Coordinator<T, S, H> {
             uninstall: None,
             version: version.to_owned(),
             pet: None,
+            stand_in: None,
             shows_name: true,
             shows_level: true,
             scheduled: None,
+            failed: None,
             poll: None,
             setup: None,
             rendered: None,
@@ -298,19 +351,24 @@ impl<T: Transport, S: TokenStore, H: Host> Coordinator<T, S, H> {
         match event {
             Event::Pet {
                 pet,
+                stand_in,
                 shows_name,
                 shows_level,
             } => {
-                self.pet = pet;
+                (self.pet, self.stand_in) = (pet, stand_in);
                 (self.shows_name, self.shows_level) = (shows_name, shows_level);
                 self.schedule();
             }
             Event::NetworkChanged => {
-                let soon = self.host.now() + QUIET;
-                if let Some(s) = self.scheduled.as_mut().filter(|s| s.retry) {
-                    s.at = s.at.min(soon);
+                // Only a connection that was lost starts the retries again.
+                if self
+                    .failed
+                    .take_if(|f| f.offline && f.count >= GAVE_UP)
+                    .is_none()
+                {
+                    return;
                 }
-                return;
+                self.schedule();
             }
             Event::Returned => match self.status {
                 Status::NeedsProfileRepo(_) | Status::NeedsInstall(_) => {
@@ -340,7 +398,9 @@ impl<T: Transport, S: TokenStore, H: Host> Coordinator<T, S, H> {
             Action::Auto(on) => {
                 self.settings.auto = on;
                 self.store();
+                self.record_auto(on, "user");
                 self.scheduled = None;
+                self.failed = None;
                 self.schedule();
             }
             Action::Mini(on) => {
@@ -367,7 +427,12 @@ impl<T: Transport, S: TokenStore, H: Host> Coordinator<T, S, H> {
                 self.settings.auto = false;
                 self.settings.taken_over = false;
                 self.settings.published = None;
-                self.apply(&outcome, Mode::FirstOrManual, true);
+                if matches!(outcome, Outcome::Published | Outcome::Unchanged) {
+                    self.settings.off_readme = true;
+                    self.record_removal("app");
+                }
+                self.record_removal_failure(&outcome);
+                self.apply(&outcome, Mode::FirstOrManual, &Status::Working, true, false);
                 if outcome == Outcome::Published {
                     self.message = Some("제거해도 지난 커밋에는 남아요.");
                 }
@@ -390,10 +455,13 @@ impl<T: Transport, S: TokenStore, H: Host> Coordinator<T, S, H> {
                 let Some(outcome) = self.remove() else { return };
                 // Unchanged: the user had already taken it off the profile.
                 if matches!(outcome, Outcome::Published | Outcome::Unchanged) {
+                    self.settings.off_readme = true;
+                    self.record_removal("disconnect");
                     self.forget(true);
                 } else {
                     // Still connected, so the user can try again.
-                    self.apply(&outcome, Mode::FirstOrManual, true);
+                    self.record_removal_failure(&outcome);
+                    self.apply(&outcome, Mode::FirstOrManual, &Status::Working, true, false);
                     if self.status == Status::Connected {
                         self.message = Some("펫을 지우지 못해서 연결은 그대로 두었어요.");
                     }
@@ -404,6 +472,10 @@ impl<T: Transport, S: TokenStore, H: Host> Coordinator<T, S, H> {
     }
 
     fn connect(&mut self) {
+        if self.client.is_none() {
+            return;
+        }
+        self.record("github_pet_connect_started", Vec::new());
         let Some(client) = &self.client else { return };
         self.poll = None;
         self.setup = None;
@@ -453,6 +525,7 @@ impl<T: Transport, S: TokenStore, H: Host> Coordinator<T, S, H> {
                 Ok(login) if self.tokens.save(&tokens) => {
                     self.settings.login = Some(login);
                     self.store();
+                    self.record("github_pet_connected", Vec::new());
                     self.publish(Mode::FirstOrManual, By::User);
                 }
                 Ok(_) => self.login_failed(Error::Malformed),
@@ -468,6 +541,21 @@ impl<T: Transport, S: TokenStore, H: Host> Coordinator<T, S, H> {
             Error::Denied => "GitHub에서 연결을 거절했어요.",
             _ => OFFLINE,
         });
+        let reason = match error {
+            Error::Expired => "expired",
+            Error::Denied => "denied",
+            _ => "network",
+        };
+        self.record(
+            "github_pet_connect_failed",
+            vec![("connectFailure", reason.into())],
+        );
+    }
+
+    fn gave_up(&self, shown: &Shown) -> bool {
+        self.failed
+            .as_ref()
+            .is_some_and(|f| f.shown == *shown && f.count >= GAVE_UP)
     }
 
     fn shown(&self) -> Option<Shown> {
@@ -495,15 +583,11 @@ impl<T: Transport, S: TokenStore, H: Host> Coordinator<T, S, H> {
         }
         let mode = self.scheduled.take().map_or(Mode::Automatic, |s| s.mode);
         if let Some(shown) = current
+            && !self.gave_up(&shown)
             && (mode == Mode::FirstOrManual || self.settings.published.as_ref() != Some(&shown))
         {
             let at = self.host.now() + QUIET;
-            self.scheduled = Some(Scheduled {
-                shown,
-                at,
-                mode,
-                retry: false,
-            });
+            self.scheduled = Some(Scheduled { shown, at, mode });
         }
     }
 
@@ -559,22 +643,56 @@ impl<T: Transport, S: TokenStore, H: Host> Coordinator<T, S, H> {
             self.rendered = Some((shown, gif));
             return;
         }
+        if by == By::User {
+            self.failed = None;
+        }
+        if let Outcome::Failed(error) = &outcome {
+            let before = self.failed.take().filter(|f| f.shown == shown);
+            self.failed = Some(Failed {
+                shown: shown.clone(),
+                // Another try cannot change a refused write.
+                count: if *error == Error::Forbidden {
+                    GAVE_UP
+                } else {
+                    before.map_or(1, |f| f.count + 1)
+                },
+                offline: *error == Error::Offline,
+            });
+        }
         if matches!(outcome, Outcome::Published | Outcome::Unchanged) {
+            self.failed = None;
+            let was_off = self.settings.published.is_none() || self.settings.off_readme;
+            let shows = client.readme_shows_pet.get().unwrap_or(true);
             self.settings.published = Some(shown.clone());
+            self.settings.off_readme = !shows;
+            if !shows && !was_off {
+                self.record_removal("readme");
+            }
+            // An unchanged GIF counts when it brings the pet back, as after a reconnect.
+            if shows && (outcome == Outcome::Published || was_off) {
+                self.record(
+                    "github_pet_published",
+                    vec![
+                        ("trigger", trigger(mode).into()),
+                        ("newlyShown", was_off.into()),
+                        ("readmeMini", shown.look.mini.into()),
+                        ("readmeScale", i64::from(shown.look.scale).into()),
+                    ],
+                );
+            }
             // This PC owns the profile pet again, so it follows the pet again.
             if mode == Mode::FirstOrManual && self.settings.taken_over {
                 self.settings.taken_over = false;
                 self.settings.auto = true;
             }
         }
-        // A step GitHub still asks for does not open its page a second time.
-        let changed = |next: Status| by != By::Clock && previous != next;
-        let opens = match &outcome {
-            Outcome::NeedsProfileRepo(login) => changed(Status::NeedsProfileRepo(login.clone())),
-            Outcome::NeedsInstall(login) => changed(Status::NeedsInstall(login.clone())),
-            _ => false,
-        };
-        self.apply(&outcome, mode, opens);
+        let retrying = self.settings.auto && !self.gave_up(&shown);
+        if let Outcome::Failed(error) = &outcome
+            && !retrying
+        {
+            self.record_failure(error, trigger(mode));
+        }
+        self.apply(&outcome, mode, &previous, by != By::Clock, retrying);
         if self.waits_for_setup() {
             // The GIF is only worth keeping while the checks go on.
             self.rendered = Some((shown.clone(), gif));
@@ -582,12 +700,11 @@ impl<T: Transport, S: TokenStore, H: Host> Coordinator<T, S, H> {
                 self.setup = Some((self.host.now() + SETUP_CHECK, SETUP_CHECKS));
             }
         }
-        if self.settings.auto && matches!(outcome, Outcome::Failed(e) if e != Error::Forbidden) {
+        if retrying && matches!(outcome, Outcome::Failed(_)) {
             self.scheduled = Some(Scheduled {
                 shown,
-                at: now + RETRY,
+                at: self.host.now() + QUIET,
                 mode,
-                retry: true,
             });
         }
     }
@@ -603,7 +720,16 @@ impl<T: Transport, S: TokenStore, H: Host> Coordinator<T, S, H> {
         Some(self.client.as_ref()?.remove(&mut self.tokens, now))
     }
 
-    fn apply(&mut self, outcome: &Outcome, mode: Mode, opens: bool) {
+    /// `previous`: the state before, so a step GitHub still asks for neither opens its page (`may_open`) nor counts a
+    /// second time. `retrying`: a failure will be tried again by itself.
+    fn apply(
+        &mut self,
+        outcome: &Outcome,
+        mode: Mode,
+        previous: &Status,
+        may_open: bool,
+        retrying: bool,
+    ) {
         self.status = Status::Connected;
         match outcome {
             Outcome::Published | Outcome::Unchanged => {
@@ -612,9 +738,9 @@ impl<T: Transport, S: TokenStore, H: Host> Coordinator<T, S, H> {
                 if published {
                     self.settings.last_published = Some(self.host.now());
                 }
-                // GitHub serves the old picture for up to 5 minutes.
+                // GitHub's server and the browser each keep the old picture for up to 5 minutes.
                 if mode == Mode::FirstOrManual {
-                    self.message = published.then_some("새 그림은 최대 5분 뒤에 프로필에 보여요.");
+                    self.message = published.then_some("새 그림은 최대 10분 뒤에 프로필에 보여요.");
                 }
             }
             Outcome::TakenOver => {
@@ -622,15 +748,21 @@ impl<T: Transport, S: TokenStore, H: Host> Coordinator<T, S, H> {
                 self.settings.auto = false;
                 self.settings.failure = Some(Failure::TakenOver);
                 self.message = None;
+                self.record_auto(false, "anotherMac");
             }
             Outcome::NeedsReconnect => {
                 self.settings.login = None;
                 self.status = Status::Disconnected;
                 self.message = Some("GitHub 연결이 끊겼어요. 다시 연결해 주세요.");
+                self.record_disconnect("expired", false);
             }
             Outcome::NeedsProfileRepo(login) => {
                 self.status = Status::NeedsProfileRepo(login.clone());
-                if opens {
+                let changed = self.status != *previous;
+                if changed {
+                    self.record_setup("profileRepo", mode);
+                }
+                if changed && may_open {
                     self.host.open(&format!(
                         "https://github.com/new?name={login}&visibility=public"
                     ));
@@ -638,7 +770,11 @@ impl<T: Transport, S: TokenStore, H: Host> Coordinator<T, S, H> {
             }
             Outcome::NeedsInstall(login) => {
                 self.status = Status::NeedsInstall(login.clone());
-                if opens {
+                let changed = self.status != *previous;
+                if changed {
+                    self.record_setup("install", mode);
+                }
+                if changed && may_open {
                     self.host
                         .open("https://github.com/apps/pokeailday/installations/new");
                 }
@@ -646,8 +782,10 @@ impl<T: Transport, S: TokenStore, H: Host> Coordinator<T, S, H> {
             Outcome::Failed(error) => {
                 self.settings.failure = Some(if *error == Error::Forbidden {
                     Failure::Forbidden
-                } else {
+                } else if retrying {
                     Failure::Other
+                } else {
+                    Failure::GaveUp
                 });
             }
         }
@@ -665,7 +803,10 @@ impl<T: Transport, S: TokenStore, H: Host> Coordinator<T, S, H> {
         self.settings.published = None;
         self.settings.last_published = None;
         self.settings.failure = None;
+        self.settings.off_readme = false;
+        self.failed = None;
         self.store();
+        self.record_disconnect("user", pet_removed);
         self.status = Status::Disconnected;
         self.message = Some(if pet_removed {
             "프로필에서 펫을 지웠어요. 지난 커밋에는 남아요."
@@ -682,6 +823,7 @@ impl<T: Transport, S: TokenStore, H: Host> Coordinator<T, S, H> {
         };
         match self.host.save_gif(&gif) {
             Some(true) => {
+                self.record("github_pet_gif_saved", Vec::new());
                 self.host.copy(&readme::image(shown.pet.language(), &gif));
                 self.message =
                     Some("GIF를 프로필 저장소에 올리고, 복사한 줄을 README에 붙여 넣어 주세요.");
@@ -695,8 +837,70 @@ impl<T: Transport, S: TokenStore, H: Host> Coordinator<T, S, H> {
         self.host.store(&self.settings);
     }
 
+    fn record(&mut self, name: &'static str, properties: Vec<(&'static str, Value)>) {
+        self.host.record(
+            self.settings.analytics_status(),
+            Record::new(name, properties),
+        );
+    }
+
+    fn record_setup(&mut self, need: &'static str, mode: Mode) {
+        self.record(
+            "github_pet_setup_needed",
+            vec![
+                ("setupNeed", need.into()),
+                ("trigger", trigger(mode).into()),
+            ],
+        );
+    }
+
+    fn record_failure(&mut self, error: &Error, trigger: &'static str) {
+        let reason = match error {
+            Error::Forbidden => "forbidden",
+            Error::Conflict => "conflict",
+            Error::Http(_) => "http",
+            _ => "network",
+        };
+        let mut properties = vec![
+            ("trigger", trigger.into()),
+            ("publishFailure", reason.into()),
+        ];
+        if let Error::Http(status) = error {
+            properties.push(("httpStatus", i64::from(*status).into()));
+        }
+        self.record("github_pet_publish_failed", properties);
+    }
+
+    fn record_removal_failure(&mut self, outcome: &Outcome) {
+        if let Outcome::Failed(error) = outcome {
+            self.record_failure(error, "remove");
+        }
+    }
+
+    fn record_removal(&mut self, from: &'static str) {
+        self.record("github_pet_removed", vec![("removedFrom", from.into())]);
+    }
+
+    fn record_disconnect(&mut self, reason: &'static str, pet_removed: bool) {
+        self.record(
+            "github_pet_disconnected",
+            vec![
+                ("disconnectReason", reason.into()),
+                ("petRemoved", pet_removed.into()),
+            ],
+        );
+    }
+
+    fn record_auto(&mut self, on: bool, reason: &'static str) {
+        self.record(
+            "github_pet_auto_publish_changed",
+            vec![("enabled", on.into()), ("autoPublishReason", reason.into())],
+        );
+    }
+
     fn view(&self) -> View {
         let connected = self.status == Status::Connected;
+        let korean = self.pet.as_ref().is_none_or(|p| p.korean);
         View {
             available: self.client.is_some(),
             status: self.status.clone(),
@@ -710,13 +914,14 @@ impl<T: Transport, S: TokenStore, H: Host> Coordinator<T, S, H> {
             last_published: self
                 .settings
                 .last_published
-                .map(|at| self.host.local_time(at)),
+                .map(|at| self.host.local_time(at, korean)),
             failure: self
                 .settings
                 .failure
                 .filter(|_| connected)
                 .map(Failure::text),
             message: self.message,
+            stand_in: self.stand_in.clone(),
             auto: self.settings.auto,
             mini: self.settings.mini,
             scale: self.settings.scale,
@@ -743,6 +948,7 @@ mod tests {
         rendered: Vec<String>,
         stored: Option<Settings>,
         views: Vec<View>,
+        events: Vec<(&'static str, Record)>,
         save: Option<bool>,
     }
 
@@ -750,8 +956,8 @@ mod tests {
         fn now(&self) -> i64 {
             self.now
         }
-        fn local_time(&self, at: i64) -> String {
-            at.to_string()
+        fn local_time(&self, at: i64, korean: bool) -> String {
+            format!("{at}{}", if korean { "" } else { "en" })
         }
         fn render(&mut self, s: &Shown) -> Option<Vec<u8>> {
             let name = format!(
@@ -780,6 +986,9 @@ mod tests {
         fn show(&mut self, view: View) {
             self.views.push(view);
         }
+        fn record(&mut self, status: &'static str, event: Record) {
+            self.events.push((status, event));
+        }
     }
 
     type Tested<'a> = Coordinator<&'a Fake, Memory, Desk>;
@@ -802,6 +1011,7 @@ mod tests {
         Client {
             client_id: "id".into(),
             transport: fake,
+            readme_shows_pet: Default::default(),
         }
     }
 
@@ -815,9 +1025,11 @@ mod tests {
                 species: species.into(),
                 form: None,
                 shiny: false,
+                female: false,
                 level,
                 korean: true,
             }),
+            stand_in: None,
             shows_name,
             shows_level: true,
         }
@@ -887,8 +1099,9 @@ mod tests {
         }
     }
 
+    /// macOS 703359da: three retries a minute apart, then nothing until something changes.
     #[test]
-    fn a_failed_publish_waits_for_the_network_or_a_quarter_hour() {
+    fn a_failed_publish_is_retried_three_times_and_then_stops() {
         let fake = Fake::default();
         *fake.offline.borrow_mut() = true;
         let mut c = connected(&fake, None, "1");
@@ -896,14 +1109,89 @@ mod tests {
         c.handle(Event::NetworkChanged);
         assert_eq!(c.deadline(), None);
         c.handle(pet("Pikachu", 5));
-        pass(&mut c, 60);
-        assert_eq!(view(&c).failure, Some(Failure::Other.text()));
-        assert_eq!(c.deadline(), Some(60 + RETRY));
-        *fake.offline.borrow_mut() = false;
+        for tries in 1..=4 {
+            assert_eq!(c.deadline(), Some(tries * QUIET));
+            pass(&mut c, QUIET);
+            let expected = if tries < 4 {
+                Failure::Other
+            } else {
+                Failure::GaveUp
+            };
+            assert_eq!(view(&c).failure, Some(expected.text()));
+        }
+        assert_eq!(c.deadline(), None);
+        assert_eq!(names(&c), ["github_pet_publish_failed"], "once, at the end");
+        // The same picture is left alone, a new one is not, and neither is a connection that came back.
+        c.handle(Event::Pressed(Action::Mini(true)));
+        c.handle(Event::Pressed(Action::Mini(false)));
+        assert_eq!(c.deadline(), None);
         c.handle(Event::NetworkChanged);
-        pass(&mut c, 60);
+        assert!(c.deadline().is_some());
+        *fake.offline.borrow_mut() = false;
+        pass(&mut c, QUIET);
         assert_eq!(view(&c).failure, None);
         assert!(fake.files.borrow().contains_key(readme::GIF_PATH));
+        c.handle(Event::NetworkChanged);
+        assert_eq!(c.deadline(), None);
+    }
+
+    fn names(c: &Tested) -> Vec<&'static str> {
+        c.host.events.iter().map(|e| e.1.name).collect()
+    }
+
+    /// macOS `GitHubPetCoordinatorTests`: use, a block deleted on GitHub, 자동 반영 off, removal and the end of the
+    /// connection, each with the state after it.
+    #[test]
+    fn use_and_leaving_are_recorded_with_the_state_after() {
+        let fake = Fake::default();
+        let mut c = connected(&fake, None, "1");
+        c.handle(pet("Pikachu", 5));
+        c.handle(Event::Pressed(Action::PublishNow));
+        // The user deletes the block on GitHub; the next automatic update notices, once.
+        fake.files
+            .borrow_mut()
+            .insert("README.md".into(), b"# Hi".to_vec());
+        for level in 6..8 {
+            c.handle(pet("Pikachu", level));
+            pass(&mut c, QUIET);
+        }
+        c.handle(Event::Pressed(Action::PublishNow));
+        c.handle(Event::Pressed(Action::Auto(false)));
+        c.handle(Event::Pressed(Action::Remove));
+        c.handle(Event::Pressed(Action::Disconnect));
+        c.handle(Event::Pressed(Action::KeepPetAndDisconnect));
+        let seen: Vec<_> = c.host.events.iter().map(|(s, e)| (e.name, *s)).collect();
+        assert_eq!(
+            seen,
+            [
+                ("github_pet_published", "published"),
+                ("github_pet_removed", "connected"),
+                ("github_pet_published", "published"),
+                ("github_pet_auto_publish_changed", "paused"),
+                ("github_pet_removed", "connected"),
+                ("github_pet_disconnected", "none"),
+            ]
+        );
+        let value = |i: usize, key: &str| c.host.events[i].1.property(key).cloned();
+        assert_eq!(value(0, "newlyShown"), Some(true.into()));
+        assert_eq!(value(0, "trigger"), Some("manual".into()));
+        assert_eq!(value(1, "removedFrom"), Some("readme".into()));
+        assert_eq!(value(2, "newlyShown"), Some(true.into()));
+        assert_eq!(value(4, "removedFrom"), Some("app".into()));
+        assert_eq!(value(5, "petRemoved"), Some(false.into()));
+    }
+
+    #[test]
+    fn a_missing_installation_is_recorded_once() {
+        let fake = Fake::default();
+        *fake.installed.borrow_mut() = false;
+        let mut c = connected(&fake, None, "1");
+        c.handle(pet("Pikachu", 5));
+        c.handle(Event::Pressed(Action::PublishNow));
+        pass(&mut c, 60);
+        c.handle(Event::Pressed(Action::Recheck));
+        assert_eq!(names(&c), ["github_pet_setup_needed"]);
+        assert_eq!(c.host.opened.len(), 1);
     }
 
     /// A first publish that failed keeps its README block for the retry, without opening the browser by itself.
@@ -915,7 +1203,7 @@ mod tests {
         c.handle(pet("Pikachu", 5));
         c.handle(Event::Pressed(Action::PublishNow));
         *fake.offline.borrow_mut() = false;
-        pass(&mut c, RETRY);
+        pass(&mut c, QUIET);
         assert!(fake.files.borrow().contains_key("README.md"));
         assert!(c.host.opened.is_empty());
     }
@@ -932,7 +1220,7 @@ mod tests {
         assert!(c.host.views.iter().any(|v| v.status == Status::Working));
         assert_eq!(
             view(&c).message,
-            Some("새 그림은 최대 5분 뒤에 프로필에 보여요.")
+            Some("새 그림은 최대 10분 뒤에 프로필에 보여요.")
         );
     }
 

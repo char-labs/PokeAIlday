@@ -138,6 +138,8 @@ fn lines(view: &View, language: Language) -> Vec<(String, Style)> {
     let warning = Style::new(Face::Bold, 13.0, hgss::CORAL);
     let with = |source: &str, name: &str, value: &str| language.t(source, &[(name, value)]);
     let repo = |source: &str, login: &str| with(source, "repo", &format!("{login}/{login}"));
+    // A failure matters more than the stand-in.
+    let stand_in = view.stand_in.as_ref().filter(|_| view.failure.is_none());
     let mut texts = match &view.status {
         Status::Disconnected if view.uninstall => vec![
             with("{login} 연결을 해제했어요.", "login", &view.login),
@@ -154,9 +156,10 @@ fn lines(view: &View, language: Language) -> Vec<(String, Style)> {
         ]
         .map(|l| language.s(l))
         .to_vec(),
-        Status::WaitingForCode(_) => {
-            vec![language.s("브라우저에 이 코드를 붙여 넣어 주세요. 이미 복사해 뒀어요.")]
-        }
+        Status::WaitingForCode(_) => vec![
+            language.s("브라우저에 이 코드를 붙여 넣어 주세요. 이미 복사해 뒀어요."),
+            language.s("연결하고 몇 분 뒤에 프로필에 보여요."),
+        ],
         Status::NeedsProfileRepo(login) => vec![repo(
             "{repo} 저장소가 없어요. GitHub에서 만들고 돌아와 주세요.",
             login,
@@ -171,10 +174,19 @@ fn lines(view: &View, language: Language) -> Vec<(String, Style)> {
             &view.login,
         ))
         .chain(
+            // Not everything fits: right after 「지금 반영」 the message already says when.
             view.last_published
                 .iter()
+                .filter(|_| stand_in.is_none() || view.message.is_none())
                 .map(|at| with("마지막 반영 {time}", "time", at)),
         )
+        .chain(stand_in.map(|name| {
+            with(
+                "파티 1번이 기절해서 {name|이/가} 대신 올라가요.",
+                "name",
+                name,
+            )
+        }))
         .collect(),
         Status::ConfirmingDisconnect => vec![with(
             "{login} 연결을 해제해요. 프로필의 펫도 지울까요?",
@@ -334,6 +346,21 @@ pub mod tests {
                 View {
                     failure: Some("반영하지 못했어요. 잠시 뒤 다시 해 볼게요."),
                     message: Some("펫을 지우지 못해서 연결은 그대로 두었어요."),
+                    ..connected()
+                },
+            ),
+            (
+                "gave-up",
+                View {
+                    failure: Some("반영하지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요."),
+                    ..connected()
+                },
+            ),
+            (
+                "stand-in",
+                View {
+                    message: Some("새 그림은 최대 10분 뒤에 프로필에 보여요."),
+                    stand_in: Some("Dragonite".into()),
                     ..connected()
                 },
             ),
