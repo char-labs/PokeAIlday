@@ -46,6 +46,8 @@
   --band: #dce5bd;
   --platform: url("/scene/platform-day.svg");
   --sky-top: #b9ece4;
+  /* Cutscene ground: just sky and field, so the small screens read calmer than the hero's bands. */
+  --scene-ground: linear-gradient(#cdeee6 0 48%, #b5df8e 48% 100%);
   --bands: linear-gradient(
     #b9ece4 0 5%, #d7f4ec 5% 7%, #a6e3d8 7% 12%, #e2f6ee 12% 13.5%,
     #c3ecdf 13.5% 20%, #eaf6d6 20% 22%, #d2edb6 22% 30%, #eef5cc 30% 31.5%,
@@ -78,6 +80,7 @@
   --band: #1b2645;
   --platform: url("/scene/platform-night.svg");
   --sky-top: #141c33;
+  --scene-ground: linear-gradient(#1c2546 0 48%, #20404f 48% 100%);
   --bands: linear-gradient(
     #141c33 0 6%, #1c2546 6% 9%, #222c55 9% 15%, #2b2f5e 15% 17%,
     #303566 17% 24%, #2e4370 24% 26%, #2a3d63 26% 31%, #35577a 31% 32.5%,
@@ -143,7 +146,6 @@ summary,
 nav a,
 .button,
 .text-link,
-.route li,
 .game-title,
 .party-picker button,
 .platforms-title,
@@ -259,6 +261,9 @@ tbody th {
 .site-header nav a {
   text-decoration: none;
   padding-block: 10px;
+}
+.site-header nav a[aria-current] {
+  color: var(--heading-accent);
 }
 .site-header nav a:hover {
   color: var(--heading-accent);
@@ -469,27 +474,6 @@ tbody th {
   font-size: 13px;
   line-height: 1.8;
 }
-.inventory {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-top: 32px;
-  padding-top: 20px;
-  border-top: 2px dotted var(--soft-rule);
-}
-.inventory > span {
-  width: 100%;
-  color: var(--text-muted);
-  font-size: 13px;
-}
-.inventory img {
-  transition: transform 0.2s var(--ease-out);
-}
-.inventory img:hover {
-  transform: translateY(-4px);
-}
-
 /* The DS */
 .hero-device {
   display: grid;
@@ -709,12 +693,6 @@ tbody th {
   background: #c8dea5;
   box-shadow: inset 0 0 0 2px var(--accent);
 }
-.preview-caption {
-  margin-top: 10px;
-  color: var(--device-text);
-  font-size: 12px;
-  text-align: center;
-}
 .device-note {
   color: var(--text-muted);
   font-size: 13px;
@@ -819,23 +797,6 @@ h2 {
   gap: 40px;
   margin-block: 44px 64px;
 }
-.route li {
-  position: relative;
-  display: grid;
-  gap: 14px;
-  font-size: 16px;
-}
-/* Dashed path from one picture to the next. */
-.route li:not(:last-child)::after {
-  content: "";
-  position: absolute;
-  top: 80px;
-  right: -36px;
-  width: 32px;
-  height: 4px;
-  background: repeating-linear-gradient(90deg, var(--rule) 0 6px, transparent 6px 10px);
-}
-
 /* Scenes: small game screens over the encounter bands. */
 .scene {
   position: relative;
@@ -846,7 +807,7 @@ h2 {
   height: 164px;
   overflow: hidden;
   border: 3px solid var(--edge);
-  background: var(--bands);
+  background: var(--scene-ground);
   box-shadow: 3px 3px 0 var(--edge);
   color: var(--ink);
 }
@@ -875,22 +836,13 @@ h2 {
   height: 112px;
   margin-bottom: 6px;
 }
+/* Three plain columns under the three scenes: same grid and gap, no icons or rules. */
 .editorial {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-.editorial article {
-  padding-inline: 32px;
-  border-left: 2px dotted var(--soft-rule);
-}
-.editorial article:first-child {
-  padding-left: 0;
-  border-left: 0;
+  gap: 40px;
 }
 .editorial h3 {
-  display: flex;
-  align-items: center;
-  gap: 10px;
   font-size: 18px;
   line-height: 1.4;
   word-break: keep-all;
@@ -951,7 +903,7 @@ tbody th {
   place-items: center;
   overflow: hidden;
   border: 3px solid var(--edge);
-  background: var(--bands);
+  background: var(--scene-ground);
   box-shadow: 3px 3px 0 var(--edge);
 }
 .cutscene {
@@ -997,6 +949,11 @@ tbody th {
 }
 .is-offscreen * {
   animation-play-state: paused !important;
+}
+/* Every cutscene plays once and rests on its last frame; only the runner keeps going a little longer. */
+.cutscene *:not(.cut-runner) {
+  animation-iteration-count: 1 !important;
+  animation-fill-mode: both !important;
 }
 .cutscene {
   --hand: cubic-bezier(0.45, 0.05, 0.25, 1);
@@ -1609,23 +1566,23 @@ tbody th {
 }
 .cut-runner {
   transform-origin: bottom center;
-  animation: cut-run 0.5s infinite;
+  animation: cut-run 0.5s 6;
 }
 @keyframes cut-run {
   0% {
-    transform: scale(1.06, 0.94);
-    animation-timing-function: ease-out;
-  }
-  12% {
     transform: none;
     animation-timing-function: var(--rise);
   }
-  50% {
+  38% {
     transform: translateY(-5px);
     animation-timing-function: var(--fall);
   }
-  100% {
+  88% {
     transform: scale(1.06, 0.94);
+    animation-timing-function: ease-out;
+  }
+  100% {
+    transform: none;
   }
 }
 
@@ -2048,6 +2005,162 @@ tbody th {
   font-size: 14px;
 }
 
+/* Real game clips (footage.tsx): the screen, then its play switch below it, so nothing covers the game. */
+.footage {
+  border: 3px solid var(--edge);
+  background: var(--device);
+  box-shadow: 3px 3px 0 var(--edge);
+}
+.footage video {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: var(--device);
+}
+.footage button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  border: 0;
+  background: none;
+  color: var(--device-text);
+  font-size: 13px;
+}
+.footage button:hover {
+  background: var(--device-edge);
+}
+.footage button:focus-visible {
+  outline-color: var(--gold);
+  outline-offset: -5px;
+}
+
+/* Game screens: the battle on both screens at the left, the copy over the field at the right; both end level. */
+.play {
+  display: grid;
+  grid-template-columns: minmax(0, 447px) minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  gap: 40px 56px;
+}
+.play .section-head {
+  grid-area: 1 / 2;
+}
+.play .section-head + .footage {
+  grid-area: 1 / 1 / 3 / 2;
+  align-self: start;
+}
+.play .footage:last-child {
+  grid-area: 2 / 2;
+  align-self: end;
+}
+
+/* Release notes page */
+.releases-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 28px;
+  padding-top: 72px;
+}
+.releases-head h1 {
+  width: 100%;
+  font-size: clamp(34px, 4vw, 52px);
+  line-height: 1.35;
+  letter-spacing: -0.03em;
+}
+.releases-head nav {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+.releases-head nav a {
+  display: grid;
+  place-items: center;
+  min-width: 52px;
+  min-height: 44px;
+  font-variant-numeric: tabular-nums;
+  text-underline-offset: 6px;
+}
+.releases-head nav a:hover,
+.release-line-head h2 span {
+  color: var(--heading-accent);
+}
+.release-line {
+  display: grid;
+  grid-template-columns: minmax(0, 400px) minmax(0, 1fr);
+  gap: 72px;
+  align-items: start;
+  margin-top: 64px;
+  padding-top: 48px;
+  border-top: 2px solid var(--rule);
+}
+.release-line-head {
+  position: sticky;
+  top: 24px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+}
+.release-line-head h2 {
+  font-size: 24px;
+  text-wrap: balance;
+}
+.release-line-head h2 span {
+  display: block;
+  font-size: 44px;
+  line-height: 1.2;
+}
+.release-line-head .footage video[height="768"] {
+  /* Both screens stay in view beside the notes on a laptop. */
+  width: auto;
+  max-width: 100%;
+  max-height: calc(100vh - 260px);
+  margin-inline: auto;
+}
+.release-line > ol > li {
+  padding-bottom: 36px;
+  scroll-margin-top: 24px;
+}
+.release-line > ol > li + li {
+  padding-top: 36px;
+  border-top: 2px dotted var(--soft-rule);
+}
+.release-line .update-meta h3 {
+  font-size: 20px;
+}
+.release-line ul {
+  margin-top: 12px;
+}
+.release-line ul li {
+  position: relative;
+  max-width: 40em;
+  padding: 5px 0 5px 20px;
+  font-size: 16px;
+  line-height: 1.75;
+  text-wrap: pretty;
+  word-break: keep-all;
+}
+.release-line ul li::before {
+  content: "";
+  position: absolute;
+  top: 16px;
+  left: 0;
+  width: 6px;
+  height: 6px;
+  background: var(--heading-accent);
+}
+.release-line > ol .footage {
+  max-width: 400px;
+  margin-top: 20px;
+}
+.releases-help {
+  margin-top: 48px;
+  color: var(--text-muted);
+  font-size: 15px;
+}
+
 /* Updates and FAQ sit side by side. */
 .news-faq {
   display: grid;
@@ -2074,7 +2187,7 @@ tbody th {
   padding: 1px 8px;
   border: 2px solid var(--rule);
 }
-.updates > div > ol > li:first-child .update-meta strong {
+.updates > ol > li:first-child .update-meta strong {
   border-color: var(--edge);
   background: var(--gold);
   color: var(--ink);
@@ -2108,11 +2221,8 @@ summary::-webkit-details-marker {
 summary:hover {
   color: var(--heading-accent);
 }
-.updates details {
-  border-bottom: 2px dotted var(--soft-rule);
-}
-.updates details li:last-child {
-  border-bottom: 0;
+.updates > .text-link {
+  margin-top: 12px;
 }
 .faq details {
   border-bottom: 2px dotted var(--soft-rule);
@@ -2277,16 +2387,32 @@ footer p {
     gap: 28px;
   }
 
-  .editorial article,
-  .editorial article:first-child {
-    padding: 24px 0 0;
-    border-left: 0;
-    border-top: 2px dotted var(--soft-rule);
-  }
   .news-faq,
   .download-inner {
     grid-template-columns: 1fr;
     gap: 0;
+  }
+  .play,
+  .release-line {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 32px;
+  }
+  .play {
+    grid-template-rows: none;
+  }
+  .play .section-head,
+  .play .section-head + .footage,
+  .play .footage:last-child {
+    grid-area: auto;
+  }
+  .play > .footage {
+    max-width: 440px;
+  }
+  .release-line-head {
+    position: static;
+  }
+  .release-line-head .footage {
+    max-width: 440px;
   }
   .download-inner {
     gap: 32px;
@@ -2355,8 +2481,11 @@ footer p {
     grid-template-columns: 1fr;
     gap: 28px;
   }
-  .route li:not(:last-child)::after {
-    display: none;
+  .releases-head {
+    padding-top: 40px;
+  }
+  .releases-head nav {
+    margin-left: -12px;
   }
   .support-table thead {
     display: none;

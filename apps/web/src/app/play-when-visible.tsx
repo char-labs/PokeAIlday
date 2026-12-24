@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
-// A list whose looping cutscenes pause while it is off screen (see `.is-offscreen` in globals.css).
+// A list whose cutscenes wait off screen and play once when it scrolls into view (see `.is-offscreen` in globals.css).
 export default function PlayWhenVisible({ className, children }: { className: string; children: ReactNode }) {
   const root = useRef<HTMLOListElement>(null);
   const [offscreen, setOffscreen] = useState(true);

@@ -136,7 +136,7 @@ function Platform({ x, y, w }: { x: number; y: number; w: number }) {
   );
 }
 
-// Step 1: the cursor presses the page's DMG button and a Poké Ball drops into the Dock beside the items.
+// Step 1: the cursor presses the page's app button and a Poké Ball drops into the Dock beside the items.
 export function DownloadCutscene() {
   return (
     <Stage name="download">
@@ -154,7 +154,7 @@ export function DownloadCutscene() {
         <rect x={97} y={45} width={48} height={14} fill="var(--accent)" />
         <Grid rows={downArrow} x={103} y={48} />
         <text x={126} y={55.5} className="cutscene-text cutscene-text-light" textAnchor="middle">
-          DMG
+          APP
         </text>
       </g>
       <rect x={54} y={90} width={84} height={20} fill="var(--ink)" />

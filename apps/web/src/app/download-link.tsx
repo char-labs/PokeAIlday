@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useRef, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import type { Locale } from "./messages";
 
 type DownloadLinkProps = {
   href: string;
   className: string;
   locale: Locale;
-  placement: "hero" | "guide" | "download_section";
+  placement: "hero" | "guide" | "download_section" | "header" | "updates_page";
   // Sent only for non-macOS links, so existing macOS download events keep their shape.
   platform?: "windows";
   children: ReactNode;
@@ -137,6 +137,59 @@ export default function DownloadLink({
       onClick={trackDownload}
       onAuxClick={trackDownload}
     >
+      {children}
+    </a>
+  );
+}
+
+type Chip = "Apple Silicon" | "Intel";
+type ChipHints = {
+  getHighEntropyValues(hints: string[]): Promise<{ architecture?: string }>;
+};
+
+// Whether this is a desktop Mac, and its chip when the browser tells (Chromium only; Safari and Firefox hide it).
+// The one installer runs on both chips, so an unknown chip changes only the label. Nothing here is sent anywhere.
+function useMac() {
+  const [mac, setMac] = useState(false);
+  const [chip, setChip] = useState<Chip>();
+  useEffect(() => {
+    // An iPad also calls itself a Macintosh, but has a touch screen.
+    if (!/Macintosh/.test(navigator.userAgent) || navigator.maxTouchPoints > 1) return;
+    setMac(true);
+    (navigator as Navigator & { userAgentData?: ChipHints }).userAgentData
+      ?.getHighEntropyValues(["architecture"])
+      .then(({ architecture }) => {
+        if (architecture === "arm") setChip("Apple Silicon");
+        else if (architecture === "x86") setChip("Intel");
+      })
+      .catch(() => {});
+  }, []);
+  return { mac, chip };
+}
+
+/** The macOS slot's action, naming this Mac's chip when it is known. */
+export function MacAction({ label, labelFor }: { label: string; labelFor: string }) {
+  const { chip } = useMac();
+  return chip ? labelFor.replace("{chip}", chip) : label;
+}
+
+/** Downloads the app at once on a Mac; anywhere else it leads to the section that lists every system. */
+export function SmartDownload({
+  url,
+  section,
+  children,
+  ...link
+}: Omit<DownloadLinkProps, "href" | "platform"> & { url: string | undefined; section: string }) {
+  const { mac } = useMac();
+  if (mac && url) {
+    return (
+      <DownloadLink {...link} href={url}>
+        {children}
+      </DownloadLink>
+    );
+  }
+  return (
+    <a className={link.className} href={section}>
       {children}
     </a>
   );

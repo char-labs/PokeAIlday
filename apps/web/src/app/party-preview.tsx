@@ -144,7 +144,6 @@ export default function PartyPreview({
         </div>
         {children}
       </div>
-      <p className="preview-caption">{labels.caption}</p>
     </div>
   );
 }

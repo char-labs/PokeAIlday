@@ -251,8 +251,8 @@
     "version": "0.2.7",
     "date": "2026-11-23",
     "notes": {
-      "ko": "새 DMG 설치 화면에서 화살표를 따라 앱을 응용 프로그램으로 옮겨요. DMG에서 바로 열면 설치를 안내해요. 앱 업데이트 화면의 버튼과 하단 테두리 사이 간격을 조정했어요.",
-      "en": "The new DMG guides you to drag PokeAIlday into Applications. Opening the app from the disk image shows installation instructions. The update buttons now sit a little lower, with room above the bottom edge."
+      "ko": "새 설치 화면에서 화살표를 따라 앱을 응용 프로그램으로 옮겨요. 설치 화면에서 바로 열면 설치를 안내해요. 앱 업데이트 화면의 버튼과 하단 테두리 사이 간격을 조정했어요.",
+      "en": "The new installer guides you to drag PokeAIlday into Applications. Opening the app from the disk image shows installation instructions. The update buttons now sit a little lower, with room above the bottom edge."
     }
   },
   {

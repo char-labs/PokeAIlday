@@ -6,9 +6,12 @@ import type { Locale } from "./messages";
 export default function LanguageSwitcher({
   locale,
   label,
+  path = "",
 }: {
   locale: Locale;
   label: string;
+  /** The page after the language root, such as "updates/". */
+  path?: string;
 }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -55,7 +58,7 @@ export default function LanguageSwitcher({
       </button>
       <div id="language-options" className="language-options" hidden={!open}>
         <a
-          href="/"
+          href={`/${path}`}
           lang="ko"
           hrefLang="ko"
           aria-current={locale === "ko" ? "page" : undefined}
@@ -63,7 +66,7 @@ export default function LanguageSwitcher({
           한국어
         </a>
         <a
-          href="/en/"
+          href={`/en/${path}`}
           lang="en"
           hrefLang="en"
           aria-current={locale === "en" ? "page" : undefined}

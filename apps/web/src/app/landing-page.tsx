@@ -1,13 +1,13 @@
 import { messages, type Locale } from "./messages";
-import LanguageSwitcher from "./language-switcher";
-import DownloadLink, { OpenInstalledApp, WebPageVisit } from "./download-link";
+import DownloadLink, { MacAction, OpenInstalledApp, WebPageVisit } from "./download-link";
 import PartyPreview from "./party-preview";
-import ThemeSwitch from "./theme-switch";
 import GuideSteps from "./guide-steps";
 import GitHubPetPreview from "./github-pet-preview";
 import { ExpCutscene, LevelCutscene, WorkCutscene } from "./cutscenes";
 import PlayWhenVisible from "./play-when-visible";
 import UpdateNews from "./update-news";
+import { SiteFooter, SiteHeader } from "./site-chrome";
+import Footage from "./footage";
 import SiteNotice from "./site-notice";
 import { siteUrl } from "./site";
 const repository = "https://github.com/char-labs/pokeAIlday";
@@ -29,9 +29,8 @@ function releaseUrl(
   return extension && extensions.includes(extension) ? url : undefined;
 }
 
-function Mark() {
-  return <img src="/sprites/poke-ball.png" width="32" height="32" alt="" />;
-}
+export const macDownloadUrl = () =>
+  releaseUrl(process.env.POKEAILDAY_DMG_URL, releaseDmgUrl, ["dmg"]);
 
 type SiteCopy = (typeof messages)[Locale];
 
@@ -52,7 +51,13 @@ function Platforms({
   const mac = (
     <>
       <strong>{copy.macPlatform}</strong>
-      <span>{downloadUrl ? copy.macAction : copy.downloadStatus}</span>
+      <span>
+        {downloadUrl ? (
+          <MacAction label={copy.macAction} labelFor={copy.macActionFor} />
+        ) : (
+          copy.downloadStatus
+        )}
+      </span>
     </>
   );
   return (
@@ -99,11 +104,7 @@ function Platforms({
 
 export default function LandingPage({ locale }: { locale: Locale }) {
   const copy = messages[locale];
-  const downloadUrl = releaseUrl(
-    process.env.POKEAILDAY_DMG_URL,
-    releaseDmgUrl,
-    ["dmg"],
-  );
+  const downloadUrl = macDownloadUrl();
   const windowsUrl = releaseUrl(
     process.env.POKEAILDAY_WINDOWS_URL,
     releaseWindowsUrl,
@@ -145,25 +146,7 @@ export default function LandingPage({ locale }: { locale: Locale }) {
           <a href={copy.siteNotice.href}>{copy.siteNotice.link}</a>
         </SiteNotice>
       )}
-      <header className="site-header wrap">
-        <a className="brand" href={home} aria-label={copy.home}>
-          <Mark />
-          <span>PokeAIlday</span>
-        </a>
-        <nav aria-label={copy.mainNavigation}>
-          <a href="#about">{copy.aboutLink}</a>
-          <a href="#guide">{copy.guideLink}</a>
-          <a href="#updates">{copy.updatesLink}</a>
-          <a href="#faq">FAQ</a>
-        </nav>
-        <div className="header-actions">
-          <ThemeSwitch label={copy.themeLabel} />
-          <LanguageSwitcher locale={locale} label={copy.languageLabel} />
-          <a className="button compact header-download" href="#download">
-            {copy.downloadMenu.button}
-          </a>
-        </div>
-      </header>
+      <SiteHeader locale={locale} downloadUrl={downloadUrl} />
       <main id="main">
         <div className="stage">
         <section className="hero wrap" aria-labelledby="hero-title">
@@ -188,34 +171,6 @@ export default function LandingPage({ locale }: { locale: Locale }) {
               <br />
               {copy.desktopSupport}
             </p>
-            <div className="inventory" aria-label={copy.inventoryLabel}>
-              <span>{copy.inventoryTitle}</span>
-              {[
-                "poke-ball",
-                "great-ball",
-                "ultra-ball",
-                "potion",
-                "super-potion",
-                "full-heal",
-              ].map((name, i) => (
-                <img
-                  key={name}
-                  src={`/sprites/${name}.png`}
-                  width="48"
-                  height="48"
-                  alt={
-                    [
-                      copy.pokeBall,
-                      copy.greatBall,
-                      copy.ultraBall,
-                      copy.potion,
-                      copy.superPotion,
-                      copy.fullHeal,
-                    ][i]
-                  }
-                />
-              ))}
-            </div>
           </div>
           <div className="hero-device">
             <PartyPreview labels={copy.preview}>
@@ -246,58 +201,43 @@ export default function LandingPage({ locale }: { locale: Locale }) {
           <PlayWhenVisible className="route">
             <li>
               <div className="scene"><WorkCutscene /></div>
-              <span>{copy.routeWork}</span>
             </li>
             <li>
               <div className="scene"><ExpCutscene /></div>
-              <span>{copy.routeXP}</span>
             </li>
             <li>
               <div className="scene"><LevelCutscene /></div>
-              <span>{copy.routeLevel}</span>
             </li>
           </PlayWhenVisible>
           <div className="editorial">
             <article>
               <h3>
-                <img
-                  className="section-item"
-                  src="/sprites/great-ball.png"
-                  width="40"
-                  height="40"
-                  alt=""
-                />
                 {copy.tokensTitle}
               </h3>
               <p>{copy.tokensBody}</p>
             </article>
             <article>
               <h3>
-                <img
-                  className="section-item"
-                  src="/sprites/potion.png"
-                  width="40"
-                  height="40"
-                  alt=""
-                />
                 {copy.desktopTitle}
               </h3>
               <p>{copy.desktopBody}</p>
             </article>
             <article>
               <h3>
-                <img
-                  className="section-item"
-                  src="/sprites/full-heal.png"
-                  width="40"
-                  height="40"
-                  alt=""
-                />
                 {copy.privacyTitle}
               </h3>
               <p>{copy.privacyBody}</p>
             </article>
           </div>
+        </section>
+
+        <section className="section wrap play" id="play" aria-labelledby="play-title">
+          <div className="section-head">
+            <h2 id="play-title">{copy.playTitle}</h2>
+            <p>{copy.playBody}</p>
+          </div>
+          <Footage clip="battle" locale={locale} />
+          <Footage clip="encounter" locale={locale} />
         </section>
 
         <section className="support section wrap" id="support">
@@ -349,8 +289,8 @@ export default function LandingPage({ locale }: { locale: Locale }) {
           <GuideSteps
             steps={[
               {
-                title: copy.getDMG,
-                body: downloadUrl ? undefined : copy.getDMGBody,
+                title: copy.getInstaller,
+                body: downloadUrl ? undefined : copy.getInstallerBody,
                 action: downloadUrl ? (
                   <DownloadLink
                     className="button compact"
@@ -358,7 +298,7 @@ export default function LandingPage({ locale }: { locale: Locale }) {
                     locale={locale}
                     placement="guide"
                   >
-                    {copy.downloadDmg}
+                    {copy.downloadApp}
                   </DownloadLink>
                 ) : (
                   <a className="text-link" href="#download">
@@ -423,7 +363,7 @@ export default function LandingPage({ locale }: { locale: Locale }) {
         <UpdateNews
           locale={locale}
           title={copy.updatesTitle}
-          earlier={copy.updatesEarlier}
+          all={copy.updatesAll}
         />
 
         <section className="section faq" id="faq">
@@ -476,19 +416,7 @@ export default function LandingPage({ locale }: { locale: Locale }) {
           </div>
         </section>
       </main>
-      <footer className="wrap">
-        <a className="brand" href={home}>
-          <Mark />
-          <span>PokeAIlday</span>
-        </a>
-        <p>
-          {copy.footerUnofficial}
-          <br />
-          {copy.footerNonprofit}
-          <br />
-          {copy.footerRights}
-        </p>
-      </footer>
+      <SiteFooter locale={locale} />
     </>
   );
 }

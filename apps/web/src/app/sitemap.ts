@@ -4,9 +4,11 @@ import { siteUrl } from "./site";
 export const dynamic = "force-static";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const languages = { ko: `${siteUrl}/`, en: `${siteUrl}/en/` };
-  return [`${siteUrl}/`, `${siteUrl}/en/`].map((url) => ({
-    url,
-    alternates: { languages },
-  }));
+  return ["", "updates/"].flatMap((path) => {
+    const languages = { ko: `${siteUrl}/${path}`, en: `${siteUrl}/en/${path}` };
+    return Object.values(languages).map((url) => ({
+      url,
+      alternates: { languages },
+    }));
+  });
 }

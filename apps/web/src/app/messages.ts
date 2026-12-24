@@ -11,7 +11,27 @@ const ko = {
   guideLink: "사용 가이드",
   updatesLink: "업데이트 소식",
   updatesTitle: "업데이트 소식",
-  updatesEarlier: "이전 소식",
+  updatesAll: "바뀐 점 모두 보기",
+  releasesSeoTitle: "PokeAIlday 업데이트 소식 | 버전별 바뀐 점",
+  releasesDescription:
+    "Claude Code·Codex와 함께 자라는 데스크톱 펫 PokeAIlday의 버전별 바뀐 점을 실제 게임 화면과 함께 봐요.",
+  releasesLatest: "최신 버전",
+  releasesGet: "최신 버전 받기",
+  releasesJump: "버전 바로 가기",
+  releasesHelp:
+    "앱에서 업데이트되지 않으면 PokeAIlday를 응용 프로그램 폴더로 옮긴 뒤 다시 실행해 주세요.",
+  playTitle: "일하는 동안 모험도 이어져요",
+  playBody:
+    "AI 작업이 쌓이면 풀숲에서 야생 포켓몬이 나와요. 모두 앱의 실제 게임 화면이에요.",
+  footagePlay: "재생",
+  footagePause: "멈추기",
+  footage: {
+    battle: "피카츄가 10만볼트로 야생 갸라도스와 싸우는 게임 화면",
+    encounter: "풀숲을 지켜보던 피카츄 앞에 야생 잠만보가 나타나는 게임 화면",
+    evolution: "이브이가 블래키로 진화하는 게임 화면",
+    gym: "체육관 관장 유빈의 팬텀과 리자몽이 마주 서는 게임 화면",
+    hatch: "알에서 토게피가 태어나는 게임 화면",
+  },
   noticeLabel: "알림",
   noticeClose: "알림 닫기",
   siteNotice: {
@@ -27,17 +47,12 @@ const ko = {
   heroCompanion: "데스크톱에 사는 작은 동료, PokeAIlday.",
   viewGuide: "사용 가이드 보기 →",
   desktopSupport: "AI가 작업을 시작하면 펫이 뛰어다녀요.",
-  inventoryLabel: "모험의 아이템",
-  inventoryTitle: "모험 속 아이템",
   pokeBall: "몬스터볼",
   greatBall: "슈퍼볼",
   ultraBall: "하이퍼볼",
   potion: "상처약",
   superPotion: "좋은상처약",
   fullHeal: "만병통치제",
-  routeWork: "AI로 작업하기",
-  routeXP: "경험치 쌓기",
-  routeLevel: "포켓몬 레벨업",
   aboutTitle: "나는 작업하고,",
   aboutAccent: "포켓몬은 레벨업!",
   aboutBody:
@@ -67,11 +82,11 @@ const ko = {
   guideBody: "설치하고 첫 포켓몬을 골라 보세요.",
   guideRelease: "설치 파일이 공개되면 여기서 받을 수 있어요.",
   releaseLink: "배포 상태 확인 ↗",
-  getDMG: "설치 파일 받기",
-  getDMGBody: "설치 파일이 나오면 아래 다운로드 영역에 표시돼요.",
+  getInstaller: "설치 파일 받기",
+  getInstallerBody: "설치 파일이 나오면 아래 다운로드 영역에 표시돼요.",
   moveApp: "응용 프로그램에 넣기",
   moveAppBody:
-    "받은 DMG를 열고 PokeAIlday를 응용 프로그램 폴더로 끌어다 놓으세요.",
+    "받은 파일을 열고 PokeAIlday를 응용 프로그램 폴더로 끌어다 놓으세요.",
   openApp: "앱 열고 첫 포켓몬 고르기",
   openAppBody:
     "설치했나요? 이 탭에서 앱을 열면 방문과 첫 실행이 사용 통계에 연결돼요. Finder에서 바로 열어도 시작할 수 있어요.",
@@ -123,13 +138,13 @@ const ko = {
   faqOfficialQuestion: "공식 서비스인가요?",
   faqOfficialAnswer:
     "PokeAIlday는 비공식·비영리 팬 프로젝트예요. 광고, 유료 판매, 인앱 결제, 후원 등 어떤 방식으로도 수익을 내지 않아요. 관련 상표와 저작권은 각 권리자에게 있어요.",
-  downloadDmg: "macOS DMG 다운로드",
+  downloadApp: "macOS 앱 다운로드",
   downloadAvailableNote: "v0.4.6 · macOS 14 이상 · Apple Silicon 및 Intel",
   downloadBody: "Mac 설치 파일을 준비 중이에요.",
   downloadNews:
-    "응용 프로그램 폴더에 설치한 PokeAIlday에서 업데이트를 확인할 수 있어요. v0.1.7 이하처럼 앱 안에서 업데이트 알림이 오지 않는 버전은 앱을 종료한 뒤 새 DMG의 앱으로 바꾸면 돼요. 모험 데이터는 유지돼요.",
+    "응용 프로그램 폴더에 설치한 PokeAIlday에서 업데이트를 확인할 수 있어요. v0.1.7 이하처럼 앱 안에서 업데이트 알림이 오지 않는 버전은 앱을 종료한 뒤 새로 받은 앱으로 바꾸면 돼요. 모험 데이터는 유지돼요.",
   downloadAlreadyInstalled:
-    "이전 DMG나 사본에서 다른 PokeAIlday가 이미 있다고 나오면, 그 사본을 종료하고 Finder의 응용 프로그램 폴더에서 PokeAIlday를 열어 주세요.",
+    "이전에 받은 설치 파일이나 사본에서 다른 PokeAIlday가 이미 있다고 나오면, 그 사본을 종료하고 Finder의 응용 프로그램 폴더에서 PokeAIlday를 열어 주세요.",
   downloadStatus: "공개 다운로드 준비 중",
   footerUnofficial: "PokeAIlday는 비공식·비영리 팬 프로젝트예요.",
   footerNonprofit:
@@ -139,7 +154,8 @@ const ko = {
   themeLabel: "밤 모드",
   downloadPick: "PokeAIlday 받기",
   macPlatform: "macOS",
-  macAction: "DMG 다운로드",
+  macAction: "앱 다운로드",
+  macActionFor: "{chip}용 앱 다운로드",
   windowsPlatform: "Windows",
   windowsStatus: "준비 중",
   windowsAction: "설치 파일 다운로드",
@@ -161,7 +177,6 @@ const ko = {
     fieldNote: "아래에서 포켓몬을 골라보세요.",
     pickerLabel: "미리 볼 포켓몬 선택",
     buttonLabel: "{name} 미리보기",
-    caption: "포켓몬을 골라보는 웹 미리보기예요. 실제 앱 화면은 아니에요.",
     menu: {
       hint: "펫을 우클릭해 보세요",
       label: "펫 메뉴",
@@ -225,7 +240,27 @@ const en: SiteCopy = {
   guideLink: "Guide",
   updatesLink: "Updates",
   updatesTitle: "Updates",
-  updatesEarlier: "Earlier updates",
+  updatesAll: "See every change",
+  releasesSeoTitle: "PokeAIlday updates | What changed in each version",
+  releasesDescription:
+    "What changed in each version of PokeAIlday, the desktop pet that grows with Claude Code and Codex, shown with real game screens.",
+  releasesLatest: "Latest version",
+  releasesGet: "Get the latest version",
+  releasesJump: "Jump to a version",
+  releasesHelp:
+    "If the app does not update, move PokeAIlday to your Applications folder and open it again.",
+  playTitle: "Your adventure goes on while you work",
+  playBody:
+    "As AI work adds up, wild Pokémon come out of the grass. These are the app's real game screens.",
+  footagePlay: "Play",
+  footagePause: "Pause",
+  footage: {
+    battle: "Game screen: Pikachu battles a wild Gyarados with Thunderbolt",
+    encounter: "Game screen: a wild Snorlax appears before Pikachu, who was watching the grass",
+    evolution: "Game screen: Eevee evolves into Umbreon",
+    gym: "Game screen: Gym Leader Morty's Gengar faces Charizard",
+    hatch: "Game screen: Togepi hatches from an Egg",
+  },
   noticeLabel: "Notice",
   noticeClose: "Dismiss notice",
   siteNotice: {
@@ -241,17 +276,12 @@ const en: SiteCopy = {
   heroCompanion: "Meet PokeAIlday, your new desktop companion.",
   viewGuide: "Read the guide →",
   desktopSupport: "When the AI gets to work, your pet runs around.",
-  inventoryLabel: "Adventure items",
-  inventoryTitle: "Items for the journey",
   pokeBall: "Poké Ball",
   greatBall: "Great Ball",
   ultraBall: "Ultra Ball",
   potion: "Potion",
   superPotion: "Super Potion",
   fullHeal: "Full Heal",
-  routeWork: "Work with AI",
-  routeXP: "Earn XP",
-  routeLevel: "Level up your Pokémon",
   aboutTitle: "You get to work.",
   aboutAccent: "Your Pokémon levels up.",
   aboutBody:
@@ -281,11 +311,11 @@ const en: SiteCopy = {
   guideBody: "Install the app, then pick your starter.",
   guideRelease: "The Mac installer will be here when it’s ready.",
   releaseLink: "Check release status ↗",
-  getDMG: "Download the installer",
-  getDMGBody: "Look below for the installer when the public release is ready.",
+  getInstaller: "Download the installer",
+  getInstallerBody: "Look below for the installer when the public release is ready.",
   moveApp: "Drop it into Applications",
   moveAppBody:
-    "Open the DMG you downloaded and drag PokeAIlday into Applications.",
+    "Open the file you downloaded and drag PokeAIlday into Applications.",
   openApp: "Open the app and pick your starter",
   openAppBody:
     "Installed? Open the app from this tab to link your visit and first launch in our usage stats. You can also start from Finder.",
@@ -338,13 +368,13 @@ const en: SiteCopy = {
   faqOfficialQuestion: "Is this an official service?",
   faqOfficialAnswer:
     "PokeAIlday is an unofficial, non-profit fan project. It generates no revenue from advertising, sales, in-app purchases, donations, or any other source. All related trademarks and copyrights belong to their respective owners.",
-  downloadDmg: "Download macOS DMG",
+  downloadApp: "Download the macOS app",
   downloadAvailableNote: "v0.4.6 · macOS 14 or later · Apple Silicon and Intel",
   downloadBody: "We’re getting the Mac installer ready.",
   downloadNews:
-    "Check for updates from the PokeAIlday app in Applications. If your version doesn’t show update notices, such as v0.1.7 or earlier, quit and replace it with the app from the new DMG. Your adventure data stays on your Mac.",
+    "Check for updates from the PokeAIlday app in Applications. If your version doesn’t show update notices, such as v0.1.7 or earlier, quit and replace it with the newly downloaded app. Your adventure data stays on your Mac.",
   downloadAlreadyInstalled:
-    "If an older DMG or copy says another PokeAIlday is already installed, quit that copy and open PokeAIlday from the Applications folder in Finder.",
+    "If an older installer or copy says another PokeAIlday is already installed, quit that copy and open PokeAIlday from the Applications folder in Finder.",
   downloadStatus: "Public download coming soon",
   footerUnofficial: "PokeAIlday is an unofficial, non-profit fan project.",
   footerNonprofit:
@@ -355,7 +385,8 @@ const en: SiteCopy = {
   themeLabel: "Night mode",
   downloadPick: "Get PokeAIlday",
   macPlatform: "macOS",
-  macAction: "Download DMG",
+  macAction: "Download the app",
+  macActionFor: "Download for {chip}",
   windowsPlatform: "Windows",
   windowsStatus: "In development",
   windowsAction: "Download installer",
@@ -377,7 +408,6 @@ const en: SiteCopy = {
     fieldNote: "Choose a Pokémon below.",
     pickerLabel: "Choose a Pokémon to preview",
     buttonLabel: "Preview {name}",
-    caption: "An interactive web preview, not an actual app screen.",
     menu: {
       hint: "Right-click your pet",
       label: "Pet menu",
