@@ -14,9 +14,9 @@
 Mac → 사설 HTTPS 주소 → Nginx → Spring Boot → PostgreSQL 순서로 요청을 처리한다. 웹 호스팅과 독립적이다. API와 DB는 호스트에 포트를 열지 않는다. Nginx는 API와 별도 네트워크를 공유하고 DB 네트워크에는 참여하지 않는다.
 
 - 기본 설정은 VM 내부에서만 접근할 수 있다. 다른 Mac에서 사용하려면 관리 대상 기기에 한정한 VPN 또는 사설 터널로 루프백 HTTPS 주소까지 연결하고, 해당 기기의 DNS와 인증서 이름을 맞춘다. 이 구성만으로 외부 사용자의 Mac에 접속 권한이 생기지 않는다.
-- Mac의 `POKEAILDAY_CLOUD_ORIGIN`은 경로 없는 `https://<API 호스트>`로 설정한다. [GitHub OAuth App](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/creating-an-oauth-app)에 `https://<API 호스트>/v1/auth/github/callback`을 등록한다. 로그인 브라우저도 해당 호스트에 접속할 수 있어야 한다. README 게시용 GitHub App과 분리한다.
-- 로그인 시작·콜백·일회용 코드 교환에는 요청 빈도 제한을 둔다. 그 외 Mac 기능은 허용 경로와 Bearer 인증을 모두 요구하며 세션 검증은 API가 수행한다. 관리 경로, 일반 상태 조회, 이전 게임 API와 웹 대시보드 전용 경로는 전달하지 않는다. 인증된 사용자가 별도 클라이언트로 호출하는 것까지 차단하지는 않는다.
-- 기존 정적 웹은 독립적으로 배포하며 API를 중계하지 않는다. 웹 편집기와 미리보기는 로그인 없이 사용할 수 있다. 이 운영 설정에서는 웹 로그인을 끈다.
+- Mac의 `POKEAILDAY_CLOUD_ORIGIN`은 경로 없는 `https://<API 호스트>`로 설정한다. [GitHub OAuth App](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/creating-an-oauth-app)에 `https://<API 호스트>/v1/auth/github/callback`을 등록한다. Google 웹 OAuth 클라이언트에는 `https://<API 호스트>/v1/auth/google/callback`을 등록한다. 로그인 브라우저도 해당 호스트에 접속할 수 있어야 한다. README 게시용 GitHub App과 분리한다.
+- 시도 등록·로그인 시작·콜백·일회용 코드 교환에는 요청 빈도 제한을 둔다. 그 외 Mac 기능은 허용 경로와 Bearer 인증을 모두 요구하며 세션 검증은 API가 수행한다. 관리 경로, 일반 상태 조회, 이전 게임 API와 웹 대시보드 전용 경로는 전달하지 않는다. 인증된 사용자가 별도 클라이언트로 호출하는 것까지 차단하지는 않는다.
+- 기존 정적 웹은 독립적으로 배포하며 API를 중계하지 않는다. 웹 편집기와 미리보기는 로그인 없이 사용할 수 있다. 이 운영 설정에서는 독립적인 대시보드 로그인을 끈다. Mac에서 시작한 인증은 웹 빌드에 `NEXT_PUBLIC_API_ORIGIN=https://<API 호스트>`를 지정하면 사용할 수 있다. `pokeailday.com/login/`과 `/en/login/`은 제공자를 선택한 뒤 브라우저를 해당 HTTPS API로 이동시킨다. 이 과정에 Vercel의 API 전달이나 웹 세션 공유는 필요하지 않다. 로그인 페이지 자체는 웹 호스팅이 필요하다.
 
 ## 배포 준비
 
@@ -30,7 +30,7 @@ sh infra/arm/package-host.sh "$HOME/pokeailday-host.tar.gz"
 서버의 새 릴리스 디렉터리에 압축을 풀기 전 출력한 SHA-256을 대조한다. 서버에만 있는 `/etc/pokeailday/host.env`는 배포 계정 소유, 권한 0600으로 둔다.
 
 - `ARM_API_DOMAIN`에는 경로와 포트 없는 API DNS 이름을 지정한다. `ARM_TLS_DIR`은 인증서 체인 `fullchain.pem`과 개인키 `privkey.pem`만 있는 절대 경로다. Nginx가 이 디렉터리를 읽기 전용으로 사용한다. 실제 도메인 인증서 발급·갱신은 별도 관리하고 교체 후 `sh infra/arm/host.sh reload`로 구성을 검사하고 다시 읽는다.
-- `ARM_GITHUB_CLIENT_ID`와 `ARM_GITHUB_CLIENT_SECRET`에는 등록한 값을 넣는다. 최초 설치 시 `ARM_DB_PASSWORD`는 `openssl rand -hex 32`, `ARM_BATTLE_KEY`는 `openssl rand -base64 32`로 각각 생성한다. 기존 DB를 복구할 때는 별도 보관한 기존 키를 사용한다. 교환은 검증이 끝나기 전까지 비활성으로 둔다.
+- `ARM_GITHUB_CLIENT_ID`, `ARM_GITHUB_CLIENT_SECRET`, `ARM_GOOGLE_CLIENT_ID`, `ARM_GOOGLE_CLIENT_SECRET`에 각 제공자의 등록 값을 넣는다. 두 콜백 주소는 `ARM_API_DOMAIN`으로 설정된다. 최초 설치 시 `ARM_DB_PASSWORD`는 `openssl rand -hex 32`, `ARM_BATTLE_KEY`는 `openssl rand -base64 32`로 각각 생성한다. 기존 DB를 복구할 때는 별도 보관한 기존 키를 사용한다. 교환은 검증이 끝나기 전까지 비활성으로 둔다.
 - 릴리스 루트에서 `sh infra/arm/host.sh check`로 Compose 구성을 확인한다. 승인 후 `sh infra/arm/host.sh start`로 시작하고 `sh infra/arm/host.sh status`로 바인딩을 확인한다. 업데이트 전 별도 백업을 확인한다. 같은 프로젝트 이름을 유지해 DB 볼륨을 재사용한다.
 - 운영 전 사설망에서 실제 인증서 검증, 미인증 저장 조회 401, 관리 경로 404, 테스트 계정 로그인·로그아웃을 확인한다. 외부망에서는 포트에 접속할 수 없어야 한다.
 

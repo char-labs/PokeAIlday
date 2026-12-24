@@ -13,8 +13,8 @@ curl --retry 30 --retry-all-errors --retry-delay 2 -fsS http://127.0.0.1:18089/a
 ```
 
 - 개발 전용 `compose.override.yaml`이 API만 루프백에 연결한다. DB 포트는 열지 않는다. 부트 JAR 교체 후 `docker compose up -d --force-recreate api`를 실행한다. 종료는 `docker compose down`으로 하고 영구 볼륨을 보존한다.
-- `.env`는 Git에서 제외한다. 기존 DB가 있는 경우 암호와 경기 키를 재생성하지 않는다. 실사용 GitHub 인증에는 별도 OAuth 앱의 `ARM_GITHUB_CLIENT_ID`, `ARM_GITHUB_CLIENT_SECRET`, `ARM_GITHUB_CALLBACK_URL`이 필요하다. README 게시용 GitHub App 인증과 구분한다.
-- 웹 계정 기능은 같은 출처의 HTTPS와 등록한 콜백 경로 `/v1/auth/github/callback`을 확보한 뒤 웹 빌드 설정과 서버 환경을 함께 켠다. 로컬 HTTP에는 실제 자격 증명을 넣지 않는다.
+- `.env`는 Git에서 제외한다. 기존 DB가 있는 경우 암호와 경기 키를 재생성하지 않는다. 제공자별 HTTPS 테스트에는 `ARM_GITHUB_CLIENT_ID`, `ARM_GITHUB_CLIENT_SECRET`, `ARM_GITHUB_CALLBACK_URL` 및 같은 형식의 `ARM_GOOGLE_*` 설정이 필요하다. README 게시용 GitHub App 인증과 구분한다.
+- 웹 계정 기능은 같은 출처의 HTTPS와 등록한 콜백 경로 `/v1/auth/github/callback`과 `/v1/auth/google/callback`을 확보한 뒤 웹 빌드 설정과 서버 환경을 함께 켠다. 로컬 HTTP에는 실제 자격 증명을 넣지 않는다.
 - 운영 전 DB 백업과 배포 키를 별도 보안 저장소에 보관한다. 복구 검증은 새 DB에서 수행하고 실행 중인 원본을 덮어쓰지 않는다. 단일 VM은 고가용성을 제공하지 않는다.
 
 ## 격리 검증
@@ -40,6 +40,6 @@ python3 -B infra/arm/verify-macos.py
 
 ### 인증 검사
 
-`python3 -B infra/arm/verify-oauth.py`는 OpenSSL, JDK의 keytool, 로컬 `python:3.12-alpine` 이미지가 필요하다. 임시 Docker 내부망에서만 실제 API가 모의 HTTPS 공급자를 사용한다. Mac과 웹 한·영 콜백, 일회용 코드, 기기 구분, 브라우저 권한, 로그아웃을 검사한다. 실제 GitHub의 사용자 동의 화면과 운영 자격 증명은 검증하지 않는다.
+`python3 -B infra/arm/verify-oauth.py`는 OpenSSL, JDK의 keytool, 로컬 `python:3.12-alpine` 이미지가 필요하다. 임시 Docker 내부망에서만 실제 API가 모의 HTTPS 공급자를 사용한다. Mac과 웹 한·영 콜백, 일회용 코드, 기기 구분, 브라우저 권한, 로그아웃을 검사한다. Google 토큰 서명과 대상·nonce, S256 검증, 계정 연결 충돌도 확인한다. 실제 Google·GitHub의 사용자 동의 화면과 운영 자격 증명은 검증하지 않는다.
 
 `python3 -B infra/arm/verify-https.py`로 일회용 인증서와 루프백 포트로 운영용 Nginx HTTPS 구성, API·DB 비공개, 경로 제한과 세션 검증을 검사한다. 공개 DNS와 외부 인증서 발급은 이 검사에서 제외한다.

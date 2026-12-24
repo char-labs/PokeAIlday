@@ -2,6 +2,8 @@
 import json
 import os
 import ssl
+from pathlib import Path
+from urllib.parse import parse_qs
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 
@@ -18,17 +20,26 @@ class Provider(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_POST(self):
-        if self.path != "/login/oauth/access_token" or self.headers.get("Host") != "github.com":
-            return self.send_error(404)
         if self.headers.get("Transfer-Encoding", "").lower() == "chunked":
             chunks = bytearray()
             while size := int(self.rfile.readline().split(b";")[0], 16):
                 chunks.extend(self.rfile.read(size))
                 self.rfile.readline()
             self.rfile.readline()
-            body = json.loads(chunks)
+            raw = chunks
         else:
-            body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            raw = self.rfile.read(int(self.headers["Content-Length"]))
+        if self.path == "/token" and self.headers.get("Host") == "oauth2.googleapis.com":
+            if parse_qs(raw.decode()) != {
+                "client_id": ["test-google"], "client_secret": [os.environ["GOOGLE_SECRET"]],
+                "code": ["approved"], "grant_type": ["authorization_code"],
+                "redirect_uri": ["https://oauth.test/v1/auth/google/callback"],
+            }:
+                return self.send_error(400)
+            return self.reply({"id_token": Path("/fixture/id.jwt").read_text()})
+        if self.path != "/login/oauth/access_token" or self.headers.get("Host") != "github.com":
+            return self.send_error(404)
+        body = json.loads(raw)
         if not body.get("state") or body != {
             "client_id": "local-oauth",
             "client_secret": os.environ["MOCK_SECRET"],
@@ -40,6 +51,8 @@ class Provider(BaseHTTPRequestHandler):
         self.reply({"access_token": os.environ["MOCK_TOKEN"]})
 
     def do_GET(self):
+        if self.path == "/oauth2/v3/certs" and self.headers.get("Host") == "www.googleapis.com":
+            return self.reply(json.loads(Path("/fixture/jwks.json").read_text()))
         if self.path != "/user" or self.headers.get("Host") != "api.github.com":
             return self.send_error(404)
         if self.headers.get("Authorization") != "Bearer " + os.environ["MOCK_TOKEN"]:

@@ -20,7 +20,8 @@ project = "pet-qa-" + secrets.token_hex(6)
 with socket.socket() as sock:
     sock.bind(("127.0.0.1", 0))
     port = sock.getsockname()[1]
-env = dict(os.environ, ARM_PORT=str(port), ARM_GITHUB_CLIENT_ID="", ARM_GITHUB_CLIENT_SECRET="",
+env = dict(os.environ, ARM_PORT=str(port), ARM_GOOGLE_CLIENT_ID="", ARM_GOOGLE_CLIENT_SECRET="",
+           ARM_GOOGLE_CALLBACK_URL="", ARM_GITHUB_CLIENT_ID="", ARM_GITHUB_CLIENT_SECRET="",
            ARM_GITHUB_CALLBACK_URL="", ARM_WEB_LOGIN="false", ARM_TRADE_ENABLED="false", ARM_DB_PASSWORD=secrets.token_hex(24),
            ARM_BATTLE_KEY=base64.b64encode(os.urandom(32)).decode())
 base = f"http://127.0.0.1:{port}"
