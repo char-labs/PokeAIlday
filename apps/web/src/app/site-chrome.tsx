@@ -1,6 +1,6 @@
 import { messages, type Locale } from "./messages";
 import LanguageSwitcher from "./language-switcher";
-import { SmartDownload } from "./download-link";
+import DownloadMenu from "./download-menu";
 import ThemeSwitch from "./theme-switch";
 
 function Brand({ home, label }: { home: string; label?: string }) {
@@ -19,10 +19,14 @@ export function SiteHeader({
   locale,
   page,
   downloadUrl,
+  windowsX64Url,
+  windowsArmUrl,
 }: {
   locale: Locale;
   page?: "guide/" | "updates/";
   downloadUrl: string | undefined;
+  windowsX64Url: string | undefined;
+  windowsArmUrl: string | undefined;
 }) {
   const copy = messages[locale];
   const home = homePath(locale);
@@ -42,15 +46,13 @@ export function SiteHeader({
       <div className="header-actions">
         <ThemeSwitch label={copy.themeLabel} />
         <LanguageSwitcher locale={locale} label={copy.languageLabel} path={page} />
-        <SmartDownload
-          className="button compact header-download"
-          url={downloadUrl}
-          section={`${home}#download`}
+        <DownloadMenu
           locale={locale}
-          placement="header"
-        >
-          {copy.downloadMenu.button}
-        </SmartDownload>
+          copy={copy.downloadMenu}
+          macUrl={downloadUrl}
+          windowsX64Url={windowsX64Url}
+          windowsArmUrl={windowsArmUrl}
+        />
       </div>
     </header>
   );

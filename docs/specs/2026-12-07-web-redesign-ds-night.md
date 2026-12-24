@@ -36,4 +36,5 @@ Non-goals:
 - Current contracts/tests/ADR/QA updated: [웹 제품 계약](../../apps/web/PRODUCT.md), [웹 디자인](../../apps/web/DESIGN.md).
 - 이브이·잠만보 누락: 파일은 정상이었고, 로컬 확인용 `python3 -m http.server`의 연결 대기열(5)이 넘쳐 마지막 이미지 요청이 끊긴 것이었다. 배포 환경과 무관하며 확인용 서버를 대기열 128로 바꿨다.
 - 모바일 재점검(320·375·768·1024px, 한국어·영어, 라이트·밤): 가로 넘침 없음, 화면 밖 메뉴 없음, 44px 미만 터치 대상은 로고 링크(32px)뿐. Windows 칸은 올바른 주소·잘못된 주소·주소 없음 세 빌드로 확인했다. 404는 `out/404.html`로 나오고 라이트·밤·모바일을 확인했다.
-- Unresolved follow-ups: Windows 버전이 나오면 `releaseWindowsUrl`을 채우고 "준비 중" 문구(`description`, `windowsNote`, `platformNote`)를 고친다. 알림 띠(12월 4~5일 설치 파일)는 v0.1.0 사용자가 남아 있어 유지하며, 내릴 때 `siteNotice`를 null로 바꾼다.
+- 2026-12-24 갱신(사용자 요청): Windows 칸을 시험판 받기로 열고 설치 방법·ARM64 링크를 더했다. 현재 계약은 `apps/web/PRODUCT.md`에 있다.
+- Unresolved follow-ups(위 갱신으로 처리): Windows 버전이 나오면 `releaseWindowsUrl`을 채우고 "준비 중" 문구(`description`, `windowsNote`, `platformNote`)를 고친다. 알림 띠(12월 4~5일 설치 파일)는 v0.1.0 사용자가 남아 있어 유지하며, 내릴 때 `siteNotice`를 null로 바꾼다.

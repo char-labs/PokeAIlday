@@ -99,7 +99,7 @@ components:
 
 **Creative North Star: "종이 위에 펼친 DS"**
 
-사용자가 거부한 다크 SaaS 구성을 대체한 게임 메뉴 세계다. 한글 픽셀 글꼴 Galmuri11과 실제 HGSS 스프라이트를 쓰고, 종이색 바탕 위에 게임 창(이중 테두리 대화창, 사각 버튼, 3px 그림자)을 얹는다. 첫 화면은 왼쪽 소개와 오른쪽에 펼친 DS다. 위 화면은 필드·포켓몬·대사 창이고, 아래 화면은 포켓몬 고르기와 운영체제별 받기 칸(macOS 바로 받기, Windows 준비 중 점선 칸)이다.
+사용자가 거부한 다크 SaaS 구성을 대체한 게임 메뉴 세계다. 한글 픽셀 글꼴 Galmuri11과 실제 HGSS 스프라이트를 쓰고, 종이색 바탕 위에 게임 창(이중 테두리 대화창, 사각 버튼, 3px 그림자)을 얹는다. 첫 화면은 왼쪽 소개와 오른쪽에 펼친 DS다. 위 화면은 필드·포켓몬·대사 창이고, 아래 화면은 포켓몬 고르기와 운영체제별 받기 칸(macOS 바로 받기, Windows 시험판 받기)이다.
 
 첫 화면, 다운로드 띠, DS 위 화면, 그림 장면은 포켓몬 조우 화면의 구도를 빌린 가로 색띠와 풀 받침을 배경으로 쓴다. 게임 이미지를 옮기지 않고 이 프로젝트에서 새로 그렸다. 읽는 구간(소개 글, 지원 표, 가이드, 소식, FAQ)은 종이 바탕 그대로 두어 읽기를 방해하지 않는다. 라이트가 기본이고 밤 모드에서는 같은 페이지가 별이 뜬 남색 하늘 아래로 바뀐다.
 
@@ -160,7 +160,7 @@ components:
 
 ## Layout
 
-본문 폭은 `min(1200px, 100% - 48px)` 가운데 정렬이고, 섹션 사이 위 여백은 112px다. 1000px 이하에서는 첫 화면이 한 열이 되고 밤 별을 끈다. 세로로 길어진 첫 화면과 다운로드 띠는 색띠를 아래쪽에 고정 높이(첫 화면 1100px, 다운로드 440px)로 붙이고 그 위는 맨 위 하늘색(`--sky-top`) 한 색으로 채워, 줄무늬가 제목과 본문을 가로지르지 않게 한다. 420px 이하에서는 섹션 메뉴를 가로 스크롤 대신 줄바꿈해 FAQ가 화면 밖으로 숨지 않게 한다. 글 안의 링크(사용 가이드 보기, 앱 다운로드)도 터치 높이 44px를 지킨다. 700px 이하에서는 헤더가 브랜드, 언어·테마, 섹션 메뉴의 세 줄로 나뉘고 헤더의 다운로드 버튼을 숨긴다. 지원 표는 칸마다 라벨이 붙은 세로 묶음으로 바뀌고 파티 선택은 3열 2행이 된다. 주요 터치 높이는 44px 이상이다.
+본문 폭은 `min(1200px, 100% - 48px)` 가운데 정렬이고, 섹션 사이 위 여백은 112px다. 1000px 이하에서는 첫 화면이 한 열이 되고, 헤더의 섹션 메뉴가 아랫줄로 내려가고, 밤 별을 끈다. 세로로 길어진 첫 화면과 다운로드 띠는 색띠를 아래쪽에 고정 높이(첫 화면 1100px, 다운로드 440px)로 붙이고 그 위는 맨 위 하늘색(`--sky-top`) 한 색으로 채워, 줄무늬가 제목과 본문을 가로지르지 않게 한다. 420px 이하에서는 섹션 메뉴를 가로 스크롤 대신 줄바꿈해 FAQ가 화면 밖으로 숨지 않게 한다. 글 안의 링크(사용 가이드 보기, 앱 다운로드)도 터치 높이 44px를 지킨다. 700px 이하에서는 헤더가 브랜드, 언어·테마, 섹션 메뉴의 세 줄로 나뉘고 헤더의 다운로드 버튼을 숨긴다. 지원 표는 칸마다 라벨이 붙은 세로 묶음으로 바뀌고 파티 선택은 3열 2행이 된다. 주요 터치 높이는 44px 이상이다.
 
 섹션마다 틀을 바꾼다. 같은 "왼쪽 제목·오른쪽 목록" 틀을 반복하지 않는다.
 - **소개:** 제목 아래 작업→경험치→레벨업 그림 장면 세 칸과 세 열 설명
@@ -196,7 +196,7 @@ components:
 
 ### 운영체제 받기 칸 (Signature)
 - **macOS (준비됨):** 숲 녹색 바탕, 크림 글자, 3px 잉크 테두리와 오프셋 그림자, 픽셀 화살표. 운영체제 이름을 굵게, 동작("앱 다운로드", 칩을 알면 "Apple Silicon용 앱 다운로드")을 그 아래에 쓴다. 방문자에게 보이는 글에는 "DMG" 대신 "앱"이나 "설치 파일"을 쓴다.
-- **Windows (준비 중):** 준비 중 크림 바탕, 흐린 잉크 글자, 점선 테두리. 누를 수 없고 커서도 바뀌지 않는다.
+- **Windows:** 시험판 주소가 있으면 macOS 칸과 같은 받기 버튼이다. 주소가 없을 때는 준비 중 크림 바탕, 흐린 잉크 글자, 점선 테두리. 누를 수 없고 커서도 바뀌지 않는다.
 - 첫 화면 DS 아래 화면과 맨 아래 다운로드 띠에 같은 짝으로 나온다. macOS만 지원하는 페이지처럼 보이지 않게 두 칸을 늘 함께 둔다.
 
 ### 대화창 (Signature)
@@ -217,7 +217,7 @@ components:
 - 0.4·0.3처럼 앞 두 자리로 묶는다. 왼쪽 열은 버전 묶음 숫자, 제목, 영상이 스크롤을 따라 머물고 오른쪽 열은 버전별 바뀐 점 목록이다. 1000px 이하는 한 열로 쌓는다.
 
 ### Navigation
-- 헤더 왼쪽은 브랜드와 굵은 섹션 링크다. 오른쪽은 차례로 테마 스위치(해·달 픽셀 트랙, `role="switch"`), 언어 버튼(한국어 `언어`, 영어 `Language`), 다운로드 버튼이다. 언어 목록은 현재 언어를 녹색 바탕과 `aria-current`로 표시하고, Esc·바깥 클릭·포커스 이탈로 닫힌다.
+- 헤더 왼쪽은 브랜드와 굵은 섹션 링크다. 오른쪽은 차례로 테마 스위치(해·달 픽셀 트랙, `role="switch"`), 언어 버튼(한국어 `언어`, 영어 `Language`), 다운로드 버튼이다. 언어와 다운로드 버튼은 같은 목록 창(`header-menu.tsx`)을 열고, 목록은 Esc·바깥 클릭·포커스 이탈로 닫힌다. 언어 목록은 현재 언어를 녹색 바탕과 `aria-current`로 표시한다. 다운로드 목록은 맨 위에 읽은 컴퓨터를 한 줄로 알리고, 맞는 항목은 필드 세이지 바탕과 잉크색 "이 컴퓨터" 꼬리표로, 준비 중인 항목은 흐린 잉크 글자로 보인다.
 
 ### 알림 띠
 - 금색 바탕, 잉크 아래 선, 잉크 바탕 꼬리표("알림"), 굵은 링크. 오른쪽 위 X는 좁은 화면에서도 본문과 나뉘고 44×44px 영역으로 누를 수 있다. `messages.ts`의 `siteNotice`가 null이면 나오지 않는다.
@@ -247,7 +247,7 @@ components:
 
 ## Share image and icons
 
-Link previews use a 1200×630 OG/Twitter image per language (`/og-image.png`, `/en/og-image.png`): the paper background, the bold Galmuri brand with a small framed platform note (`platformNote`, "macOS · Windows in development"), the hero copy in a framed dialog box, and the six landing sprites on the field band. The favicon (`/icon.png`, transparent 32px) and Apple touch icon (`/apple-icon.png`, 180px on the paper colour) use the Poké Ball item sprite. All four are rendered at build time by `src/app/share-image.tsx` from `public/sprites` and the Galmuri fonts, so the internal build uses its restored sprites and the public source uses its generated replacements; no image files are committed. Sprites are drawn through SVG with nearest-neighbour scaling to keep pixels sharp. Files use `.png` paths so plain static hosting serves `image/png`, and absolute URLs use the production domain `https://pokeailday.vercel.app`.
+Link previews use a 1200×630 OG/Twitter image per language (`/og-image.png`, `/en/og-image.png`): the paper background, the bold Galmuri brand with a small framed platform note (`platformNote`, "macOS · Windows beta"), the hero copy in a framed dialog box, and the six landing sprites on the field band. The favicon (`/icon.png`, transparent 32px) and Apple touch icon (`/apple-icon.png`, 180px on the paper colour) use the Poké Ball item sprite. All four are rendered at build time by `src/app/share-image.tsx` from `public/sprites` and the Galmuri fonts, so the internal build uses its restored sprites and the public source uses its generated replacements; no image files are committed. Sprites are drawn through SVG with nearest-neighbour scaling to keep pixels sharp. Files use `.png` paths so plain static hosting serves `image/png`, and absolute URLs use the production domain `https://pokeailday.vercel.app`.
 
 ## 검증 기록
 

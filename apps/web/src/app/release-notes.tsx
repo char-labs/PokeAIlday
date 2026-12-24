@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { messages, type Locale } from "./messages";
 import updates, { changes, updateDate, type Update } from "./updates";
 import { SmartDownload } from "./download-link";
-import { macDownloadUrl } from "./landing-page";
+import { macDownloadUrl, windowsDownloadUrls } from "./landing-page";
 import Footage, { type Clip } from "./footage";
 import { pageMetadata } from "./page-metadata";
 import { homePath, SiteFooter, SiteHeader } from "./site-chrome";
@@ -50,7 +50,7 @@ export default function ReleaseNotes({ locale }: { locale: Locale }) {
       <a className="skip" href="#main">
         {copy.skip}
       </a>
-      <SiteHeader locale={locale} page="updates/" downloadUrl={downloadUrl} />
+      <SiteHeader locale={locale} page="updates/" downloadUrl={downloadUrl} {...windowsDownloadUrls()} />
       <main id="main" className="wrap releases">
         <div className="releases-head">
           <h1>{copy.updatesTitle}</h1>

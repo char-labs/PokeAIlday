@@ -63,7 +63,7 @@ const ko = {
     "평소처럼 Claude Code나 Codex를 쓰세요. 그 작업에서 쓴 토큰이 포켓몬의 경험치가 돼요.",
   tokensTitle: "작업 한 번, 경험치 한 걸음",
   tokensBody:
-    "토큰은 AI가 글이나 코드를 읽고 쓸 때 쓰는 단위예요. 앱이 Claude Code와 Codex의 작업량을 Mac에서 읽어 포켓몬 경험치로 바꿔요.",
+    "토큰은 AI가 글이나 코드를 읽고 쓸 때 쓰는 단위예요. 앱이 Claude Code와 Codex의 작업량을 컴퓨터에서 읽어 포켓몬 경험치로 바꿔요.",
   desktopTitle: "AI가 일하면 펫이 뛰어다녀요",
   desktopBody:
     "Claude Code나 Codex가 작업하는 동안 펫이 움직여요. 작업이 끝나면 펫도 쉬어요.",
@@ -76,9 +76,9 @@ const ko = {
   growthColumn: "경험치가 오르나요?",
   noteColumn: "알아둘 점",
   cliActivity: "네, AI가 작업할 때 올라요",
-  cliNote: "Mac에 남은 토큰 사용량으로 계산해요.",
+  cliNote: "컴퓨터에 남은 토큰 사용량으로 계산해요.",
   appActivity: "네, 작업 기록이 남으면 올라요",
-  appNote: "Claude Desktop의 Code·Work 세션과 Codex Desktop 채팅은 이 Mac에 남은 사용량으로 계산해요.",
+  appNote: "Claude Desktop의 Code·Work 세션과 Codex Desktop 채팅은 이 컴퓨터에 남은 사용량으로 계산해요.",
   chatTools: "ChatGPT · Claude 채팅",
   desktopActivity: "채팅만 하면 오르지 않아요",
   desktopNote: "경험치는 오르지 않지만 앱을 앞에 두고 쓰는 시간만큼 야생 포켓몬이 가까워져요.",
@@ -130,10 +130,10 @@ const ko = {
   faqTitle: "출발 전에 궁금한 점",
   faqTokensQuestion: "ChatGPT나 Claude를 웹에서 써도 포켓몬이 자라나요?",
   faqTokensAnswer:
-    "Mac에서 실행한 Claude Code·Codex 작업, 그리고 Mac에 기록이 남는 Claude Desktop의 Code·Work 세션과 Codex Desktop 채팅이 경험치가 돼요. ChatGPT·Claude 채팅과 웹·클라우드에서 실행한 Claude Code·Codex 작업(Claude 앱의 클라우드 세션, Codex Cloud 포함)은 Mac에 기록이 남지 않아 경험치가 오르지 않아요.",
+    "내 컴퓨터에서 실행한 Claude Code·Codex 작업, 그리고 컴퓨터에 기록이 남는 Claude Desktop의 Code·Work 세션과 Codex Desktop 채팅이 경험치가 돼요. ChatGPT·Claude 채팅과 웹·클라우드에서 실행한 Claude Code·Codex 작업(Claude 앱의 클라우드 세션, Codex Cloud 포함)은 컴퓨터에 기록이 남지 않아 경험치가 오르지 않아요.",
   faqPrivacyQuestion: "내 대화나 코드 내용이 서버에 전송되나요?",
   faqPrivacyAnswer:
-    "PokeAIlday는 대화와 코드 내용을 서버에 보내지 않아요. 내 Mac에서 돌아가는 로컬 기반 데스크톱 앱이고, 더 나은 업데이트를 위해 앱을 열거나 첫 포켓몬을 고른 시점 같은 분석 이벤트만 보내요.",
+    "PokeAIlday는 대화와 코드 내용을 서버에 보내지 않아요. 내 컴퓨터에서 돌아가는 로컬 기반 데스크톱 앱이고, 더 나은 업데이트를 위해 앱을 열거나 첫 포켓몬을 고른 시점 같은 분석 이벤트만 보내요.",
   faqInstallQuestion: "지금 바로 설치할 수 있나요?",
   faqInstallAnswer:
     "지금은 공개 설치 파일을 준비 중이에요. 준비되면 아래에서 받을 수 있어요.",
@@ -160,7 +160,12 @@ const ko = {
   macActionFor: "{chip}용 앱 다운로드",
   windowsPlatform: "Windows",
   windowsStatus: "준비 중",
-  windowsAction: "설치 파일 다운로드",
+  windowsAction: "시험판 다운로드",
+  windowsAvailableNote: "Windows 시험판 · Windows 10·11 · x64 및 ARM64",
+  windowsInstall:
+    "Windows는 zip 압축을 풀고 폴더 안의 pokeailday.exe를 실행하세요. 그림 폴더는 옮기지 말고 그대로 두세요. 아직 코드 서명이 없어서 ‘Windows의 PC 보호’ 화면이 뜨면 추가 정보 → 실행을 누르세요. S 모드 PC에서는 실행되지 않아요. ARM PC라면 ARM64 파일을 받으세요.",
+  windowsGuide: "Windows를 쓰나요? 설치 방법이 조금 달라요.",
+  windowsGuideLink: "Windows 설치 방법 보기 →",
   notFoundTitle: "찾는 페이지가 없어요",
   notFoundBody: "주소가 바뀌었거나 없는 페이지예요. 홈에서 다시 시작해 주세요.",
   notFoundHome: "홈으로 가기",
@@ -168,10 +173,31 @@ const ko = {
   windowsNote: "Windows 버전을 만들고 있어요. 나오면 여기서 받을 수 있어요.",
   seoTitle: "PokeAIlday · Claude Code·Codex와 함께 자라는 포켓몬 펫",
   description:
-    "Claude Code와 Codex로 일하는 동안 화면 옆에서 뛰어다니고 함께 자라는 데스크톱 포켓몬 펫. 지금은 macOS에서 쓸 수 있고 Windows 버전을 만들고 있어요. 대화와 코드는 보내지 않는 비공식 팬 프로젝트예요.",
-  platformNote: "macOS · Windows 준비 중",
+    "Claude Code와 Codex로 일하는 동안 화면 옆에서 뛰어다니고 함께 자라는 데스크톱 포켓몬 펫. macOS에서 쓸 수 있고 Windows는 시험판이에요. 대화와 코드는 보내지 않는 비공식 팬 프로젝트예요.",
+  platformNote: "macOS · Windows 시험판",
   downloadMenu: {
     button: "다운로드",
+    pick: "컴퓨터에 맞는 버전을 골라 주세요.",
+    device: {
+      mac: {
+        arm: "Apple Silicon Mac이에요.",
+        x86: "Intel Mac이에요.",
+        unknown: "Mac이에요. 칩과 상관없이 같은 파일이에요.",
+      },
+      windows: {
+        arm: "ARM 칩을 쓰는 Windows PC예요.",
+        x86: "x64 칩을 쓰는 Windows PC예요.",
+        unknown: "Windows PC예요. 칩에 맞는 버전을 골라 주세요.",
+      },
+    },
+    thisDevice: "이 컴퓨터",
+    soon: "준비 중",
+    mac: "macOS",
+    macNote: "Apple Silicon, Intel 공용",
+    windowsX64: "Windows x64",
+    windowsX64Note: "Intel, AMD 칩, 시험판",
+    windowsArm: "Windows ARM64",
+    windowsArmNote: "Snapdragon 같은 ARM 칩, 시험판",
   },
   preview: {
     title: "포켓몬을 만나보세요",
@@ -294,7 +320,7 @@ const en: SiteCopy = {
     "Use Claude Code or Codex as usual. The tokens those tools use during a task earn XP for your Pokémon.",
   tokensTitle: "AI work earns XP",
   tokensBody:
-    "Tokens are the bits of text an AI reads and writes. PokeAIlday reads how many tokens Claude Code or Codex used on your Mac and turns that activity into XP.",
+    "Tokens are the bits of text an AI reads and writes. PokeAIlday reads how many tokens Claude Code or Codex used on your computer and turns that activity into XP.",
   desktopTitle: "When the AI works, your pet runs around",
   desktopBody:
     "Your pet moves while Claude Code or Codex is working. When the task is done, your pet takes a break too.",
@@ -307,9 +333,9 @@ const en: SiteCopy = {
   growthColumn: "Does it earn XP?",
   noteColumn: "Good to know",
   cliActivity: "Yes, when the AI is working",
-  cliNote: "XP is based on token usage recorded on your Mac.",
+  cliNote: "XP is based on token usage recorded on your computer.",
   appActivity: "Yes, when the session leaves a record",
-  appNote: "Code and Work sessions in Claude Desktop and Codex Desktop chats count from the usage they leave on your Mac.",
+  appNote: "Code and Work sessions in Claude Desktop and Codex Desktop chats count from the usage they leave on your computer.",
   chatTools: "ChatGPT · Claude chats",
   desktopActivity: "Chats earn no XP",
   desktopNote: "They earn no XP, but time with the app in front brings the next wild Pokémon closer.",
@@ -357,15 +383,15 @@ const en: SiteCopy = {
     { code: "<!-- pokeailday-pet:… -->", body: "Keep the lines that look like this. The app uses them to find your pet's place." },
   ],
   githubPetPrivacy:
-    "Only the pet's picture, name and level go up. Your conversations, code and token history stay on your Mac.",
+    "Only the pet's picture, name and level go up. Your conversations, code and token history stay on your computer.",
   faqTitle: "Before you set off",
   faqTokensQuestion:
     "Will using ChatGPT or Claude on the web help my Pokémon grow?",
   faqTokensAnswer:
-    "Claude Code and Codex work that runs on your Mac earns XP, and so do Claude Desktop Code and Work sessions and Codex Desktop chats that leave a record on your Mac. Chats in ChatGPT or Claude, and Claude Code or Codex tasks run on the web or in the cloud (including cloud sessions in the Claude app and Codex Cloud), leave no record on your Mac, so they don’t earn XP.",
+    "Claude Code and Codex work that runs on your computer earns XP, and so do Claude Desktop Code and Work sessions and Codex Desktop chats that leave a record on your computer. Chats in ChatGPT or Claude, and Claude Code or Codex tasks run on the web or in the cloud (including cloud sessions in the Claude app and Codex Cloud), leave no record on your computer, so they don’t earn XP.",
   faqPrivacyQuestion: "Are my conversations or code sent to a server?",
   faqPrivacyAnswer:
-    "PokeAIlday does not send your conversations or code to a server. It is a desktop app that runs locally on your Mac, and it only sends analytics events, such as opening the app or choosing a starter, to help improve updates.",
+    "PokeAIlday does not send your conversations or code to a server. It is a desktop app that runs locally on your computer, and it only sends analytics events, such as opening the app or choosing a starter, to help improve updates.",
   faqInstallQuestion: "Can I install it now?",
   faqInstallAnswer:
     "The public installer is on its way. You’ll find it below when it’s ready.",
@@ -393,7 +419,12 @@ const en: SiteCopy = {
   macActionFor: "Download for {chip}",
   windowsPlatform: "Windows",
   windowsStatus: "In development",
-  windowsAction: "Download installer",
+  windowsAction: "Download beta",
+  windowsAvailableNote: "Windows beta · Windows 10 and 11 · x64 and ARM64",
+  windowsInstall:
+    "On Windows, unzip the download and run pokeailday.exe inside the folder. Keep the artwork folders next to it. The beta isn’t code-signed yet, so if “Windows protected your PC” appears, choose More info → Run anyway. It doesn’t run on PCs in S mode. On an ARM PC, get the ARM64 file.",
+  windowsGuide: "On Windows? Setup is a little different.",
+  windowsGuideLink: "See the Windows steps →",
   notFoundTitle: "Page not found",
   notFoundBody: "This address moved or never existed. Start again from the home page.",
   notFoundHome: "Go to the home page",
@@ -401,10 +432,31 @@ const en: SiteCopy = {
   windowsNote: "We're building the Windows version. It will be available here.",
   seoTitle: "PokeAIlday · The Pokémon pet that grows with Claude Code & Codex",
   description:
-    "A desktop Pokémon pet that runs around and grows with you while you work in Claude Code or Codex. Available on macOS, with a Windows version in development. Your chats and code are never uploaded. Unofficial fan project.",
-  platformNote: "macOS · Windows in development",
+    "A desktop Pokémon pet that runs around and grows with you while you work in Claude Code or Codex. Available on macOS, with a Windows beta. Your chats and code are never uploaded. Unofficial fan project.",
+  platformNote: "macOS · Windows beta",
   downloadMenu: {
     button: "Download",
+    pick: "Choose the version for your computer.",
+    device: {
+      mac: {
+        arm: "You're on an Apple Silicon Mac.",
+        x86: "You're on an Intel Mac.",
+        unknown: "You're on a Mac. Every chip uses the same file.",
+      },
+      windows: {
+        arm: "You're on a Windows PC with an ARM chip.",
+        x86: "You're on a Windows PC with an x64 chip.",
+        unknown: "You're on a Windows PC. Choose the version for your chip.",
+      },
+    },
+    thisDevice: "This computer",
+    soon: "in development",
+    mac: "macOS",
+    macNote: "Apple Silicon and Intel",
+    windowsX64: "Windows x64",
+    windowsX64Note: "Intel and AMD chips, beta",
+    windowsArm: "Windows ARM64",
+    windowsArmNote: "ARM chips such as Snapdragon, beta",
   },
   preview: {
     title: "Meet your Pokémon",
