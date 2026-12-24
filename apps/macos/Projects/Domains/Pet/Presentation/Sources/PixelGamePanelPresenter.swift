@@ -298,7 +298,8 @@ private final class PanelAnchorView: NSView {
 }
 
 private final class PixelGamePanel: NSPanel {
-    override var canBecomeKey: Bool { true }
+    // Under XCTest the panel must not take the keyboard from whoever is typing on this Mac.
+    override var canBecomeKey: Bool { NSClassFromString("XCTestCase") == nil }
     override var canBecomeMain: Bool { false }
     /// The shell's title bar (minus its ? and close buttons) moves the panel.
     var dragRegionHeight: CGFloat = 0

@@ -657,6 +657,7 @@ struct GymBattlePresentationTests {
             panel.sendEvent(try #require(NSEvent.mouseEvent(with: type, location: back, modifierFlags: [],
                 timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)))
         }
+        #expect(!panel.isKeyWindow) // Opened and clicked, but the keyboard stays with whoever is typing on this Mac.
         try await settle()
         #expect(PopoverDestination.menuOrder.count == 8)
         try await press(36) // The cursor stays on 계정, the last of the 8 entries.
