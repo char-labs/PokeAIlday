@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import DownloadLink, { OpenInstalledApp, SmartDownload } from "./download-link";
 import Footage, { type Clip } from "./footage";
 import GuideSteps from "./guide-steps";
-import { macDownloadUrl } from "./landing-page";
+import { macDownloadUrl, windowsDownloadUrls } from "./landing-page";
 import { messages, type Locale } from "./messages";
 import { pageMetadata } from "./page-metadata";
 import { homePath, SiteFooter, SiteHeader } from "./site-chrome";
@@ -216,12 +216,13 @@ export default function Guide({ locale }: { locale: Locale }) {
   const guide = text[locale];
   const home = homePath(locale);
   const downloadUrl = macDownloadUrl();
+  const windows = windowsDownloadUrls();
   return (
     <>
       <a className="skip" href="#main">
         {copy.skip}
       </a>
-      <SiteHeader locale={locale} page="guide/" downloadUrl={downloadUrl} />
+      <SiteHeader locale={locale} page="guide/" downloadUrl={downloadUrl} {...windows} />
       <main id="main" className="wrap guide-page">
         <div className="guide-head">
           <h1>{guide.title}</h1>
@@ -263,6 +264,14 @@ export default function Guide({ locale }: { locale: Locale }) {
               },
             ]}
           />
+          {(windows.windowsX64Url || windows.windowsArmUrl) && (
+            <p className="guide-windows">
+              {copy.windowsGuide}{" "}
+              <a className="text-link" href={`${home}#download`}>
+                {copy.windowsGuideLink}
+              </a>
+            </p>
+          )}
         </section>
 
         {chapters[locale].map((chapter) => (

@@ -1,0 +1,11 @@
+// dev.pokeailday.com: the landing page of this checkout, kept out of search (docs/operations/windows-dev-download.md).
+{
+  "name": "pokeailday-dev-download",
+  "compatibility_date": "2026-12-01",
+  "routes": [{ "pattern": "dev.pokeailday.com", "custom_domain": true }],
+  "assets": {
+    "directory": "../../web/out",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page"
+  }
+}

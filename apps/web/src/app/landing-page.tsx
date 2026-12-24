@@ -12,8 +12,13 @@ import { siteUrl } from "./site";
 const repository = "https://github.com/char-labs/pokeAIlday";
 const releaseDmgUrl =
   "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.4.6/pokeAIlday.dmg";
-// Empty until the Windows build ships; set it (or POKEAILDAY_WINDOWS_URL) to turn the in-development slot into a download.
-const releaseWindowsUrl = "";
+// Windows test builds, for dev.pokeailday.com only until Windows testing is done. An empty value
+// (or POKEAILDAY_WINDOWS_X64_URL, POKEAILDAY_WINDOWS_ARM64_URL) shows the build as in development.
+const releaseWindowsX64Url =
+  "https://github.com/char-labs/PokeAIlday-downloads/releases/download/windows-v0.1.0-dev.1/PokeAIlday-windows-x86_64.zip";
+const releaseWindowsArmUrl =
+  "https://github.com/char-labs/PokeAIlday-downloads/releases/download/windows-v0.1.0-dev.1/PokeAIlday-windows-aarch64.zip";
+const windowsFiles = ["exe", "msi", "zip"];
 const githubReleaseAsset =
   /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/releases\/(?:download\/[\w.+%-]+|latest\/download)\/[\w.+%-]+\.(dmg|exe|msi|zip)$/;
 
@@ -31,19 +36,34 @@ function releaseUrl(
 export const macDownloadUrl = () =>
   releaseUrl(process.env.POKEAILDAY_DMG_URL, releaseDmgUrl, ["dmg"]);
 
+export const windowsDownloadUrls = () => ({
+  windowsX64Url: releaseUrl(
+    process.env.POKEAILDAY_WINDOWS_X64_URL,
+    releaseWindowsX64Url,
+    windowsFiles,
+  ),
+  windowsArmUrl: releaseUrl(
+    process.env.POKEAILDAY_WINDOWS_ARM64_URL,
+    releaseWindowsArmUrl,
+    windowsFiles,
+  ),
+});
+
 type SiteCopy = (typeof messages)[Locale];
 
-// macOS downloads now; Windows is shown as in development so the page never reads as Mac-only.
+// macOS and Windows side by side; without a Windows URL its slot says it is in development.
 function Platforms({
   copy,
   downloadUrl,
-  windowsUrl,
+  windowsX64Url,
+  windowsArmUrl,
   locale,
   placement,
 }: {
   copy: SiteCopy;
   downloadUrl: string | undefined;
-  windowsUrl: string | undefined;
+  windowsX64Url: string | undefined;
+  windowsArmUrl: string | undefined;
   locale: Locale;
   placement: "hero" | "download_section";
 }) {
@@ -59,6 +79,10 @@ function Platforms({
       </span>
     </>
   );
+  const windows = [
+    { name: copy.downloadMenu.windowsX64, url: windowsX64Url },
+    { name: copy.downloadMenu.windowsArm, url: windowsArmUrl },
+  ].filter(({ url }) => url);
   return (
     <div className="platforms">
       {placement === "hero" && (
@@ -79,18 +103,20 @@ function Platforms({
             {mac}
           </a>
         )}
-        {windowsUrl ? (
+        {windows.map(({ name, url }) => (
           <DownloadLink
+            key={name}
             className="platform is-ready"
-            href={windowsUrl}
+            href={url!}
             locale={locale}
             placement={placement}
             platform="windows"
           >
-            <strong>{copy.windowsPlatform}</strong>
+            <strong>{name}</strong>
             <span>{copy.windowsAction}</span>
           </DownloadLink>
-        ) : (
+        ))}
+        {windows.length === 0 && (
           <div className="platform is-soon">
             <strong>{copy.windowsPlatform}</strong>
             <span>{copy.windowsStatus}</span>
@@ -104,11 +130,8 @@ function Platforms({
 export default function LandingPage({ locale }: { locale: Locale }) {
   const copy = messages[locale];
   const downloadUrl = macDownloadUrl();
-  const windowsUrl = releaseUrl(
-    process.env.POKEAILDAY_WINDOWS_URL,
-    releaseWindowsUrl,
-    ["exe", "msi", "zip"],
-  );
+  const { windowsX64Url, windowsArmUrl } = windowsDownloadUrls();
+  const hasWindows = Boolean(windowsX64Url || windowsArmUrl);
   const home = locale === "ko" ? "/" : "/en/";
   const structuredData = {
     "@context": "https://schema.org",
@@ -119,7 +142,7 @@ export default function LandingPage({ locale }: { locale: Locale }) {
     image: `${siteUrl}${home}og-image.png`,
     inLanguage: locale,
     applicationCategory: "EntertainmentApplication",
-    operatingSystem: windowsUrl ? "macOS 14 or later, Windows" : "macOS 14 or later",
+    operatingSystem: hasWindows ? "macOS 14 or later, Windows 10 or later" : "macOS 14 or later",
     offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
     ...(downloadUrl && { downloadUrl }),
   };
@@ -145,7 +168,7 @@ export default function LandingPage({ locale }: { locale: Locale }) {
           <a href={copy.siteNotice.href}>{copy.siteNotice.link}</a>
         </SiteNotice>
       )}
-      <SiteHeader locale={locale} downloadUrl={downloadUrl} />
+      <SiteHeader locale={locale} downloadUrl={downloadUrl} windowsX64Url={windowsX64Url} windowsArmUrl={windowsArmUrl} />
       <main id="main">
         <div className="stage">
         <section className="hero wrap" aria-labelledby="hero-title">
@@ -176,13 +199,22 @@ export default function LandingPage({ locale }: { locale: Locale }) {
               <Platforms
                 copy={copy}
                 downloadUrl={downloadUrl}
-                windowsUrl={windowsUrl}
+                windowsX64Url={windowsX64Url}
+                windowsArmUrl={windowsArmUrl}
                 locale={locale}
                 placement="hero"
               />
             </PartyPreview>
             {downloadUrl && (
-              <p className="device-note">{copy.downloadAvailableNote}</p>
+              <p className="device-note">
+                {copy.downloadAvailableNote}
+                {hasWindows && (
+                  <>
+                    <br />
+                    {copy.windowsAvailableNote}
+                  </>
+                )}
+              </p>
             )}
           </div>
         </section>
@@ -333,7 +365,7 @@ export default function LandingPage({ locale }: { locale: Locale }) {
               [
                 copy.faqInstallQuestion,
                 downloadUrl
-                  ? copy.downloadAvailableNote
+                  ? `${copy.downloadAvailableNote}${hasWindows ? ` / ${copy.windowsAvailableNote}` : ""}`
                   : copy.faqInstallAnswer,
               ],
               [copy.faqOfficialQuestion, copy.faqOfficialAnswer],
@@ -358,18 +390,28 @@ export default function LandingPage({ locale }: { locale: Locale }) {
               <p>
                 {downloadUrl ? copy.downloadAvailableNote : copy.downloadBody}
               </p>
-              {!windowsUrl && <p>{copy.windowsNote}</p>}
+              {hasWindows ? (
+                <p>{copy.windowsAvailableNote}</p>
+              ) : (
+                <p>{copy.windowsNote}</p>
+              )}
             </div>
             <Platforms
               copy={copy}
               downloadUrl={downloadUrl}
-              windowsUrl={windowsUrl}
+              windowsX64Url={windowsX64Url}
+              windowsArmUrl={windowsArmUrl}
               locale={locale}
               placement="download_section"
             />
             <div className="download-help">
               <p>{copy.downloadNews}</p>
               {downloadUrl && <p>{copy.downloadAlreadyInstalled}</p>}
+              {hasWindows && (
+                <p>
+                  {copy.windowsInstall}
+                </p>
+              )}
             </div>
           </div>
         </section>

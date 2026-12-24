@@ -356,10 +356,10 @@ tbody th {
   background: var(--gold);
 }
 
-.language-switcher {
+.header-menu {
   position: relative;
 }
-.language-options {
+.header-menu-list {
   position: absolute;
   top: calc(100% + 8px);
   right: 0;
@@ -370,10 +370,10 @@ tbody th {
   background: var(--panel);
   box-shadow: 3px 3px 0 var(--edge);
 }
-.language-options[hidden] {
+.header-menu-list[hidden] {
   display: none;
 }
-.language-options a {
+.header-menu-list a {
   display: flex;
   align-items: center;
   min-height: 44px;
@@ -382,14 +382,55 @@ tbody th {
   font-size: 15px;
   text-decoration: none;
 }
-.language-options a:hover,
-.language-options a:focus-visible {
-  background: var(--field);
+.header-menu-list a:hover,
+.header-menu-list a:focus-visible {
+  background: #c8dea5;
   color: var(--ink);
 }
-.language-options a[aria-current="page"] {
+.header-menu-list a[aria-current="page"] {
   background: var(--accent);
   color: var(--panel);
+}
+
+/* Download menu: one row per build, with this computer's build marked. */
+.header-download .header-menu-list {
+  width: 320px;
+}
+.header-menu-list .download-device {
+  padding: 12px 16px;
+  border-bottom: 2px dashed var(--line);
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.5;
+  word-break: keep-all;
+}
+.header-menu-list .download-option {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 2px 12px;
+  min-height: 64px;
+  padding: 10px 16px;
+  color: var(--ink);
+  font-size: 15px;
+}
+.download-option span {
+  grid-column: 1 / -1;
+  font-size: 13px;
+}
+.download-option em {
+  padding: 2px 6px;
+  background: var(--ink);
+  color: var(--panel);
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 700;
+}
+.header-menu-list .download-option.is-match {
+  background: #c8dea5;
+}
+.header-menu-list .download-option.is-soon {
+  color: var(--ink-muted);
 }
 
 /* Hero stage */
@@ -699,7 +740,7 @@ tbody th {
   text-align: center;
 }
 
-/* Platform choice: macOS downloads now, Windows is in development. */
+/* Platform choice: macOS and the Windows beta. */
 .platforms {
   display: grid;
   gap: 8px;
@@ -716,6 +757,13 @@ tbody th {
   display: grid;
   grid-template-columns: 1.5fr 1fr;
   gap: 10px;
+}
+/* With both Windows builds out, macOS takes the first row and they share the second. */
+.platform-list:has(> :nth-child(3)) {
+  grid-template-columns: 1fr 1fr;
+}
+.platform-list:has(> :nth-child(3)) > :first-child {
+  grid-column: 1 / -1;
 }
 .platform {
   display: grid;
@@ -2380,6 +2428,14 @@ details[open] > summary .plus {
   background: linear-gradient(currentColor, currentColor) center / 100% 3px no-repeat;
 }
 
+.guide-windows {
+  margin-top: 24px;
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.85;
+  word-break: keep-all;
+}
+
 /* Download */
 .download {
   margin-top: 120px;
@@ -2487,6 +2543,16 @@ footer p {
 }
 
 @media (max-width: 1000px) {
+  /* The section links move to their own row before any label has to wrap. */
+  .site-header {
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    padding-block: 12px 4px;
+  }
+  .site-header nav {
+    order: 3;
+    width: 100%;
+  }
   .gh-steps {
     grid-template-columns: 1fr;
     gap: 16px;
@@ -2566,14 +2632,7 @@ footer p {
   .wrap {
     width: calc(100% - 32px);
   }
-  .site-header {
-    flex-wrap: wrap;
-    gap: 4px 16px;
-    padding-block: 12px 4px;
-  }
   .site-header nav {
-    order: 3;
-    width: 100%;
     gap: 20px;
     overflow-x: auto;
     font-size: 14px;

@@ -22,7 +22,7 @@ AI 도구로 일하는 동안 화면 한쪽에 포켓몬 펫이 함께 있게 �
 
 ## Operating Context
 
-방문자는 Claude Code·Codex를 쓰는 개발 환경에서 링크나 검색으로 들어온다. 지금은 macOS 14 이상(Apple Silicon·Intel) DMG를 받을 수 있고 Windows는 준비 중이다. 웹·클라우드에서 실행한 AI 작업과 ChatGPT·Claude 채팅은 경험치가 되지 않는다.
+방문자는 Claude Code·Codex를 쓰는 개발 환경에서 링크나 검색으로 들어온다. 지금은 macOS 14 이상(Apple Silicon·Intel) DMG와 Windows 10·11(x64·ARM64) 시험판 zip을 받을 수 있다. 웹·클라우드에서 실행한 AI 작업과 ChatGPT·Claude 채팅은 경험치가 되지 않는다.
 
 ## Evidence on Hand
 
@@ -37,7 +37,7 @@ AI 도구로 일하는 동안 화면 한쪽에 포켓몬 펫이 함께 있게 �
 
 ## Product
 
-한국어 우선 개발자 대상 데스크톱 팬 펫 소개. 지금은 macOS 설치 파일을 받을 수 있고 Windows 버전은 준비 중으로 표시한다. 확인된 Claude Code·Codex 작업에 펫이 반응하고 그 작업의 유효 토큰으로 성장한다. 원본 대화·코드·로그를 업로드하지 않으며 계정·게임 상태·활동 크레딧 동기화는 존재한다.
+한국어 우선 개발자 대상 데스크톱 팬 펫 소개. macOS 설치 파일과 Windows 시험판을 받을 수 있다. 확인된 Claude Code·Codex 작업에 펫이 반응하고 그 작업의 유효 토큰으로 성장한다. 원본 대화·코드·로그를 업로드하지 않으며 계정·게임 상태·활동 크레딧 동기화는 존재한다.
 
 ## Confirmed brief
 
@@ -45,7 +45,7 @@ AI 도구로 일하는 동안 화면 한쪽에 포켓몬 펫이 함께 있게 �
 
 ## Stack and boundaries
 
-Next.js 정적 빌드의 한국어와 영어 다운로드 버튼은 기본으로 `PokeAIlday-downloads`의 v0.3.7 DMG(`landing-page.tsx`의 `releaseDmgUrl`)에 직접 연결된다. 설치 파일은 macOS 14 이상과 Apple Silicon 및 Intel을 지원한다. 빌드 환경에서 `POKEAILDAY_DMG_URL`로 주소를 바꿀 수 있고, 빈 값으로 지정하면 공개 준비 상태를 표시한다. Windows 칸은 `releaseWindowsUrl`이나 `POKEAILDAY_WINDOWS_URL`에 GitHub 릴리스의 `.exe`·`.msi`·`.zip` 주소가 있을 때만 받기 링크가 되고, 없거나 다른 주소면 준비 중으로 남는다. Windows 클릭은 `download_clicked`에 `platform=windows`를 더해 보내고 macOS 클릭 이벤트 모양은 바뀌지 않는다. 출시 때는 `description`·`windowsNote` 등 "준비 중" 문구도 함께 고친다.
+Next.js 정적 빌드의 한국어와 영어 다운로드 버튼은 기본으로 `PokeAIlday-downloads`의 v0.3.7 DMG(`landing-page.tsx`의 `releaseDmgUrl`)에 직접 연결된다. 설치 파일은 macOS 14 이상과 Apple Silicon 및 Intel을 지원한다. 빌드 환경에서 `POKEAILDAY_DMG_URL`로 주소를 바꿀 수 있고, 빈 값으로 지정하면 공개 준비 상태를 표시한다. Windows는 x64(`releaseWindowsX64Url`, `POKEAILDAY_WINDOWS_X64_URL`)와 ARM64(`releaseWindowsArmUrl`, `POKEAILDAY_WINDOWS_ARM64_URL`)를 따로 두고, GitHub 릴리스의 `.exe`·`.msi`·`.zip` 주소가 있을 때만 받기 링크가 된다. 없거나 다른 주소면 준비 중으로 남는다. 지금은 시험판 zip으로 연결하고 다운로드 칸 아래에 설치 방법을 둔다. Windows 테스트가 끝날 때까지 이 페이지는 `dev.pokeailday.com`에만 올린다. Windows 클릭은 `download_clicked`에 `platform=windows`를 더해 보내고 macOS 클릭 이벤트 모양은 바뀌지 않는다. 정식판이 나오면 `description`·`platformNote`·`windowsAction` 등의 "시험판" 문구를 함께 고친다.
 
 없는 주소는 `src/app/global-not-found.tsx`의 404 페이지(한국어·영어 한 화면, `noindex`)를 보여 준다. 언어별 루트 레이아웃이 둘이라 `experimental.globalNotFound`를 쓴다. 실제 제품 화면이 아닌 조합 장면은 콘셉트로 표시한다.
 
@@ -59,7 +59,11 @@ Next.js 정적 빌드의 한국어와 영어 다운로드 버튼은 기본으로
 
 ## 운영체제와 테마
 
-받기 칸은 macOS(앱 다운로드)와 Windows(준비 중, 누를 수 없음)를 나란히 보여 준다. 첫 화면 DS 아래 화면과 페이지 끝 다운로드 칸에 같은 칸을 두고, 헤더 다운로드와 업데이트 소식 페이지의 받기 버튼은 Mac에서 누르면 설치 파일을 바로 받고, 다른 기기에서는 다운로드 칸으로 이동한다. 설치 파일은 하나로 Apple Silicon과 Intel을 모두 지원한다. 브라우저가 칩을 알려 주면(Chrome·Edge 등) macOS 칸에 "Apple Silicon용" 또는 "Intel용"을 붙이고, Safari·Firefox처럼 알 수 없으면 "앱 다운로드"로 둔다. 칩 정보는 전송하지 않는다. "DMG"라는 말은 방문자가 잘 몰라 화면에 쓰지 않는다(2026-12-25 사용자 결정). 페이지 문구는 macOS 전용으로 읽히지 않게 쓰고, 실제 지원 범위(macOS 14 이상, Apple Silicon 및 Intel)만 macOS 칸 옆에 적는다.
+받기 칸은 macOS(앱 다운로드)와 Windows x64·ARM64(시험판 다운로드)를 함께 보여 준다. 첫 화면 DS 아래 화면과 페이지 끝 다운로드 칸에 같은 칸을 둔다. macOS 아래에 x64와 ARM64 칸이 나란히 놓인다. 페이지 문구는 macOS 전용으로 읽히지 않게 쓰고, 실제 지원 범위(macOS 14 이상, Apple Silicon 및 Intel)만 macOS 칸 옆에 적는다.
+
+헤더 다운로드 버튼은 macOS, Windows x64, Windows ARM64 목록을 연다. 브라우저가 알려 주는 운영체제와 칩을 읽어 맞는 항목에 "이 컴퓨터"를 붙인다. 읽은 값은 화면 표시에만 쓰고 저장하거나 보내지 않는다. Safari와 Windows용 Firefox처럼 칩을 알려 주지 않는 브라우저에서는 추측하지 않고 운영체제만 알린다. [다운로드 메뉴 스펙](../../docs/specs/2026-12-24-web-download-menu.md)
+
+업데이트 소식과 사용 가이드 페이지의 헤더도 같은 목록을 연다. 두 페이지 본문의 받기 버튼은 Mac에서 누르면 설치 파일을 바로 받고, 다른 기기에서는 다운로드 칸으로 이동한다. 브라우저가 칩을 알려 주면 macOS 칸에 "Apple Silicon용" 또는 "Intel용"을 붙인다. "DMG"라는 말은 방문자가 잘 몰라 화면에 쓰지 않는다(2026-12-25 사용자 결정).
 
 라이트가 기본이다. 헤더 스위치로 밤 모드를 켜면 남색 하늘과 픽셀 별이 깔리고, 선택은 이 브라우저에 남는다. 시스템 다크 설정은 따르지 않는다. [재구성 사양](../../docs/specs/2026-12-07-web-redesign-ds-night.md)
 
