@@ -2,6 +2,16 @@ import AppKit
 import SwiftUI
 import PetDomain
 
+struct CloudUnavailableView: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label(L10n.t("이 버전에서는 로그인할 수 없어요."), systemImage: "icloud.slash").font(.headline)
+            Text(L10n.t("계정 서버가 설정되지 않았어요. 이 Mac에서는 로그인 없이도 모험을 계속하고 저장할 수 있어요."))
+                .fixedSize(horizontal: false, vertical: true)
+        }.padding(24).frame(width: 400)
+    }
+}
+
 struct CloudAccountView: View {
     let model: CloudAccount
     @State private var confirmDelete = false
@@ -18,9 +28,25 @@ struct CloudAccountView: View {
                 if let message = model.message { Text(message).foregroundStyle(.secondary) }
                 if model.owner == nil {
                     Text(L10n.t("처음 로그인하면 계정을 만들어요. 클라우드 저장은 로그인한 뒤 따로 켤 수 있어요."))
-                    Button(L10n.t("GitHub로 로그인")) { model.perform { try await model.signIn() } }
+                    Button(L10n.t("웹에서 GitHub 또는 Google로 로그인")) { model.perform { try await model.signIn() } }
                         .buttonStyle(.borderedProminent)
                 } else {
+                    if !model.providers.isEmpty {
+                        HStack {
+                            Text(L10n.t("로그인 방법")).font(.headline)
+                            Spacer()
+                            ForEach(CloudTransport.Provider.allCases, id: \.rawValue) { provider in
+                                if model.providers.contains(provider) {
+                                    Label(provider == .github ? "GitHub" : "Google", systemImage: "checkmark.circle.fill")
+                                } else {
+                                    Button(provider == .github ? L10n.t("GitHub 연결") : L10n.t("Google 연결")) {
+                                        model.perform { try await model.signIn(linking: provider) }
+                                    }
+                                }
+                            }
+                        }
+                        Divider()
+                    }
                     sync
                     if let history = model.history {
                         GroupBox {

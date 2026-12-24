@@ -2,7 +2,7 @@ import PetDomain
 
 /// The local settings screen's controls in screen order; `PetView.settingsCursor` indexes `all`.
 enum LocalSettingsRow: Equatable {
-    case notifications
+    case cloud, notifications
     case language(LanguagePreference)
     /// The Lounge switch.
     case lounge
@@ -19,6 +19,7 @@ enum LocalSettingsRow: Equatable {
     /// The settings line holding this control, the target the list scrolls to as the cursor moves.
     var line: String {
         switch self {
+        case .cloud: "cloud"
         case .notifications: "notifications"
         case .language: "language"
         case .lounge: "lounge"
@@ -28,7 +29,7 @@ enum LocalSettingsRow: Equatable {
         }
     }
 
-    static var all: [LocalSettingsRow] { [.notifications] + LanguagePreference.all.map(Self.language)
+    static var all: [LocalSettingsRow] { [.cloud, .notifications] + LanguagePreference.all.map(Self.language)
         + [.lounge] + NearbyOption.allCases.map(Self.nearby) + [.update, .reset] }
 }
 

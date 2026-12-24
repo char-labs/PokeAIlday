@@ -87,6 +87,7 @@ public struct PetView: View {
     @Environment(\.hgssAssetBundle) var environmentAssetBundle
     @State var battleSurfaceAvailable = true
     let updateState: AppUpdateDisplayState
+    let onOpenCloud: () -> Void
     let onCheckUpdates: (Bool) -> Void
     let onInstallUpdate: () -> Void
     let onOpenInstalledApp: () -> Void
@@ -205,7 +206,7 @@ public struct PetView: View {
     /// A badge earned in the last gym battle, celebrated once its battle dialogue has finished.
     @State var awardedBadge: AwardedBadge?
     @State var menuCursor = 0
-    /// Index into `LocalSettingsRow.all`: notifications, each language, each waiting-screen theme, Lounge on/off, then the update check.
+    /// Index into `LocalSettingsRow.all` in display order.
     @State var settingsCursor = 0
     /// The pet page cursor: a `PetPage.Row` index, then `PetPage.backIndex` for 돌아가기.
     @State var petPageCursor = 0
@@ -264,6 +265,7 @@ public struct PetView: View {
         walkingRight: Bool? = nil,
         jump: PetJump? = nil,
         updateState: AppUpdateDisplayState = .init(),
+        onOpenCloud: @escaping () -> Void = {},
         onCheckUpdates: @escaping (Bool) -> Void = { _ in },
         onInstallUpdate: @escaping () -> Void = {}, onOpenInstalledApp: @escaping () -> Void = {},
         onDismissUpdate: @escaping () -> Void = {}, onCancelUpdate: @escaping () -> Void = {},
@@ -275,6 +277,7 @@ public struct PetView: View {
         onWalkingBoundsChange: @escaping (CGRect?) -> Void = { _ in }
     ) {
         store = tokenUsageStore
+        self.onOpenCloud = onOpenCloud
         self.updateState = updateState; self.onCheckUpdates = onCheckUpdates
         self.onOpenInstalledApp = onOpenInstalledApp
         self.onInstallUpdate = onInstallUpdate; self.onDismissUpdate = onDismissUpdate; self.onCancelUpdate = onCancelUpdate

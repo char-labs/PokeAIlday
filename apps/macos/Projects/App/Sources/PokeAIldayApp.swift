@@ -206,8 +206,9 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let walkingDirection = CurrentValueSubject<Bool?, Never>(nil)
         let jumps = CurrentValueSubject<PetJump?, Never>(nil)
+        let openCloud = CloudAccount.makeOpener(store: tokenUsageStore)
         let panel = FloatingPetPanel { panel in
-            UpdateAwarePetView(store: tokenUsageStore, updates: updates,
+            UpdateAwarePetView(store: tokenUsageStore, updates: updates, openCloud: openCloud,
                 onInstall: { [weak self] in
                     self?.recordUpdateStarted()
                     self?.updates.install()
@@ -250,11 +251,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         petPanel = panel
         menuBarItem = PetMenuBarItem { [weak tokenUsageStore] in tokenUsageStore?.game.active != nil }
-        if let origin = CloudTransport.configuredOrigin {
-            let account = CloudAccount(store: tokenUsageStore, api: CloudTransport(origin: origin, defaults: tokenUsageStore.defaults))
-            menuBarItem?.openCloud = { account.show() }
-            account.start()
-        }
+        menuBarItem?.openCloud = openCloud
         panel.allowsWalking = UserDefaults.standard.bool(forKey: PetDisplayPreferences.walkingKey)
         panel.isRoamingActive = tokenUsageStore.isAgentActive
         panel.orderFrontRegardless()
@@ -322,6 +319,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
 private struct UpdateAwarePetView: View {
     let store: TokenUsageStore
     @ObservedObject var updates: AppUpdateCoordinator
+    let openCloud: () -> Void
     let onInstall: () -> Void
     let sprite: (String) -> NSImage?
     let metrics: (String) -> SpriteDisplayMetrics?
@@ -337,7 +335,7 @@ private struct UpdateAwarePetView: View {
     let onWalkingBoundsChange: (CGRect?) -> Void
     var body: some View {
         PetView(tokenUsageStore: store, sprite: sprite, spriteMetrics: metrics, menuIcon: menuIcon, walkingRight: walkingRight, jump: jump,
-                updateState: updates.state, onCheckUpdates: { force in Task { await updates.check(force: force) } },
+                updateState: updates.state, onOpenCloud: openCloud, onCheckUpdates: { force in Task { await updates.check(force: force) } },
                 onInstallUpdate: onInstall, onOpenInstalledApp: updates.openInstalledApp,
                 onDismissUpdate: updates.dismiss, onCancelUpdate: updates.cancel,
                 onPanelVisibilityChange: { updates.panelVisible = $0 },

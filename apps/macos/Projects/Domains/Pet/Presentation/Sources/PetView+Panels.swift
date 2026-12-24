@@ -188,6 +188,7 @@ extension PetView {
             settingsCursor = GameListNavigation.move(key, index: settingsCursor, selectable: Array(LocalSettingsRow.all.indices))
         case .confirm:
             switch focusedSettingsRow {
+            case .cloud: onOpenCloud()
             case .notifications: store.openNotificationSettings()
             case .language(let option): LanguageSettingRow.select(option)
             case .lounge: selectLounge(!loungeEnabled)
@@ -214,15 +215,18 @@ extension PetView {
     @ViewBuilder var accountContent: some View {
         if store.online == nil {
             VStack(alignment: .leading, spacing: 16) {
-                // 알림 설정 scrolls to the title, so going back up shows the top of the list.
-                Text(L10n.t("이 Mac의 모험")).font(HGSS.font(18, bold: true)).id(LocalSettingsRow.notifications.line)
+                // Returning to the first control scrolls the heading back into view.
+                Text(L10n.t("이 Mac의 모험")).font(HGSS.font(18, bold: true)).id(LocalSettingsRow.cloud.line)
                 Text(L10n.t("모험은 이 Mac에 자동으로 저장됩니다.")).font(HGSS.font(14))
+                Button(L10n.t("로그인 및 클라우드 저장")) { settingsCursor = 0; onOpenCloud() }
+                    .buttonStyle(HGSSButtonStyle(selected: focusedSettingsRow == .cloud))
                 // Manual backup UI is reserved for a later release.
                 // Button("백업 내보내기") { store.exportLocalSave() }
                 // Button("백업 불러오기") { confirmationCursor = 0; showsRestoreConfirmation = true }
                 Text(store.notificationStatus).font(HGSS.font(14))
-                Button(L10n.t("알림 설정")) { settingsCursor = 0; store.openNotificationSettings() }
+                Button(L10n.t("알림 설정")) { settingsCursor = 1; store.openNotificationSettings() }
                     .buttonStyle(HGSSButtonStyle(selected: focusedSettingsRow == .notifications))
+                    .id(LocalSettingsRow.notifications.line)
                 if let message = store.accountMessage { Text(message).font(HGSS.font(14)) }
                 LanguageSettingRow(focused: focusedSettingsRow?.language).id(LocalSettingsRow.language(.system).line)
                 LoungeSettingRow(focused: focusedSettingsRow == .lounge, onSelect: selectLounge).id(LocalSettingsRow.lounge.line)
