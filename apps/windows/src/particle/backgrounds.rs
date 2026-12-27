@@ -326,11 +326,12 @@ fn mirrored(setting: i64, actor_is_player: bool, target_is_actor: bool) -> bool 
 impl Backgrounds {
     /// Reads the catalog under `folder` (`HGSSBattleBackgrounds`) and every picture `events` can show.
     pub fn read(folder: &Path, events: &[&Event]) -> Option<Backgrounds> {
-        let resources: Resources =
-            serde_json::from_slice(&std::fs::read(folder.join("HGSSMoveBackgrounds.json")).ok()?)
-                .ok()?;
+        let resources: Resources = serde_json::from_slice(
+            &crate::assets::read(folder.join("HGSSMoveBackgrounds.json")).ok()?,
+        )
+        .ok()?;
         let cycles: Cycles = serde_json::from_slice(
-            &std::fs::read(folder.join("HGSSBackgroundPaletteCycles.json")).ok()?,
+            &crate::assets::read(folder.join("HGSSBackgroundPaletteCycles.json")).ok()?,
         )
         .ok()?;
         if resources.version != 1 || cycles.version != 1 {

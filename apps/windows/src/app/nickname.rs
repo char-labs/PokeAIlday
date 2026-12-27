@@ -166,12 +166,10 @@ impl Nickname {
             let Some(root) = resource_root() else {
                 return;
             };
-            if let Ok(entries) = std::fs::read_dir(root.join(naming::DIRECTORY)) {
-                names.extend(entries.filter_map(|e| {
-                    let name = e.ok()?.file_name().into_string().ok()?;
-                    name.ends_with(".png")
-                        .then(|| format!("{}/{name}", naming::DIRECTORY))
-                }));
+            for name in pokeailday::assets::names(&root.join(naming::DIRECTORY)) {
+                if name.ends_with(".png") {
+                    names.push(format!("{}/{name}", naming::DIRECTORY));
+                }
             }
             let files = Files {
                 images: names
@@ -181,7 +179,7 @@ impl Nickname {
                         (n, image)
                     })
                     .collect(),
-                manifest: std::fs::read(root.join(naming::MANIFEST)).unwrap_or_default(),
+                manifest: pokeailday::assets::read(root.join(naming::MANIFEST)).unwrap_or_default(),
             };
             let files = Box::into_raw(Box::new(files));
             // SAFETY: the box goes to the UI thread; if the post fails it is reclaimed here.

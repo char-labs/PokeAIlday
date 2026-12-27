@@ -5,6 +5,7 @@
 pub mod activity;
 pub mod adventure;
 pub mod analytics;
+pub mod assets;
 pub mod battle;
 pub mod briefcase;
 pub mod canvas;

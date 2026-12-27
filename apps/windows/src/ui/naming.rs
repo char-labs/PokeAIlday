@@ -272,7 +272,7 @@ pub struct Artwork {
 
 impl Artwork {
     pub fn load(assets: &Assets) -> Artwork {
-        let bytes = std::fs::read(assets.root().join(MANIFEST)).unwrap_or_default();
+        let bytes = crate::assets::read(assets.root().join(MANIFEST)).unwrap_or_default();
         Artwork::parse(&bytes)
     }
 

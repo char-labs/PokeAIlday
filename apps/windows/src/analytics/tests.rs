@@ -33,7 +33,7 @@ fn every_event_carries_the_current_pet_settings() {
     assert_eq!(
         defaults,
         PetSettings {
-            scale_percent: 100,
+            scale_percent: 75,
             pinned: true,
             mini: false,
             shows_name: true,

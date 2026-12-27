@@ -29,7 +29,7 @@ pub struct Display {
     pub mini: bool,
     pub shows_name: bool,
     pub shows_experience: bool,
-    /// The pet scale in quarters: macOS `petScale` 0.5...3 in 0.25 steps, 1 by default.
+    /// The pet scale in quarters: macOS `petScale` 0.5...3 in 0.25 steps, 0.75 by default.
     pub scale_quarters: u8,
     /// `lounge-intro-seen-v3`: the Lounge's first-visit note has shown on this PC.
     pub lounge_intro_seen: bool,
@@ -120,7 +120,7 @@ impl Default for Display {
             mini: false,
             shows_name: true,
             shows_experience: true,
-            scale_quarters: 4,
+            scale_quarters: 3,
             lounge_intro_seen: false,
             notifications_off: false,
             language: LanguageChoice::System,
@@ -443,6 +443,8 @@ mod tests {
     /// macOS e25fc1a1: 크게/작게 visit every 25% step, 100% to 75% included, and stop at the range's ends.
     fn pet_scale_steps_through_every_quarter() {
         let mut display = Display::default();
+        assert_eq!(display.scale(), 0.75);
+        display.step_scale(1);
         display.step_scale(-1);
         assert_eq!(display.scale_quarters, 3);
         display.step_scale(1);

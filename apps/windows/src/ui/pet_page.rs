@@ -691,7 +691,7 @@ mod tests {
         );
         assert_eq!(
             page.pointer((track.x - 40.0, mid + 60.0), false, true, &d),
-            Some(Action::Resized { from: 4, to: 2 })
+            Some(Action::Resized { from: 3, to: 2 })
         );
         // A plain click on a switch line flips it; on 돌아가기 goes back.
         let line = row_rect(1);

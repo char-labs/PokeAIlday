@@ -186,9 +186,10 @@ struct App {
     picture: Option<Bitmap>,
     /// Points per art pixel of `picture` before the pet's scale (`pet_layout::design`).
     design: f64,
-    /// The last notification's picture. Explorer reads it after `Shell_NotifyIconW` returns and drops the
-    /// toast when it is already gone, so it lives until the next notification or the exit.
+    /// Reuse one icon for the lead. Explorer reads it after Shell_NotifyIconW returns, so even
+    /// when the picture changes we keep the previous icon until the next notification or exit.
     balloon_icon: HICON,
+    balloon_icon_side: u32,
     /// "미니 펫": the species' menu icon (`PokemonMenuIcons/menu-<dex>.png`).
     mini_icon: Option<Bitmap>,
     /// The name as Galmuri9 pixel art, made at launch and when the lead changes; the font is not kept.
@@ -482,6 +483,7 @@ pub fn run() {
             picture,
             design,
             balloon_icon: std::ptr::null_mut(),
+            balloon_icon_side: 0,
             mini_icon,
             name,
             label,
@@ -521,6 +523,9 @@ pub fn run() {
         app.place_at_saved_position();
         ShowWindow(window, SW_SHOWNOACTIVATE);
         app.tray(NIM_ADD);
+        if !app.game.display.notifications_off {
+            app.prepare_balloon_icon();
+        }
         if guides {
             // Spec 2026-12-21-first-activity-guide-and-quit-analytics: Windows shows them even with the app closed.
             let name = app.label.clone();
@@ -657,6 +662,9 @@ fn watched_folders() -> Vec<watch::Folder> {
 
 /// `POKEAILDAY_ASSETS`, then `PokemonSprites` beside the exe, then the private-assets checkout above it.
 fn sprite_folder() -> Option<PathBuf> {
+    if cfg!(feature = "bundled") {
+        return Some(PathBuf::from("PokemonSprites"));
+    }
     if let Some(folder) = std::env::var_os("POKEAILDAY_ASSETS") {
         return Some(PathBuf::from(folder));
     }
@@ -767,8 +775,11 @@ fn pet_art(
     let folder = sprite_folder();
     // `ShinyPetSprite`: `PokemonSprites/<dex>-shiny.png` on the plain sheet's frames, and the recoloured menu icon.
     let shiny_picture = |key: &str, f: &std::path::Path| {
-        let png = std::fs::read(f.join(format!("{key}-shiny.png"))).ok()?;
-        sprite::first_frame(&png, &std::fs::read(f.join(format!("{key}.json"))).ok()?)
+        let png = pokeailday::assets::read(f.join(format!("{key}-shiny.png"))).ok()?;
+        sprite::first_frame(
+            &png,
+            &pokeailday::assets::read(f.join(format!("{key}.json"))).ok()?,
+        )
     };
     let icon = |key: &str, f: &std::path::Path, suffix: &str| {
         sprite::load_png(
@@ -776,7 +787,8 @@ fn pet_art(
                 .join(format!("PokemonMenuIcons/menu-{key}{suffix}.png")),
         )
     };
-    let font = starter::font_folder().and_then(|f| std::fs::read(f.join("Galmuri9.ttf")).ok());
+    let font =
+        starter::font_folder().and_then(|f| pokeailday::assets::read(f.join("Galmuri9.ttf")).ok());
     let image = |b: Option<Bitmap>| b.map(pokeailday::canvas::Image::from_bitmap);
     let language = if korean {
         pokeailday::l10n::Language::Korean
@@ -1660,6 +1672,29 @@ impl App {
         toast::schedule(rematches, toast_icon());
     }
 
+    fn prepare_balloon_icon(&mut self) {
+        // SAFETY: a system metric query.
+        let side = unsafe { GetSystemMetrics(SM_CXICON) }.max(16) as u32;
+        if self.balloon_icon_side == side && !self.balloon_icon.is_null() {
+            return;
+        }
+        let icon = self
+            .picture
+            .as_ref()
+            .map_or(std::ptr::null_mut(), |p| picture_icon(&p.icon(side), side));
+        self.release_balloon_icon();
+        self.balloon_icon = icon;
+        self.balloon_icon_side = side;
+    }
+
+    fn release_balloon_icon(&mut self) {
+        if !self.balloon_icon.is_null() {
+            // SAFETY: only picture_icon's owned icon is stored here, never the shared fallback.
+            unsafe { DestroyIcon(self.balloon_icon) };
+            self.balloon_icon = std::ptr::null_mut();
+        }
+    }
+
     /// A tray balloon (a toast in the notification centre from Windows 10), unless notifications are off. Quiet
     /// hours and full-screen apps hold it back (`NIIF_RESPECT_QUIET_TIME`).
     fn balloon(&mut self, notice: &pokeailday::notices::Notice) {
@@ -1680,15 +1715,11 @@ impl App {
                 | windows_sys::Win32::UI::Shell::NIIF_RESPECT_QUIET_TIME,
             ..Default::default()
         };
-        // SAFETY: a system metric query.
-        let side = unsafe { GetSystemMetrics(SM_CXICON) }.max(16) as u32;
-        let owned = self
-            .picture
-            .as_ref()
-            .map(|p| picture_icon(&p.icon(side), side));
-        data.hBalloonIcon = match owned {
-            Some(icon) if !icon.is_null() => icon,
-            _ => app_icon(false),
+        self.prepare_balloon_icon();
+        data.hBalloonIcon = if self.balloon_icon.is_null() {
+            app_icon(false)
+        } else {
+            self.balloon_icon
         };
         for (slot, unit) in data
             .szInfoTitle
@@ -1707,11 +1738,7 @@ impl App {
         // SAFETY: `data` is fully initialised for this call; it changes only the balloon of our own icon.
         unsafe {
             Shell_NotifyIconW(NIM_MODIFY, &data);
-            if !self.balloon_icon.is_null() {
-                DestroyIcon(self.balloon_icon);
-            }
         }
-        self.balloon_icon = owned.unwrap_or(std::ptr::null_mut());
     }
 
     fn tray(&self, action: u32) {
@@ -1919,6 +1946,7 @@ impl App {
 
     fn pet_art_ready(&mut self, art: PetArt) {
         self.picture = art.picture;
+        self.balloon_icon_side = 0; // Rebuild on the next toast, after Explorer has read the old one.
         self.design = art.design;
         self.mini_icon = art.mini_icon;
         self.name = art.name;
@@ -2043,10 +2071,7 @@ impl App {
                 KillTimer(self.window, timer);
             }
             self.tray(NIM_DELETE);
-            if !self.balloon_icon.is_null() {
-                DestroyIcon(self.balloon_icon);
-                self.balloon_icon = std::ptr::null_mut();
-            }
+            self.release_balloon_icon();
             for handle in self.power.drain(..) {
                 UnregisterPowerSettingNotification(handle);
             }
@@ -3618,6 +3643,9 @@ fn handle(app: &mut App, message: u32, wparam: WPARAM, lparam: LPARAM) -> Option
         }
         _ if message == app.taskbar_created && message != 0 => {
             app.tray(NIM_ADD);
+            if !app.game.display.notifications_off {
+                app.prepare_balloon_icon();
+            }
             Some(0)
         }
         _ => None,

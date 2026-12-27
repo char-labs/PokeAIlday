@@ -4328,7 +4328,8 @@ impl Panel {
             };
             let model = root.as_ref().and_then(|r| {
                 let bytes =
-                    std::fs::read(r.join(pokeailday::ui::trade_sequence::BALL_MODEL)).ok()?;
+                    pokeailday::assets::read(r.join(pokeailday::ui::trade_sequence::BALL_MODEL))
+                        .ok()?;
                 pokeailday::ui::trade_sequence::BallModel::parse(&bytes)
             });
             let files = SequenceFiles {
@@ -6538,7 +6539,7 @@ fn fetch_hatch(window: usize, sprite: String) {
             .collect();
         let front = fight::read(&root, &sprite).map(|i| i.crop(0, 0, 80, 80));
         images.push((sprite, front));
-        let timeline = std::fs::read(root.join(egg_hatch::TIMELINE))
+        let timeline = pokeailday::assets::read(root.join(egg_hatch::TIMELINE))
             .ok()
             .and_then(|b| egg_hatch::Timeline::parse(&b));
         let files: *mut HatchFiles = Box::into_raw(Box::new((images, timeline)));

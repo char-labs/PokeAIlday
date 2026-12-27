@@ -61,7 +61,8 @@ pub struct Fonts {
 impl Fonts {
     /// `Galmuri11.ttf`, `Galmuri11-Bold.ttf` and `Galmuri9.ttf` from one folder.
     pub fn load(folder: &Path) -> Option<Fonts> {
-        let read = |name: &str| FontVec::try_from_vec(std::fs::read(folder.join(name)).ok()?).ok();
+        let read =
+            |name: &str| FontVec::try_from_vec(crate::assets::read(folder.join(name)).ok()?).ok();
         Some(Fonts {
             regular: read("Galmuri11.ttf")?,
             bold: read("Galmuri11-Bold.ttf")?,

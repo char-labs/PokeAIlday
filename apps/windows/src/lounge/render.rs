@@ -41,8 +41,10 @@ pub struct FloorMesh {
 
 impl FloorMesh {
     pub fn load(folder: &Path, name: &str) -> Option<FloorMesh> {
-        serde_json::from_slice(&std::fs::read(folder.join(format!("lounge-{name}.json"))).ok()?)
-            .ok()
+        serde_json::from_slice(
+            &crate::assets::read(folder.join(format!("lounge-{name}.json"))).ok()?,
+        )
+        .ok()
     }
 
     /// The (x, z) centre of a mesh's bounds.
@@ -443,7 +445,7 @@ impl Scene {
                 props.push((door.clone(), d));
             }
         }
-        let heal: Option<Heal> = std::fs::read(folder.join("lounge-heal.json"))
+        let heal: Option<Heal> = crate::assets::read(folder.join("lounge-heal.json"))
             .ok()
             .and_then(|b| serde_json::from_slice(&b).ok());
         let (mut monitors, mut pc_screens) = (Vec::new(), Vec::new());
@@ -487,14 +489,11 @@ impl Scene {
             None => Vec::new(),
         };
         // Every picture of the folder is read here, on the loading worker; drawing never touches the disk.
-        let textures = std::fs::read_dir(folder)
+        let textures = crate::assets::names(folder)
             .into_iter()
-            .flatten()
-            .flatten()
-            .filter_map(|entry| {
-                let name = entry.file_name().into_string().ok()?;
+            .filter_map(|name| {
                 name.ends_with(".png").then(|| {
-                    let texture = Texture::load(&entry.path());
+                    let texture = Texture::load(&folder.join(&name));
                     (name, texture)
                 })
             })
