@@ -51,9 +51,6 @@ const TIMER_FLOAT: usize = 1;
 const TIMER_FRAME: usize = 2;
 const FLOAT_MS: u32 = 33;
 const FRAME_MS: u32 = 16;
-/// `HGSSGameShellMetrics`: the menu and battle panels' display scales at zoom 1.
-const PANEL_SCALE: f64 = 0.625;
-const BATTLE_PANEL_SCALE: f64 = 0.5;
 const VK_HANGUL: u32 = 0x15;
 const VK_F1: u32 = 0x70;
 /// `WM_MOUSELEAVE` (in windows-sys's Controls module, which the app does not otherwise need).
@@ -115,6 +112,9 @@ thread_local! {
 }
 
 pub(super) fn resource_root() -> Option<PathBuf> {
+    if cfg!(feature = "bundled") {
+        return Some(PathBuf::from(""));
+    }
     let exe = std::env::current_exe().ok()?;
     let beside = exe.parent()?.to_path_buf();
     if beside.join("HGSSNamingArtwork").is_dir() {
@@ -126,6 +126,9 @@ pub(super) fn resource_root() -> Option<PathBuf> {
 }
 
 pub(super) fn font_folder() -> Option<PathBuf> {
+    if cfg!(feature = "bundled") {
+        return Some(PathBuf::from("Fonts"));
+    }
     let exe = std::env::current_exe().ok()?;
     let beside = exe.parent()?.join("Fonts");
     if beside.is_dir() {
@@ -388,10 +391,7 @@ pub(super) fn modifiers() -> Modifiers {
     }
 }
 
-/// Device pixels per panel point: the menu display scale, the user's zoom and the monitor DPI, rounded up
-/// so each DS pixel (two panel points) is a whole number of screen pixels; 0.625 at 96 DPI would draw it
-/// 1.25 pixels wide, alternating one- and two-pixel rows. A size the user `dragged` to is kept as dragged, like a
-/// browser window (macOS 82efa13f).
+/// Snap automatic zoom to whole DS pixels. Keep a dragged window at its requested size.
 pub(super) fn panel_k(panel: HWND, zoom: f64, dual: bool, dragged: bool) -> f64 {
     let (base, lower, upper) = zoom_limits(panel, dual);
     if dragged {
@@ -403,14 +403,14 @@ pub(super) fn panel_k(panel: HWND, zoom: f64, dual: bool, dragged: bool) -> f64 
 /// The unzoomed scale and the zoom range on this screen (`shell::zoom_range`). Both battle screens start at 0.5
 /// (`HGSSBattlePanelMetrics.scale`).
 fn zoom_limits(panel: HWND, dual: bool) -> (f64, f64, f64) {
-    let scale = if dual {
-        BATTLE_PANEL_SCALE
-    } else {
-        PANEL_SCALE
-    };
-    let base = scale * f64::from(window_dpi(panel).max(96)) / 96.0;
+    let dpi = f64::from(window_dpi(panel).max(96)) / 96.0;
     let (w, h) = shell::size(dual);
     let area = work_area();
+    let base = if dual {
+        0.5 * dpi
+    } else {
+        shell::menu_scale(dpi, f64::from(area.bottom - area.top))
+    };
     let (lower, upper) = shell::zoom_range(
         (w * base, h * base),
         (

@@ -3,6 +3,9 @@ name = "pokeailday"
 version = "0.1.0"
 edition = "2024"
 
+[features]
+bundled = []
+
 [dependencies]
 # Text: Galmuri outlines placed at fractional positions like Core Text (spec 2026-12-12 P1).
 ab_glyph = "0.2"

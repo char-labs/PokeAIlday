@@ -15,12 +15,12 @@ const releaseDmgUrl =
 // Windows test builds, for dev.pokeailday.com only until Windows testing is done. An empty value
 // (or POKEAILDAY_WINDOWS_X64_URL, POKEAILDAY_WINDOWS_ARM64_URL) shows the build as in development.
 const releaseWindowsX64Url =
-  "https://github.com/char-labs/PokeAIlday-downloads/releases/download/windows-v0.1.0-dev.1/PokeAIlday-windows-x86_64.zip";
+  "https://github.com/char-labs/PokeAIlday-downloads/releases/download/windows-v0.1.0-dev.2-x64/pokeailday.exe";
 const releaseWindowsArmUrl =
-  "https://github.com/char-labs/PokeAIlday-downloads/releases/download/windows-v0.1.0-dev.1/PokeAIlday-windows-aarch64.zip";
-const windowsFiles = ["exe", "msi", "zip"];
+  "https://github.com/char-labs/PokeAIlday-downloads/releases/download/windows-v0.1.0-dev.2-arm64/pokeailday.exe";
+const windowsFiles = ["exe"];
 const githubReleaseAsset =
-  /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/releases\/(?:download\/[\w.+%-]+|latest\/download)\/[\w.+%-]+\.(dmg|exe|msi|zip)$/;
+  /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/releases\/(?:download\/[\w.+%-]+|latest\/download)\/[\w.+%-]+\.(dmg|exe)$/;
 
 // Only a GitHub release asset of the expected type is linked; anything else falls back to the placeholder.
 function releaseUrl(

@@ -195,7 +195,13 @@ pub fn whole_pixels(k: f64, low: f64, high: f64, nearest: bool) -> f64 {
     n.clamp(lo, hi) / 2.0
 }
 
-/// `PetDisplayPreferences.panelZoomRange`: menu 0.5–1.5×, battle 0.4–1.2× of the default scale.
+/// Use whole DS pixels and keep the initial menu within 45% of the work height where possible.
+pub fn menu_scale(dpi: f64, height: f64) -> f64 {
+    let fit = (0.45 * height / (size(false).1 / 2.0)).floor();
+    dpi.round().min(fit).max(1.0) / 2.0
+}
+
+/// Zoom relative to the initial scale.
 pub const ZOOM_RANGE: (f64, f64) = (0.8, 2.4);
 
 /// `PetDisplayPreferences.zoomLimits` for a panel `panel` device pixels big at zoom 1 in a work area `area`:
@@ -249,6 +255,21 @@ mod tests {
         let mut rect = [100, 700, 700, 1100];
         slide_inside(8, &mut rect, area);
         assert_eq!(rect, [100, 700, 700, 1100]);
+    }
+
+    #[test]
+    fn compact_menu_keeps_whole_pixels_and_allows_zoom() {
+        for (dpi, height, expected) in [
+            (1.0, 720., 0.5),
+            (1.25, 800., 0.5),
+            (1.5, 840., 0.5),
+            (2., 1440., 1.),
+        ] {
+            let base = super::menu_scale(dpi, height);
+            let (low, high) = zoom_range((532. * base, 432. * base), (1920., height));
+            assert_eq!(whole_pixels(base, base * low, base * high, false), expected);
+            assert!(stepped(base, 1, base * low, base * high) > base);
+        }
     }
 
     /// 997f5ee1: a 1440×2535 portrait area takes its 20% minimum from the width, so the menu (0.625 × 532×432 at

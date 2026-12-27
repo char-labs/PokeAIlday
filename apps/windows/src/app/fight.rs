@@ -1882,19 +1882,23 @@ pub fn fetch(
         }
         let pictures = metadata
             .then(|| {
-                let bytes = std::fs::read(root.as_ref()?.join(METADATA)).ok()?;
+                let bytes = pokeailday::assets::read(root.as_ref()?.join(METADATA)).ok()?;
                 serde_json::from_slice::<Catalog>(&bytes)
                     .ok()
                     .map(|c| c.records)
             })
             .flatten();
         let manifest = metadata
-            .then(|| entrance::Manifest::parse(&std::fs::read(root.as_ref()?.join(MANIFEST)).ok()?))
+            .then(|| {
+                entrance::Manifest::parse(
+                    &pokeailday::assets::read(root.as_ref()?.join(MANIFEST)).ok()?,
+                )
+            })
             .flatten();
         let entry = metadata
             .then(|| {
                 pokeailday::entry::Catalog::parse(
-                    &std::fs::read(
+                    &pokeailday::assets::read(
                         root.as_ref()?
                             .join("HGSSPokemonEntry/HGSSPokemonEntry.json"),
                     )

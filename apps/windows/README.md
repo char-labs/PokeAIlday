@@ -16,7 +16,11 @@ Windows 10/11(x64·ARM64)용 데스크톱 펫이다. Rust + Win32 API(`windows-s
 
 병목·누수·응답 없음 규칙: [AGENTS.md](AGENTS.md).
 
-## 실행 (Windows)
+## 시험판 다운로드
+
+[개발 다운로드 빌드](../../docs/operations/windows-dev-download.md)는 `make windows-dev-dist`로 만든다. 해당 CPU용 `pokeailday.exe`만 실행하면 된다. 메뉴는 Ctrl+0으로 화면에 맞는 기본 크기로 돌아간다. 새 게임의 펫은 75%로 시작하며 이전에 저장한 크기는 유지한다.
+
+## 개발용 실행 (Windows)
 
 ```powershell
 cargo build --release

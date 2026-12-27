@@ -119,20 +119,20 @@ windows-build:
 	rsync -a --delete private-assets/apps/macos/Projects/App/Resources/HGSSBagArtwork/ apps/windows/dist/HGSSBagArtwork/
 	rsync -a --delete private-assets/apps/macos/Projects/App/Resources/ItemSprites/ apps/windows/dist/ItemSprites/
 
-# Zips for the dev download page (x64 and ARM64), built with the debug Mixpanel token; see docs/operations/windows-dev-download.md.
+# Standalone executables for the dev download page (x64 and ARM64), built with the debug Mixpanel token; see docs/operations/windows-dev-download.md.
 windows-dev-dist: windows-build
 	@test -n "$$POKEAILDAY_MIXPANEL_TOKEN_DEBUG" || test -n "$(NO_ANALYTICS)" || { echo "windows-dev-dist: set POKEAILDAY_MIXPANEL_TOKEN_DEBUG, or NO_ANALYTICS=1 for a build that records nothing" >&2; exit 1; }
 	@test -n "$$POKEAILDAY_GITHUB_APP_CLIENT_ID" || echo "windows-dev-dist: no POKEAILDAY_GITHUB_APP_CLIENT_ID, so the GitHub profile pet can only save its GIF" >&2
 	rm -rf apps/windows/target/dev-download && mkdir -p apps/windows/target/dev-download
+	python3 apps/windows/scripts/bundle.py
 	set -e; cd apps/windows; for t in x86_64 aarch64; do \
-		cargo xwin build --profile dev-dist --target $$t-pc-windows-msvc --config "target.'cfg(all(windows, target_env = \"msvc\"))'.rustflags=['--remap-path-prefix=$$HOME=~']"; \
+		cargo xwin build --features bundled --profile dev-dist --target $$t-pc-windows-msvc --config "target.'cfg(all(windows, target_env = \"msvc\"))'.rustflags=['--remap-path-prefix=$$HOME=~']"; \
 		! grep -qaF "$$HOME" target/$$t-pc-windows-msvc/dev-dist/pokeailday.exe || { echo "windows-dev-dist: the exe names this computer's home folder" >&2; exit 1; }; \
-		d=target/dev-download/PokeAIlday-windows-$$t; mkdir -p $$d; \
-		rsync -a --exclude soak.ps1 --exclude pokeailday.exe --exclude 'classic-*.png' dist/ $$d/; \
+		d=target/dev-download/$$t; mkdir -p $$d; \
 		cp target/$$t-pc-windows-msvc/dev-dist/pokeailday.exe $$d/; \
-		(cd target/dev-download && zip -qr -X PokeAIlday-windows-$$t.zip PokeAIlday-windows-$$t && shasum -a 256 PokeAIlday-windows-$$t.zip > PokeAIlday-windows-$$t.zip.sha256); \
+		(cd $$d && shasum -a 256 pokeailday.exe > pokeailday.exe.sha256); \
 	done
-	ls -la apps/windows/target/dev-download/*.zip
+	ls -la apps/windows/target/dev-download/*/*.exe
 
 macos-release-verify:
 	python3 scripts/verify-macos-release-pair.py "$(PREVIOUS_DMG)" "$(PREVIOUS_MANIFEST)" "$(CANDIDATE_DMG)" "$(CANDIDATE_MANIFEST)" "$(CANDIDATE_APPCAST)" $(if $(filter 1,$(STYLED_DMG)),--styled-dmg)

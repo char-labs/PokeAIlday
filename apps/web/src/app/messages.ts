@@ -163,7 +163,7 @@ const ko = {
   windowsAction: "시험판 다운로드",
   windowsAvailableNote: "Windows 시험판 · Windows 10·11 · x64 및 ARM64",
   windowsInstall:
-    "Windows는 zip 압축을 풀고 폴더 안의 pokeailday.exe를 실행하세요. 그림 폴더는 옮기지 말고 그대로 두세요. 아직 코드 서명이 없어서 ‘Windows의 PC 보호’ 화면이 뜨면 추가 정보 → 실행을 누르세요. S 모드 PC에서는 실행되지 않아요. ARM PC라면 ARM64 파일을 받으세요.",
+    "Windows에서는 내려받은 pokeailday.exe를 바로 실행하세요. 아직 코드 서명이 없어서 ‘Windows의 PC 보호’ 화면이 뜨면 추가 정보 → 실행을 누르세요. S 모드 PC에서는 실행되지 않아요. ARM PC라면 ARM64 파일을 받으세요.",
   windowsGuide: "Windows를 쓰나요? 설치 방법이 조금 달라요.",
   windowsGuideLink: "Windows 설치 방법 보기 →",
   notFoundTitle: "찾는 페이지가 없어요",
@@ -422,7 +422,7 @@ const en: SiteCopy = {
   windowsAction: "Download beta",
   windowsAvailableNote: "Windows beta · Windows 10 and 11 · x64 and ARM64",
   windowsInstall:
-    "On Windows, unzip the download and run pokeailday.exe inside the folder. Keep the artwork folders next to it. The beta isn’t code-signed yet, so if “Windows protected your PC” appears, choose More info → Run anyway. It doesn’t run on PCs in S mode. On an ARM PC, get the ARM64 file.",
+    "On Windows, open the downloaded pokeailday.exe to start playing. The beta isn’t code-signed yet, so if “Windows protected your PC” appears, choose More info → Run anyway. It doesn’t run on PCs in S mode. On an ARM PC, get the ARM64 file.",
   windowsGuide: "On Windows? Setup is a little different.",
   windowsGuideLink: "See the Windows steps →",
   notFoundTitle: "Page not found",

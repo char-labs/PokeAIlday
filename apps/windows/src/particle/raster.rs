@@ -175,7 +175,7 @@ impl Texture {
 
 /// Straight RGBA pixels of a PNG.
 pub fn load_rgba(path: &Path) -> Option<Source> {
-    let bytes = std::fs::read(path).ok()?;
+    let bytes = crate::assets::read(path).ok()?;
     let mut decoder = png::Decoder::new(std::io::Cursor::new(&bytes));
     decoder.set_transformations(png::Transformations::normalize_to_color8());
     let mut reader = decoder.read_info().ok()?;

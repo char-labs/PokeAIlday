@@ -81,9 +81,10 @@ pub struct Catalog {
 impl Catalog {
     /// `HGSSMoveSprites/HGSSMoveSpriteEffects.json`; `None` when missing or of another version.
     pub fn read(folder: &std::path::Path) -> Option<Catalog> {
-        let catalog: Catalog =
-            serde_json::from_slice(&std::fs::read(folder.join("HGSSMoveSpriteEffects.json")).ok()?)
-                .ok()?;
+        let catalog: Catalog = serde_json::from_slice(
+            &crate::assets::read(folder.join("HGSSMoveSpriteEffects.json")).ok()?,
+        )
+        .ok()?;
         (catalog.version == 1).then_some(catalog)
     }
 

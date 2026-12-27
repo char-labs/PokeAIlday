@@ -39,7 +39,8 @@ struct Rect {
 /// Reads `<key>.png` and `<key>.json` from `folder`, the key a dex number or `unown::file_key`. `None` when
 /// either is missing or unreadable.
 pub fn load(folder: &std::path::Path, key: impl std::fmt::Display) -> Option<Bitmap> {
-    let read = |extension: &str| std::fs::read(folder.join(format!("{key}.{extension}"))).ok();
+    let read =
+        |extension: &str| crate::assets::read(folder.join(format!("{key}.{extension}"))).ok();
     first_frame(&read("png")?, &read("json")?)
 }
 
@@ -61,12 +62,12 @@ pub fn load_region(
     width: u32,
     height: u32,
 ) -> Option<Bitmap> {
-    crop(&std::fs::read(path).ok()?, x, y, width, height)
+    crop(&crate::assets::read(path).ok()?, x, y, width, height)
 }
 
 /// A whole PNG, premultiplied.
 pub fn load_png(path: &std::path::Path) -> Option<Bitmap> {
-    let bytes = std::fs::read(path).ok()?;
+    let bytes = crate::assets::read(path).ok()?;
     if path.extension().is_some_and(|e| e == "webp") {
         return decode_webp(&bytes);
     }

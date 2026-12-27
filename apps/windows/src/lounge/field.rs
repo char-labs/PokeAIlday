@@ -30,7 +30,7 @@ pub struct Doors {
 
 impl Layout {
     pub fn load(folder: &Path) -> Option<Layout> {
-        serde_json::from_slice(&std::fs::read(folder.join("lounge-layout.json")).ok()?).ok()
+        serde_json::from_slice(&crate::assets::read(folder.join("lounge-layout.json")).ok()?).ok()
     }
 
     fn floor(&self) -> Option<&Floor> {

@@ -235,7 +235,8 @@ impl Host for Shell {
         } else {
             vec![lines.join(" ")]
         };
-        let font = std::fs::read(super::starter::font_folder()?.join("Galmuri9.ttf")).ok()?;
+        let font =
+            pokeailday::assets::read(super::starter::font_folder()?.join("Galmuri9.ttf")).ok()?;
         let plates: Vec<Image> = lines
             .iter()
             .filter_map(|line| nameplate::name_image(&font, line).map(Image::from_bitmap))

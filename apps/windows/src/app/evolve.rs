@@ -119,15 +119,16 @@ impl Evolution {
                         (n, image)
                     })
                     .collect(),
-                manifest: std::fs::read(root.join(evolution::MANIFEST)).unwrap_or_default(),
-                particles: None,
-                animations: std::fs::read(root.join("HGSSPokemonEntry/HGSSPokemonEntry.json"))
-                    .ok()
-                    .and_then(|bytes| Catalog::parse(&bytes))
-                    .map(|c| {
-                        species.map(|dex| c.animation(dex, false).cloned().unwrap_or_default())
-                    })
+                manifest: pokeailday::assets::read(root.join(evolution::MANIFEST))
                     .unwrap_or_default(),
+                particles: None,
+                animations: pokeailday::assets::read(
+                    root.join("HGSSPokemonEntry/HGSSPokemonEntry.json"),
+                )
+                .ok()
+                .and_then(|bytes| Catalog::parse(&bytes))
+                .map(|c| species.map(|dex| c.animation(dex, false).cloned().unwrap_or_default()))
+                .unwrap_or_default(),
             };
             let mut files = files;
             // The SPL simulation and its textures, here so the UI thread only draws.

@@ -333,11 +333,12 @@ impl Sparkle {
         if !shiny.iter().any(|s| *s) {
             return None;
         }
-        let common =
-            read_scripts(&std::fs::read(folder.join("HGSSCommonBattleAnimations.json")).ok()?)?;
+        let common = read_scripts(
+            &crate::assets::read(folder.join("HGSSCommonBattleAnimations.json")).ok()?,
+        )?;
         let source = common.get(SHINY_ANIMATION)?;
         let catalog: Catalog = serde_json::from_slice(
-            &std::fs::read(folder.join("HGSSOriginalMoveEffects.json")).ok()?,
+            &crate::assets::read(folder.join("HGSSOriginalMoveEffects.json")).ok()?,
         )
         .ok()?;
         let programs: HashMap<i64, Program> = catalog
@@ -516,7 +517,7 @@ impl Effects {
     /// Reads `HGSSOriginalMoveEffects.json` under `folder` and simulates every key that has a script.
     pub fn read(folder: &std::path::Path, keys: &[Key]) -> Option<Effects> {
         let catalog: Catalog = serde_json::from_slice(
-            &std::fs::read(folder.join("HGSSOriginalMoveEffects.json")).ok()?,
+            &crate::assets::read(folder.join("HGSSOriginalMoveEffects.json")).ok()?,
         )
         .ok()?;
         let programs: HashMap<i64, Program> = catalog
@@ -528,7 +529,7 @@ impl Effects {
             .parent()
             .and_then(|root| super::sprites::Catalog::read(&root.join("HGSSMoveSprites")));
         let common = if keys.iter().any(|k| k.0 < 0) {
-            std::fs::read(folder.join("HGSSCommonBattleAnimations.json"))
+            crate::assets::read(folder.join("HGSSCommonBattleAnimations.json"))
                 .ok()
                 .and_then(|bytes| read_scripts(&bytes))
                 .unwrap_or_default()
@@ -624,7 +625,7 @@ impl Effects {
         }
         let flags = folder
             .parent()
-            .and_then(|root| std::fs::read(root.join("HGSSMovePresentationFlags.json")).ok())
+            .and_then(|root| crate::assets::read(root.join("HGSSMovePresentationFlags.json")).ok())
             .and_then(|bytes| serde_json::from_slice::<Flags>(&bytes).ok())
             .map_or_else(Vec::new, |f| f.flags);
         Some(Effects {
