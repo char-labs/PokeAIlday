@@ -13,6 +13,9 @@ use std::time::{Duration, Instant};
 pub enum Provider {
     Claude,
     Codex,
+    Gemini,
+    Antigravity,
+    Copilot,
 }
 
 #[derive(Deserialize, Default)]
@@ -128,6 +131,8 @@ impl FileState {
                     0
                 }
             }
+            // `others::Turns` counts these rows.
+            Provider::Gemini | Provider::Antigravity | Provider::Copilot => 0,
         }
         .max(0);
         if let (Some("assistant"), Some(Message { id: Some(id), .. })) = (kind, &row.message) {
@@ -270,6 +275,17 @@ impl UsageTracker {
             state.incomplete.extend_from_slice(&chunk[start..count]);
         }
         Ok(result)
+    }
+
+    /// The known transcript of a session whose file name ends with its id (Codex).
+    pub fn transcript_of(&self, session: &str) -> Option<&Path> {
+        self.files
+            .keys()
+            .find(|p| {
+                p.file_stem()
+                    .is_some_and(|s| s.to_string_lossy().ends_with(session))
+            })
+            .map(PathBuf::as_path)
     }
 
     /// Frees the deduplication state of files that have not grown for `idle`. Message IDs only repeat

@@ -618,6 +618,7 @@ fn work_roots() -> Vec<PathBuf> {
 /// Orca's Codex runtime home and Claude Work too. Claude Code's per-session status files (`<pid>.json`, which say
 /// a session waits for a permission prompt) are in the Claude home's `sessions` and, for Orca, in each profile.
 fn watched_folders() -> Vec<watch::Folder> {
+    use pokeailday::others::Store;
     use watch::{Folder, Kind};
     let mut folders: Vec<Folder> = Vec::new();
     let mut add = |path: PathBuf, kind: Kind| {
@@ -640,14 +641,12 @@ fn watched_folders() -> Vec<watch::Folder> {
         .or_else(|| home.as_ref().map(|h| h.join(".codex")))
     {
         add(codex.join("sessions"), Kind::Transcripts(Provider::Codex));
+        add(codex, Kind::Prompts);
     }
     if let (None, Some(appdata)) = (&codex_home, &appdata) {
-        let orca = appdata
-            .join("orca")
-            .join("codex-runtime-home")
-            .join("home")
-            .join("sessions");
-        add(orca, Kind::Transcripts(Provider::Codex));
+        let orca = appdata.join("orca").join("codex-runtime-home").join("home");
+        add(orca.join("sessions"), Kind::Transcripts(Provider::Codex));
+        add(orca, Kind::Prompts);
     }
     if std::env::var_os("CLAUDE_CONFIG_DIR").is_none() {
         if let Some(appdata) = &appdata {
@@ -656,6 +655,42 @@ fn watched_folders() -> Vec<watch::Folder> {
         for work in work_roots() {
             add(work, Kind::Transcripts(Provider::Claude));
         }
+    }
+    // The other agents, in their default folders (spec 2026-12-28-more-agent-usage-sources).
+    if let Some(home) = &home {
+        let gemini = home.join(".gemini");
+        add(gemini.join("tmp"), Kind::Transcripts(Provider::Gemini));
+        for name in ["", "-cli", "-ide", "-insiders", "-acp"] {
+            let brain = gemini.join(format!("antigravity{name}")).join("brain");
+            add(brain, Kind::Transcripts(Provider::Antigravity));
+        }
+        // Orca keeps its Antigravity slots here when its own data is on another drive.
+        add(
+            gemini.join("sessions"),
+            Kind::Transcripts(Provider::Antigravity),
+        );
+        let copilot = std::env::var_os("COPILOT_HOME")
+            .map_or_else(|| home.join(".copilot"), PathBuf::from)
+            .join("session-state");
+        add(copilot, Kind::Transcripts(Provider::Copilot));
+        add(
+            home.join(".local").join("share").join("opencode"),
+            Kind::Databases(Store::OpenCode),
+        );
+        add(
+            home.join(".local").join("state").join("opencode"),
+            Kind::Prompts,
+        );
+    }
+    if let Some(appdata) = &appdata {
+        add(
+            appdata.join("orca").join("agy-sessions"),
+            Kind::Transcripts(Provider::Antigravity),
+        );
+        add(
+            appdata.join("Cursor").join("User").join("globalStorage"),
+            Kind::Databases(Store::Cursor),
+        );
     }
     folders
 }

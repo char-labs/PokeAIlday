@@ -353,9 +353,9 @@ fn read_remote<T: Copy + Default>(process: &Process, address: usize) -> Option<T
     (ok != 0 && read == size_of::<T>()).then_some(value)
 }
 
-/// The values of `CLAUDE_CONFIG_DIR` and `CODEX_HOME` in another process's environment block (PEB →
+/// The values of `CLAUDE_CONFIG_DIR`, `CODEX_HOME` and `COPILOT_HOME` in another process's environment block (PEB →
 /// `RTL_USER_PROCESS_PARAMETERS.Environment`, 64-bit layout). Other variables are not kept.
-fn home_variables(pid: u32) -> Option<(Option<String>, Option<String>)> {
+fn home_variables(pid: u32) -> Option<[Option<String>; 3]> {
     use windows_sys::Win32::System::Diagnostics::Debug::ReadProcessMemory;
     use windows_sys::Win32::System::Threading::PROCESS_VM_READ;
     const PROCESS_BASIC_INFORMATION: u32 = 0;
@@ -412,8 +412,7 @@ fn home_variables(pid: u32) -> Option<(Option<String>, Option<String>)> {
     if ok == 0 {
         return None;
     }
-    let mut claude = None;
-    let mut codex = None;
+    let mut homes = [None, None, None];
     for entry in block[..read / 2].split(|&c| c == 0) {
         let entry = String::from_utf16_lossy(entry);
         let Some((name, value)) = entry.split_once('=') else {
@@ -421,16 +420,17 @@ fn home_variables(pid: u32) -> Option<(Option<String>, Option<String>)> {
         };
         // An empty or relative value names no folder this app can find.
         let absolute = value.len() > 2 && (value.as_bytes()[1] == b':' || value.starts_with(r"\\"));
-        if name.eq_ignore_ascii_case("CLAUDE_CONFIG_DIR") && absolute {
-            claude = Some(value.to_owned());
-        } else if name.eq_ignore_ascii_case("CODEX_HOME") && absolute {
-            codex = Some(value.to_owned());
+        let variable = ["CLAUDE_CONFIG_DIR", "CODEX_HOME", "COPILOT_HOME"]
+            .iter()
+            .position(|v| name.eq_ignore_ascii_case(v));
+        if let Some(variable) = variable.filter(|_| absolute) {
+            homes[variable] = Some(value.to_owned());
         }
     }
-    Some((claude, codex))
+    Some(homes)
 }
 
-/// The home folders of running `claude` and `codex` processes (macOS `AgentHomes.running`). A `node` process
+/// The home folders of running `claude`, `codex` and `copilot` processes (macOS `AgentHomes.running`). A `node` process
 /// counts only when it runs the npm-installed CLI.
 pub fn agent_homes() -> Vec<(pokeailday::usage::Provider, std::path::PathBuf)> {
     use pokeailday::usage::Provider;
@@ -448,33 +448,46 @@ pub fn agent_homes() -> Vec<(pokeailday::usage::Provider, std::path::PathBuf)> {
     let mut more = unsafe { Process32FirstW(snapshot, &mut entry) } != 0;
     while more {
         let name = exe_name(&entry);
-        if matches!(name.as_str(), "claude" | "codex" | "node") {
+        if matches!(name.as_str(), "claude" | "codex" | "copilot" | "node") {
             candidates.push((entry.th32ProcessID, name));
         }
         more = unsafe { Process32NextW(snapshot, &mut entry) } != 0;
     }
     unsafe { CloseHandle(snapshot) };
     for (pid, name) in candidates {
-        let (mut is_claude, mut is_codex) = (name == "claude", name == "codex");
+        let mut provider = match name.as_str() {
+            "claude" => Some(Provider::Claude),
+            "codex" => Some(Provider::Codex),
+            "copilot" => Some(Provider::Copilot),
+            _ => None,
+        };
         if name == "node" {
             let Some(line) = command_line(pid) else {
                 continue;
             };
             let line = line.replace('\\', "/").to_lowercase();
-            is_claude = line.contains("@anthropic-ai/claude-code/");
-            is_codex = line.contains("@openai/codex/");
+            provider = [
+                ("@anthropic-ai/claude-code/", Provider::Claude),
+                ("@openai/codex/", Provider::Codex),
+                ("@github/copilot/", Provider::Copilot),
+            ]
+            .into_iter()
+            .find(|(package, _)| line.contains(package))
+            .map(|(_, provider)| provider);
         }
-        if !is_claude && !is_codex {
-            continue;
-        }
-        let Some((claude, codex)) = home_variables(pid) else {
+        let Some(provider) = provider else {
             continue;
         };
-        if is_claude && let Some(home) = claude {
-            homes.push((Provider::Claude, home.into()));
-        }
-        if is_codex && let Some(home) = codex {
-            homes.push((Provider::Codex, home.into()));
+        let Some([claude, codex, copilot]) = home_variables(pid) else {
+            continue;
+        };
+        let home = match provider {
+            Provider::Claude => claude,
+            Provider::Codex => codex,
+            _ => copilot,
+        };
+        if let Some(home) = home {
+            homes.push((provider, home.into()));
         }
     }
     homes.sort();

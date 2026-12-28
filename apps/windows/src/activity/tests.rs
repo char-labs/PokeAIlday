@@ -1110,3 +1110,48 @@ fn claude_earns_only_output_with_or_without_its_cache() {
         assert_eq!(rig.tokens(), 300, "{input}");
     }
 }
+
+/// Codex keeps its rollout open, so Windows may not announce its rows; the watcher asks while a turn is open.
+#[test]
+fn an_open_codex_turn_is_asked_again_and_a_prompt_names_its_rollout() {
+    let mut rig = Rig::new();
+    let event =
+        |fields: &str, at| row(&format!(r#""type":"event_msg","payload":{{{fields}}}"#), at);
+    assert!(!rig.activity.has_open_codex_turn(START));
+    rig.write(
+        "r.jsonl",
+        CODEX,
+        &[event(r#""type":"task_started","turn_id":"t""#, 1.0)],
+        1.0,
+    );
+    // Quiet, it rests, but its next row must still be found.
+    assert!(!rig.active(120.0));
+    assert!(rig.activity.has_open_codex_turn(START + 120.0));
+    assert!(
+        !rig.activity
+            .has_open_codex_turn(START + 1.0 + TOOL_CALL_LIMIT)
+    );
+    rig.write(
+        "r.jsonl",
+        CODEX,
+        &[event(r#""type":"task_complete","turn_id":"t""#, 130.0)],
+        130.0,
+    );
+    assert!(!rig.activity.has_open_codex_turn(START + 131.0));
+
+    let history = b"cut\":1}\n{\"session_id\":\"a\",\"ts\":1,\"text\":\"x\"}\n{\"session_id\":\"b\",\"ts\":2,\"text\":\"y\"}\n";
+    assert_eq!(prompted_session(history).as_deref(), Some("b"));
+    assert_eq!(prompted_session(b"half a row"), None);
+
+    let folder = std::env::temp_dir().join(format!("pokeailday-rollout-{}", std::process::id()));
+    let rollout = folder
+        .join("2026")
+        .join("rollout-2026-12-28T09-00-56-b.jsonl");
+    std::fs::create_dir_all(rollout.parent().unwrap()).unwrap();
+    std::fs::write(&rollout, "{}\n").unwrap();
+    let mut tracker = crate::usage::UsageTracker::default();
+    tracker.scan(&folder, CODEX, crate::usage::Scan::Baseline);
+    assert_eq!(tracker.transcript_of("b"), Some(rollout.as_path()));
+    assert_eq!(tracker.transcript_of("c"), None);
+    std::fs::remove_dir_all(&folder).unwrap();
+}

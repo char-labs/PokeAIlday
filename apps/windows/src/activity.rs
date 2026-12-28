@@ -1,8 +1,9 @@
-//! Which Claude Code and Codex sessions are working, and the tokens they earn: a port of macOS
-//! `AgentActivityReader` (docs/domain/progression.md "확인된 작업과 펫 반응"). The watcher feeds every row it
-//! reads; nothing here touches files or processes, so every session state can be tested on any OS.
+//! Which agent sessions are working, and the tokens they earn (Claude Code and Codex here, the rest in `others`):
+//! a port of macOS `AgentActivityReader` (docs/domain/progression.md "확인된 작업과 펫 반응"). The watcher feeds
+//! every row it reads; nothing here touches files or processes, so every session state can be tested on any OS.
 //! Time is Unix seconds. Row text is parsed and dropped; only ids and times are kept.
 
+use crate::others;
 use crate::usage::Provider;
 use serde_json::Value;
 use std::collections::{HashMap, HashSet};
@@ -117,8 +118,10 @@ pub struct Activity {
     claude_usage: HashMap<PathBuf, HashMap<String, i64>>,
     /// Codex: the running input + output total and the last call's whole prompt (`input_tokens`).
     cumulative: HashMap<PathBuf, (i64, i64)>,
-    /// `TokenRateDamper`: raw earned tokens per minute of the rows' own timestamps, Claude and Codex together.
+    /// `TokenRateDamper`: raw earned tokens per minute of the rows' own timestamps, all agents together.
     minutes: HashMap<i64, i64>,
+    /// Antigravity, Gemini CLI, Copilot CLI, OpenCode and Cursor.
+    pub(crate) others: others::Turns,
 }
 
 /// `TokenRateDamper.fullRate`: the tokens of a minute that count in full; the rest count half.
@@ -142,6 +145,7 @@ impl Activity {
             claude_usage: HashMap::new(),
             cumulative: HashMap::new(),
             minutes: HashMap::new(),
+            others: others::Turns::new(started),
         }
     }
 
@@ -164,6 +168,13 @@ impl Activity {
             .saturating_add((damped(after) - damped(before)) as u64);
     }
 
+    /// Confirms what the other agents' turns earned since the last call.
+    pub(crate) fn credit_others(&mut self) {
+        for (tokens, date) in std::mem::take(&mut self.others.earned) {
+            self.credit(tokens, date);
+        }
+    }
+
     /// Tokens confirmed since the last call.
     pub fn take_tokens(&mut self) -> u64 {
         std::mem::take(&mut self.confirmed)
@@ -178,6 +189,9 @@ impl Activity {
                     || contains(line, b"\"custom_tool_call")
             }
             Provider::Claude => CLAUDE_ROW_MARKERS.iter().any(|m| contains(line, m)),
+            Provider::Gemini | Provider::Antigravity | Provider::Copilot => {
+                others::is_transcript(path, provider)
+            }
         };
         if !wanted {
             return;
@@ -185,6 +199,14 @@ impl Activity {
         let Ok(row) = serde_json::from_slice::<Value>(line) else {
             return;
         };
+        if matches!(
+            provider,
+            Provider::Gemini | Provider::Antigravity | Provider::Copilot
+        ) {
+            self.others.record(path, provider, &row, now);
+            self.credit_others();
+            return;
+        }
         let mut session = self.sessions.remove(path).unwrap_or_default();
         session.provider = Some(provider);
         session.touched = now;
@@ -193,7 +215,7 @@ impl Activity {
                 self.record_codex(&row, path, now, &mut session)
             }
             Provider::Codex => self.record_codex_call(&row, now, &mut session),
-            Provider::Claude => self.record_claude(&row, path, now, &mut session),
+            _ => self.record_claude(&row, path, now, &mut session),
         }
         self.sessions.insert(path.to_path_buf(), session);
     }
@@ -225,12 +247,22 @@ impl Activity {
         waiting: &HashSet<String>,
         is_running: &mut dyn FnMut(&Path, Provider, &BackgroundCommand) -> bool,
     ) -> bool {
-        self.sessions.iter().any(|(path, s)| {
-            let provider = s.provider.unwrap_or(Provider::Claude);
-            !waiting.contains(&session_id(path))
-                && s.is_active(now, provider == Provider::Codex, &mut |c| {
-                    is_running(path, provider, c)
-                })
+        self.others.is_active(now)
+            || self.sessions.iter().any(|(path, s)| {
+                let provider = s.provider.unwrap_or(Provider::Claude);
+                !waiting.contains(&session_id(path))
+                    && s.is_active(now, provider == Provider::Codex, &mut |c| {
+                        is_running(path, provider, c)
+                    })
+            })
+    }
+
+    /// Whether a Codex turn is open: Codex keeps its rollout open, and Windows can announce such writes late or never.
+    pub fn has_open_codex_turn(&self, now: f64) -> bool {
+        self.sessions.values().any(|s| {
+            s.provider == Some(Provider::Codex)
+                && !s.turns.is_empty()
+                && now - s.touched < TOOL_CALL_LIMIT
         })
     }
 
@@ -257,7 +289,7 @@ impl Activity {
 
     /// The next time the answer of `is_active` can change without a new row.
     pub fn next_change(&self, now: f64) -> Option<f64> {
-        let mut times = Vec::new();
+        let mut times: Vec<f64> = self.others.changes().collect();
         for s in self.sessions.values() {
             times.extend(s.turns.values().map(|d| d + SILENCE_LIMIT));
             times.extend(s.pending_tools.values().map(|d| d + TOOL_CALL_LIMIT));
@@ -268,6 +300,7 @@ impl Activity {
 
     /// Forgets transcripts quiet for the tool limit that hold nothing open, like macOS keeping only recent files.
     pub fn prune(&mut self, now: f64) {
+        self.others.prune(now);
         let quiet: Vec<PathBuf> = self
             .sessions
             .iter()
@@ -288,10 +321,11 @@ impl Activity {
         self.sessions.remove(path);
         self.claude_usage.remove(path);
         self.cumulative.remove(path);
+        self.others.forget(path);
     }
 
     pub fn session_count(&self) -> usize {
-        self.sessions.len() + self.claude_usage.len() + self.cumulative.len()
+        self.sessions.len() + self.claude_usage.len() + self.cumulative.len() + self.others.len()
     }
 
     fn record_codex(&mut self, row: &Value, path: &Path, now: f64, s: &mut Session) {
@@ -723,11 +757,23 @@ pub fn session_id(path: &Path) -> String {
         .unwrap_or_default()
 }
 
+/// The session that the last row of Codex's `history.jsonl` was sent to.
+pub fn prompted_session(history: &[u8]) -> Option<String> {
+    let row = history
+        .split(|&b| b == b'\n')
+        .rfind(|line| !line.is_empty())?;
+    let row: Value = serde_json::from_slice(row).ok()?;
+    row["session_id"]
+        .as_str()
+        .filter(|id| !id.is_empty())
+        .map(str::to_owned)
+}
+
 fn contains(haystack: &[u8], needle: &[u8]) -> bool {
     haystack.windows(needle.len()).any(|w| w == needle)
 }
 
-fn count(value: &Value) -> i64 {
+pub(crate) fn count(value: &Value) -> i64 {
     value.as_f64().map_or(0, |v| v.max(0.0) as i64)
 }
 

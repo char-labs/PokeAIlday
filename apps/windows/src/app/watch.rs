@@ -5,6 +5,7 @@
 
 use super::{WM_APP_USAGE, procs, wide};
 use pokeailday::activity::{self, Activity, BackgroundCommand, ServiceProbe};
+use pokeailday::others::{Databases, Store};
 use pokeailday::usage::{Provider, Scan, UsageTracker};
 use std::collections::{HashMap, HashSet};
 use std::ffi::OsString;
@@ -37,15 +38,29 @@ const MISSING_FOLDER_RETRY_MS: u32 = 30_000;
 const COALESCE: Duration = Duration::from_millis(250);
 /// Files quiet this long give back their deduplication memory (as on macOS, 11 minutes).
 const COMPACT_AFTER: Duration = Duration::from_secs(11 * 60);
+/// A database is read at most this often, however often its agent writes.
+const DATABASE_INTERVAL: Duration = Duration::from_secs(1);
+/// While a turn works in a file its agent keeps open (a database, a Codex rollout), that file is asked this often:
+/// Windows announces writes to an open file late or never. Nothing is asked on a beat at rest: a prompt, another
+/// window coming to the front and the retry for missing folders ask once.
+const OPEN_FILE_INTERVAL: Duration = Duration::from_secs(2);
+/// After a prompt, how long to keep asking until its turn shows up.
+const PROMPT_WINDOW: Duration = Duration::from_secs(10);
+/// Codex rollouts that did not grow for this long are left to change notices.
+const ROLLOUT_KEPT: Duration = Duration::from_secs(24 * 3600);
 const BUFFER_WORDS: usize = 16 * 1024; // 64 KiB of change records, DWORD-aligned
 
-/// A watched folder: transcripts of one agent, Claude Code status files, or Orca's Claude profiles (each
-/// profile keeps its status files in `<profile>\\home\\sessions`).
+/// A watched folder: transcripts of one agent, an agent's SQLite databases, Claude Code status files, or Orca's
+/// Claude profiles (each profile keeps its status files in `<profile>\\home\\sessions`).
 #[derive(Clone, Debug, PartialEq)]
 pub enum Kind {
     Transcripts(Provider),
+    Databases(Store),
     Statuses,
     Profiles,
+    /// Holds a prompt history that is closed after every prompt (Codex `history.jsonl`, OpenCode
+    /// `prompt-history.jsonl`), which tells of a turn whose own file stays open.
+    Prompts,
 }
 
 #[derive(Clone, Debug)]
@@ -59,11 +74,13 @@ struct Watch {
     event: HANDLE,
     overlapped: Box<OVERLAPPED>,
     buffer: Vec<u32>,
+    /// Whether folders inside count too; a database's folder holds unrelated ones.
+    subfolders: bool,
 }
 
 impl Watch {
-    fn open(path: &Path) -> Option<Watch> {
-        let name = wide(path.as_os_str());
+    fn open(folder: &Folder) -> Option<Watch> {
+        let name = wide(folder.path.as_os_str());
         // SAFETY: `name` is NUL-terminated; the handles are owned by the returned Watch and closed in Drop.
         unsafe {
             let directory = CreateFileW(
@@ -88,6 +105,7 @@ impl Watch {
                 event,
                 overlapped: Box::new(OVERLAPPED::default()),
                 buffer: vec![0; BUFFER_WORDS],
+                subfolders: !matches!(folder.kind, Kind::Databases(_) | Kind::Prompts),
             };
             watch.overlapped.hEvent = event;
             watch.arm().then_some(watch)
@@ -101,7 +119,7 @@ impl Watch {
                 self.directory,
                 self.buffer.as_mut_ptr().cast(),
                 (self.buffer.len() * 4) as u32,
-                1,
+                i32::from(self.subfolders),
                 FILE_NOTIFY_CHANGE_FILE_NAME
                     | FILE_NOTIFY_CHANGE_SIZE
                     | FILE_NOTIFY_CHANGE_LAST_WRITE,
@@ -225,7 +243,7 @@ impl Statuses {
                         );
                     }
                 }
-                Kind::Transcripts(_) => {}
+                Kind::Transcripts(_) | Kind::Databases(_) | Kind::Prompts => {}
             }
         }
         for folder in places {
@@ -304,11 +322,11 @@ fn evaluate(
         // A Claude session's own process is its commands' parent; otherwise any agent CLI process may be.
         let parent = match provider {
             Provider::Claude => pids.get(&activity::session_id(path)).copied(),
-            Provider::Codex => None,
+            _ => None,
         };
         let agent = match provider {
-            Provider::Claude => "claude",
             Provider::Codex => "codex",
+            _ => "claude", // only Claude and Codex have background commands
         };
         for child in activity::command_candidates(&processes, command, parent, agent) {
             // A Claude background command holds its output file open; when that cannot be listed, the start-time
@@ -441,7 +459,11 @@ impl Homes {
             .and_then(|b| serde_json::from_slice(&b).ok())
             .unwrap_or_default();
         let mut known = Vec::new();
-        for (key, provider) in [("claude", Provider::Claude), ("codex", Provider::Codex)] {
+        for (key, provider) in [
+            ("claude", Provider::Claude),
+            ("codex", Provider::Codex),
+            ("copilot", Provider::Copilot),
+        ] {
             for path in saved.get(key).into_iter().flatten() {
                 if path.is_dir() {
                     known.push((provider, path.clone()));
@@ -483,8 +505,7 @@ impl Homes {
                 .map(|(_, f)| f)
                 .collect()
         };
-        let json =
-            serde_json::json!({"claude": list(Provider::Claude), "codex": list(Provider::Codex)});
+        let json = serde_json::json!({"claude": list(Provider::Claude), "codex": list(Provider::Codex), "copilot": list(Provider::Copilot)});
         if let Some(dir) = file.parent() {
             let _ = std::fs::create_dir_all(dir);
         }
@@ -492,13 +513,20 @@ impl Homes {
     }
 }
 
-/// The folders a home adds: Codex `sessions`; Claude `projects` and its status files in `sessions`.
+/// The folders a home adds: Codex `sessions`; Copilot `session-state`; Claude `projects` and its status files
+/// in `sessions`.
 fn home_folders(provider: Provider, home: &Path) -> Vec<Folder> {
     match provider {
-        Provider::Codex => vec![Folder {
-            path: home.join("sessions"),
-            kind: Kind::Transcripts(Provider::Codex),
-        }],
+        Provider::Codex => vec![
+            Folder {
+                path: home.join("sessions"),
+                kind: Kind::Transcripts(Provider::Codex),
+            },
+            Folder {
+                path: home.to_path_buf(),
+                kind: Kind::Prompts,
+            },
+        ],
         Provider::Claude => vec![
             Folder {
                 path: home.join("projects"),
@@ -509,7 +537,47 @@ fn home_folders(provider: Provider, home: &Path) -> Vec<Folder> {
                 kind: Kind::Statuses,
             },
         ],
+        Provider::Copilot => vec![Folder {
+            path: home.join("session-state"),
+            kind: Kind::Transcripts(Provider::Copilot),
+        }],
+        Provider::Gemini | Provider::Antigravity => Vec::new(),
     }
+}
+
+/// The rollout the last prompt in a Codex home went to; a resumed one can be much older than this launch.
+fn prompted_rollout(home: &Path, tracker: &UsageTracker) -> Option<PathBuf> {
+    use std::io::{Read, Seek, SeekFrom};
+    const TAIL: u64 = 64 * 1024;
+    let mut file = std::fs::File::open(home.join("history.jsonl")).ok()?;
+    let start = file.metadata().ok()?.len().saturating_sub(TAIL);
+    file.seek(SeekFrom::Start(start)).ok()?;
+    let mut tail = Vec::new();
+    file.take(TAIL).read_to_end(&mut tail).ok()?;
+    let session = activity::prompted_session(&tail)?;
+    tracker.transcript_of(&session).map(Path::to_path_buf)
+}
+
+/// Reads what was appended to one transcript; whether anything was.
+fn read_transcript(
+    tracker: &mut UsageTracker,
+    activity: &mut Activity,
+    path: &Path,
+    provider: Provider,
+) -> bool {
+    let now = unix_now();
+    let result = tracker.read_file_with(path, provider, &mut |line| {
+        activity.record(path, provider, line, now);
+    });
+    if result
+        .as_ref()
+        .is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound)
+    {
+        activity.forget(path);
+    } else {
+        activity.settle(path, now);
+    }
+    result.is_ok_and(|r| r.rows > 0)
 }
 
 /// Reads what was appended under a transcript folder (all of it after an overflowed change list).
@@ -552,12 +620,15 @@ fn run(window: HWND, mut folders: Vec<Folder>, work: Vec<PathBuf>) {
     // sessions and of recent Codex rollouts are read once for commands still running.
     let mut statuses = Statuses::read(&folders);
     let live: HashSet<String> = statuses.live().1.into_keys().collect();
+    // Codex rollouts that may still be open in Codex, and when they last grew.
+    let mut rollouts: HashMap<PathBuf, Instant> = HashMap::new();
     for folder in &folders {
         if let Kind::Transcripts(provider) = folder.kind {
             tracker.scan(&folder.path, provider, Scan::Baseline);
             let since = match provider {
                 Provider::Claude => started - activity::TOOL_CALL_LIMIT,
                 Provider::Codex => started - 24.0 * 3600.0,
+                Provider::Gemini | Provider::Antigravity | Provider::Copilot => continue, // no background commands to restore
             };
             let names = if provider == Provider::Claude {
                 live.clone()
@@ -566,15 +637,23 @@ fn run(window: HWND, mut folders: Vec<Folder>, work: Vec<PathBuf>) {
             };
             for path in transcripts(&folder.path, &names, since) {
                 catch_up(&mut activity, &path, provider, started);
+                if provider == Provider::Codex {
+                    rollouts.insert(path, Instant::now());
+                }
             }
         }
     }
     activity.take_tokens(); // rows from before launch earn nothing
-    let mut watches: Vec<Option<Watch>> = folders.iter().map(|f| Watch::open(&f.path)).collect();
+    let mut watches: Vec<Option<Watch>> = folders.iter().map(Watch::open).collect();
     // A folder that already had its baseline is read for new rows on each retry, so a folder that exists
     // but cannot be watched still counts, every 30 s, and a watch that broke loses nothing in between.
     let mut has_baseline: Vec<bool> = folders.iter().map(|f| f.path.is_dir()).collect();
     let mut commands = Commands::default();
+    // The first look marks where each database's history ends.
+    let mut databases = Databases::default();
+    let mut open_files_due = Some(Instant::now());
+    let mut open_files_read = Instant::now();
+    let mut prompt_until = Instant::now();
     let mut posted_active = false;
     let mut next_retry = Instant::now() + Duration::from_millis(u64::from(MISSING_FOLDER_RETRY_MS));
     let mut last_compact = Instant::now();
@@ -594,6 +673,10 @@ fn run(window: HWND, mut folders: Vec<Folder>, work: Vec<PathBuf>) {
                     .saturating_duration_since(Instant::now())
                     .as_millis() as u32,
             );
+        }
+        if let Some(due) = open_files_due {
+            let wait = due.saturating_duration_since(Instant::now());
+            timeout = timeout.min(wait.as_millis() as u32 + 1);
         }
         let live: Vec<(usize, HANDLE)> = watches
             .iter()
@@ -635,11 +718,18 @@ fn run(window: HWND, mut folders: Vec<Folder>, work: Vec<PathBuf>) {
                             tracker.scan(&folders[i].path, provider, Scan::Baseline);
                             has_baseline[i] = folders[i].path.is_dir();
                         }
+                        Kind::Databases(_) | Kind::Prompts => {}
                         Kind::Statuses | Kind::Profiles => statuses = Statuses::read(&folders),
                     }
-                    watches[i] = Watch::open(&folders[i].path);
+                    watches[i] = Watch::open(&folders[i]);
                 }
+                // Also catches a write that was never announced.
+                open_files_due = Some(Instant::now());
             }
+        } else if index == live.len() && !nudged.is_null() {
+            // Whoever sends a prompt often turns to another window while the agent works.
+            let due = (open_files_read + DATABASE_INTERVAL).max(Instant::now());
+            open_files_due = Some(open_files_due.map_or(due, |d| d.min(due)));
         } else if let Some(&(i, _)) = live.get(index) {
             let changes = watches[i].as_ref().and_then(Watch::changed_names);
             let names = match changes {
@@ -653,10 +743,26 @@ fn run(window: HWND, mut folders: Vec<Folder>, work: Vec<PathBuf>) {
             if watches[i].as_mut().is_some_and(|w| !w.arm()) {
                 watches[i] = None;
             }
-            if let Some(names) = names {
+            // Other files in a prompt folder change all the time; only its `.jsonl` files count.
+            let prompted = folders[i].kind == Kind::Prompts
+                && names
+                    .as_ref()
+                    .is_some_and(|n| n.as_ref().is_none_or(|n| !n.is_empty()));
+            if prompted {
+                prompt_until = Instant::now() + PROMPT_WINDOW;
+                if let Some(path) = prompted_rollout(&folders[i].path, &tracker) {
+                    rollouts.insert(path, Instant::now());
+                }
+            }
+            if prompted || matches!(folders[i].kind, Kind::Databases(_)) {
+                let due = (open_files_read + DATABASE_INTERVAL).max(Instant::now() + COALESCE);
+                open_files_due = Some(open_files_due.map_or(due, |d| d.min(due)));
+            } else if folders[i].kind != Kind::Prompts
+                && let Some(names) = names
+            {
                 std::thread::sleep(COALESCE);
-                let now = unix_now();
                 match (&folders[i].kind, names) {
+                    (Kind::Databases(_) | Kind::Prompts, _) => {}
                     (Kind::Statuses | Kind::Profiles, _) => statuses = Statuses::read(&folders),
                     // The change list overflowed: read the whole folder, which still only reads appended bytes.
                     (Kind::Transcripts(provider), None) => {
@@ -666,16 +772,9 @@ fn run(window: HWND, mut folders: Vec<Folder>, work: Vec<PathBuf>) {
                         let provider = *provider;
                         for name in names.into_iter().collect::<HashSet<_>>() {
                             let path = folders[i].path.join(name);
-                            let result = tracker.read_file_with(&path, provider, &mut |line| {
-                                activity.record(&path, provider, line, now);
-                            });
-                            if result
-                                .as_ref()
-                                .is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound)
-                            {
-                                activity.forget(&path);
-                            } else {
-                                activity.settle(&path, now);
+                            read_transcript(&mut tracker, &mut activity, &path, provider);
+                            if provider == Provider::Codex {
+                                rollouts.insert(path, Instant::now());
                             }
                         }
                     }
@@ -692,13 +791,34 @@ fn run(window: HWND, mut folders: Vec<Folder>, work: Vec<PathBuf>) {
                     tracker.scan(&folder.path, provider, Scan::Baseline);
                 }
                 has_baseline.push(folder.path.is_dir());
-                watches.push(Watch::open(&folder.path));
+                watches.push(Watch::open(&folder));
                 folders.push(folder);
             }
             statuses = Statuses::read(&folders);
         }
-        // A command's process ended (or any other wake): judge again.
         let now = unix_now();
+        if open_files_due.is_some_and(|due| Instant::now() >= due) {
+            for folder in &folders {
+                if let Kind::Databases(store) = folder.kind {
+                    databases.read(&folder.path, store, &mut activity, now);
+                }
+            }
+            for (path, grew) in &mut rollouts {
+                if read_transcript(&mut tracker, &mut activity, path, Provider::Codex) {
+                    *grew = Instant::now();
+                }
+            }
+            open_files_read = Instant::now();
+            open_files_due = None;
+        }
+        if open_files_due.is_none()
+            && (databases.is_watching(&activity, now)
+                || activity.has_open_codex_turn(now)
+                || Instant::now() < prompt_until)
+        {
+            open_files_due = Some(open_files_read + OPEN_FILE_INTERVAL);
+        }
+        // A command's process ended (or any other wake): judge again.
         let active = evaluate(&mut activity, &statuses, &mut commands, &work, now);
         let tokens = activity.take_tokens();
         if tokens > 0 || active != posted_active {
@@ -713,6 +833,7 @@ fn run(window: HWND, mut folders: Vec<Folder>, work: Vec<PathBuf>) {
         if last_compact.elapsed() >= Duration::from_secs(60) {
             tracker.compact(COMPACT_AFTER);
             activity.prune(now);
+            rollouts.retain(|_, grew| grew.elapsed() < ROLLOUT_KEPT);
             last_compact = Instant::now();
         }
     }

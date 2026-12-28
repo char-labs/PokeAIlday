@@ -13,7 +13,7 @@ The pet is always running. A change that adds a bottleneck, a side effect, a slo
 ## No polling, no wasted wake-ups
 
 - No fixed-interval timers at rest. Timers exist only while needed (dance while working and visible, the coalesced save) and use `SetCoalescableTimer`. When a turn goes quiet is decided by the transcript thread, which waits only until the next such moment (`Activity::next_change`) or a command process's exit handle.
-- Folders are watched with `ReadDirectoryChangesW`. Only a folder that does not exist yet is retried, every 30 s.
+- Folders are watched with `ReadDirectoryChangesW`. Only a folder that does not exist yet is retried, every 30 s. Writes to a file that stays open (Codex rollouts, OpenCode and Cursor databases) are announced late or never: `watch.rs` asks those files every 2 s only while a turn in them is open, and at rest only on a prompt-history change, a foreground change or that retry.
 - Stop drawing when hidden, when the display is off and when the session is locked. Slow down on battery or energy saver.
 
 ## Bounded memory, released resources
