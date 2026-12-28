@@ -2,6 +2,15 @@ import type { Metadata } from "next";
 import type { Locale } from "./messages";
 import { shareImageAlt, shareImageSize } from "./share-image";
 
+/** The SVG stays sharp at any size; the PNGs cover browsers and home screens that cannot use it. */
+export const brandIcons = {
+  icon: [
+    { url: "/icon.png", type: "image/png", sizes: "32x32" },
+    { url: "/brand/icon.svg", type: "image/svg+xml", sizes: "any" },
+  ],
+  apple: [{ url: "/apple-icon.png", type: "image/png", sizes: "180x180" }],
+};
+
 /** Metadata of a page below the language root; `path` ends with a slash. */
 export function pageMetadata(locale: Locale, path: string, title: string, description: string): Metadata {
   const home = locale === "ko" ? "/" : "/en/";

@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { ImageResponse } from "next/og";
 import { messages, type Locale } from "./messages";
 
-// Build-time share images. Artwork comes from public/sprites, so the internal build
+// Build-time share images. The logo comes from public/brand and artwork from public/sprites, so the internal build
 // uses its restored sprites and the public source uses its generated replacements.
 const PUBLIC = join(process.cwd(), "public");
 const PALETTE = { paper: "#f4f1dd", ink: "#293c36", green: "#376c53", field: "#c8dea5" };
@@ -23,15 +23,18 @@ async function sprite(name: string): Promise<Sprite> {
  * Satori drops CSS image-rendering on <img>; resvg honours it on SVG images, keeping pixels sharp.
  * Call as a function: satori loses the props of function components that return <svg>.
  */
-function pixelSprite(sprite: Sprite, size: number, key?: string, zoom = 1) {
-  const width = sprite.width / zoom;
-  const height = sprite.height / zoom;
-  const viewBox = `${(sprite.width - width) / 2} ${(sprite.height - height) / 2} ${width} ${height}`;
+function pixelSprite(sprite: Sprite, size: number, key?: string) {
   return (
-    <svg key={key} width={size} height={size} viewBox={viewBox}>
+    <svg key={key} width={size} height={size} viewBox={`0 0 ${sprite.width} ${sprite.height}`}>
       <image href={sprite.src} width={sprite.width} height={sprite.height} imageRendering="optimizeSpeed" />
     </svg>
   );
+}
+
+/** A logo file from public/brand as a data URL. */
+async function brand(name: string) {
+  const svg = await readFile(join(PUBLIC, "brand", `${name}.svg`));
+  return `data:image/svg+xml;base64,${svg.toString("base64")}`;
 }
 
 async function galmuri(file: string) {
@@ -45,9 +48,9 @@ export function shareImageAlt(locale: Locale) {
 
 export async function renderShareImage(locale: Locale) {
   const copy = messages[locale];
-  const [party, ball, regular, bold] = await Promise.all([
+  const [party, logo, regular, bold] = await Promise.all([
     Promise.all(PARTY.map(sprite)),
-    sprite("poke-ball"),
+    brand("logo"),
     galmuri("Galmuri11.ttf"),
     galmuri("Galmuri11-Bold.ttf"),
   ]);
@@ -66,8 +69,7 @@ export async function renderShareImage(locale: Locale) {
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 20 }}>
-          {pixelSprite(ball, 60)}
-          <div style={{ fontSize: 44, fontWeight: 700, color: PALETTE.green }}>PokeAIlday</div>
+          <img src={logo} width={328} height={64} alt="" />
           <div
             style={{
               marginLeft: "auto",
@@ -132,12 +134,10 @@ export async function renderShareImage(locale: Locale) {
   );
 }
 
-// Item sprites keep transparent margins; this zoom fills the icon without clipping the ball.
-const ICON_ZOOM = 1.3;
-
-/** App icon: the Poké Ball item sprite, nearest-neighbour scaled. Apple icons need an opaque background. */
+/** App icon: the brand mark at a whole multiple of its 32px grid. Apple icons need an opaque background. */
 export async function renderIcon(size: number, { opaque = false } = {}) {
-  const ball = await sprite("poke-ball");
+  const mark = await brand("icon");
+  const side = Math.floor(size / 32) * 32;
   return new ImageResponse(
     (
       <div
@@ -150,7 +150,7 @@ export async function renderIcon(size: number, { opaque = false } = {}) {
           background: opaque ? PALETTE.paper : "transparent",
         }}
       >
-        {pixelSprite(ball, size, undefined, ICON_ZOOM)}
+        <img src={mark} width={side} height={side} alt="" />
       </div>
     ),
     { width: size, height: size },

@@ -6,8 +6,7 @@ import ThemeSwitch from "./theme-switch";
 function Brand({ home, label }: { home: string; label?: string }) {
   return (
     <a className="brand" href={home} aria-label={label}>
-      <img src="/sprites/poke-ball.png" width="32" height="32" alt="" />
-      <span>PokeAIlday</span>
+      <span className="brand-logo">PokeAIlday</span>
     </a>
   );
 }

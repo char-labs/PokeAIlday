@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import { messages } from "./messages";
+import { brandIcons } from "./page-metadata";
 import { themeBootScript } from "./site";
 import "./globals.css";
 
 export const metadata: Metadata = {
   title: `404 · PokeAIlday`,
   robots: { index: false },
+  icons: brandIcons,
 };
 
 // One page for both languages: the URL does not say which one the visitor reads.
@@ -20,8 +22,7 @@ export default function GlobalNotFound() {
         <main className="lost">
           <div className="wrap lost-inner">
             <a className="brand" href="/">
-              <img src="/sprites/poke-ball.png" width="32" height="32" alt="" />
-              <span>PokeAIlday</span>
+              <span className="brand-logo">PokeAIlday</span>
             </a>
             <div className="lost-field" aria-hidden="true">
               <span className="on-platform">

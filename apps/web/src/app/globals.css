@@ -45,6 +45,7 @@
   --sky: #c8dea5;
   --band: #dce5bd;
   --platform: url("/scene/platform-day.svg");
+  --logo: url("/brand/logo.svg");
   --sky-top: #b9ece4;
   /* Cutscene ground: just sky and field, so the small screens read calmer than the hero's bands. */
   --scene-ground: linear-gradient(#cdeee6 0 48%, #b5df8e 48% 100%);
@@ -79,6 +80,7 @@
   --sky: #1b2547;
   --band: #1b2645;
   --platform: url("/scene/platform-night.svg");
+  --logo: url("/brand/logo-dark.svg");
   --sky-top: #141c33;
   --scene-ground: linear-gradient(#1c2546 0 48%, #20404f 48% 100%);
   --bands: linear-gradient(
@@ -248,10 +250,16 @@ tbody th {
 .brand {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  font-size: 20px;
-  letter-spacing: -0.03em;
   text-decoration: none;
+}
+/* The drawn logo at its own pixel size; the text stays for screen readers. */
+.brand-logo {
+  width: 164px;
+  height: 32px;
+  overflow: hidden;
+  background: var(--logo) no-repeat;
+  text-indent: 100%;
+  white-space: nowrap;
 }
 .site-header nav {
   display: flex;

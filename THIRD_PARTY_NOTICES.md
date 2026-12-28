@@ -80,6 +80,13 @@ the absence of `REUSE.toml` alone does not invalidate an otherwise documented li
 - Version 2.39.2, distributed unmodified from [Galmuri](https://github.com/quiple/galmuri).
 - Copyright (c) 2019-2023 Minseo Lee. Licensed under SIL Open Font License 1.1; the [complete bundled font license](apps/macos/Projects/App/Resources/Fonts/Galmuri-LICENSE.txt) remains authoritative.
 
+- The letters in `apps/web/public/brand/logo.svg` and `logo-dark.svg` are vector paths shaped after Galmuri11 Bold.
+
+## PokeAIlday logo and icon
+
+- Files: `apps/web/public/brand/*.svg`.
+- Drawn for this project with OpenAI's GPT through Codex on 2026-12-28. They contain no game artwork and are offered under the project's MIT license to the extent the project holds rights in them.
+
 ## Dependencies and distribution
 
 Third-party dependencies retain their own licenses. Package manifests and lockfiles identify dependency versions; this document is not a complete transitive dependency license inventory. Distributors must retain applicable dependency notices and include relevant asset/data/font notices with binaries containing those materials. Adding these notices does not establish that every bundled asset has distribution permission.

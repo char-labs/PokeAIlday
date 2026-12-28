@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { preload } from "react-dom";
 import { messages } from "../messages";
+import { brandIcons } from "../page-metadata";
 import { shareImageAlt, shareImageSize } from "../share-image";
 import { noticeBootScript, siteUrl, themeBootScript } from "../site";
 import "../globals.css";
@@ -34,10 +35,7 @@ export const metadata: Metadata = {
     description: messages.ko.description,
     images: [shareImage],
   },
-  icons: {
-    icon: [{ url: "/icon.png", type: "image/png", sizes: "32x32" }],
-    apple: [{ url: "/apple-icon.png", type: "image/png", sizes: "180x180" }],
-  },
+  icons: brandIcons,
 };
 
 export default function RootLayout({

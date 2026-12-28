@@ -245,9 +245,18 @@ components:
 
 푸터에 비공식·비영리 팬 프로젝트임을 상시 표시한다. 광고·유료 판매·인앱 결제·후원을 포함해 어떠한 방식으로도 수익을 창출하지 않는다는 운영 원칙과 권리 귀속을 함께 명시한다. FAQ의 공식 서비스 여부 답변에도 같은 내용을 유지한다. 비영리 운영을 저작권 허가나 법적 면책으로 표현하지 않는다.
 
+## Logo and icon
+
+원본은 `public/brand/`의 SVG 세 개뿐이고 웹, README, 공유 이미지가 같은 파일을 쓴다. 이 디자인 시스템을 기준으로 GPT(Codex)가 이 프로젝트용으로 새로 그렸다(2026-12-28). 얼굴이 터미널 프롬프트(`>_`)인 새싹 친구다.
+
+- `icon.svg`: 32×32 격자의 심볼. 파비콘과 앱 아이콘 그림에 쓴다. 32px의 정수배로 그려야 도트가 고르다.
+- `logo.svg`: 낮 화면용 심볼과 글자(164×32). 글자는 Galmuri11 Bold 모양이고 AI만 제목 녹색이다.
+- `logo-dark.svg`: 밤 화면용. 글자색만 밤 팔레트로 바뀐다.
+- 헤더와 푸터는 `.brand-logo`가 `--logo`로 낮·밤 파일을 고른다. 외곽선, 그림자, 그라디언트를 더하지 않고 비율과 색을 바꾸지 않는다.
+
 ## Share image and icons
 
-Link previews use a 1200×630 OG/Twitter image per language (`/og-image.png`, `/en/og-image.png`): the paper background, the bold Galmuri brand with a small framed platform note (`platformNote`, "macOS · Windows beta"), the hero copy in a framed dialog box, and the six landing sprites on the field band. The favicon (`/icon.png`, transparent 32px) and Apple touch icon (`/apple-icon.png`, 180px on the paper colour) use the Poké Ball item sprite. All four are rendered at build time by `src/app/share-image.tsx` from `public/sprites` and the Galmuri fonts, so the internal build uses its restored sprites and the public source uses its generated replacements; no image files are committed. Sprites are drawn through SVG with nearest-neighbour scaling to keep pixels sharp. Files use `.png` paths so plain static hosting serves `image/png`, and absolute URLs use the production domain `https://pokeailday.vercel.app`.
+Link previews use a 1200×630 OG/Twitter image per language (`/og-image.png`, `/en/og-image.png`): the paper background, the logo with a small framed platform note (`platformNote`, "macOS · Windows beta"), the hero copy in a framed dialog box, and the six landing sprites on the field band. The favicon (`/icon.png`, transparent 32px) and Apple touch icon (`/apple-icon.png`, 180px on the paper colour) use the PokeAIlday mark (`public/brand/icon.svg`); browsers that support it load the SVG itself. The four PNGs are rendered at build time by `src/app/share-image.tsx` from `public/brand`, `public/sprites` and the Galmuri fonts, so the internal build uses its restored sprites and the public source uses its generated replacements; no image files are committed. Sprites are drawn through SVG with nearest-neighbour scaling to keep pixels sharp. Files use `.png` paths so plain static hosting serves `image/png`, and absolute URLs use the production domain `https://pokeailday.vercel.app`.
 
 ## 검증 기록
 
