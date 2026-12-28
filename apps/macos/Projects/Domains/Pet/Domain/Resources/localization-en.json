@@ -32,7 +32,6 @@
   "이미 다른 계정에 연결된 로그인 방법이에요. 기존 계정을 그대로 사용해 주세요.": "That sign-in method is linked to another account. Keep using your existing account.",
   "로그인 방법": "Sign-in methods",
   "Google 연결": "Connect Google",
-  "GitHub로 로그인": "Sign in with GitHub",
   "{source} 선택 · {name} Lv.{level} · 배지 {count}개": "Use {source} · {name} Lv.{level} · {count} badges",
   "계정 및 클라우드 저장": "Account and Cloud Saves",
   "다시 로그인해 주세요. 이 Mac의 모험은 그대로예요.": "Sign in again. Your adventure is safe on this Mac.",
