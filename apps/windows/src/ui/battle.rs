@@ -1239,6 +1239,13 @@ fn level_slot(level_width: f64) -> f64 {
     (level_width + two_digit_slack).max(76.0)
 }
 
+/// The digits' scale: macOS's 1.125, taken down to whole screen pixels per art pixel (2 pt) so the strokes stay even.
+/// A dragged window whose size falls between keeps 1.125, as whole pixels there would nearly halve the digits.
+fn number_scale(k: f64) -> f64 {
+    let whole = (2.0 * 1.125 * k + 1e-6).floor() / (2.0 * k);
+    if whole >= 0.95 { whole } else { 1.125 }
+}
+
 fn number_row(
     canvas: &mut Canvas,
     parts: &[Option<&Image>],
@@ -1259,7 +1266,7 @@ fn number_row(
             let art = inverted(image);
             canvas.draw_picture(
                 &art,
-                (x * k, top * k),
+                ((x * k).round(), (top * k).round()),
                 (w * scale * k, 16.0 * scale * k),
                 1.0,
             );
@@ -1331,7 +1338,7 @@ fn hud(
             .bytes()
             .map(|d| numbers.digits.get(usize::from(d - b'0')).copied().flatten()),
     );
-    let level_width = number_row(canvas, &parts, right, centre, 1.125, k);
+    let level_width = number_row(canvas, &parts, right, centre, number_scale(k), k);
     let name = Style::new(Face::Regular, 22.0, OUTLINE);
     let shadow = Style::new(Face::Regular, 22.0, 0xA6A6A6);
     let ny = centre - fonts.line_height(name.face, name.size) / 2.0;
@@ -1391,13 +1398,14 @@ fn hud(
         let mut parts: Vec<Option<&Image>> = digit_parts(numbers, f.hp);
         parts.push(numbers.slash);
         parts.extend(digit_parts(numbers, f.max_hp));
-        let width = parts.len() as f64 * 16.0 * 1.125;
+        let scale = number_scale(k);
+        let width = parts.len() as f64 * 16.0 * scale;
         number_row(
             canvas,
             &parts,
             rect.x + (128.0 + width) / 2.0,
             rect.y + 9.0,
-            1.125,
+            scale,
             k,
         );
         experience_rail(canvas, (ox + 44.0, oy + 84.0), experience, k);
@@ -1467,6 +1475,11 @@ fn health_bar(canvas: &mut Canvas, f: &Fighter, (x, y): Point, k: f64) {
         r(34.0, 4.0, width, 8.0, color, 1.0, canvas);
         r(34.0, 4.0, width, 2.0, 0xFFFFFF, 0.4, canvas);
     }
+    hp_label(canvas, (x + 2.0, y + 2.0), k);
+}
+
+/// "HP:" in 9 × 5 cells of 3 pt, each a whole number of screen pixels, centred in the 27 × 15 pt they take.
+fn hp_label(canvas: &mut Canvas, (x, y): Point, k: f64) {
     const ROWS: [&str; 5] = [
         "101011100",
         "101010101",
@@ -1474,19 +1487,13 @@ fn health_bar(canvas: &mut Canvas, f: &Fighter, (x, y): Point, k: f64) {
         "101010001",
         "101010000",
     ];
+    let cell = (3.0 * k + 1e-6).floor().max(1.0);
+    let left = ((x + 13.5) * k - 4.5 * cell).round();
+    let top = ((y + 7.5) * k - 2.5 * cell).round();
     for (row, line) in ROWS.iter().enumerate() {
-        for (column, cell) in line.bytes().enumerate() {
-            if cell == b'1' {
-                r(
-                    2.0 + column as f64 * 3.0,
-                    2.0 + row as f64 * 3.0,
-                    3.0,
-                    3.0,
-                    0xFFD633,
-                    1.0,
-                    canvas,
-                );
-            }
+        for (column, _) in line.bytes().enumerate().filter(|(_, c)| *c == b'1') {
+            let (x, y) = (left + column as f64 * cell, top + row as f64 * cell);
+            canvas.tint_rect(x, y, x + cell, y + cell, 0xFFD633, 1.0);
         }
     }
 }
@@ -1998,6 +2005,57 @@ pub fn body_center(f: &Fighter, back: bool) -> Point {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Lv and HP digits: every art pixel is a whole square at each size the window opens in or steps to.
+    #[test]
+    fn the_digits_keep_even_pixels() {
+        for (k, pixel) in [(0.5, 1), (1.0, 2), (1.5, 3), (2.0, 4)] {
+            assert!(
+                (number_scale(k) * 2.0 * k - f64::from(pixel)).abs() < 1e-9,
+                "{k}"
+            );
+            let art = Image {
+                width: 8,
+                height: 8,
+                pixels: (0..64)
+                    .map(|i| if i % 2 == 0 { 0xFF00_0000 } else { 0xFFFF_FFFF })
+                    .collect(),
+            };
+            let mut canvas = Canvas::new(60, 60, 0xFF80_8080);
+            number_row(&mut canvas, &[Some(&art)], 25.3, 12.7, number_scale(k), k);
+            let row = canvas
+                .pixels
+                .chunks(60)
+                .find(|r| r.iter().any(|p| *p != 0xFF80_8080));
+            let runs: Vec<i32> = row
+                .expect("the digit is drawn")
+                .chunk_by(|a, b| a == b)
+                .filter(|run| run[0] != 0xFF80_8080)
+                .map(|run| run.len() as i32)
+                .collect();
+            assert_eq!(runs, [pixel; 8], "{k}");
+        }
+    }
+
+    /// Every cell of "HP:" is the same whole square at every zoom, also at the battle's 0.5 on a 100 % display.
+    #[test]
+    fn the_hp_label_keeps_even_pixels() {
+        for (k, cell) in [(0.5, 1), (0.75, 2), (1.0, 3), (1.5, 4), (2.0, 6)] {
+            let mut canvas = Canvas::new(80, 60, 0xFF00_0000);
+            hp_label(&mut canvas, (2.0, 2.0), k);
+            let inked: Vec<usize> = (0..canvas.pixels.len())
+                .filter(|&i| canvas.pixels[i] == 0xFFFF_D633)
+                .collect();
+            assert_eq!(inked.len(), 23 * cell * cell, "{k}");
+            assert!(
+                canvas
+                    .pixels
+                    .iter()
+                    .all(|p| *p == 0xFFFF_D633 || *p == 0xFF00_0000),
+                "{k}"
+            );
+        }
+    }
 
     #[test]
     fn health_keeps_a_pixel_until_zero() {

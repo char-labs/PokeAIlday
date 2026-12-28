@@ -291,8 +291,13 @@ fn faded(source: u32) -> u32 {
 /// `HGSSStatusBadge(fainted: true)` scaled by `scale` about `centre`: the 48 × 20 plate with its light top and
 /// dark bottom lines and "기절" in Galmuri9 18.
 fn faint_badge(canvas: &mut Canvas, label: &Image, centre: Point, scale: f64, k: f64) {
+    // Galmuri9 at 18 pt is 1.8 pt a font pixel, drawn in whole screen pixels or the strokes turn uneven. A plate too
+    // small for one pixel each grows upwards around the text.
+    let bottom = centre.y + layout::BADGE.1 * scale / 2.0;
+    let unit = (1.8 * scale * k).floor().max(1.0);
+    let scale = scale.max(unit / (1.8 * k));
     let (w, h) = (layout::BADGE.0 * scale, layout::BADGE.1 * scale);
-    let rect = Rect::new(centre.x - w / 2.0, centre.y - h / 2.0, w, h);
+    let rect = Rect::new(centre.x - w / 2.0, (bottom - h).max(0.0), w, h);
     hgss::fill_frame(canvas, rect, 2.0 * scale, 0.0, 0x993D33, 1.0, k);
     let line = 2.0 * scale;
     // ponytail: the lines skip the stepped corners instead of clipping to them; under one pixel at this size.
@@ -305,14 +310,15 @@ fn faint_badge(canvas: &mut Canvas, label: &Image, centre: Point, scale: f64, k:
         line,
     );
     hgss::fill_rect(canvas, bottom, 0, 0.25, k);
-    // Galmuri9 at 18 pt: 1.8 pt a font pixel.
-    let unit = 1.8 * scale;
     let (lw, lh) = (
         f64::from(label.width) * unit,
         f64::from(label.height) * unit,
     );
-    let at = ((centre.x - lw / 2.0) * k, (centre.y - lh / 2.0) * k);
-    canvas.draw_picture(label, at, (lw * k, lh * k), 1.0);
+    let at = (
+        (centre.x * k - lw / 2.0).round(),
+        ((rect.y + h / 2.0) * k - lh / 2.0).round(),
+    );
+    canvas.draw_picture(label, at, (lw, lh), 1.0);
 }
 
 /// `PetView.evolutionAlert`: the text on white in an `HGSSFrame` with a 2 pt black outline, 7 × 5 pt padding,
@@ -321,9 +327,10 @@ fn evolution_alert(canvas: &mut Canvas, text: &Image, layout: &Layout, tops: &[P
     let anchor = layout.evolution_anchor(tops);
     let scale = layout.evolution_alert_scale();
     // ponytail: Galmuri9 at 11 pt stands in for the system monospaced black face, which Windows lacks.
-    let unit = 1.1 * scale;
+    // Whole screen pixels per font pixel, as the nameplate, or the strokes turn uneven.
+    let unit = f64::from(nameplate::pixels(1.1 * scale, k));
     let (tw, th) = (f64::from(text.width) * unit, f64::from(text.height) * unit);
-    let (w, h) = (tw + 14.0 * scale, th + 10.0 * scale);
+    let (w, h) = (tw / k + 14.0 * scale, th / k + 10.0 * scale);
     let rect = Rect::new(anchor.x - w, anchor.y, w, h);
     hgss::fill_frame(
         canvas,
@@ -344,8 +351,11 @@ fn evolution_alert(canvas: &mut Canvas, text: &Image, layout: &Layout, tops: &[P
         1.0,
         k,
     );
-    let at = ((rect.x + 7.0 * scale) * k, (rect.y + 5.0 * scale) * k);
-    canvas.draw_picture(text, at, (tw * k, th * k), 1.0);
+    let at = (
+        ((rect.x + 7.0 * scale) * k).round(),
+        ((rect.y + 5.0 * scale) * k).round(),
+    );
+    canvas.draw_picture(text, at, (tw, th), 1.0);
 }
 
 #[cfg(test)]
@@ -475,6 +485,66 @@ mod tests {
             let down = runs((0..b.height).map(|y| at(column, y)).collect());
             assert!(across.iter().all(|&r| r == 3), "{ppp}: {across:?}");
             assert!(down.iter().all(|&r| r == 3), "{ppp}: {down:?}");
+        }
+    }
+
+    /// "오잉..?" and "기절": every font pixel spans the same whole number of screen pixels, and nothing is cut.
+    #[test]
+    fn pixel_text_keeps_even_pixels() {
+        even_text(28, false);
+        even_text(17, true);
+    }
+
+    fn even_text(w: u32, faints: bool) {
+        // A checkerboard shows an uneven or shifted font pixel anywhere; as large as the real text.
+        let h = 9;
+        let text = Image {
+            width: w,
+            height: h,
+            pixels: (0..w * h)
+                .map(|i| match (i % w + i / w) % 2 {
+                    0 => 0xFF00_00FF,
+                    _ => 0xFF00_FF00,
+                })
+                .collect(),
+        };
+        for (mini, side) in [(false, 64), (true, 32)] {
+            let art = block(side, side);
+            for ppp in [1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0] {
+                let bitmap = Pet {
+                    ppp,
+                    mini,
+                    fainted: faints.then_some(&text),
+                    alert: if faints {
+                        Alert::None
+                    } else {
+                        Alert::Evolution(&text)
+                    },
+                    ..pet(&art, Pose::STILL)
+                }
+                .draw()
+                .bitmap;
+                let pixels = bitmap.pixels.as_chunks::<4>().0;
+                let ink = |p: &[u8; 4]| *p == [255, 0, 0, 255] || *p == [0, 255, 0, 255];
+                let row = pixels
+                    .chunks(bitmap.width as usize)
+                    .find(|row| row.iter().any(ink))
+                    .expect("text");
+                let runs: Vec<usize> = row
+                    .chunk_by(|a, b| a == b)
+                    .filter(|run| ink(&run[0]))
+                    .map(<[_]>::len)
+                    .collect();
+                assert_eq!(runs.len(), w as usize, "mini {mini} {ppp}: {runs:?}");
+                assert!(
+                    runs.iter().all(|r| *r == runs[0]),
+                    "mini {mini} {ppp}: {runs:?}"
+                );
+                let count = pixels.iter().filter(|p| ink(p)).count();
+                assert_eq!(count, (w * h) as usize * runs[0] * runs[0], "{mini} {ppp}");
+                // Room is left beside the text, so nothing left the surface.
+                assert!(row[0][3] == 0, "mini {mini} {ppp}: cut at the left");
+            }
         }
     }
 
