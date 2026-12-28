@@ -11,13 +11,13 @@ import SiteNotice from "./site-notice";
 import { siteUrl } from "./site";
 const repository = "https://github.com/char-yb/pokeAIlday";
 const releaseDmgUrl =
-  "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v1.0.0/pokeAIlday.dmg";
+  "https://github.com/char-yb/PokeAIlday-downloads/releases/download/v1.0.0/pokeAIlday.dmg";
 // Windows test builds. An empty value (or POKEAILDAY_WINDOWS_X64_URL,
 // POKEAILDAY_WINDOWS_ARM64_URL) shows the build as in development.
 const releaseWindowsX64Url =
-  "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v1.0.0/pokeailday-x64.exe";
+  "https://github.com/char-yb/PokeAIlday-downloads/releases/download/v1.0.0/pokeailday-x64.exe";
 const releaseWindowsArmUrl =
-  "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v1.0.0/pokeailday-arm64.exe";
+  "https://github.com/char-yb/PokeAIlday-downloads/releases/download/v1.0.0/pokeailday-arm64.exe";
 const windowsFiles = ["exe"];
 const githubReleaseAsset =
   /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/releases\/(?:download\/[\w.+%-]+|latest\/download)\/[\w.+%-]+\.(dmg|exe)$/;

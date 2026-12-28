@@ -9,11 +9,11 @@
 
 **AI가 코딩하는 동안, 내 포켓몬이 뛰어다니며 자라요.**
 
-[![최신 버전](https://img.shields.io/github/v/release/char-labs/PokeAIlday-downloads?label=%EC%B5%9C%EC%8B%A0%20%EB%B2%84%EC%A0%84&color=376c53)](https://github.com/char-labs/PokeAIlday-downloads/releases/latest)
+[![최신 버전](https://img.shields.io/github/v/release/char-yb/PokeAIlday-downloads?label=%EC%B5%9C%EC%8B%A0%20%EB%B2%84%EC%A0%84&color=376c53)](https://github.com/char-yb/PokeAIlday-downloads/releases/latest)
 [![macOS 14 이상](https://img.shields.io/badge/macOS-14%2B-293c36)](https://pokeailday.com/#download)
 [![코드 라이선스 MIT](https://img.shields.io/badge/code-MIT-f5ce6a)](LICENSE)
 
-**[macOS 앱 다운로드](https://github.com/char-labs/PokeAIlday-downloads/releases/latest/download/pokeAIlday.dmg)** · [홈페이지](https://pokeailday.com) · [업데이트 소식](https://github.com/char-labs/PokeAIlday-downloads/releases)
+**[macOS 앱 다운로드](https://github.com/char-yb/PokeAIlday-downloads/releases/latest/download/pokeAIlday.dmg)** · [홈페이지](https://pokeailday.com) · [업데이트 소식](https://github.com/char-yb/PokeAIlday-downloads/releases)
 
 <sub>macOS 14 이상 · Apple Silicon·Intel 공용 · Windows 시험판은 [홈페이지](https://pokeailday.com/#download)에서 안내해요</sub>
 
@@ -37,7 +37,7 @@ PokeAIlday는 AI 코딩 도구와 함께 자라는 데스크톱 포켓몬 펫이
 
 ## 시작하기
 
-1. [설치 파일](https://github.com/char-labs/PokeAIlday-downloads/releases/latest/download/pokeAIlday.dmg)을 열고 PokeAIlday를 응용 프로그램 폴더로 옮겨요.
+1. [설치 파일](https://github.com/char-yb/PokeAIlday-downloads/releases/latest/download/pokeAIlday.dmg)을 열고 PokeAIlday를 응용 프로그램 폴더로 옮겨요.
 2. 앱을 열고 첫 포켓몬을 골라요.
 3. 평소처럼 AI 코딩 도구를 써요. 펫을 누르면 게임 화면이 열려요.
 

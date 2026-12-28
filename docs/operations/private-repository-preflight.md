@@ -112,7 +112,7 @@ intact. Copy the app to Applications and confirm that it opens with normal
 Gatekeeper settings. Use a disposable save profile.
 
 Generate SHA-256 after stapling. Replace the DMG and checksum on
-[`PokeAIlday-downloads` v0.1.0](https://github.com/char-labs/PokeAIlday-downloads/releases/tag/v0.1.0)
+[`PokeAIlday-downloads` v0.1.0](https://github.com/char-yb/PokeAIlday-downloads/releases/tag/v0.1.0)
 only after those checks pass. Use the new asset filename in the web download
 configuration if it changes, and verify the public link and checksum without
 GitHub authentication. The internal release is a separate target.

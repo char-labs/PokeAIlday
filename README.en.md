@@ -9,11 +9,11 @@
 
 **While your AI codes, your Pokémon runs around and grows.**
 
-[![Latest version](https://img.shields.io/github/v/release/char-labs/PokeAIlday-downloads?label=latest&color=376c53)](https://github.com/char-labs/PokeAIlday-downloads/releases/latest)
+[![Latest version](https://img.shields.io/github/v/release/char-yb/PokeAIlday-downloads?label=latest&color=376c53)](https://github.com/char-yb/PokeAIlday-downloads/releases/latest)
 [![macOS 14 or later](https://img.shields.io/badge/macOS-14%2B-293c36)](https://pokeailday.com/en/#download)
 [![Code license: MIT](https://img.shields.io/badge/code-MIT-f5ce6a)](LICENSE)
 
-**[Download for macOS](https://github.com/char-labs/PokeAIlday-downloads/releases/latest/download/pokeAIlday.dmg)** · [Website](https://pokeailday.com/en/) · [Release notes](https://github.com/char-labs/PokeAIlday-downloads/releases)
+**[Download for macOS](https://github.com/char-yb/PokeAIlday-downloads/releases/latest/download/pokeAIlday.dmg)** · [Website](https://pokeailday.com/en/) · [Release notes](https://github.com/char-yb/PokeAIlday-downloads/releases)
 
 <sub>macOS 14 or later · Apple Silicon and Intel · See the [website](https://pokeailday.com/en/#download) for the Windows beta</sub>
 
@@ -37,7 +37,7 @@ PokeAIlday is a desktop Pokémon pet that grows with your AI coding tools. Work 
 
 ## Get started
 
-1. Open the [installer](https://github.com/char-labs/PokeAIlday-downloads/releases/latest/download/pokeAIlday.dmg) and drag PokeAIlday to your Applications folder.
+1. Open the [installer](https://github.com/char-yb/PokeAIlday-downloads/releases/latest/download/pokeAIlday.dmg) and drag PokeAIlday to your Applications folder.
 2. Open the app and choose your first Pokémon.
 3. Use your AI coding tools as usual. Click your pet to open the game.
 

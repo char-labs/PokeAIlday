@@ -19,7 +19,7 @@
 ## 올리기
 
 1. `make windows-check`가 통과한 커밋에서 `make windows-dev-dist`.
-2. 두 파일의 이름이 같으므로 `char-labs/PokeAIlday-downloads`에 아키텍처별 사전 릴리스를 만든다. `windows-v<버전>-dev.<번호>-x64`에는 x86_64, `windows-v<버전>-dev.<번호>-arm64`에는 aarch64의 실행 파일과 체크섬을 올린다. Latest로 표시하지 않는다.
+2. 두 파일의 이름이 같으므로 `char-yb/PokeAIlday-downloads`에 아키텍처별 사전 릴리스를 만든다. `windows-v<버전>-dev.<번호>-x64`에는 x86_64, `windows-v<버전>-dev.<번호>-arm64`에는 aarch64의 실행 파일과 체크섬을 올린다. Latest로 표시하지 않는다.
 3. `releaseWindowsX64Url`과 `releaseWindowsArmUrl`을 각각 공개된 실행 파일 주소와 대조하고 `make web-build`를 돌린다. 이어서 `printf '/*\n  X-Robots-Tag: noindex, nofollow\n' > apps/web/out/_headers`를 실행하고 `npx wrangler deploy -c apps/windows/dev-download/wrangler.jsonc`로 올린다. `_headers`는 `out/`에만 둔다. `public/`에 넣으면 운영 빌드에도 들어간다.
 4. `curl -I https://dev.pokeailday.com/`로 200과 `x-robots-tag`, 두 링크에서 각각 받은 실행 파일의 SHA-256이 `.sha256`과 같은지 확인한다.
 
@@ -31,4 +31,4 @@
 ## 올린 빌드
 
 - 2026-12-24 `windows-v0.1.0-dev.1`: macOS 0.4.6까지 반영, 분석 없음(`NO_ANALYTICS=1`), GitHub 프로필 펫 연결 가능. Windows 측정 남음.
-- 2026-12-28 `windows-v0.1.0-dev.2` [x64](https://github.com/char-labs/PokeAIlday-downloads/releases/tag/windows-v0.1.0-dev.2-x64)·[ARM64](https://github.com/char-labs/PokeAIlday-downloads/releases/tag/windows-v0.1.0-dev.2-arm64) 단일 EXE. 분석 없음, GitHub 프로필 펫 연결용 설정 포함. [VM 검사와 제약](../specs/2026-12-27-windows-single-exe.md). 개발 Worker 버전 `0d5ffdec-f32a-4652-b62f-3c5e3c78c345`. 한국어·영어 6개 경로에서 링크와 검색 차단 헤더, 두 공개 파일의 이름과 SHA-256을 확인했다.
+- 2026-12-28 `windows-v0.1.0-dev.2` [x64](https://github.com/char-yb/PokeAIlday-downloads/releases/tag/windows-v0.1.0-dev.2-x64)·[ARM64](https://github.com/char-yb/PokeAIlday-downloads/releases/tag/windows-v0.1.0-dev.2-arm64) 단일 EXE. 분석 없음, GitHub 프로필 펫 연결용 설정 포함. [VM 검사와 제약](../specs/2026-12-27-windows-single-exe.md). 개발 Worker 버전 `0d5ffdec-f32a-4652-b62f-3c5e3c78c345`. 한국어·영어 6개 경로에서 링크와 검색 차단 헤더, 두 공개 파일의 이름과 SHA-256을 확인했다.
