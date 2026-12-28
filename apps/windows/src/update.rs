@@ -63,15 +63,28 @@ pub fn read(feed: &[u8], current: &str, korean: bool) -> Option<Found> {
 
 /// The Lounge TV's news for each Windows version (macOS `AppVersionNotice.newsByVersion`): what changed, told as
 /// Pokémon-world news in the radio shows' tone, no numbers and no app words. Add one with each version bump.
-const NEWS_BY_VERSION: &[(&str, &[&str])] = &[(
-    "0.1.0",
-    &[
-        "관동과 성도의 새 소식을 한자리에!\n포켓몬 뉴스 시간입니다!",
-        "먼 곳에서 반가운 소식이 왔습니다!\n창문 너머에도 포켓몬이 찾아왔대요!",
-        "짜잔! 새 창가에서도 포켓몬이\n트레이너 곁을 지킨다고 하네요!",
-        "다음 소식도 기대해 주세요!\n이상, 포켓몬 뉴스였습니다!",
-    ],
-)];
+const NEWS_BY_VERSION: &[(&str, &[&str])] = &[
+    (
+        "0.1.0",
+        &[
+            "관동과 성도의 새 소식을 한자리에!\n포켓몬 뉴스 시간입니다!",
+            "먼 곳에서 반가운 소식이 왔습니다!\n창문 너머에도 포켓몬이 찾아왔대요!",
+            "짜잔! 새 창가에서도 포켓몬이\n트레이너 곁을 지킨다고 하네요!",
+            "다음 소식도 기대해 주세요!\n이상, 포켓몬 뉴스였습니다!",
+        ],
+    ),
+    (
+        "1.0.0",
+        &[
+            "관동과 성도의 새 소식을 한자리에!\n포켓몬 뉴스 시간입니다!",
+            "오늘의 소식! 창문 너머 이웃 마을과\n통신 케이블이 이어졌대요!",
+            "짜잔! 이제 이웃 마을 트레이너와도\n교환하고 승부할 수 있대요!",
+            "또 다른 소식! 더 많은 AI 도구와도\n파트너가 함께 자란대요!",
+            "짜잔! Cursor와 Gemini CLI, Copilot,\nAntigravity와 OpenCode래요!",
+            "다음 소식도 기대해 주세요!\n이상, 포켓몬 뉴스였습니다!",
+        ],
+    ),
+];
 
 /// `AppVersionNotice.news(upTo:)`: the newest news no later than `current`, None before the first.
 pub fn news(current: &str) -> Option<&'static [&'static str]> {
@@ -131,14 +144,51 @@ mod tests {
         );
     }
 
-    /// Today's feed (macOS only) says there is nothing for Windows; a broken one is a failure.
+    /// The committed feed reads: once it has a `windows` entry, every older build is offered it and it is the latest
+    /// for itself. Its notes and page are there in both languages.
     #[test]
-    fn the_macos_feed_alone_has_no_windows_entry() {
-        let today = include_str!("../../web/public/releases/latest.json");
-        assert_eq!(
-            read(today.as_bytes(), "0.1.0", true),
-            Some(Found::NoWindows)
-        );
+    fn the_committed_feed_offers_its_windows_version_to_older_builds() {
+        let feed = include_bytes!("../../web/public/releases/latest.json");
+        for korean in [true, false] {
+            match read(feed, "0.1.0", korean).expect("the feed reads") {
+                Found::Available {
+                    version,
+                    notes,
+                    page,
+                } => {
+                    assert_eq!(read(feed, &version, korean), Some(Found::Latest));
+                    assert!(!notes.is_empty() && page.starts_with("https://"));
+                }
+                found => assert_eq!(found, Found::NoWindows),
+            }
+        }
+    }
+
+    /// From the beta to 1.0.0, then patch, minor and major updates; never back to an older one.
+    #[test]
+    fn every_kind_of_update_is_offered_once() {
+        let offered = |current: &str, latest: &str| {
+            let feed = FEED_WITH_WINDOWS.replace("0.2.0", latest);
+            matches!(
+                read(feed.as_bytes(), current, true),
+                Some(Found::Available { .. })
+            )
+        };
+        let versions = [
+            "0.1.0", "1.0.0", "1.0.1", "1.0.10", "1.1.0", "1.10.0", "2.0.0",
+        ];
+        for (i, current) in versions.iter().enumerate() {
+            for (j, latest) in versions.iter().enumerate() {
+                assert_eq!(offered(current, latest), j > i, "{current} -> {latest}");
+            }
+        }
+    }
+
+    /// A feed without a Windows entry says there is nothing for Windows; a broken one is a failure.
+    #[test]
+    fn a_macos_feed_alone_has_no_windows_entry() {
+        let mac = br#"{"version": "0.4.6", "build": 66}"#;
+        assert_eq!(read(mac, "0.1.0", true), Some(Found::NoWindows));
         assert_eq!(read(b"<html>", "0.1.0", true), None);
         let http = FEED_WITH_WINDOWS.replace(
             "https://pokeailday.vercel.app/#windows",
@@ -156,7 +206,7 @@ mod tests {
             "{version} has no TV news"
         );
         let pages = news(version).expect("every version has news");
-        assert_eq!(pages.len(), 4);
+        assert_eq!(pages.len(), 6);
         assert!(news("0.0.9").is_none());
         assert_eq!(
             news("9.9.9"),

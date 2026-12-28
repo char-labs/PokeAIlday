@@ -77,9 +77,10 @@ Windows(`apps/windows/src/others.rs`·`sqlite.rs`)는 같은 규칙을 쓰고 �
 
     수정 전 OpenCode의 한 회는 다른 시험과 겹쳐 뺐다. 프롬프트 기록이 없을 때의 22~24초는 30초 재확인까지 남은 시간이다. 시험 환경에는 없는 폴더가 있었으므로, 감시할 폴더가 모두 있는 PC에서 얼마나 걸리는지는 재지 않았다.
 
-  - Windows soak(같은 수정 후 exe, 도구 폴더와 DB가 있는 상태, 1회): 통과. CPU는 쉴 때 0.395%, 작업 중 2.5%, 작업 뒤 쉴 때 0%였고 작업 중 메모리는 544KB 늘었다. 이전 빌드의 쉴 때 CPU는 0.394%였지만 도구 폴더가 없는 조건이라 직접 비교할 수 없다.
+  - Windows soak(같은 수정 후 exe, 도구 폴더와 DB가 있는 상태, 1회): 통과. CPU는 쉴 때 0.395%, 작업 중 2.5%, 작업 뒤 쉴 때 0%였고 작업 중 메모리는 544KB 늘었다. 이전 빌드의 쉴 때 CPU는 0.394%였지만 도구 폴더가 없는 조건이라 직접 비교할 수 없다. 같은 exe로 두 번 더 돌려 통과했다(쉴 때 0.199%·0.049%, 작업 중 2.612%·2.309%).
+  - Windows `COPILOT_HOME`(같은 exe, VM): `copilot.exe`라는 이름의 프로세스에 지정하자 28.4초 뒤 `agent-homes.json`에 경로가 저장됐다.
   - 문구: `PetDomain` 924개 테스트 통과, 앱과 테스트 전체 컴파일 성공, 웹 빌드·`device.test.mjs` 통과. 한국어·영어 홈을 1280px·375px 헤드리스로 확인했다(가로 넘침 없음).
 
-- Verification scope/date and skipped checks: 2026-12-28. 확인하지 못한 것: 실제 Cursor 창의 승인 대기(이 Mac의 설정에서는 명령이 묻지 않고 실행됐다), Windows에서 `COPILOT_HOME` 찾기, Antigravity IDE·데스크톱 앱(CLI만 확인), 로그인한 계정의 실제 모델 응답, `agy` 1.4.8 실물(다른 프로젝트가 남긴 기록의 형식만 따랐다). 창이 뜨는 `PetPresentation`·앱 테스트는 돌리지 않아 새 안내 문구의 앱 화면 배치도 확인 전이다. Windows는 VM 한 대에서 모의 기록으로만 쟀고, 실제 도구와 실물 PC로는 확인하지 않았다.
+- Verification scope/date and skipped checks: 2026-12-28. 확인하지 못한 것: 실제 Cursor 창의 승인 대기(이 Mac의 설정에서는 명령이 묻지 않고 실행됐다), Windows에서 `COPILOT_HOME`으로 옮긴 폴더의 기록에 춤추는지(폴더를 찾아 저장하는 것은 확인), Antigravity IDE·데스크톱 앱(CLI만 확인), 로그인한 계정의 실제 모델 응답, `agy` 1.4.8 실물(다른 프로젝트가 남긴 기록의 형식만 따랐다). 창이 뜨는 `PetPresentation`·앱 테스트는 돌리지 않아 새 안내 문구의 앱 화면 배치도 확인 전이다. Windows는 VM 한 대에서 모의 기록으로만 쟀고, 실제 도구와 실물 PC로는 확인하지 않았다.
 - Current contracts/tests/ADR/QA updated with valid intent, constraints and limits: [성장과 작업 반응](../domain/progression.md), [실행/스캔 수명](../architecture/macos-runtime.md), [Windows 앱](2026-12-06-windows-app.md), `README.md`, 온보딩·조작 가이드, `apps/web/PRODUCT.md`.
 - Unresolved follow-ups and their active destination: 이 명세에 둔다. Cursor 승인 대기와 Antigravity IDE 실물 확인, 앱 안내 문구 배치, 1.0.0 `latest.json`·`updates.json` 문구(1.0.0 릴리스 작업). 웹은 1.0.0 공개와 함께 배포한다. 먼저 배포하면 0.4.6 사용자에게 없는 기능을 안내하게 된다.

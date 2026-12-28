@@ -1007,8 +1007,8 @@ struct HGSSVisualAuditTests {
             try render(HGSSVersionNoticeView(version: "0.1.1", lines: notes, onDismiss: {}), name: "\(prefix)-version-notice")
             let longNotes = try #require(AppVersionNotice.notes(for: "0.1.15"))
             try render(HGSSVersionNoticeView(version: "0.1.15", lines: longNotes, onDismiss: {}), name: "\(prefix)-version-notice-long")
-            let latestNotes = try #require(AppVersionNotice.notes(for: "0.4.6"))
-            try render(HGSSVersionNoticeView(version: "0.4.6", lines: latestNotes, onDismiss: {}), name: "\(prefix)-version-notice-0.4.6")
+            let latestNotes = try #require(AppVersionNotice.notes(for: "1.0.0"))
+            try render(HGSSVersionNoticeView(version: "1.0.0", lines: latestNotes, onDismiss: {}), name: "\(prefix)-version-notice-1.0.0")
         }
     }
 

@@ -50,6 +50,15 @@ public enum AppVersionNotice {
     /// when bumping `MARKETING_VERSION`.
     static var newsByVersion: [String: [String]] {
         [
+            // The AI tools are named here on purpose (2026-12-28 user decision).
+            "1.0.0": [
+                L10n.t("관동과 성도의 새 소식을 한자리에!\n포켓몬 뉴스 시간입니다!"),
+                L10n.t("오늘의 소식! 창문 너머 이웃 마을과\n통신 케이블이 이어졌대요!"),
+                L10n.t("짜잔! 이제 이웃 마을 트레이너와도\n교환하고 승부할 수 있대요!"),
+                L10n.t("또 다른 소식! 더 많은 AI 도구와도\n파트너가 함께 자란대요!"),
+                L10n.t("짜잔! Cursor와 Gemini CLI, Copilot,\nAntigravity와 OpenCode래요!"),
+                L10n.t("다음 소식도 기대해 주세요!\n이상, 포켓몬 뉴스였습니다!"),
+            ],
             // 0.4.4 shows Johto badges on the menu icon and award screen; the TV keeps the Johto news (2026-12-21 user decision).
             // GitHub and README are named here on purpose (2026-12-22 user decision).
             // 0.4.6 only fixes the GitHub pet; the TV keeps its news (2026-12-24 user decision).
@@ -260,6 +269,13 @@ public enum AppVersionNotice {
         case "0.1.11":
             [
                 L10n.t("파티에서 포켓몬을 고르고 '대표 펫으로'를 누르면 순서를 바꾸지 않고 대표 펫을 정할 수 있어요."),
+            ]
+        case "1.0.0":
+            [
+                L10n.t("Windows용 PokeAIlday 시험판이 나왔어요. pokeailday.com에서 받을 수 있어요."),
+                L10n.t("근처의 Windows PC와도 교환하고 대전할 수 있어요. 대전하려면 두 기기 모두 1.0.0으로 업데이트해 주세요."),
+                L10n.t("Cursor, Gemini CLI 등 더 많은 AI 코딩 도구의 작업에도 펫이 반응하고 경험치를 얻어요."),
+                L10n.t("GitHub 프로필의 새 그림이 보이기까지 10분쯤 걸릴 수 있다고 알려 줘요."),
             ]
         case "0.4.6":
             // The 0.4.5 notes stay for players who skip it (2026-12-24 user decision).

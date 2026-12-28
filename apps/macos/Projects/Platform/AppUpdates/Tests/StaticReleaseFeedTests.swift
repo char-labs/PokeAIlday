@@ -29,6 +29,18 @@ struct StaticReleaseFeedTests {
         #expect(english.targetRelease?.downloadPageURL?.absoluteString == "https://pokeailday.vercel.app/en/#download")
     }
 
+    /// The same file carries the Windows app's own entry (spec 2026-12-13-windows-settings); it changes nothing here.
+    @Test func theWindowsEntryIsIgnored() throws {
+        let json = """
+        {"version":"0.1.1","build":2,"downloadPage":{"ko":"https://pokeailday.vercel.app/#download"},"notes":{"ko":"새 기능"},
+         "windows":{"version":"9.9.9","downloadPage":{"ko":"https://pokeailday.com/#download","en":"https://pokeailday.com/en/#download"},
+                    "notes":{"ko":"\(String(repeating: "가", count: 501))","en":"New"}}}
+        """
+        let release = try JSONDecoder().decode(StaticReleaseFeed.self, from: Data(json.utf8))
+            .policy(feedURL: feedURL, identity: identity, language: .korean).targetRelease
+        #expect(release?.version == "0.1.1" && release?.releaseNotes == "새 기능")
+    }
+
     @Test func sameOrOlderBuildIsUpToDate() throws {
         #expect(try feed(version: "0.1.0", build: 1).policy(feedURL: feedURL, identity: identity, language: .korean).decision == .upToDate)
         #expect(try feed(version: "0.1.0", build: 1).policy(feedURL: feedURL, identity: identity, language: .korean).targetRelease == nil)

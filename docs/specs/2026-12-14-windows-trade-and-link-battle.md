@@ -37,3 +37,4 @@ Related plan: [Windows macOS UI 이식 체크리스트](../plans/2026-12-12-wind
 - 각 조각마다 `make windows-check`, VM 기능 점검, 소크를 돌린다.
 - 근처 통신 설정: `nearby_settings_refuse_trade_requests`, `nearby_settings_decline_battle_requests`(꺼진 쪽·숨긴 카드는 `unavailable`, 끄는 순간 대기 중 신청 종료). 광고를 끄고 켜는 것은 Windows에서 실제로 확인하지 않았다.
 - 2026-12-14 실제 macOS 앱(worktree Debug, 격리 홈)과 VM(Windows 11 ARM64) 사이에서 교환 한 번과 통신 대전 한 번을 끝까지 했고 두 쪽 세이브·기록이 맞았다. 대전 첫 시도에서 찾은 digest 불일치(`progression.remainingTokens` 누락)와 수정은 [UI 일치 계획](../plans/2026-12-12-windows-macos-ui-parity.md)의 T6에 적었다.
+- 2026-12-28 1.0.0 후보(Windows 11 ARM64 VM)와 1.0.0 macOS Debug 앱(격리 홈) 사이에서 Windows가 먼저 신청한 교환과 통신 대전을 끝까지 했다. 양쪽 파티와 전적이 맞았다. Mac이 먼저 신청하는 방향은 확인하지 않았다. 기록: [1.0.0 Windows 후보 확인](../qa/2026-12-28-v1.0.0-windows-candidate.md).
