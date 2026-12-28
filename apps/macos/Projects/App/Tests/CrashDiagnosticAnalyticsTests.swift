@@ -26,6 +26,22 @@ struct CrashDiagnosticAnalyticsTests {
             "appBinaryUUID": .string("PokeAIlday-UUID")])
     }
 
+    @Test func neverReportsAnotherThreadsFramesWhenAttributionIsMissing() {
+        let other = frame("PokeAIlday", 42)
+        let data = Data(#"{"callStacks":[{"threadAttributed":false,"callStackRootFrames":[\#(other)]}]}"#.utf8)
+        let event = CrashDiagnosticAnalytics.event(version: "1", build: "2", exceptionType: nil, exceptionCode: nil,
+                                                   signal: 6, callStackTree: data, appBinary: "PokeAIlday")
+        #expect(event.name == "app_crashed")
+        #expect(event.properties == ["crashVersion": .string("1"), "crashBuild": .string("2"), "signal": .int(6)])
+    }
+
+    @Test func aFrameWithoutAnOffsetDoesNotProduceAnEmptyGroup() {
+        let data = Data(#"{"callStacks":[{"threadAttributed":true,"callStackRootFrames":[{"binaryName":"PokeAIlday","binaryUUID":"app"}]}]}"#.utf8)
+        let event = CrashDiagnosticAnalytics.event(version: "1", build: "2", exceptionType: nil, exceptionCode: nil,
+                                                   signal: nil, callStackTree: data, appBinary: "PokeAIlday")
+        #expect(event.properties == ["crashVersion": .string("1"), "crashBuild": .string("2")])
+    }
+
     @Test func aCrashOutsideTheAppStillRecordsTheNumbers() {
         let event = CrashDiagnosticAnalytics.event(version: "0.3.4", build: "41", exceptionType: nil, exceptionCode: nil, signal: 6,
                                                    callStackTree: Data("not json".utf8), appBinary: "PokeAIlday")

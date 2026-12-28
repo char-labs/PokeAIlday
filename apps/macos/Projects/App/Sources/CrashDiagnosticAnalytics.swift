@@ -23,11 +23,11 @@ enum CrashDiagnosticAnalytics {
     /// The crashed thread's frames from the top, kept only where they are in the app executable.
     static func appFrames(in callStackTree: Data, binary: String) -> [Frame] {
         guard let tree = try? JSONDecoder().decode(Tree.self, from: callStackTree),
-              let stack = tree.callStacks.first(where: { $0.threadAttributed == true }) ?? tree.callStacks.first
+              let stack = tree.callStacks.first(where: { $0.threadAttributed == true })
         else { return [] }
         var frames: [Frame] = [], next = stack.callStackRootFrames.first
         while let frame = next, frames.count < maxFrames {
-            if frame.binaryName == binary { frames.append(frame) }
+            if frame.binaryName == binary, frame.offsetIntoBinaryTextSegment != nil { frames.append(frame) }
             next = frame.subFrames?.first
         }
         return frames
