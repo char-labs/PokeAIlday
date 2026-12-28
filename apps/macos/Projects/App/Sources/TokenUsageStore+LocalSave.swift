@@ -58,7 +58,8 @@ extension TokenUsageStore {
 
     func stageLocalSave(_ snapshot: TrainerGame, in store: LocalGameSaveStore) async throws -> LocalGameSaveStore.PreparedSave {
         let prepare = prepareLocalSave
-        return try await Task.detached(priority: Task.currentPriority) { try prepare(snapshot, store) }.value
+        // The agent poll runs at a lower priority; the saves it starts do not.
+        return try await Task.detached(priority: max(Task.currentPriority, .userInitiated)) { try prepare(snapshot, store) }.value
     }
 
     func canCommitLocalSave(from revision: UInt64) -> Bool {

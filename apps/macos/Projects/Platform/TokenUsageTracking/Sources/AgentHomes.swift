@@ -14,23 +14,49 @@ struct AgentHomes: Equatable, Sendable {
         claude.formUnion(other.claude)
     }
 
+    /// One process that may be an agent CLI. A reused pid has another start time, and `exec` changes the name.
+    struct Candidate: Hashable {
+        let pid: pid_t
+        let startedAt: TimeInterval
+        let name: String
+    }
+
+    /// Reads the homes of the user's running agents, and each settled process's arguments only once.
+    static func reader() -> () -> AgentHomes {
+        var known: [Candidate: AgentHomes] = [:]
+        return { running(known: &known) }
+    }
+
     /// The homes of the user's running `claude`/`codex` processes. Only the two home variables are kept.
-    static func running() -> AgentHomes {
+    /// A process under 10 seconds old is read again next time: just after a fork it still shows its parent's arguments.
+    static func running(known: inout [Candidate: AgentHomes], now: Date = Date(), candidates: () -> [Candidate] = candidates,
+                        arguments: (pid_t) -> [UInt8]? = processArguments) -> AgentHomes {
+        var homes = AgentHomes(), settled: [Candidate: AgentHomes] = [:]
+        for process in candidates() {
+            guard let found = known[process] ?? arguments(process.pid).map({ Self.homes(name: process.name, processArguments: $0) })
+            else { continue }
+            homes.formUnion(found)
+            if now.timeIntervalSince1970 - process.startedAt >= 10 { settled[process] = found }
+        }
+        known = settled
+        return homes
+    }
+
+    private static func candidates() -> [Candidate] {
         let capacity = proc_listallpids(nil, 0)
-        guard capacity > 0 else { return AgentHomes() }
+        guard capacity > 0 else { return [] }
         var pids = [pid_t](repeating: 0, count: Int(capacity) + 64)
         let count = pids.withUnsafeMutableBytes { proc_listallpids($0.baseAddress, Int32($0.count)) }
-        guard count > 0 else { return AgentHomes() }
-        var homes = AgentHomes()
+        guard count > 0 else { return [] }
         let size = Int32(MemoryLayout<proc_bsdinfo>.size)
-        for pid in pids.prefix(Int(count)) where pid > 0 {
+        return pids.prefix(Int(count)).compactMap { pid in
             var info = proc_bsdinfo()
-            guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, size) == size, info.pbi_uid == getuid() else { continue }
+            guard pid > 0, proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, size) == size, info.pbi_uid == getuid() else { return nil }
             let name = withUnsafeBytes(of: info.pbi_comm) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
-            guard isCandidate(name), let buffer = processArguments(pid) else { continue }
-            homes.formUnion(Self.homes(name: name, processArguments: buffer))
+            guard isCandidate(name) else { return nil }
+            return Candidate(pid: pid, startedAt: TimeInterval(info.pbi_start_tvsec) + TimeInterval(info.pbi_start_tvusec) / 1_000_000,
+                             name: name)
         }
-        return homes
     }
 
     /// The native Claude Code binary is named for its version (`~/.local/share/claude/versions/2.1.322`), so the
@@ -113,7 +139,7 @@ final class AgentHomeDiscovery: @unchecked Sendable {
     private var known = AgentHomes()
     private var nextRead = Date.distantPast
 
-    init(interval: TimeInterval = 3, defaults: UserDefaults? = nil, read: @escaping () -> AgentHomes = AgentHomes.running) {
+    init(interval: TimeInterval = 3, defaults: UserDefaults? = nil, read: @escaping () -> AgentHomes = AgentHomes.reader()) {
         self.interval = interval
         self.defaults = defaults
         self.read = read

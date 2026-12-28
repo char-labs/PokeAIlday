@@ -291,7 +291,8 @@ final class TokenUsageStore: TokenUsageViewState {
     func start() {
         guard agentActivityTask == nil else { return }
         let reader = reader
-        agentActivityTask = Task.detached(priority: .userInitiated) { [weak self] in
+        // Gives way to the user's own work. Any lower and a busy Mac starts the dance seconds late.
+        agentActivityTask = Task.detached(priority: .medium) { [weak self] in
             while !Task.isCancelled {
                 let activity = reader.readAgentActivity()
                 await self?.applyAgentActivity(activity)

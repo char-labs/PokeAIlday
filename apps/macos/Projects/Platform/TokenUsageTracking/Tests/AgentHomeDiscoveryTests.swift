@@ -62,6 +62,36 @@ struct AgentHomeDiscoveryTests {
         #expect(AgentHomes.homes(name: "codex", processArguments: relative) == AgentHomes())
     }
 
+    @Test func aSettledProcessIsReadOnceButANewOrReplacedOneIsReadAgain() {
+        let now = Date()
+        func agent(_ pid: pid_t, age: TimeInterval, name: String = "codex") -> AgentHomes.Candidate {
+            .init(pid: pid, startedAt: now.timeIntervalSince1970 - age, name: name)
+        }
+        var known: [AgentHomes.Candidate: AgentHomes] = [:]
+        var reads: [pid_t] = []
+        func look(_ candidates: [AgentHomes.Candidate], home: String = "/a") -> AgentHomes {
+            reads = []
+            return AgentHomes.running(known: &known, now: now, candidates: { candidates }) { pid in
+                reads.append(pid)
+                return processArguments(argc: 1, executable: "/bin/codex", ["codex", "CODEX_HOME=\(home)"])
+            }
+        }
+        let a = AgentHomes(codex: [URL(fileURLWithPath: "/a", isDirectory: true)])
+        let b = AgentHomes(codex: [URL(fileURLWithPath: "/b", isDirectory: true)])
+        let settled = agent(1, age: 60), young = agent(2, age: 1)
+        #expect(look([settled, young]) == a)
+        #expect(reads == [1, 2])
+        #expect(look([settled, young]) == a)
+        #expect(reads == [2])
+        // A reused pid, and a process that became another program.
+        #expect(look([agent(1, age: 30)], home: "/b") == b)
+        #expect(look([agent(1, age: 30, name: "node")]) == AgentHomes())
+        #expect(reads == [1])
+        // A process that ended is forgotten.
+        #expect(look([]) == AgentHomes())
+        #expect(known.isEmpty)
+    }
+
     /// 2026-12-02 real-app check: `codex exec` in a new alias home finished in 3 seconds, between two looks at the
     /// process list. A folder seen once is kept across launches, so the next short run is read from the first scan.
     @Test func aFolderSeenOnceIsReadAfterARelaunchWithoutItsProcess() throws {
