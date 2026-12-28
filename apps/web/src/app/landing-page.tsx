@@ -1,4 +1,4 @@
-import { messages, type Locale } from "./messages";
+import { messages, windowsBeta, type Locale } from "./messages";
 import DownloadLink, { MacAction, WebPageVisit } from "./download-link";
 import PartyPreview from "./party-preview";
 import GitHubPetPreview from "./github-pet-preview";
@@ -12,8 +12,8 @@ import { siteUrl } from "./site";
 const repository = "https://github.com/char-labs/pokeAIlday";
 const releaseDmgUrl =
   "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.4.6/pokeAIlday.dmg";
-// Windows test builds, for dev.pokeailday.com only until Windows testing is done. An empty value
-// (or POKEAILDAY_WINDOWS_X64_URL, POKEAILDAY_WINDOWS_ARM64_URL) shows the build as in development.
+// Windows test builds, linked only when windowsBeta is on. An empty value (or POKEAILDAY_WINDOWS_X64_URL,
+// POKEAILDAY_WINDOWS_ARM64_URL) shows the build as in development.
 const releaseWindowsX64Url =
   "https://github.com/char-labs/PokeAIlday-downloads/releases/download/windows-v0.1.0-dev.2-x64/pokeailday.exe";
 const releaseWindowsArmUrl =
@@ -37,16 +37,16 @@ export const macDownloadUrl = () =>
   releaseUrl(process.env.POKEAILDAY_DMG_URL, releaseDmgUrl, ["dmg"]);
 
 export const windowsDownloadUrls = () => ({
-  windowsX64Url: releaseUrl(
+  windowsX64Url: windowsBeta ? releaseUrl(
     process.env.POKEAILDAY_WINDOWS_X64_URL,
     releaseWindowsX64Url,
     windowsFiles,
-  ),
-  windowsArmUrl: releaseUrl(
+  ) : undefined,
+  windowsArmUrl: windowsBeta ? releaseUrl(
     process.env.POKEAILDAY_WINDOWS_ARM64_URL,
     releaseWindowsArmUrl,
     windowsFiles,
-  ),
+  ) : undefined,
 });
 
 type SiteCopy = (typeof messages)[Locale];

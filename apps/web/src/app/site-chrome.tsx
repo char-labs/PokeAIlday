@@ -1,5 +1,6 @@
-import { messages, type Locale } from "./messages";
+import { messages, windowsBeta, type Locale } from "./messages";
 import LanguageSwitcher from "./language-switcher";
+import { SmartDownload } from "./download-link";
 import DownloadMenu from "./download-menu";
 import ThemeSwitch from "./theme-switch";
 
@@ -46,13 +47,25 @@ export function SiteHeader({
       <div className="header-actions">
         <ThemeSwitch label={copy.themeLabel} />
         <LanguageSwitcher locale={locale} label={copy.languageLabel} path={page} />
-        <DownloadMenu
-          locale={locale}
-          copy={copy.downloadMenu}
-          macUrl={downloadUrl}
-          windowsX64Url={windowsX64Url}
-          windowsArmUrl={windowsArmUrl}
-        />
+        {windowsBeta ? (
+          <DownloadMenu
+            locale={locale}
+            copy={copy.downloadMenu}
+            macUrl={downloadUrl}
+            windowsX64Url={windowsX64Url}
+            windowsArmUrl={windowsArmUrl}
+          />
+        ) : (
+          <SmartDownload
+            className="button compact header-download"
+            url={downloadUrl}
+            section={`${home}#download`}
+            locale={locale}
+            placement="header"
+          >
+            {copy.downloadMenu.button}
+          </SmartDownload>
+        )}
       </div>
     </header>
   );

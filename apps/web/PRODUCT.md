@@ -61,6 +61,8 @@ Next.js 정적 빌드의 한국어와 영어 다운로드 버튼은 기본으로
 
 받기 칸은 macOS(앱 다운로드)와 Windows x64·ARM64(시험판 다운로드)를 함께 보여 준다. 첫 화면 DS 아래 화면과 페이지 끝 다운로드 칸에 같은 칸을 둔다. macOS 아래에 x64와 ARM64 칸이 나란히 놓인다. 페이지 문구는 macOS 전용으로 읽히지 않게 쓰고, 실제 지원 범위(macOS 14 이상, Apple Silicon 및 Intel)만 macOS 칸 옆에 적는다.
 
+위의 Windows 받기 칸과 아래의 헤더 메뉴는 `POKEAILDAY_WINDOWS_BETA=1`로 빌드한 `dev.pokeailday.com`에만 나온다. 운영 사이트는 Windows 칸을 "준비 중"으로 두고, 헤더 버튼은 macOS 파일을 바로 받는다.
+
 헤더 다운로드 버튼은 macOS, Windows x64, Windows ARM64 목록을 연다. 브라우저가 알려 주는 운영체제와 칩을 읽어 맞는 항목에 "이 컴퓨터"를 붙인다. 읽은 값은 화면 표시에만 쓰고 저장하거나 보내지 않는다. Safari와 Windows용 Firefox처럼 칩을 알려 주지 않는 브라우저에서는 추측하지 않고 운영체제만 알린다. [다운로드 메뉴 스펙](../../docs/specs/2026-12-24-web-download-menu.md)
 
 업데이트 소식과 사용 가이드 페이지의 헤더도 같은 목록을 연다. 두 페이지 본문의 받기 버튼은 Mac에서 누르면 설치 파일을 바로 받고, 다른 기기에서는 다운로드 칸으로 이동한다. 브라우저가 칩을 알려 주면 macOS 칸에 "Apple Silicon용" 또는 "Intel용"을 붙인다. "DMG"라는 말은 방문자가 잘 몰라 화면에 쓰지 않는다(2026-12-25 사용자 결정).

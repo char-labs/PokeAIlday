@@ -19,7 +19,7 @@ Related plan: 없음
 
 - Chromium 계열은 User-Agent Client Hints로 칩을 읽는다. Mac의 Firefox는 WebGL 그래픽 이름으로 구분한다. Safari는 모든 Mac에서 같은 값을 주어 칩을 구분할 수 없다. Windows의 Firefox도 구분할 수 없다.
 - Windows 빌드는 64비트뿐이라 32비트 Windows에는 추천하지 않는다.
-- Windows 테스트가 끝날 때까지 `dev.pokeailday.com`에만 올리고 운영 사이트에는 배포하지 않는다(사용자 결정 2026-12-25).
+- Windows 테스트가 끝날 때까지 `dev.pokeailday.com`에만 올리고 운영 사이트에는 배포하지 않는다(사용자 결정 2026-12-25). 메뉴와 시험판 문구는 `POKEAILDAY_WINDOWS_BETA=1` 빌드에서만 켜지고, 기본 빌드는 전의 다운로드 버튼과 "준비 중" 안내를 보인다.
 - 700px 이하에서는 전처럼 헤더 다운로드 버튼을 숨긴다.
 
 ## Evidence and completion
@@ -27,4 +27,4 @@ Related plan: 없음
 - Targeted checks and acceptance evidence: `node --test apps/web/tests/device.test.mjs`와 `make web-build` 통과. 정적 빌드를 Chromium으로 열어 기기 값 6가지(값은 흉내 냄)와 한국어·영어, Windows 주소가 있을 때와 없을 때, 밤 모드, Esc·Tab·바깥 클릭을 확인했다.
 - Verification scope/date and skipped checks: 2026-12-24 로컬 정적 빌드. 실제 Intel Mac, Windows PC, Safari, Firefox에서는 확인하지 않았다. 2026-12-25 `dev.pokeailday.com`에 배포했다.
 - Current contracts/tests/ADR/QA updated with valid intent, constraints and limits: `apps/web/PRODUCT.md`, `apps/web/DESIGN.md`
-- Unresolved follow-ups and their active destination: Windows 테스트가 끝나면 운영 사이트 배포를 사용자에게 확인하고, 정식 빌드가 나오면 `landing-page.tsx`의 주소 두 개와 "시험판" 문구를 함께 고친다.
+- Unresolved follow-ups and their active destination: Windows 테스트가 끝나면 운영 사이트 배포를 사용자에게 확인하고, 운영에 공개할 때 `messages.ts`의 `windowsBeta` 조건을 없앤다. 정식 빌드가 나오면 `landing-page.tsx`의 주소 두 개와 "시험판" 문구를 함께 고친다.
