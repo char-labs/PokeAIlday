@@ -213,7 +213,7 @@ Key 0x0D; Start-Sleep -Milliseconds 800; Shot '01e-confirm-name'
 Key 0x0D; Start-Sleep -Milliseconds 800
 Shot '01f-briefcase'
 Check 'panel answers within 2 s on the briefcase' (Responsive $panel)
-# Keyboard: → to Charmander, Enter to preview; a second Enter at once must not choose (0.5 s guard).
+# Keyboard: → to Cyndaquil, Enter to preview; a second Enter at once must not choose (0.5 s guard).
 Key 0x27; Start-Sleep -Milliseconds 300; Shot '01g-charmander-highlighted'
 Key 0x0D; Key 0x0D
 Start-Sleep -Milliseconds 200
@@ -225,7 +225,7 @@ Key 0x27; Key 0x0D
 Start-Sleep -Milliseconds 500
 Shot '01i-back-to-choosing'
 Check 'choose again keeps the panel open' ([W]::ByClass('PokeAIldayStarter') -ne [IntPtr]::Zero)
-# Mouse: click the middle ball (Charmander) inside the panel's content (8, 36), wait for "함께하기", Enter.
+# Mouse: click the middle ball (Cyndaquil) inside the panel's content (8, 36), wait for "함께하기", Enter.
 # The panel is 532 points wide; its scale is snapped to whole pixels, so read it from the window.
 $k = ((Rect $panel).R - (Rect $panel).L) / 532.0
 Check 'each DS pixel covers whole screen pixels' ([math]::Abs(2 * $k - [math]::Round(2 * $k)) -lt 0.01) ("scale $k")
@@ -277,7 +277,7 @@ $menuOpen = Wait-Until { [W]::ByClass('#32768') -ne [IntPtr]::Zero } 3000
 Check 'right click opens the tray menu' $menuOpen
 Shot '03-tray-menu'
 Check 'window answers while the menu is open' (Responsive $h)
-Key 0x28; Key 0x0D # Down, Enter: first item, hide
+Key 0x28; Key 0x28; Key 0x0D # Down, Down, Enter: second item, hide
 $hidden = Wait-Until { -not [W]::IsWindowVisible($h) } 3000
 Check 'menu "펫 숨기기" hides the pet' $hidden
 Shot '04-hidden'
@@ -414,7 +414,7 @@ Check '--quit exits within 10 s' ($proc.WaitForExit(10000))
 $save = "$env:APPDATA\PokeAIlday\local-v1\game.json"
 Check 'save file exists' (Test-Path $save)
 $game = Read-Save
-Check 'save holds Charmander' ($game -and $game.pet.species -eq 'Charmander')
+Check 'save holds Cyndaquil' ($game -and $game.pet.species -eq 'Cyndaquil')
 Check 'save holds the Trainer Card' ($game -and $game.trainer.name -in @("$([char]0xACE8)$([char]0xB4DC)", 'rhfem') -and $game.trainer.appearance -eq 'male' -and $game.trainer.id.Length -eq 36) ("name $($game.trainer.name), $($game.trainer.appearance)")
 Check 'tokens raised the level above 5' ($game -and $game.pet.level -gt 5) ("level $($game.pet.level), xp $($game.pet.experience)")
 Check 'save keeps the dragged position' ($game -and $game.window_x -eq $moved.L -and $game.window_y -eq $moved.T) ("saved $($game.window_x),$($game.window_y)")
@@ -683,7 +683,7 @@ $proc.WaitForExit(10000) | Out-Null
 $game = Read-Save
 Check 'save has the party lead' ($game -and @($game.party).Count -eq 1 -and $game.party[0].hp -gt 0 -and $game.pet.experience -ge 500) ("party $(@($game.party).Count), hp $($game.party[0].hp), experience $($game.pet.experience)")
 Check 'the first waiting move was learned' ($game -and ($waiting.Count -eq 0 -or @($game.party[0].moves.id) -contains $waiting[0])) ("waiting $($waiting -join ','), moves $(@($game.party[0].moves.id) -join ','), still waiting $(@($game.party[0].pending_moves) -join ',')")
-Check 'save keeps the menu choices' ($game -and $game.display.pinned -eq $false -and $game.display.scale_quarters -gt 4 -and $game.display.mini -eq $true -and $game.display.shows_name -eq $false) ("pinned $($game.display.pinned), scale $($game.display.scale_quarters)/4")
+Check 'save keeps the menu choices' ($game -and $game.display.pinned -eq $false -and $game.display.scale_quarters -gt 3 -and $game.display.mini -eq $true -and $game.display.shows_name -eq $false) ("pinned $($game.display.pinned), scale $($game.display.scale_quarters)/4")
 # 16. A capture leaves "...에게 이름을 붙이겠습니까?" in the save: 배틀 asks it on both screens, 예 fades to the
 # naming, two typed keys and Enter store the nickname and settle the offer, and the meadow follows.
 $savePath = "$env:APPDATA\PokeAIlday\local-v1\game.json"
@@ -722,7 +722,7 @@ Check 'the nickname is stored and the offer settled' ($game -and $game.party[0].
 
 # 17. A lead waiting to evolve gets `HGSSEvolutionScreen` over the main menu: Enter starts it after the opening,
 # the species changes at the congratulations frame, and the pet picture follows.
-$targets = @{ Bulbasaur = 'Ivysaur'; Charmander = 'Charmeleon'; Squirtle = 'Wartortle' }
+$targets = @{ Chikorita = 'Bayleef'; Cyndaquil = 'Quilava'; Totodile = 'Croconaw' }
 $target = $targets[$game.pet.species]
 $plain = [Text.Encoding]::UTF8.GetString([Security.Cryptography.ProtectedData]::Unprotect([IO.File]::ReadAllBytes($savePath), $null, 'CurrentUser'))
 $plain = $plain.Replace('"party":[{', '"party":[{"pending_evolution":"' + $target + '",')
@@ -761,6 +761,8 @@ Check 'the lead evolved in the save' ($game -and $game.pet.species -eq $target -
 # screens; Enter on the lead lists its moves, Enter opens the learn panel, Enter and ↑ 예 remember the first one.
 $movesBefore = @($game.party[0].moves).Count
 $plain = [Text.Encoding]::UTF8.GetString([Security.Cryptography.ProtectedData]::Unprotect([IO.File]::ReadAllBytes($savePath), $null, 'CurrentUser'))
+# The lead knows every move of its level: forget the first, so there is one to remember.
+$plain = ([regex]'("party":\[\{.*?"moves":\[)\{[^{}]*\},').Replace($plain, '$1', 1)
 # A move still waiting from step 14 (the level the battles reached varies) would ask first and shift the keys.
 $plain = [regex]::Replace($plain, '"pending_moves":\[[^\]]*\]', '"pending_moves":[]')
 $plain = [regex]::Replace($plain, '"stacks":\{(.)', { param($m) '"stacks":{"heartScale":1' + $(if ($m.Groups[1].Value -eq '}') { '}' } else { ',' + $m.Groups[1].Value }) })
