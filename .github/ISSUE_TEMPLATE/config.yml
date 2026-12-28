@@ -1,5 +1,5 @@
 blank_issues_enabled: false
 contact_links:
   - name: 기여 가이드
-    url: https://github.com/char-labs/PokeAIlday/blob/main/CONTRIBUTING.md
+    url: https://github.com/char-yb/PokeAIlday/blob/main/CONTRIBUTING.md
     about: 이슈 승인부터 PR 머지까지의 절차예요.

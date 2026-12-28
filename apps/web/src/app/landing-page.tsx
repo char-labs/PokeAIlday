@@ -9,7 +9,7 @@ import { SiteFooter, SiteHeader } from "./site-chrome";
 import Footage from "./footage";
 import SiteNotice from "./site-notice";
 import { siteUrl } from "./site";
-const repository = "https://github.com/char-labs/pokeAIlday";
+const repository = "https://github.com/char-yb/pokeAIlday";
 const releaseDmgUrl =
   "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v1.0.0/pokeAIlday.dmg";
 // Windows test builds. An empty value (or POKEAILDAY_WINDOWS_X64_URL,

@@ -58,7 +58,7 @@ PokeAIlday는 AI 코딩 도구와 함께 자라는 데스크톱 포켓몬 펫이
 
 ## 개발에 참여하기
 
-코드를 쓰기 전에 [이슈](https://github.com/char-labs/PokeAIlday/issues/new/choose)로 먼저 이야기해 주세요. 진행 방법은 [기여 가이드](CONTRIBUTING.md), 개발 환경은 [개발자 온보딩](docs/guides/developer-onboarding.md), 주제별 문서는 [문서 안내](docs/README.md)에 있어요.
+코드를 쓰기 전에 [이슈](https://github.com/char-yb/PokeAIlday/issues/new/choose)로 먼저 이야기해 주세요. 진행 방법은 [기여 가이드](CONTRIBUTING.md), 개발 환경은 [개발자 온보딩](docs/guides/developer-onboarding.md), 주제별 문서는 [문서 안내](docs/README.md)에 있어요.
 
 | 경로 | 내용 |
 | --- | --- |

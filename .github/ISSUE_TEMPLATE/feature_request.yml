@@ -7,7 +7,7 @@ body:
     attributes:
       value: |
         오너가 검토하고 `status: approved`를 붙이기 전에는 작업을 시작하지 말아 주세요.
-        승인 댓글에 적힌 범위가 작업 범위예요. 진행 절차는 [기여 가이드](https://github.com/char-labs/PokeAIlday/blob/main/CONTRIBUTING.md)를 봐 주세요.
+        승인 댓글에 적힌 범위가 작업 범위예요. 진행 절차는 [기여 가이드](https://github.com/char-yb/PokeAIlday/blob/main/CONTRIBUTING.md)를 봐 주세요.
   - type: textarea
     id: problem
     attributes:

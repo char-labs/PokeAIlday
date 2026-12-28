@@ -58,7 +58,7 @@ See the [controls guide](docs/guides/macos-controls.md) and the [profile pet gui
 
 ## Contributing
 
-Please open an [issue](https://github.com/char-labs/PokeAIlday/issues/new/choose) before writing code. The [contributing guide](CONTRIBUTING.md), [developer onboarding](docs/guides/developer-onboarding.md) and [documentation index](docs/README.md) are mostly in Korean.
+Please open an [issue](https://github.com/char-yb/PokeAIlday/issues/new/choose) before writing code. The [contributing guide](CONTRIBUTING.md), [developer onboarding](docs/guides/developer-onboarding.md) and [documentation index](docs/README.md) are mostly in Korean.
 
 | Path | Contents |
 | --- | --- |

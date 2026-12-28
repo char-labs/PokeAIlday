@@ -8,9 +8,9 @@
 
 ## 먼저 확인할 것: 요금제
 
-브랜치 규칙(Rulesets, 브랜치 보호)은 **공개 저장소**라면 Free 요금제에서도 쓸 수 있어요. **비공개 저장소**에서는 GitHub Team 이상이 필요해요. 이 저장소는 2026-12-28에 공개로 바꿔서 아래 규칙이 적용돼 있어요. `private-assets`와 연결된 에셋 저장소는 계속 비공개예요.
+브랜치 규칙(Rulesets, 브랜치 보호)은 **공개 저장소**라면 Free 요금제에서도 쓸 수 있어요. 개인 계정의 **비공개 저장소**에서는 GitHub Pro가 필요해요. 이 저장소는 2026-12-28에 공개로 바꿔서 아래 규칙이 적용돼 있어요. `private-assets`와 연결된 에셋 저장소는 계속 비공개예요.
 
-현재 규칙은 `gh api repos/char-labs/PokeAIlday/rules/branches/main`으로 볼 수 있어요.
+현재 규칙은 `gh api repos/char-yb/PokeAIlday/rules/branches/main`으로 볼 수 있어요.
 
 ## 1. 기여자 권한
 
@@ -54,13 +54,12 @@ Admin은 우회 목록에 있어서 오너는 지금처럼 `main`에 직접 커�
 ### 같은 설정을 명령으로 만들기
 
 ```sh
-gh api -X POST repos/char-labs/PokeAIlday/rulesets --input - <<'JSON'
+gh api -X POST repos/char-yb/PokeAIlday/rulesets --input - <<'JSON'
 {
   "name": "main",
   "target": "branch",
   "enforcement": "active",
   "bypass_actors": [
-    { "actor_id": null, "actor_type": "OrganizationAdmin", "bypass_mode": "always" },
     { "actor_id": 5, "actor_type": "RepositoryRole", "bypass_mode": "always" }
   ],
   "conditions": { "ref_name": { "include": ["~DEFAULT_BRANCH"], "exclude": [] } },
@@ -80,7 +79,7 @@ gh api -X POST repos/char-labs/PokeAIlday/rulesets --input - <<'JSON'
 JSON
 ```
 
-`actor_id: 5`는 Repository admin 역할이에요. `main` 규칙이 이미 있으면 `Name must be unique` 오류가 나요. 그때는 `gh api repos/char-labs/PokeAIlday/rulesets`로 ID를 찾아 `-X PUT repos/char-labs/PokeAIlday/rulesets/<ID>`로 고쳐요.
+`actor_id: 5`는 Repository admin 역할이에요. `main` 규칙이 이미 있으면 `Name must be unique` 오류가 나요. 그때는 `gh api repos/char-yb/PokeAIlday/rulesets`로 ID를 찾아 `-X PUT repos/char-yb/PokeAIlday/rulesets/<ID>`로 고쳐요.
 
 ### 예전 방식(Branch protection rules)을 쓴다면
 
@@ -124,9 +123,9 @@ Write 권한의 테스트 계정으로 확인해요.
 2. 테스트 계정이 연 PR에서 머지 버튼이 막혀 있어요. 승인한 뒤에도 막혀 있어야 해요.
 3. 오너 계정에서는 같은 PR을 승인 뒤 머지할 수 있어요.
 
-## 5. 에셋 저장소 (`char-labs/PokeAllDay-assets`)
+## 5. 에셋 저장소 (`char-yb/PokeAllDay-assets`)
 
-`private-assets` 서브모듈은 원작 그림을 담고 있어서 **본 저장소가 공개여도 비공개로 둬야 해요.** 그래서 이 저장소에 브랜치 규칙을 걸려면 GitHub Team 이상이 필요해요. 기여 절차는 이 저장소의 `CONTRIBUTING.md`에 있어요.
+`private-assets` 서브모듈은 원작 그림을 담고 있어서 **본 저장소가 공개여도 비공개로 둬야 해요.** 그래서 이 저장소에 브랜치 규칙을 걸려면 GitHub Pro가 필요해요. 기여 절차는 이 저장소의 `CONTRIBUTING.md`에 있어요.
 
 | 설정        | 값                                                                                                                                                            |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |

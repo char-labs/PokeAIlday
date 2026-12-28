@@ -35,7 +35,7 @@ PokeAIlday는 비공식·비상업 macOS 포켓몬 팬 펫이에요. Claude Code
 
 ## 1. 이슈 올리기
 
-- [이슈 만들기](https://github.com/char-labs/PokeAIlday/issues/new/choose)에서 **버그 신고** 또는 **기능 제안**을 골라 템플릿을 채워요. 빈 이슈는 열 수 없어요.
+- [이슈 만들기](https://github.com/char-yb/PokeAIlday/issues/new/choose)에서 **버그 신고** 또는 **기능 제안**을 골라 템플릿을 채워요. 빈 이슈는 열 수 없어요.
 - 같은 내용의 이슈가 이미 있는지 먼저 검색해 주세요.
 - 보안 문제는 공개 이슈로 올리지 말고 오너에게 따로 알려 주세요.
 - 버그는 문제가 보이는 화면의 스크린샷을 붙여요. 화면에 드러나지 않는 문제면 그렇다고 적고 로그를 붙여요.
