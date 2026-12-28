@@ -1,18 +1,29 @@
 {
-  "version": "0.4.6",
-  "build": 66,
+  "version": "1.0.0",
+  "build": 67,
   "downloadPage": {
     "ko": "https://pokeailday.vercel.app/#download",
     "en": "https://pokeailday.vercel.app/en/#download"
   },
   "notes": {
-    "ko": "GitHub 프로필에서 팬텀 등 일부 펫이 거꾸로 걷던 문제를 고쳤어요. 파티 1번이 기절하면 GitHub 프로필에도 앱에 보이는 포켓몬이 나와요. GitHub 화면의 마지막 반영 시각이 한국어 형식으로 보여요. 0.4.5부터 GitHub 프로필에 대표 펫을 띄울 수 있어요. 펫 메뉴의 'GitHub 프로필에 펫 올리기'에서 연결해 주세요. 사천왕과 챔피언에게 계속 도전할 수 있고, 그린과 레드에게도 다시 도전할 수 있어요.",
-    "en": "Fixed Gengar and some other Pokémon walking backwards on GitHub profiles. When your first Pokémon faints, your GitHub profile shows the one you see in the app. In Korean, the GitHub screen shows the last update time in Korean format. Since 0.4.5 you can show your lead Pokémon on your GitHub profile: connect it from 'Show my pet on GitHub' in the pet menu. Challenge the Elite Four and Champion as often as you like, and rematch Blue and Red."
+    "ko": "Windows용 PokeAIlday 시험판이 나왔어요. 근처의 Windows PC와도 교환하고 대전할 수 있어요. 대전하려면 두 기기 모두 1.0.0으로 업데이트해 주세요. Cursor, Gemini CLI 등 더 많은 AI 코딩 도구의 작업에도 펫이 반응하고 경험치를 얻어요.",
+    "en": "The PokeAIlday beta for Windows is out. Trade and battle with nearby Windows PCs too. To battle, update both devices to 1.0.0. Your pet now reacts to more AI coding tools, such as Cursor and Gemini CLI, and earns Exp. Points from them."
   },
   "artifact": {
-    "url": "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v0.4.6/pokeAIlday.dmg",
-    "bytes": 39087111,
-    "sha256": "de1ab8efd28e2df87fa34c69157ec9ea726e93dd3ff16b19a541b27227d08e35",
-    "edSignature": "ToVMVZWg/qiAH82c4NZUEBc3OYBNj4MmhrAUBuwcNzkuu+QWMT8y5zi0rZma4YkrEIi4tCjlRvog+butToxVCw=="
+    "url": "https://github.com/char-labs/PokeAIlday-downloads/releases/download/v1.0.0/pokeAIlday.dmg",
+    "bytes": 39185724,
+    "sha256": "90e2175cd0bc19f63cc6de30259b57be600818289a37fffba3b7739b27375698",
+    "edSignature": "lmvx5InvZGQSgtSmQ4e1MtD3HrJtM2rspPpiVnT3Zu9Oxs4+3HOdmOVqEROoCVl/wezlkhmxUHF6TKzQaJelBA=="
+  },
+  "windows": {
+    "version": "1.0.0",
+    "downloadPage": {
+      "ko": "https://pokeailday.com/#download",
+      "en": "https://pokeailday.com/en/#download"
+    },
+    "notes": {
+      "ko": "근처 Mac과 교환·대전할 수 있고, 더 많은 AI 코딩 도구에 펫이 반응해요.",
+      "en": "Trade and battle with nearby Macs. Your pet reacts to more AI coding tools."
+    }
   }
 }

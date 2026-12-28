@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.0.0",
+    "date": "2026-12-28",
+    "notes": {
+      "ko": "Windows용 PokeAIlday 시험판이 나왔어요. 근처의 Windows PC와도 교환하고 대전할 수 있어요. 대전하려면 두 기기 모두 1.0.0으로 업데이트해 주세요. Cursor, Gemini CLI 등 더 많은 AI 코딩 도구의 작업에도 펫이 반응하고 경험치를 얻어요.",
+      "en": "The PokeAIlday beta for Windows is out. Trade and battle with nearby Windows PCs too. To battle, update both devices to 1.0.0. Your pet now reacts to more AI coding tools, such as Cursor and Gemini CLI, and earns Exp. Points from them."
+    }
+  },
+  {
     "version": "0.4.6",
     "date": "2026-12-24",
     "notes": {

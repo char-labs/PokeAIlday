@@ -144,7 +144,7 @@ const ko = {
   faqOfficialAnswer:
     "PokeAIlday는 비공식·비영리 팬 프로젝트예요. 광고, 유료 판매, 인앱 결제, 후원 등 어떤 방식으로도 수익을 내지 않아요. 관련 상표와 저작권은 각 권리자에게 있어요.",
   downloadApp: "macOS 앱 다운로드",
-  downloadAvailableNote: "v0.4.6 · macOS 14 이상 · Apple Silicon 및 Intel",
+  downloadAvailableNote: "v1.0.0 · macOS 14 이상 · Apple Silicon 및 Intel",
   downloadBody: "Mac 설치 파일을 준비 중이에요.",
   downloadNews:
     "응용 프로그램 폴더에 설치한 PokeAIlday에서 업데이트를 확인할 수 있어요. v0.1.7 이하처럼 앱 안에서 업데이트 알림이 오지 않는 버전은 앱을 종료한 뒤 새로 받은 앱으로 바꾸면 돼요. 모험 데이터는 유지돼요.",
@@ -166,7 +166,7 @@ const ko = {
   windowsAction: "시험판 다운로드",
   windowsAvailableNote: "Windows 시험판 · Windows 10·11 · x64 및 ARM64",
   windowsInstall:
-    "Windows에서는 내려받은 pokeailday.exe를 바로 실행하세요. 아직 코드 서명이 없어서 ‘Windows의 PC 보호’ 화면이 뜨면 추가 정보 → 실행을 누르세요. S 모드 PC에서는 실행되지 않아요. ARM PC라면 ARM64 파일을 받으세요.",
+    "Windows에서는 내려받은 exe 파일을 바로 실행하세요. 아직 코드 서명이 없어서 ‘Windows의 PC 보호’ 화면이 뜨면 추가 정보 → 실행을 누르세요. S 모드 PC에서는 실행되지 않아요. ARM PC라면 ARM64 파일을 받으세요.",
   windowsGuide: "Windows를 쓰나요? 설치 방법이 조금 달라요.",
   windowsGuideLink: "Windows 설치 방법 보기 →",
   notFoundTitle: "찾는 페이지가 없어요",
@@ -405,7 +405,7 @@ const en: SiteCopy = {
   faqOfficialAnswer:
     "PokeAIlday is an unofficial, non-profit fan project. It generates no revenue from advertising, sales, in-app purchases, donations, or any other source. All related trademarks and copyrights belong to their respective owners.",
   downloadApp: "Download the macOS app",
-  downloadAvailableNote: "v0.4.6 · macOS 14 or later · Apple Silicon and Intel",
+  downloadAvailableNote: "v1.0.0 · macOS 14 or later · Apple Silicon and Intel",
   downloadBody: "We’re getting the Mac installer ready.",
   downloadNews:
     "Check for updates from the PokeAIlday app in Applications. If your version doesn’t show update notices, such as v0.1.7 or earlier, quit and replace it with the newly downloaded app. Your adventure data stays on your Mac.",
@@ -428,7 +428,7 @@ const en: SiteCopy = {
   windowsAction: "Download beta",
   windowsAvailableNote: "Windows beta · Windows 10 and 11 · x64 and ARM64",
   windowsInstall:
-    "On Windows, open the downloaded pokeailday.exe to start playing. The beta isn’t code-signed yet, so if “Windows protected your PC” appears, choose More info → Run anyway. It doesn’t run on PCs in S mode. On an ARM PC, get the ARM64 file.",
+    "On Windows, open the downloaded .exe file to start playing. The beta isn’t code-signed yet, so if “Windows protected your PC” appears, choose More info → Run anyway. It doesn’t run on PCs in S mode. On an ARM PC, get the ARM64 file.",
   windowsGuide: "On Windows? Setup is a little different.",
   windowsGuideLink: "See the Windows steps →",
   notFoundTitle: "Page not found",
