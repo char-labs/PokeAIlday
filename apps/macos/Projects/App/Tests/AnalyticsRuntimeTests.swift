@@ -15,6 +15,17 @@ final class RecordingAnalytics: AnalyticsRecorder {
 
 @MainActor
 struct AnalyticsRuntimeTests {
+    @Test func onlySwitchingIdentifiedProfilesResetsTheDeviceBeforeIdentify() {
+        var calls: [String] = []
+        var identity = AnalyticsIdentity(userID: nil)
+        identity.select("first", reset: { calls.append("reset") }, identify: { calls.append($0) })
+        var relaunched = AnalyticsIdentity(userID: identity.userID)
+        for id in ["first", "second", "second", "first"] {
+            relaunched.select(id, reset: { calls.append("reset") }, identify: { calls.append($0) })
+        }
+        #expect(calls == ["first", "first", "reset", "second", "second", "reset", "first"])
+    }
+
     @Test func stoneEvolutionDoesNotSpendTheItemUntilTheSaveSucceeds() throws {
         let suite = "evolution-stone-save-\(UUID())"
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(suite)

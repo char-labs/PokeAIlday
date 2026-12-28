@@ -14,6 +14,8 @@ final class MixpanelAnalyticsRecorder: AnalyticsRecorder {
     private static let lastEventTimeKey = "analytics-last-event-time"
 
     private let mixpanel: MixpanelInstance
+    private let trafficProperties: Properties
+    private var identity: AnalyticsIdentity
     private let defaults: UserDefaults
     private let qaDistinctID: String?
     private let linkedQAID: UUID?
@@ -43,20 +45,30 @@ final class MixpanelAnalyticsRecorder: AnalyticsRecorder {
     }
 
     private init(token: String, environment: String, instanceName: String, serverURL: String?, isQA: Bool, linkedQAID: UUID?) {
+        trafficProperties = [
+            "environment": AnalyticsValueLabel.korean(property: "environment", value: environment),
+            "traffic_type": isQA ? "qa" : environment,
+        ]
         let options = MixpanelOptions(token: token, instanceName: instanceName, trackAutomaticEvents: true,
-                                      superProperties: [
-                                          "environment": AnalyticsValueLabel.korean(property: "environment", value: environment),
-                                          "traffic_type": isQA ? "qa" : environment,
-                                      ],
-                                      serverURL: serverURL)
+                                      superProperties: trafficProperties, serverURL: serverURL)
         mixpanel = Mixpanel.initialize(options: options)
+        identity = AnalyticsIdentity(userID: mixpanel.userId)
         defaults = .standard
         self.linkedQAID = isQA ? linkedQAID : nil
         qaDistinctID = isQA ? UUID().uuidString : nil
         lastEventTimeKey = isQA ? "\(Self.lastEventTimeKey)-qa" : Self.lastEventTimeKey
         clockCheck = AnalyticsClockCheck(lastEventTime: defaults.object(forKey: lastEventTimeKey) as? Date)
-        if self.linkedQAID == nil, let qaDistinctID { mixpanel.identify(distinctId: qaDistinctID) }
+        if self.linkedQAID == nil, let qaDistinctID { selectIdentity(qaDistinctID) }
         registerPetSettings()
+    }
+
+    private func selectIdentity(_ id: String) {
+        identity.select(id, reset: {
+            mixpanel.reset()
+            // reset clears super properties. Restore the traffic filter before identifying the next profile.
+            mixpanel.registerSuperProperties(trafficProperties)
+            profilePetSettings = nil
+        }, identify: { mixpanel.identify(distinctId: $0) })
     }
 
     /// Spec 2026-12-17-pet-settings-analytics: read again before each event; the SDK queue keeps the order.
@@ -82,9 +94,9 @@ final class MixpanelAnalyticsRecorder: AnalyticsRecorder {
     func identify(_ profile: AnalyticsProfile) {
         profileOrigin = profile.origin
         if profile.id == linkedQAID || qaDistinctID == nil {
-            mixpanel.identify(distinctId: profile.id.uuidString)
+            selectIdentity(profile.id.uuidString)
         } else if linkedQAID != nil, let qaDistinctID {
-            mixpanel.identify(distinctId: qaDistinctID)
+            selectIdentity(qaDistinctID)
         }
         if !Self.isQARun {
             mixpanel.people.setOnce(properties: [

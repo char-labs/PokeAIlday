@@ -13,3 +13,14 @@ protocol AnalyticsRecorder: AnyObject {
 extension AnalyticsRecorder {
     func flush(completion: @escaping @Sendable () -> Void) { completion() }
 }
+
+/// The SDK changes its user ID asynchronously. Keep the last queued identity for subsequent calls.
+struct AnalyticsIdentity {
+    private(set) var userID: String?
+
+    mutating func select(_ next: String, reset: () -> Void, identify: (String) -> Void) {
+        if let userID, userID != next { reset() }
+        identify(next)
+        userID = next
+    }
+}
