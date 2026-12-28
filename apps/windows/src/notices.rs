@@ -68,9 +68,9 @@ pub const FIRST_ACTIVITY: [(&str, i64); 2] = [("30m", 30 * 60), ("1d", 24 * 3_60
 /// Its title and body, naming the starter (spec 2026-12-21-first-activity-guide-and-quit-analytics).
 pub fn first_activity(name: &str, language: Language) -> (String, String) {
     (
-        language.s("아직 Claude Code·Codex 작업이 보이지 않아요"),
+        language.s("아직 AI 코딩 도구 작업이 보이지 않아요"),
         language.t(
-            "터미널에서 Claude Code나 Codex로 작업하면 {name|이/가} 경험치를 얻어요. Claude·ChatGPT 앱을 써도 자라요.",
+            "Claude Code, Codex, Cursor 같은 AI 코딩 도구로 작업하면 {name|이/가} 경험치를 얻어요. Claude·ChatGPT 앱을 써도 자라요.",
             &[("name", name)],
         ),
     )

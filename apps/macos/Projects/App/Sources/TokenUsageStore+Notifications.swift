@@ -86,8 +86,8 @@ extension TokenUsageStore {
 
     /// Only when notifications are already allowed: this guide never asks for permission.
     private func scheduleFirstActivityNotices(for starter: GamePokemon) {
-        let title = L10n.t("아직 Claude Code·Codex 작업이 보이지 않아요")
-        let body = L10n.t("터미널에서 Claude Code나 Codex로 작업하면 {name|이/가} 경험치를 얻어요. Claude·ChatGPT 앱을 써도 자라요.",
+        let title = L10n.t("아직 AI 코딩 도구 작업이 보이지 않아요")
+        let body = L10n.t("Claude Code, Codex, Cursor 같은 AI 코딩 도구로 작업하면 {name|이/가} 경험치를 얻어요. Claude·ChatGPT 앱을 써도 자라요.",
                           ["name": PokemonDisplayName.name(of: starter)])
         let previous = notificationTask
         notificationTask = Task { [weak self] in

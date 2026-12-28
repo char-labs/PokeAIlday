@@ -405,8 +405,8 @@
  "5분 안에 답장해 주세요. 수락하면 대표 포켓몬으로 실전 대전을 시작합니다. 아이템과 HP·PP가 저장됩니다.": "Reply within 5 minutes. Accepting starts a real battle with your lead Pokémon. Items, HP and PP are saved.",
  "AI와 함께 작업 중인 {displayName}": "{displayName}, working with AI",
  "B · Esc 취소": "B · Esc Cancel",
- "Claude Code·Codex의 로컬 토큰으로 성장해요. 웹·클라우드 작업은 기록이 없어 세지 않아요.\nClaude·ChatGPT 앱 활동도 성장에 반영해요. 대화 내용이나 앱의 토큰은 수집하지 않아요.": "It grows from local Claude Code and Codex tokens. Web and cloud tasks leave no local record, so they don't count.\nClaude and ChatGPT app activity counts too. Conversations and app tokens are never collected.",
- "Claude Code나 Codex 작업이 확인되면 펫이 춤춰요.\n그 작업에서 사용한 토큰으로 경험치가 쌓여요.": "Your pet dances when Claude Code or Codex work is detected.\nThe tokens used there turn into Exp. Points.",
+ "AI 코딩 도구의 로컬 토큰으로 성장해요. 웹·클라우드 작업은 기록이 없어 세지 않아요.\nClaude·ChatGPT 앱 활동도 성장에 반영해요. 대화 내용이나 앱의 토큰은 수집하지 않아요.": "It grows from your AI coding tools' local tokens. Web and cloud tasks leave no local record, so they don't count.\nClaude and ChatGPT app activity counts too. Conversations and app tokens are never collected.",
+ "AI 코딩 도구 작업이 확인되면 펫이 춤춰요.\n그 작업에서 사용한 토큰으로 경험치가 쌓여요.": "Your pet dances when AI coding tool work is detected.\nThe tokens used there turn into Exp. Points.",
  "Esc · 돌아가기": "Esc · Back",
  "Esc/B 취소": "Esc/B Cancel",
  "GitHub · 포켓몬과 저장 데이터를 동기화합니다.": "GitHub · Syncs your Pokémon and save data.",
@@ -2127,6 +2127,6 @@
   "파티와 PC 박스가 모두 가득 찼어요.\n자리를 비우면 다음에 받을 수 있어요.": "Your party and PC Boxes are full.\nMake room and you can take it next time.",
   "지금은 선물을 받을 수 없어요.": "You can’t take the gift right now.",
   "저장하지 못해서 받지 않았어요.\n선물은 그대로 기다리고 있어요.": "Couldn’t save, so nothing was received.\nThe gift is still waiting for you.",
-  "아직 Claude Code·Codex 작업이 보이지 않아요": "No Claude Code or Codex work yet",
-  "터미널에서 Claude Code나 Codex로 작업하면 {name|이/가} 경험치를 얻어요. Claude·ChatGPT 앱을 써도 자라요.": "Work with Claude Code or Codex in a terminal and {name} gains Exp. Points. Using the Claude or ChatGPT app counts too."
+  "아직 AI 코딩 도구 작업이 보이지 않아요": "No AI coding tool work yet",
+  "Claude Code, Codex, Cursor 같은 AI 코딩 도구로 작업하면 {name|이/가} 경험치를 얻어요. Claude·ChatGPT 앱을 써도 자라요.": "Work with an AI coding tool like Claude Code, Codex or Cursor and {name} gains Exp. Points. Using the Claude or ChatGPT app counts too."
 }

@@ -29,8 +29,8 @@ struct StarterBriefcaseVisualTests {
             .environment(\.hgssAssetBundle, bundle), name: "onboarding-welcome")
         // The local guide's copy (`PetView.firstPokemonGuide`), Korean and English.
         let localGuide = [
-            ("ko", "이상해씨를 선택했어요!", "Claude Code·Codex의 로컬 토큰으로 성장해요. 웹·클라우드 작업은 기록이 없어 세지 않아요.\nClaude·ChatGPT 앱 활동도 성장에 반영해요. 대화 내용이나 앱의 토큰은 수집하지 않아요.", "모험 시작"),
-            ("en", "You chose Bulbasaur!", "It grows from local Claude Code and Codex tokens. Web and cloud tasks leave no local record, so they don't count.\nClaude and ChatGPT app activity counts too. Conversations and app tokens are never collected.", "Start")
+            ("ko", "이상해씨를 선택했어요!", "AI 코딩 도구의 로컬 토큰으로 성장해요. 웹·클라우드 작업은 기록이 없어 세지 않아요.\nClaude·ChatGPT 앱 활동도 성장에 반영해요. 대화 내용이나 앱의 토큰은 수집하지 않아요.", "모험 시작"),
+            ("en", "You chose Bulbasaur!", "It grows from your AI coding tools' local tokens. Web and cloud tasks leave no local record, so they don't count.\nClaude and ChatGPT app activity counts too. Conversations and app tokens are never collected.", "Start")
         ]
         for (language, title, message, start) in localGuide {
             try capture(AdventureChoicePanel(title: title, message: message, pokemon: "Bulbasaur",
