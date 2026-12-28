@@ -651,6 +651,8 @@ private extension HGSSBattleScene {
         for back in [true, false] {
             let pokemon = back ? frame.player : frame.opponent
             guard var image = displayImage(pokemon, back: back, tick: frame.spriteTick, bundle: spriteBundle) else { continue }
+            // Measured before the tint: it keeps the alpha, but its new image would miss the foot row cache.
+            let foot = HGSSBattleSpriteStore.footRow(image) * 2
             if let tint = originalTint(back: back) { image = HGSSSpritePalette.image(image, tint: tint.rgb555, amount: tint.amount) }
             // A Pokepic palette fade blends the picture's shadow palette with the same colour.
             func faded(_ shadow: NSImage) -> NSImage {
@@ -662,7 +664,6 @@ private extension HGSSBattleScene {
             let width = max(2, floor(image.size.width) * 2), height = max(2, floor(image.size.height) * 2)
             let x = (back ? playerPoint.x + frame.playerX : opponentPoint.x + frame.opponentX)
             let baseline = back ? HGSSBattleLayout.playerBaseline + frame.playerY : HGSSBattleLayout.opponentBaseline + frame.opponentY
-            let foot = HGSSBattleSpriteStore.footRow(image) * 2
             // The substitute doll carries its own picture offsets (back 16, front 24, no
             // shadow height), measured on the reference capture.
             let doll = displaysSubstitute(pokemon, back: back)

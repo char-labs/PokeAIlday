@@ -45,14 +45,21 @@ public struct HGSSBattleSpriteStore {
     /// Anchor visible pixels, not transparent padding in the original canvas.
     static func footRow(_ image: NSImage) -> CGFloat {
         if let cached = footRows.object(forKey: image) { return CGFloat(cached.doubleValue) }
-        guard let data = image.tiffRepresentation, let bitmap = NSBitmapImageRep(data: data) else { return image.size.height }
-        var bottom = bitmap.pixelsHigh
-        outer: for y in stride(from: bitmap.pixelsHigh - 1, through: 0, by: -1) {
-            for x in 0..<bitmap.pixelsWide where (bitmap.colorAt(x: x, y: y)?.alphaComponent ?? 0) > 0.1 {
-                bottom = y + 1; break outer
-            }
+        guard let picture = image.cgImage(forProposedRect: nil, context: nil, hints: nil),
+              picture.width > 0, picture.height > 0 else { return image.size.height }
+        let width = picture.width, height = picture.height
+        // Only the alpha plane, top row first.
+        var alpha = [UInt8](repeating: 0, count: width * height)
+        let drawn = alpha.withUnsafeMutableBytes { buffer -> Bool in
+            guard let context = CGContext(data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8,
+                bytesPerRow: width, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.alphaOnly.rawValue) else { return false }
+            context.draw(picture, in: CGRect(x: 0, y: 0, width: width, height: height))
+            return true
         }
-        let row = CGFloat(bottom) * image.size.height / CGFloat(bitmap.pixelsHigh)
+        guard drawn else { return image.size.height }
+        // Visible is more than a tenth opaque: 26 of 255 and up.
+        let bottom = alpha.lastIndex { $0 > 25 }.map { $0 / width + 1 } ?? height
+        let row = CGFloat(bottom) * image.size.height / CGFloat(height)
         footRows.setObject(NSNumber(value: Double(row)), forKey: image)
         return row
     }

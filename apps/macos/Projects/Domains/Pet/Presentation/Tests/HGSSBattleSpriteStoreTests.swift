@@ -35,6 +35,26 @@ struct HGSSBattleSpriteStoreTests {
         #expect(HGSSBattleSpriteStore.footRow(image) == row)
     }
 
+    @Test func footRowIsTheLastRowMoreThanATenthOpaque() throws {
+        func image(_ alphas: [UInt8]) throws -> NSImage {
+            var pixels = alphas.flatMap { [0, 0, 0, $0] as [UInt8] }
+            let context = try #require(CGContext(data: &pixels, width: 1, height: alphas.count, bitsPerComponent: 8, bytesPerRow: 4,
+                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            return NSImage(cgImage: try #require(context.makeImage()), size: NSSize(width: 2, height: alphas.count * 2))
+        }
+        #expect(HGSSBattleSpriteStore.footRow(try image([255, 0, 26, 25, 0])) == 6)
+        #expect(HGSSBattleSpriteStore.footRow(try image([255, 0, 0, 0, 0])) == 2)
+        #expect(HGSSBattleSpriteStore.footRow(try image([0, 0, 0])) == 6)
+    }
+
+    /// The battle scene measures the feet before a palette fade.
+    @Test func aPaletteTintKeepsTheFeet() throws {
+        let image = try #require(HGSSBattleSpriteStore.image(name: "Charizard", back: false, bundle: resources))
+        let tinted = HGSSSpritePalette.image(image, tint: 31, amount: 0.5)
+        #expect(tinted !== image)
+        #expect(HGSSBattleSpriteStore.footRow(tinted) == HGSSBattleSpriteStore.footRow(image))
+    }
+
     @Test func absentBackArtReturnsNilEvenWhenFrontArtExists() throws {
         let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString + ".bundle")
         defer { try? FileManager.default.removeItem(at: root) }
