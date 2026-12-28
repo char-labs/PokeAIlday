@@ -250,7 +250,8 @@ struct CrossPlatformFixtureTests {
     }
 
     /// Nearby battles turn by turn: the Windows engine must reach the same digests from the same choices.
-    @Test func linkBattles() throws {
+    /// On the main thread like the app: Debug battle frames overflow a test thread's smaller stack.
+    @MainActor @Test func linkBattles() throws {
         let cases = L10n.with(.korean) {
             [
                 linkCase("starters", seed: 0xC0FFEE, rule: .single, size: .three,
