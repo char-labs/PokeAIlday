@@ -1,7 +1,9 @@
 # Private repository publication preparation
 
-This is preparation only. Repository visibility remains private; none of these
-steps authorize a visibility change or public release.
+The owner approved publication, and `char-labs/PokeAIlday` became public on
+2026-12-28. This page keeps the preparation record and the owner build steps.
+The `private-assets` repository stays private. See
+[GitHub repository settings](github-repository-settings.md) for the current rules.
 
 Track pending actions in the [publication/deployment follow-up checklist](../plans/2026-11-04-prepublication-follow-ups.md).
 
@@ -41,8 +43,8 @@ deleted during this preparation.
 
 ## Local build inputs
 
-- Use `make macos-test` or the Debug build in the [README](../../README.md)
-  with a fresh clone. The tracked [Xcode settings](../../apps/macos/Projects/App/Config/Analytics.xcconfig)
+- Use `make macos-test` or the Debug build in the
+  [developer onboarding](../guides/developer-onboarding.md) with a fresh clone. The tracked [Xcode settings](../../apps/macos/Projects/App/Config/Analytics.xcconfig)
   leave analytics tokens empty, and the [server example](../../.env.example)
   contains local development values.
 - Owner DMG builds use the ignored `apps/macos/scripts/local-save-key.swift`
@@ -165,6 +167,19 @@ access this private repository. Review all Actions logs/artifacts, releases/asse
 and retained historical links with an authorized account before changing visibility.
 Rewriting branches does not guarantee removal of cached commit pages or old logs.
 Do not delete remote artifacts or change visibility without owner authorization.
+
+## Publication check — 2026-12-28
+
+- Gitleaks 8.30.1 scanned all 1,302 commits, the current source, the
+  `private-assets` history, 491 Actions run logs, and the issues, pull request
+  comments and release notes. Every finding was a reviewed false positive. The
+  real local save key, analytics token and GitHub App client ID are absent from
+  the history.
+- GitHub still serves 112 pre-rewrite commits by SHA. They contain first-generation
+  reference artwork. The owner accepted this and published the existing repository
+  instead of a history-free export. No second-generation artwork was found in them.
+- Redistribution rights for the imported artwork, text and data remain unresolved;
+  see the [third-party notices](../../THIRD_PARTY_NOTICES.md).
 
 ## Review status — 2026-11-04
 

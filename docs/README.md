@@ -14,7 +14,7 @@
 | API 구현·트랜잭션·모듈    | [API 지침](../services/api/AGENTS.md), [모듈 경계](architecture/modulith.md), [이벤트](operations/module-events.md), [typed state](architecture/typed-game-state.md)                                                                                                                          |
 | 웹 페이지                 | [웹 제품 계약](../apps/web/PRODUCT.md), [웹 디자인](../apps/web/DESIGN.md), [웹 지침](../apps/web/AGENTS.md)                                                                                                                                                                                  |
 | 제품 범위·개인정보·미결정 | [제품 개요](product/overview.md), [정책/백로그](PRODUCT_POLICY_BACKLOG.md)                                                                                                                                                                                                                    |
-| 운영·공개 배포            | [비공개 사전 점검](operations/private-repository-preflight.md), [앱 업데이트](operations/app-updates.md), [용량/비용](operations/capacity-and-cost.md), [Railway](../infra/railway/README.md), [기여 절차](../CONTRIBUTING.md)·[GitHub 저장소 설정](operations/github-repository-settings.md) |
+| 운영·공개 배포            | [공개 점검 기록](operations/private-repository-preflight.md), [앱 업데이트](operations/app-updates.md), [용량/비용](operations/capacity-and-cost.md), [Railway](../infra/railway/README.md), [기여 절차](../CONTRIBUTING.md)·[GitHub 저장소 설정](operations/github-repository-settings.md) |
 
 문서 제목/파일명으로 후보를 좁힌 뒤 관련 절을 읽는다. 기본 로컬 앱, 보존된 서버 구현, 승인된 미래 온라인 정책을 섞지 않는다. 온라인 역할 분담은 승인됐지만 상세 구현과 동기화 A/B는 미결정이며 기본 앱은 여전히 로컬 전용이다.
 

@@ -4,12 +4,13 @@ Status: v0.1.0 preparation in progress (2026-11-12)
 Owner: PokeAIlday maintainer
 Related review: [Private repository preflight](../operations/private-repository-preflight.md)
 
-The repository remains private. This checklist does not authorize a visibility
-change, deployment, credential rotation, deletion of remote artifacts or release.
+The owner approved publication and the repository became public on 2026-12-28; see the
+[publication check](../operations/private-repository-preflight.md#publication-check--2026-12-28).
+This checklist does not authorize a deployment, credential rotation, deletion of remote artifacts or release.
 
 ## Before changing repository visibility
 
-- [ ] Resume the owner-deferred GitHub remote review with an authorized account.
+- [x] (2026-12-28) Resume the owner-deferred GitHub remote review with an authorized account.
   Inspect all Actions logs/artifacts, releases/assets and retained historical
   links. Gitleaks 8.30.1 scanned the retained logs of all 74 listed executions
   on 2026-11-12 with zero findings. At that scan GitHub listed zero current artifacts and zero releases. The private
@@ -36,14 +37,14 @@ change, deployment, credential rotation, deletion of remote artifacts or release
   battle rendering passed in a disposable profile using the draft build.
 - [x] Verify a fresh clone ignores owner-only tooling, generated sources,
   local build settings and signing material while allowing safe config examples.
-- [ ] Re-run Gitleaks over all reachable history and current publishable source.
+- [x] (2026-12-28) Re-run Gitleaks over all reachable history and current publishable source.
   Review any new findings individually; keep the deterministic test-vector
   exception narrowly scoped. Rotate any real exposed credentials before cleanup.
   On 2026-11-12, Gitleaks 8.30.1 scanned 208 commits and the candidate working
   tree. Each scan flagged the same two QA token-test counts, reviewed as false
   positives. A second pre-push scan of 208 commits and the current working tree
   found the same two QA counts. Rerun against the actual public refs.
-- [ ] Confirm the owner still intends publication and explicitly approve the
+- [x] (2026-12-28) Confirm the owner still intends publication and explicitly approve the
   visibility change. Check that local recovery bundles are not included in any
   manually uploaded archive.
 

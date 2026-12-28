@@ -130,6 +130,10 @@ make api-test
 검사는 변경 범위부터 실행하며, 전체 비 macOS 검사는 `make check`, macOS 검사는 `make macos-test`를 사용한다.
 커밋·푸시·배포는 사용자가 명시적으로 요청한 경우에만 한다.
 
+### 세이브 키와 DMG
+
+Debug 빌드는 공개된 개발용 세이브 키를 쓰므로 오너의 도구나 키 없이 빌드할 수 있다. 오너 키로 봉인하는 빌드와 함께 쓸 때는 시험용 세이브를 사용한다. 배포용 DMG는 `apps/macos/scripts/build-dmg.sh`로 만들며, Git이 무시하는 오너 전용 `scripts/local-save-key.swift`가 필요하다. 서명과 공증 절차는 [배포 준비 기록](../operations/private-repository-preflight.md#developer-id-signing-and-notarization)에 있다.
+
 ### Debug 빌드 서명
 
 Debug 빌드는 기본으로 ad hoc 서명된다. ad hoc 서명은 빌드마다 바뀌어서 키체인이 매번 접근을 다시 묻고("항상 허용" 없음), 로컬 네트워크 권한도 앱을 알아보지 못해 근처 교환·대전이 연결되지 않는다([TN3179](https://developer.apple.com/documentation/technotes/tn3179-understanding-local-network-privacy)). 내 Apple Development 인증서로 서명하려면 저장소 루트에 Git이 무시하는 `build/debug-signing.xcconfig`를 만든다(체크아웃·worktree마다 하나).

@@ -66,7 +66,7 @@
 
 체크만 빠진 완료 항목은 찾지 못했다. 남은 항목은 모두 실제로 할 일이며 성격별로 나뉜다.
 
-- **소유자 결정·자격 증명 필요** — [공개 전 후속 작업](plans/2026-11-04-prepublication-follow-ups.md): GitHub 원격 검토, 원본 자산의 출처·재배포 허가, 전체 이력 Gitleaks 재검사, 공개 의사 확인, 운영 키·DB·Flyway·스모크, 릴리스 API 호스트, 서명·공증 전 DMG 경계 유지. 저장소에는 `LICENSE`와 `THIRD_PARTY_NOTICES.md`가 있지만, 앱·DMG 산출물에 포함됐는지는 확인하지 않았다.
+- **소유자 결정·자격 증명 필요** — [공개 전 후속 작업](plans/2026-11-04-prepublication-follow-ups.md): 원본 자산의 출처·재배포 허가, 운영 키·DB·Flyway·스모크, 릴리스 API 호스트, 서명·공증 전 DMG 경계 유지. 저장소에는 `LICENSE`와 `THIRD_PARTY_NOTICES.md`가 있지만, 앱·DMG 산출물에 포함됐는지는 확인하지 않았다.
 - **정책 승인 필요** — [특별 보상 후속](plans/2026-11-06-special-rewards-follow-up.md): 뮤 지급 조건, 이벤트·선물 보상, 관장 TM·재대결, 지급 트랜잭션 테스트.
 - **배포물 필요** — [개발자 웹 리디자인](plans/2026-11-06-developer-web-redesign.md): 다운로드 메뉴는 아직 페이지 안의 `#download`로만 연결되고 실제 릴리스와 연결되지 않았다. Intel·Windows 배포도 남아 있다. 시각 비교·문서 연결·접근성 점검 항목은 이후 [웹 다국어화](archive/specs/2026-11-10-web-localization.md)(Verified)와 겹치지만, 원래 항목의 범위를 다 덮는지는 확인하지 않았다.
 - **실기 수동 검증 필요** — [첫 포켓몬 UX 후속](plans/2026-11-06-first-pokemon-ux-follow-up.md): 실제 마우스·키 반복·Esc·VoiceOver, 로그인 취소·실패와 다른 기기 변경을 포함한 첫 실행 E2E, 이미지 누락·글자 확대 상태 점검.

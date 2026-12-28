@@ -8,7 +8,9 @@
 
 ## 먼저 확인할 것: 요금제
 
-브랜치 규칙(Rulesets, 브랜치 보호)은 **공개 저장소**라면 Free 요금제에서도 쓸 수 있어요. **비공개 저장소**에서는 GitHub Team 이상이 필요해요. 2026-11-27 기준 `char-labs`는 Free 요금제이고 이 저장소는 비공개예요. 그래서 아래 설정은 저장소를 공개하거나 Team으로 올린 뒤에 적용할 수 있어요.
+브랜치 규칙(Rulesets, 브랜치 보호)은 **공개 저장소**라면 Free 요금제에서도 쓸 수 있어요. **비공개 저장소**에서는 GitHub Team 이상이 필요해요. 이 저장소는 2026-12-28에 공개로 바꿔서 아래 규칙이 적용돼 있어요. `private-assets`와 연결된 에셋 저장소는 계속 비공개예요.
+
+현재 규칙은 `gh api repos/char-labs/PokeAIlday/rules/branches/main`으로 볼 수 있어요.
 
 ## 1. 기여자 권한
 
@@ -30,7 +32,7 @@ Write 권한만으로는 브랜치 규칙이 없으면 PR을 머지하고 `main`
 | ------------------ | ------------------------------------------------ |
 | Ruleset name       | `main`                                           |
 | Enforcement status | Active                                           |
-| Bypass list        | **Add bypass → Repository admin** (Always allow) |
+| Bypass list        | **Add bypass → Repository admin, Organization admin** (Always allow) |
 | Target branches    | **Add target → Include default branch**          |
 
 켤 규칙:
@@ -45,6 +47,7 @@ Write 권한만으로는 브랜치 규칙이 없으면 PR을 머지하고 `main`
 | ↳ Require review from Code Owners                                  | 켬                     | [CODEOWNERS](../../.github/CODEOWNERS)의 오너 승인이 필요                                                                             |
 | ↳ Require approval of the most recent reviewable push              | 켬                     | 마지막 푸시를 다른 사람이 승인해야 함                                                                                                 |
 | ↳ Require conversation resolution before merging                   | 켬                     | 리뷰 댓글이 모두 해결돼야 함                                                                                                          |
+| ↳ Allowed merge methods                                            | Squash, Rebase         | 기록을 한 줄로 유지해요. PR은 `gh pr merge --rebase`로 머지해요([AGENTS.md](../../AGENTS.md))                                          |
 
 Admin은 우회 목록에 있어서 오너는 지금처럼 `main`에 직접 커밋하고 머지할 수 있어요. 다만 Restrict updates는 머지도 막기 때문에, 오너가 머지할 때도 PR 화면에 "Merging is blocked"와 **Merge without waiting for requirements to be met (bypass rules)** 체크박스가 보여요. 이 표시는 정상이에요. 승인과 로컬 검사 결과를 직접 확인한 뒤 체크하고 머지해요. 오너가 올린 PR은 승인해 줄 사람이 없으니 같은 방법으로 머지해요.
 
@@ -56,7 +59,10 @@ gh api -X POST repos/char-labs/PokeAIlday/rulesets --input - <<'JSON'
   "name": "main",
   "target": "branch",
   "enforcement": "active",
-  "bypass_actors": [{ "actor_id": 5, "actor_type": "RepositoryRole", "bypass_mode": "always" }],
+  "bypass_actors": [
+    { "actor_id": null, "actor_type": "OrganizationAdmin", "bypass_mode": "always" },
+    { "actor_id": 5, "actor_type": "RepositoryRole", "bypass_mode": "always" }
+  ],
   "conditions": { "ref_name": { "include": ["~DEFAULT_BRANCH"], "exclude": [] } },
   "rules": [
     { "type": "update", "parameters": { "update_allows_fetch_and_merge": false } },
@@ -67,13 +73,14 @@ gh api -X POST repos/char-labs/PokeAIlday/rulesets --input - <<'JSON'
         "dismiss_stale_reviews_on_push": true,
         "require_code_owner_review": true,
         "require_last_push_approval": true,
-        "required_review_thread_resolution": true } }
+        "required_review_thread_resolution": true,
+        "allowed_merge_methods": ["squash", "rebase"] } }
   ]
 }
 JSON
 ```
 
-`actor_id: 5`는 Repository admin 역할이에요.
+`actor_id: 5`는 Repository admin 역할이에요. `main` 규칙이 이미 있으면 `Name must be unique` 오류가 나요. 그때는 `gh api repos/char-labs/PokeAIlday/rulesets`로 ID를 찾아 `-X PUT repos/char-labs/PokeAIlday/rulesets/<ID>`로 고쳐요.
 
 ### 예전 방식(Branch protection rules)을 쓴다면
 
@@ -91,11 +98,15 @@ Ruleset과 예전 방식을 함께 쓰면 두 규칙이 모두 적용돼요. 하
 
 - Automatically delete head branches 켬
 - Always suggest updating pull request branches 켬
-- 머지 방식은 오너가 고르면 돼요. 커밋을 단위로 남기려면 Merge commit이나 Rebase, PR 하나를 커밋 하나로 남기려면 Squash만 켜요.
+- 머지 방식은 `main` 규칙에서 Squash와 Rebase만 허용해요. 커밋을 단위로 남기려면 Rebase, PR 하나를 커밋 하나로 남기려면 Squash를 골라요.
 
 **Settings → Actions → General → Fork pull request workflows from outside collaborators**
 
 - **Require approval for first-time contributors** 이상으로 둬요. 처음 온 사람의 PR에서 워크플로가 돌기 전에 오너가 확인해요.
+
+**Settings → Advanced Security** (2026-12-28에 켰어요)
+
+- Secret Protection과 Push protection 켬. GitHub가 아는 형식의 비밀값이 커밋에 있으면 푸시를 막아요. 세이브 키처럼 정해진 형식이 없는 값은 못 잡을 수 있으니 `.gitignore`로 계속 제외해요.
 
 **라벨** (이슈 템플릿이 쓰는 라벨이에요. 없으면 템플릿의 라벨은 무시돼요)
 
@@ -115,7 +126,7 @@ Write 권한의 테스트 계정으로 확인해요.
 
 ## 5. 에셋 저장소 (`char-labs/PokeAllDay-assets`)
 
-`private-assets` 서브모듈은 원작 그림을 담고 있어서 **본 저장소를 공개해도 비공개로 둬야 해요.** 그래서 이 저장소에 브랜치 규칙을 걸려면 GitHub Team 이상이 필요해요. 기여 절차는 이 저장소의 `CONTRIBUTING.md`에 있어요.
+`private-assets` 서브모듈은 원작 그림을 담고 있어서 **본 저장소가 공개여도 비공개로 둬야 해요.** 그래서 이 저장소에 브랜치 규칙을 걸려면 GitHub Team 이상이 필요해요. 기여 절차는 이 저장소의 `CONTRIBUTING.md`에 있어요.
 
 | 설정        | 값                                                                                                                                                            |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
