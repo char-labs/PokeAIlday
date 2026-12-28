@@ -44,6 +44,16 @@ class BattleAbilityTest {
             ): Int = origin
         }
 
+    @Test fun `starter power is gated by type and one third health`() {
+        for ((effect, type) in mapOf(AbilityEffect.OVERGROW to "grass", AbilityEffect.BLAZE to "fire", AbilityEffect.TORRENT to "water")) {
+            val user = fighter(hp = 166).copy(ability = BattleAbility(65, "starter", effect))
+            val move = rules.move(89).copy(type = type)
+            assertEquals(60, AbilityInteractions.adjustedPower(40, user, fighter(), move))
+            assertEquals(40, AbilityInteractions.adjustedPower(40, user.copy(hp = 167), fighter(), move))
+            assertEquals(40, AbilityInteractions.adjustedPower(40, user, fighter(), rules.move(89)))
+        }
+    }
+
     @Test fun `levitate blocks earthquake without altering evaluation and prevents enemy choosing it`() {
         val user = fighter().copy(side = "player")
         val target = fighter(26, types = listOf("ghost", "poison"))

@@ -1,19 +1,19 @@
 # PokeAIlday
 
 PokeAIlday is an unofficial, non-commercial macOS Pokémon fan pet that dances and grows with confirmed Claude Code and Codex work. It is a monorepo containing the local-first macOS app,
-its future static landing page, and a server foundation for later releases.
+its static website, and optional online services under development.
 
 The macOS app reads Claude Code and Codex turn events and token counts locally. Tokens associated with a confirmed turn contribute to XP, including its final usage recorded shortly after completion. Opening Claude Desktop, ChatGPT, or Codex leaves the pet idle. Prompt and response content stays private.
 
-The approved future boundary keeps single-player progression, encounters and battles on the client; the server handles accounts, casual PvP, trading and cloud saves/synchronization. Local Pokémon may enter casual online play. Snapshot-choice and concurrent-progress-merge synchronization remain alternatives under review. See the [responsibility spec](docs/specs/2026-11-09-client-server-responsibilities.md) and [server design draft](docs/specs/2026-11-09-online-services-design.md). This does not enable online features in the current app.
+## Local play and optional online services
 
-## v0.1.0 local single-player
+The app starts without an API or database. A PokeAIlday server outage leaves local progression, encounters, battles, saves, restores and nearby play available. The existing GitHub profile pet publishes directly through GitHub and still needs GitHub connectivity. See [local rules and limitations](docs/domain/local-single-player.md).
 
-The current macOS build starts one separate local adventure without an API or database.
-GitHub sign-in, online PvP, device synchronization and online update checks are hidden/disabled;
-their source and existing online saves are retained. The Save/Settings screen exports and restores
-local backups. Local records are never automatically uploaded or merged with an online save.
-See [local rules and limitations](docs/domain/local-single-player.md).
+Online services are in development and have not been released. The default app build omits the cloud account window. A configured development build can sign in with GitHub. Uploading game data requires separate permission on each Mac. If two Macs progress independently, the app backs up both saves and asks which adventure to continue. It never adds their progress together.
+
+The optional web dashboard can store README layout preferences. The editor previews and copies markup without writing to GitHub. Online results need server confirmation. Online trades are disabled by default pending item and evolution checks.
+
+See [the responsibility decision](docs/adr/0002-local-game-and-online-services.md), [the active specification](docs/specs/2026-12-23-offline-first-services.md) and [the local ARM setup](infra/arm/README.md). The [original local-only design](docs/archive/specs/2026-11-06-local-single-player-v010.md) documents the v0.1.0 baseline.
 
 ## Game controls
 
@@ -38,11 +38,11 @@ Attack. CLI growth uses an increasing token cost per XP (`1,000 × level² / 25`
 ## Repository structure
 
 - `apps/macos`: Swift/Tuist desktop app.
-- `apps/web`: static landing page boundary.
+- `apps/web`: static landing page and README template editor.
 - `services/api`: Kotlin/JVM 25 Spring Modulith API.
 - `packages/api-contracts`: OpenAPI source.
 - `database/migrations`: Flyway SQL migrations.
-- `infra/railway`: Railway deployment settings.
+- `infra/arm`: Local ARM server and recovery checks.
 - `docs`: architecture, product, domain, and operations documentation.
 
 ## Development
@@ -127,8 +127,8 @@ uses original replacement artwork in the macOS app and web preview.
 ## Development DMG
 
 See [the documentation index](docs/README.md) for the platform design and
-operational constraints. Railway deployment setup is in
-[infra/railway](infra/railway/README.md).
+operational constraints. Local ARM setup is in
+[infra/arm](infra/arm/README.md).
 
 ## License
 

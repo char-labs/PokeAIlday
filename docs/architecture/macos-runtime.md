@@ -1,21 +1,28 @@
 # macOS 상태·표시·자원 수명
 
-## 후속 온라인 책임 결정 (2026-11-09)
+## 선택형 계정과 독립 실행 (2026-12-24)
 
-현재 로컬 전용 실행은 유지한다. 향후 계정 연결 뒤에도 성장·조우·싱글플레이 전투는 클라이언트 판정이며 서버 명령으로 이관하지 않는다. 서버는 인증·세이브/동기화·PvP·교환을 맡는다. [책임 명세](../specs/2026-11-09-client-server-responsibilities.md). 동기화 A/B와 충돌 UX는 [구현 초안](../specs/2026-11-09-online-services-design.md)의 미결정 사항이다. 이 문서 갱신으로 온라인 UI/API를 활성화하지 않는다.
+[책임 명세](../specs/2026-11-09-client-server-responsibilities.md)와 [선택형 온라인 기능](../specs/2026-12-23-offline-first-services.md)을 따른다. 기본 빌드는 서버 주소가 없어도 시작한다. 메뉴 막대와 설정에서 **로그인 및 클라우드 저장**을 연다. `POKEAILDAY_CLOUD_ORIGIN`으로 HTTPS 출처를 지정하면 Google·GitHub 로그인을 시작할 수 있다. 미설정 빌드에서는 로컬 플레이 안내를 표시한다. Debug 빌드에서는 `POKEAILDAY_API_URL`로 출처를 바꿀 수 있고 루프백 HTTP도 허용한다.
 
-## v0.1.0 로컬 전용 실행 (2026-11-06)
+`CloudAccount`는 `TokenUsageStore`의 변경을 구독한다. 계정에 연결해도 `onlineSession`은 비워 두고 기존 로컬 저장과 게임 명령을 그대로 사용한다. 서버 오류·타임아웃·세션 만료가 성장, 조우, 배틀, 로컬 저장/복원, 근처 대전과 교환을 차단하지 않는다. GitHub 프로필 펫도 별도 인증으로 GitHub에 직접 연결한다.
 
-앱은 오프라인으로만 실행한다. 온라인 경로(계정·동기화·서버 배틀·PvP·활동 outbox)는 `OnlineGameSession`에
+- 로그인과 이 Mac의 동기화 동의를 구분한다. 클라우드 세션은 앱 번들·출처별 키체인에 두며 동의와 마지막 동기화 기준은 계정별로 구분한다.
+- 동의 후 시작·잠자기 해제·5분 주기 및 파티 구성, 대표 종, 포획 종 수, 전투 진입/종료 등의 변화에 동기화를 시도한다. 로컬 저장이나 전투·거래가 진행 중이면 적용을 보류한다. 실패해도 다음 시도는 정상 저장된 로컬 진행을 기준으로 한다.
+- `CloudSnapshot`은 허용한 게임 필드만 추린다. 복원할 때는 이 Mac의 토큰 기준점과 근처 대전 기록 등을 유지한다. 서버 전송에 로컬 봉인 파일, 원본 로그, 대화, 인증 정보와 분석 기록을 사용하지 않는다.
+- 저장본이 충돌하면 두 개를 각각 봉인해 백업한 후 하나를 고른다. 결정 시점에 게임 상태와 서버 버전을 다시 검사하고 두 백업을 복호화해 대조한다. 백업이 없거나 손상됐으면 두 파일을 다시 만들고 사용자에게 다시 선택을 요청한다. 백업이나 복원 검증이 실패하면 원본을 유지한다. 선택하지 않은 진행을 합산하지 않는다.
+- 온라인 대전·교환은 서버의 확정 결과를 기다린다. 온라인 교환은 기본 비활성이다. 웹 대시보드와 로그아웃·회원탈퇴의 동작은 [서버 계약](server-and-sync.md)에 기록한다.
+
+## 기존 서버 경로와 로컬 저장 (v0.1.0부터)
+
+온라인 경로(계정·동기화·서버 배틀·PvP·활동 outbox)는 `OnlineGameSession`에
 보존하되 아무도 만들지 않으므로 `TokenUsageStore.onlineSession`은 항상 nil이고 `isLocalOnly`는 그 판정이다.
-`GameSyncClient`도 세션 안에서만 만든다. OAuth, outbox, 공유 활동, PvP polling,
+`GameSyncClient`도 세션 안에서만 만든다. 이 경로의 OAuth, outbox, 공유 활동, PvP polling,
 서버 정책 다운로드와 자동 업데이트 API도 실행하지 않는다. 계정 화면 대신 설정을 표시한다.
 두 경로가 있는 Store 메서드는 세션이 있으면 먼저 넘기고 로컬 본문만 남긴다. 화면은 온라인 상태를
 `TokenUsageViewState.online`(`OnlineViewState`)으로 읽고 `store.online == nil`로 로컬을 판정한다.
-온라인 개발은 서버 배포 뒤 따로 시작한다.
 
 별도 `Application Support/PokeAIlday/local-v1/game.json`을 사용한다. 기존 UserDefaults의
-`trainer-game`, 온라인 세션 키체인, outbox와 서버 저장은 읽거나 변경하지 않는다. 개발/QA 번들 ID는
+`trainer-game`, 레거시 세션 키체인, outbox와 기존 서버 저장은 읽거나 변경하지 않는다. 개발/QA 번들 ID는
 별도 폴더를 쓴다. `LocalGameSaveStore`는 버전 검증, 원자적 쓰기와 직전 정상본 백업을 맡는다.
 세이브와 백업은 `LocalSaveCipher`로 봉인하고, 읽을 때 합법성 검사(아이템 종류별 최대 99개 등)를 거친다.
 상세 설계와 키 운영 문서는 저장소 밖에서 관리한다.
@@ -45,7 +52,7 @@ CLI 토큰·데스크톱 활동 적립, 야생 조우의 최초 표시 기록, �
   파일 스캔은 `TokenUsageTracking.TokenUsageScan`에 소유권을 맡긴다.
   Store는 `@Observable`이라 뷰는 자기가 읽는 값이 바뀔 때만 다시 그려진다. 앱의 로그인 항목·펫 크기는
   `gameChanges`(현재 게임과 이후 변경)를 구독한다. 책임별 코드는 `TokenUsageStore+LocalSave`, `+Analytics`,
-  `+GameCommand`, `+Activity`, `+Notifications` 확장에 있고, 온라인 경로는 `OnlineGameSession`에 있다.
+  `+GameCommand`, `+Activity`, `+Notifications` 확장에 있고, 이전 서버 판정 경로는 `OnlineGameSession`에 있다. 새 계정 창은 `CloudAccountView`와 `CloudAccount`가 담당한다.
 - `TrainerGame`은 게임 aggregate다. 개체·기술·야생 조우·전투·학습 값과 코덱은
   `GamePokemon`, `GameMove`, `WildEncounter`, `BattleState`, `MoveLearningState` 파일에 있다.
   로컬 필드/전투 도구 사용은 같은 회복 효과를 재사용하고 전투의 상대 턴은 기존 경로에서 실행한다.

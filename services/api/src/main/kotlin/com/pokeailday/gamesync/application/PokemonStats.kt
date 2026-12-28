@@ -9,10 +9,12 @@ object PokemonStats {
         ivs: List<Int>,
         level: Int,
         nature: PokemonNature,
+        effort: List<Int> = List(6) { 0 },
     ): List<Int> {
         require(base.size == 6 && ivs.size == 6 && ivs.all { it in 0..31 } && level in 1..100)
+        require(effort.size == 6 && effort.all { it in 0..255 } && effort.sum() <= 510)
         return base.indices.map { stat ->
-            val scaled = (2 * base[stat] + ivs[stat]) * level / 100
+            val scaled = (2 * base[stat] + ivs[stat] + effort[stat] / 4) * level / 100
             if (stat == 0) {
                 scaled + level + 10
             } else {

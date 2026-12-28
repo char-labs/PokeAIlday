@@ -23,8 +23,12 @@ class JooqBattleCatalog(
     override fun get(version: String): PublishedBattleCatalog =
         definitions.computeIfAbsent(version) {
             val json =
-                documents.definition(version, "battle-policy")
-                    ?: error("Unknown battle catalog: $version")
+                if (version == BattleCatalog.CLOUD_VERSION) {
+                    // Never replace this resource: persisted matches resume with the version pinned at acceptance.
+                    requireNotNull(javaClass.getResource("/catalog/$version.json")).readText()
+                } else {
+                    documents.definition(version, "battle-policy") ?: error("Unknown battle catalog: $version")
+                }
             PublishedBattleCatalog(version, documents.decode(json, BattleCatalogRules::class.java))
         }
 }

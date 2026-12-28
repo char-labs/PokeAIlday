@@ -2,11 +2,11 @@
 
 > Follow the spec and execute this plan task by task. Keep the checklist current and verify each completed task.
 
-**Goal:** Convert the current Swift/Tuist-only repository into a monorepo and add a locally runnable, Railway-ready Kotlin/JVM 25 Spring Modulith API foundation without changing existing app behavior.
+**Goal:** Convert the current Swift/Tuist-only repository into a monorepo and add a locally runnable, containerized Kotlin/JVM 25 Spring Modulith API foundation without changing existing app behavior.
 
-**Architecture:** Move the complete Tuist workspace beneath `apps/macos` while preserving its internal project-relative references. Add independently buildable `apps/web`, `services/api`, `packages/api-contracts`, `database/migrations`, and `infra/railway` boundaries. The first API is a single deployable Spring Boot MVC application with virtual threads, PostgreSQL/Flyway connectivity, Spring Modulith structural verification, and no user-facing domain behavior.
+**Architecture:** Move the complete Tuist workspace beneath `apps/macos` while preserving its internal project-relative references. Add independently buildable `apps/web`, `services/api`, `packages/api-contracts`, `database/migrations`, and `infra/arm` boundaries. The first API is a single deployable Spring Boot MVC application with virtual threads, PostgreSQL/Flyway connectivity, Spring Modulith structural verification, and no user-facing domain behavior.
 
-**Tech Stack:** Swift/Tuist, pnpm workspace, Next.js static app shell, Kotlin 2.4.21 targeting JVM 25, JDK 25, Spring Boot 4.1.2, Spring Modulith 2.1.1, Spring MVC, Spring Boot Actuator, jOOQ, Flyway, PostgreSQL 18, Testcontainers, Docker Compose, Railway.
+**Tech Stack:** Swift/Tuist, pnpm workspace, Next.js static app shell, Kotlin 2.4.21 targeting JVM 25, JDK 25, Spring Boot 4.1.2, Spring Modulith 2.1.1, Spring MVC, Spring Boot Actuator, jOOQ, Flyway, PostgreSQL 18, Testcontainers, Docker Compose.
 
 **Spec:** `docs/specs/2026-11-02-monorepo-kotlin-server-design.md`, `docs/architecture/monorepo.md`, `docs/architecture/modulith.md`, and `docs/adr/0001-server-platform.md`.
 
@@ -17,7 +17,7 @@
 - The API is a Spring Modulith modular monolith; direct module-internal access is a test failure.
 - Do not implement GitHub OAuth, account persistence, usage sync, battle rules, WebSocket endpoints, Redis, or PvP in this plan.
 - Do not transmit prompts, responses, source code, or raw CLI logs.
-- DMGs remain on GitHub Releases and landing static assets remain outside Railway.
+- DMGs remain on GitHub Releases and landing static assets remain outside the API container.
 - Preserve existing design and plan history under `docs/specs/` and `docs/plans/`; add rather than rewrite historical plans.
 
 ## Review Focus
@@ -26,7 +26,7 @@
 - Kotlin, Java, and Gradle toolchains must all target 25 rather than silently compiling for a lower JVM.
 - A server start must fail clearly if PostgreSQL/Flyway configuration is invalid, rather than using an in-memory database.
 - Modulith verification must reject any production dependency from `realtime` into `battle` internals; the module architecture test remains green in the committed codebase.
-- Railway readiness must include database health and cannot become `UP` before Flyway completes.
+- API readiness must include database health and cannot become `UP` before Flyway completes.
 
 ---
 
@@ -51,7 +51,7 @@ services/api/
   src/test/kotlin/com/pokeailday/...
 packages/api-contracts/openapi.yaml
 database/migrations/V1__service_metadata.sql
-infra/railway/railway.toml
+infra/arm/compose.yaml
 compose.yaml
 package.json
 pnpm-workspace.yaml
@@ -198,9 +198,9 @@ Expected: FAIL because the Gradle project and application class do not exist.
 
 Configure the Gradle Java toolchain and Kotlin `JvmTarget` as `25`, enforce matching targets, and use Spring Boot 4.1.2, Kotlin 2.4.21, Spring Modulith 2.1.1, Actuator, JDBC/jOOQ, Flyway, PostgreSQL, Testcontainers, and Modulith test dependencies. Enable `spring.threads.virtual.enabled=true` and `spring.main.keep-alive=true` in runtime configuration. Define closed Kotlin module metadata with explicit allowed dependencies from `docs/architecture/modulith.md`; expose only module API packages and keep implementation packages internal. Configure jOOQ runtime integration only; defer code generation until a domain schema exists.
 
-- [ ] **Step 4: Add application health and Railway container behavior**
+- [ ] **Step 4: Add application health and container behavior**
 
-Expose only Actuator health/readiness endpoints, require PostgreSQL in non-test profiles, and explicitly include `db` in the readiness health group after Flyway runs. Build a non-root JDK 25 runtime image. The Docker image must accept Railway's `PORT`, terminate gracefully, and not embed credentials.
+Expose only Actuator health/readiness endpoints, require PostgreSQL in non-test profiles, and explicitly include `db` in the readiness health group after Flyway runs. Build a non-root JDK 25 runtime image. The Docker image must accept the configured `PORT`, terminate gracefully, and not embed credentials.
 
 - [ ] **Step 5: Run API and container verification**
 
@@ -255,24 +255,24 @@ git add database/migrations packages/api-contracts services/api package.json pnp
 git commit -m "feat: add database and api contract foundation"
 ```
 
-### Task 6: Add Railway configuration, change-aware CI, and repository documentation
+### Task 6: Add container configuration, change-aware CI, and repository documentation
 
 **Files:**
-- Create: `infra/railway/railway.toml`, `infra/railway/README.md`, `.github/workflows/ci.yml`
+- Create: `infra/arm/compose.yaml`, `infra/arm/README.md`, `.github/workflows/ci.yml`
 - Modify: `README.md`, `docs/README.md`, `docs/operations/capacity-and-cost.md`
-- Test: Railway config parse, Gradle test, web build, macOS build command documentation review
+- Test: Compose config validation, Gradle test, web build, macOS build command documentation review
 
 **Interfaces:**
-- Produces a Railway service configuration with `services/api/Dockerfile`, `/actuator/health/readiness`, no committed secrets, and explicit restart policy.
+- Produces a local service configuration with the API boot JAR, `/actuator/health/readiness`, no committed secrets, and explicit restart policy.
 - Produces CI jobs independently named `macos`, `web`, `api`, `contract`, and `docs`.
 
 - [ ] **Step 1: Write failing repository layout checks**
 
 Create a shell test that requires each monorepo root listed in the spec and rejects legacy root `Projects/` and `Workspace.swift` after migration. Add CI path filters so a docs-only change does not build all applications.
 
-- [ ] **Step 2: Implement Railway and CI configuration**
+- [ ] **Step 2: Implement Compose and CI configuration**
 
-Configure Railway to build the API Dockerfile, bind the platform port, probe readiness, use environment variables for datasource and secrets, and never host DMGs. Configure CI to install pnpm dependencies once, run static web build, API Gradle tests, contract lint, and macOS Tuist tests only when their paths change.
+Configure Compose to run the API boot JAR, bind the platform port, probe readiness, use environment variables for datasource and secrets, and never host DMGs. Configure CI to install pnpm dependencies once, run static web build, API Gradle tests, contract lint, and macOS Tuist tests only when their paths change.
 
 - [ ] **Step 3: Document local commands and operational handoff**
 
@@ -287,7 +287,7 @@ Expected: PASS, with no generated Xcode workspace, build product, environment se
 - [ ] **Step 5: Commit**
 
 ```bash
-git add infra/railway .github/workflows README.md docs package.json pnpm-lock.yaml .gitignore
+git add infra/arm .github/workflows README.md docs package.json pnpm-lock.yaml .gitignore
 git commit -m "ci: add monorepo delivery checks"
 ```
 

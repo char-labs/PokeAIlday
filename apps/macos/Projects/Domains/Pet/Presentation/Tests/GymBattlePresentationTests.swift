@@ -606,7 +606,8 @@ struct GymBattlePresentationTests {
         let store = try FakeRecoveryStore(party: [GamePokemon(species: "Squirtle", level: 6)], item: .potion)
         store.game.setTrainer(name: "Gold", appearance: .male)
         let app = NSApplication.shared, existing = Set(app.windows.map(\.windowNumber))
-        let host = NSHostingView(rootView: PetView(tokenUsageStore: store).environment(\.hgssAssetBundle, bundle))
+        var accountOpened = false
+        let host = NSHostingView(rootView: PetView(tokenUsageStore: store, onOpenCloud: { accountOpened = true }).environment(\.hgssAssetBundle, bundle))
         let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 160, height: 160), styleMask: .borderless, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.contentView = host
@@ -635,8 +636,10 @@ struct GymBattlePresentationTests {
         let settings = try #require(PopoverDestination.menuOrder.firstIndex(of: .account))
         #expect(settings == 7)
         try await press(numberKeys[settings], command: "\(settings + 1)")
-        // 알림 설정, the languages, then the Lounge switch; Enter turns it off.
-        for _ in 0..<(LanguagePreference.all.count + 1) { try await press(125) }
+        try await press(36)
+        #expect(accountOpened)
+        // Account, notifications, languages, then Lounge.
+        for _ in 0..<(LanguagePreference.all.count + 2) { try await press(125) }
         try await press(36)
         #expect(UserDefaults.standard.object(forKey: LoungeSetting.storageKey) as? Bool == false)
         #expect(store.loungeChoices == [false])
@@ -826,7 +829,7 @@ struct GymBattlePresentationTests {
         }
         let bottom = try await scrolled { $0 != top.minY }
         #expect(bottom != top.minY, "the list did not move from \(top.minY)")
-        // Back up to 알림 설정 brings the top back.
+        // Back up to the account button brings the top back.
         for _ in 1..<LocalSettingsRow.all.count { try await press(126) }
         let back = try await scrolled { abs($0 - top.minY) < 1 }
         #expect(abs(back - top.minY) < 1, "the list stopped at \(back), not \(top.minY)")

@@ -9,6 +9,7 @@ data class BattleCatalogRules(
     val species: List<SpeciesBattleDefinition>,
     val matchups: List<TypeMatchup>,
     val abilities: List<AbilityDefinition> = emptyList(),
+    val cloudSpecies: List<PokemonSpecies> = emptyList(),
 ) {
     init {
         val handlers =
@@ -42,7 +43,12 @@ data class BattleCatalogRules(
             )
         require(moves.all { it.handler in handlers && it.supported == (it.handler != "unsupported") })
         require(generation == 4 && maximumMoves == 4 && versionGroup == "heartgold-soulsilver")
-        require(species.size == 151 && species.map { it.dexNumber }.toSet() == (1..151).toSet())
+        val maximum = if (cloudSpecies.isEmpty()) 151 else 251
+        require(species.size == maximum && species.map { it.dexNumber }.toSet() == (1..maximum).toSet())
+        if (cloudSpecies.isNotEmpty()) {
+            require(cloudSpecies.map { it.dexNumber } == (1..maximum).toList())
+            require(cloudSpecies.all { it.baseStats.size == 6 && it.baseStats.all { stat -> stat in 1..255 } })
+        }
         require(moves.map { it.id }.distinct().size == moves.size && moves.all { it.pp in 1..64 && it.power >= 0 })
         require(matchups.size == 17 * 17 && matchups.all { it.factor in setOf(0, 50, 100, 200) })
         require(species.all { s -> s.types.size in 1..2 && "fairy" !in s.types && s.learnset.all { m -> moves.any { it.id == m.moveId } } })

@@ -1,0 +1,37 @@
+name: pokeailday-host
+services:
+  db:
+    restart: unless-stopped
+  api:
+    restart: unless-stopped
+    networks: [default, edge]
+    environment:
+      GOOGLE_CALLBACK_URL: https://${ARM_API_DOMAIN:?set API hostname}/v1/auth/google/callback
+      GITHUB_CALLBACK_URL: https://${ARM_API_DOMAIN:?set API hostname}/v1/auth/github/callback
+      GITHUB_WEB_LOGIN_ENABLED: "false"
+  nginx:
+    image: nginx:1.30.7-alpine
+    platform: linux/arm64
+    cpuset: "0,1"
+    mem_limit: 256m
+    restart: unless-stopped
+    depends_on: [api]
+    networks: [edge]
+    environment:
+      ARM_API_DOMAIN: ${ARM_API_DOMAIN:?set API hostname}
+      NGINX_ENVSUBST_FILTER: ^ARM_API_DOMAIN$
+    ports:
+      - target: 8443
+        published: "${ARM_TLS_PORT:-443}"
+        host_ip: 127.0.0.1
+        protocol: tcp
+    volumes:
+      - ./nginx.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - type: bind
+        source: ${ARM_TLS_DIR:?set certificate directory}
+        target: /etc/nginx/tls
+        read_only: true
+        bind:
+          create_host_path: false
+networks:
+  edge: {}

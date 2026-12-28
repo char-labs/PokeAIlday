@@ -2,7 +2,7 @@ openapi: 3.1.1
 info:
   title: PokeAIlday API
   version: 0.1.0
-  description: GitHub account sessions and versioned game-save synchronization.
+  description: Google and GitHub account sessions with versioned game-save synchronization.
   license:
     name: Proprietary
     identifier: LicenseRef-Proprietary
@@ -11,6 +11,184 @@ servers:
 security:
   - bearerAuth: []
 paths:
+  /v1/cloud/trades:
+    get:
+      operationId: listCloudTrades
+      summary: List recent trade offers and results involving the current account.
+      responses:
+        "200":
+          description: Offers may already be stale or expired. No items are exchanged by listing.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/CloudTrade" }
+        "401": { description: Device session required. }
+        "403": { description: Dashboard sessions cannot trade. }
+        "404": { description: Online trade is disabled by default. }
+  /v1/cloud/trades/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        description: A client-generated UUID shared by all actions and retries for this trade.
+        schema: { type: string, format: uuid }
+    get:
+      operationId: readCloudTrade
+      summary: Recover an uncertain outcome before attempting another trade.
+      responses:
+        "200":
+          description: Current state visible only to the participants.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CloudTrade" }
+        "401": { description: Device session required. }
+        "403": { description: Dashboard sessions cannot trade. }
+        "404": { description: Disabled or inaccessible trade. }
+    post:
+      operationId: updateCloudTrade
+      summary: Offer a party member, accept with another member, confirm or cancel.
+      description: Only final sender confirmation can commit both cloud revisions. If the response is lost, fetch the same trade before retrying.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action: { type: string, enum: [OFFER, ACCEPT, CONFIRM, CANCEL] }
+                peer: { type: string, format: uuid, description: Required for OFFER. }
+                pokemon: { type: string, format: uuid, description: Required for OFFER and ACCEPT. }
+                version: { type: integer, format: int64, minimum: 1, description: Own current save revision for OFFER and ACCEPT. }
+      responses:
+        "200":
+          description: Inspect status before displaying a successful transfer.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CloudTrade" }
+        "400": { description: Invalid request or resulting save. }
+        "401": { description: Device session required. }
+        "403": { description: Dashboard sessions cannot trade. }
+        "404": { description: Disabled or inaccessible trade or peer. }
+        "409": { description: Conflicting action or save revision. }
+        "413": { description: Resulting save exceeds the storage limit. }
+        "422": { description: Ineligible party member. }
+        "429": { description: Too many recent offers. }
+  /v1/cloud/account:
+    get:
+      operationId: cloudAccount
+      summary: Read the account bound to the current session, without enabling game sync.
+      responses:
+        "200":
+          description: Current account
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [userId, providers]
+                properties:
+                  userId: { type: string, format: uuid }
+                  githubLogin: { type: [string, "null"] }
+                  providers:
+                    type: array
+                    minItems: 1
+                    uniqueItems: true
+                    items: { type: string, enum: [google, github] }
+        "401": { description: Device session required. }
+  /v1/cloud/save:
+    get:
+      operationId: readCloudSave
+      summary: Read the most recent local-first snapshot or one of the last five revisions.
+      parameters:
+        - name: version
+          in: query
+          schema: { type: integer, format: int64, minimum: 1 }
+      responses:
+        "200":
+          description: Requested snapshot of the signed-in player.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CloudSave" }
+        "401": { description: Device session required. }
+        "403": { description: Dashboard sessions cannot access saves. }
+        "404": { description: This account has no such revision. }
+    put:
+      operationId: writeCloudSave
+      summary: Append a local game revision after separate consent to sync.
+      description: Zero creates the first revision. A retry of the exact winning snapshot is idempotent. Never retry stale content using a newer base without user review.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [expectedVersion, schemaVersion, state]
+              properties:
+                expectedVersion: { type: integer, format: int64, minimum: 0 }
+                schemaVersion: { type: integer, const: 1 }
+                state: { $ref: "#/components/schemas/CloudGame" }
+      responses:
+        "200":
+          description: Stored revision.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CloudSave" }
+        "400": { description: "Unsupported projection, identifiers or schema." }
+        "401": { description: Device session required. }
+        "403": { description: Dashboard sessions cannot access saves. }
+        "409":
+          description: Stale base. Returns the latest snapshot when present. Keep both copies and ask which to continue.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CloudSave" }
+        "413": { description: State exceeds 2 MiB. }
+  /v1/cloud/history:
+    get:
+      operationId: cloudBattleHistory
+      summary: Read private results for finished server matches and separate self-reported game progress.
+      responses:
+        "200":
+          description: Void and unfinished matches and nearby records are excluded. Rematch wins count distinct opponents with a saved win.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [onlineWins, onlineLosses, onlineDraws, rematchWins, leagueWins]
+                properties:
+                  onlineWins: { type: integer, minimum: 0 }
+                  onlineLosses: { type: integer, minimum: 0 }
+                  onlineDraws: { type: integer, minimum: 0 }
+                  rematchWins: { type: integer, minimum: 0 }
+                  leagueWins: { type: integer, minimum: 0 }
+        "401": { description: Device session required. }
+  /v1/cloud/dashboard:
+    get:
+      operationId: cloudDashboard
+      summary: Read private template settings, defaulting to classic and centered.
+      responses:
+        "200":
+          description: Settings only. This endpoint never changes a GitHub repository.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CloudDashboard" }
+        "401": { description: Device session required. }
+    put:
+      operationId: setCloudDashboard
+      summary: Replace private layout preferences without uploading a game or publishing a README.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CloudDashboard" }
+      responses:
+        "200":
+          description: Saved preferences.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CloudDashboard" }
+        "400": { description: Unsupported template or alignment. }
+        "401": { description: Device session required. }
   /v1/pvp/current:
     get:
       operationId: getCurrentPvp
@@ -474,35 +652,90 @@ paths:
               schema: { $ref: "#/components/schemas/GamePolicy" }
         "400": { description: The policy request is invalid. }
         "503": { description: The configured policy is unavailable. }
+  /v1/auth/attempts:
+    post:
+      operationId: createAppLoginAttempt
+      summary: Bind a five-minute login attempt to a device and S256 challenge.
+      description: Linking requires a live native session on this device. Ordinary login is anonymous.
+      security:
+        - {}
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [deviceId, deviceName, codeChallenge, state]
+              properties:
+                deviceId: { type: string, format: uuid }
+                deviceName: { type: string, minLength: 1, maxLength: 100 }
+                codeChallenge: { type: string, pattern: "^[A-Za-z0-9_-]{43}$" }
+                state: { type: string, pattern: "^[A-Za-z0-9_-]{43}$" }
+                linkProvider: { type: string, enum: [google, github] }
+      responses:
+        "200":
+          description: Single-use reference for the app login page fragment.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [attemptId]
+                properties:
+                  attemptId: { type: string, pattern: "^[A-Za-z0-9_-]{43}$" }
+        "400": { description: "Invalid device, challenge or provider." }
+        "401": { description: Linking requires the initiating device session. }
+        "403": { description: A web session cannot link accounts. }
+        "429": { description: Too many outstanding authentication requests. }
   /v1/auth/github/start:
     get:
       operationId: startGitHubLogin
-      summary: Start GitHub OAuth for a macOS device.
+      summary: Start GitHub OAuth for a macOS device or an enabled same-origin dashboard.
       security: []
+      description: Use the opaque attempt alone for native login. The same-origin browser dashboard sends format=json, deviceId, deviceName and callbackUri instead.
       parameters:
+        - name: attempt
+          in: query
+          schema: { type: string, pattern: "^[A-Za-z0-9_-]{43}$" }
         - name: deviceId
           in: query
-          required: true
           schema: { type: string, format: uuid }
         - name: deviceName
           in: query
-          required: true
           schema: { type: string, maxLength: 120 }
+        - name: callbackUri
+          in: query
+          schema: { type: string, enum: ["pokeailday://auth/callback", web, web-en] }
+        - name: format
+          in: query
+          schema: { type: string, enum: [json] }
+          description: For web callbacks only. Obtain the authorization URL before navigating away from the editor.
       responses:
         "302": { description: Redirects to GitHub authorization. }
-        "200": { description: OAuth flow started. }
+        "200":
+          description: GitHub authorization URL for a browser attempt.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [url]
+                properties:
+                  url: { type: string, format: uri }
         "400": { description: Invalid device parameters. }
+        "410": { description: Attempt expired or already consumed. }
         "429": { description: The shared capacity for pending OAuth attempts has been reached. }
         "503": { description: GitHub OAuth is not configured. }
   /v1/auth/github/callback:
     get:
       operationId: completeGitHubLogin
-      summary: Complete GitHub OAuth and return a device session to the app.
+      summary: Complete GitHub OAuth and return a one-time login code.
       security: []
       parameters:
+        - name: error
+          in: query
+          schema: { type: string }
         - name: code
           in: query
-          required: true
           schema: { type: string }
         - name: state
           in: query
@@ -511,7 +744,68 @@ paths:
       responses:
         "302":
           {
-            description: Redirects to the app with a one-time session code or an invalid_state error.,
+            description: Redirects to the app with a one-time code or to the same-origin dashboard with a code in its fragment.,
+          }
+        "200": { description: OAuth flow completed. }
+        "400": { description: Invalid or expired OAuth state. }
+  /v1/auth/google/start:
+    get:
+      operationId: startGoogleLogin
+      summary: Start Google OAuth for a macOS device or an enabled same-origin dashboard.
+      security: []
+      description: Use the opaque attempt alone for native login. The same-origin browser dashboard sends format=json, deviceId, deviceName and callbackUri instead.
+      parameters:
+        - name: attempt
+          in: query
+          schema: { type: string, pattern: "^[A-Za-z0-9_-]{43}$" }
+        - name: deviceId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: deviceName
+          in: query
+          schema: { type: string, maxLength: 120 }
+        - name: callbackUri
+          in: query
+          schema: { type: string, enum: [web, web-en] }
+        - name: format
+          in: query
+          schema: { type: string, enum: [json] }
+          description: For web callbacks only. Obtain the authorization URL before navigating away from the editor.
+      responses:
+        "302": { description: Redirects to Google authorization. }
+        "200":
+          description: Google authorization URL for a browser attempt.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [url]
+                properties:
+                  url: { type: string, format: uri }
+        "400": { description: Invalid device parameters. }
+        "410": { description: Attempt expired or already consumed. }
+        "429": { description: The shared capacity for pending OAuth attempts has been reached. }
+        "503": { description: Google OAuth is not configured. }
+  /v1/auth/google/callback:
+    get:
+      operationId: completeGoogleLogin
+      summary: Complete Google OAuth and return a one-time login code.
+      security: []
+      parameters:
+        - name: error
+          in: query
+          schema: { type: string }
+        - name: code
+          in: query
+          schema: { type: string }
+        - name: state
+          in: query
+          required: true
+          schema: { type: string }
+      responses:
+        "302":
+          {
+            description: Redirects to the app with a one-time code or to the same-origin dashboard with a code in its fragment.,
           }
         "200": { description: OAuth flow completed. }
         "400": { description: Invalid or expired OAuth state. }
@@ -527,14 +821,24 @@ paths:
             schema:
               type: object
               required: [code]
-              properties: { code: { type: string } }
+              properties:
+                code: { type: string }
+                deviceId:
+                  type: string
+                  format: uuid
+                  description: Device UUID for app login or the initiating tab UUID for web login.
+                codeVerifier:
+                  type: string
+                  pattern: "^[A-Za-z0-9_-]{43}$"
+                  description: Required for app tickets. Never send this to the browser.
       responses:
         "200":
-          description: Device session created.
+          description: Device session created. Browser sessions last one hour and only allow account lookup, dashboard settings, history and logout.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/DeviceSession" }
-        "401": { description: Login code is invalid or expired. }
+        "401": { description: "Invalid, expired or consumed login code, verifier or device binding." }
+        "409": { description: Identity already belongs to another account or would replace a linked provider. }
   /v1/auth/session/refresh:
     post:
       operationId: refreshDeviceSession
@@ -647,6 +951,63 @@ components:
       type: http
       scheme: bearer
   schemas:
+    CloudTrade:
+      type: object
+      required: [id, sender, recipient, firstId, firstVersion, expiresAt, status]
+      properties:
+        id: { type: string, format: uuid }
+        sender: { type: string, format: uuid }
+        recipient: { type: string, format: uuid }
+        firstId: { type: string, format: uuid }
+        firstVersion: { type: integer, format: int64, minimum: 1 }
+        expiresAt: { type: string, format: date-time }
+        status: { type: string, enum: [OFFERED, ACCEPTED, COMPLETED, CANCELLED, EXPIRED, STALE] }
+        secondId: { type: [string, "null"], format: uuid }
+        secondVersion: { type: [integer, "null"], format: int64 }
+        firstPet: { type: [object, "null"] }
+        secondPet: { type: [object, "null"] }
+    CloudDashboard:
+      type: object
+      required: [template, alignment]
+      properties:
+        template: { type: string, enum: [classic, compact, trainer] }
+        alignment: { type: string, enum: [left, center, right] }
+    CloudSave:
+      type: object
+      required: [version, schemaVersion, state, updatedAt]
+      properties:
+        version: { type: integer, format: int64, minimum: 1 }
+        schemaVersion: { type: integer, const: 1 }
+        state: { $ref: "#/components/schemas/CloudGame" }
+        updatedAt: { type: string, format: date-time }
+    CloudGame:
+      type: object
+      description: Local game projection only. Excludes token counters, analytics, CLI records, nearby records, credentials and server authority metadata. Never upload the sealed local file.
+      required: [money, encounterXP, pokemon]
+      properties:
+        money: { type: integer, minimum: 0, maximum: 999999 }
+        encounterXP: { type: integer, minimum: 0 }
+        activeID: { type: string, format: uuid }
+        pokemon:
+          type: array
+          maxItems: 6
+          items:
+            type: object
+            required: [id, progression, moves, hp]
+            properties:
+              id: { type: string, format: uuid }
+              hp: { type: integer, minimum: 0 }
+              moves: { type: array, maxItems: 4, items: { type: object } }
+              progression:
+                type: object
+                required: [profile]
+                properties:
+                  profile:
+                    type: object
+                    required: [speciesName, level]
+                    properties:
+                      speciesName: { type: string, minLength: 1 }
+                      level: { type: integer, minimum: 1, maximum: 100 }
     PvpAction:
       type: object
       additionalProperties: false
