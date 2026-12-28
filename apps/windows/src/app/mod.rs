@@ -34,7 +34,7 @@ use std::os::windows::ffi::OsStrExt;
 use std::path::PathBuf;
 use windows_sys::Win32::Foundation::{
     ERROR_ALREADY_EXISTS, FILETIME, GetLastError, HANDLE, HWND, LPARAM, LRESULT, POINT, RECT, SIZE,
-    WPARAM,
+    WAIT_OBJECT_0, WPARAM,
 };
 use windows_sys::Win32::Globalization::GetUserDefaultUILanguage;
 use windows_sys::Win32::Graphics::Dwm::{
@@ -46,7 +46,10 @@ use windows_sys::Win32::Graphics::Gdi::{
     GetDeviceCaps, GetMonitorInfoW, LOGPIXELSX, MONITOR_DEFAULTTONEAREST, MONITOR_DEFAULTTONULL,
     MONITORINFO, MonitorFromPoint, MonitorFromWindow, ReleaseDC, SelectObject,
 };
-use windows_sys::Win32::Storage::FileSystem::FileTimeToLocalFileTime;
+use windows_sys::Win32::Storage::FileSystem::{
+    FileTimeToLocalFileTime, GetFileVersionInfoSizeW, GetFileVersionInfoW, VS_FIXEDFILEINFO,
+    VerQueryValueW,
+};
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::System::LibraryLoader::GetProcAddress;
 use windows_sys::Win32::System::Power::{
@@ -60,7 +63,8 @@ use windows_sys::Win32::System::SystemServices::{
     GUID_ACDC_POWER_SOURCE, GUID_CONSOLE_DISPLAY_STATE, GUID_POWER_SAVING_STATUS,
 };
 use windows_sys::Win32::System::Threading::{
-    CreateMutexW, GetCurrentProcessId, OpenProcess, PROCESS_SYNCHRONIZE, WaitForSingleObject,
+    CreateMutexW, GetCurrentProcessId, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION,
+    PROCESS_SYNCHRONIZE, QueryFullProcessImageNameW, WaitForSingleObject,
 };
 use windows_sys::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWinEvent};
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::DragDetect;
@@ -264,6 +268,57 @@ fn wait_for_previous() {
     }
 }
 
+/// Whether the pet behind `running` is an older version than this exe and has now quit, so this one can start: a
+/// downloaded update is opened while the old pet is still on the desktop. The old one closes the normal way and saves.
+fn replaced_older(running: HWND) -> bool {
+    let mut pid = 0;
+    // SAFETY: plain queries on a window that may be gone; the process handle is closed here.
+    unsafe {
+        GetWindowThreadProcessId(running, &mut pid);
+        let process = OpenProcess(
+            PROCESS_SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION,
+            0,
+            pid,
+        );
+        if process.is_null() {
+            return false;
+        }
+        let mut path = [0u16; 1024];
+        let mut length = path.len() as u32 - 1;
+        let older = QueryFullProcessImageNameW(process, 0, path.as_mut_ptr(), &mut length) != 0
+            && file_version(&path).is_some_and(|theirs| {
+                pokeailday::update::newer(env!("CARGO_PKG_VERSION"), &theirs) == Some(true)
+            });
+        let ended = older
+            && PostMessageW(running, WM_CLOSE, 0, 0) != 0
+            && WaitForSingleObject(process, 30_000) == WAIT_OBJECT_0;
+        windows_sys::Win32::Foundation::CloseHandle(process);
+        ended
+    }
+}
+
+/// The version resource (`build.rs`) of the exe at `path`, a NUL-terminated string, as `1.0.0`.
+fn file_version(path: &[u16]) -> Option<String> {
+    // SAFETY: the buffer has the size Windows asked for; the queried block lies inside it and is copied out.
+    unsafe {
+        let size = GetFileVersionInfoSizeW(path.as_ptr(), std::ptr::null_mut());
+        let mut data = vec![0u8; size as usize];
+        if size == 0 || GetFileVersionInfoW(path.as_ptr(), 0, size, data.as_mut_ptr().cast()) == 0 {
+            return None;
+        }
+        let (mut info, mut length) = (std::ptr::null_mut(), 0);
+        let root = wide("\\");
+        if VerQueryValueW(data.as_ptr().cast(), root.as_ptr(), &mut info, &mut length) == 0
+            || (length as usize) < size_of::<VS_FIXEDFILEINFO>()
+        {
+            return None;
+        }
+        let info = info.cast::<VS_FIXEDFILEINFO>().read_unaligned();
+        let (ms, ls) = (info.dwFileVersionMS, info.dwFileVersionLS);
+        Some(format!("{}.{}.{}", ms >> 16, ms & 0xffff, ls >> 16))
+    }
+}
+
 fn save_folder() -> Option<PathBuf> {
     let app_data = std::env::var_os("APPDATA").map(PathBuf::from)?;
     Some(app_data.join("PokeAIlday").join("local-v1"))
@@ -271,6 +326,10 @@ fn save_folder() -> Option<PathBuf> {
 
 /// The icon file the toasts' header shows.
 fn toast_icon() -> Option<PathBuf> {
+    if cfg!(feature = "bundled") {
+        // Nothing lies beside the single-file download; `toast::worker` writes the icon here.
+        return Some(save_folder()?.parent()?.join("app.ico"));
+    }
     Some(std::env::current_exe().ok()?.parent()?.join("app.ico"))
 }
 
@@ -308,10 +367,12 @@ pub fn run() {
                 // Still choosing a starter: the desktop briefcase answers instead.
                 running = FindWindowW(wide(starter::INVITE_CLASS).as_ptr(), std::ptr::null());
             }
-            if !running.is_null() {
-                PostMessageW(running, if quit { WM_CLOSE } else { WM_APP_SHOW }, 0, 0);
+            if quit || running.is_null() || !replaced_older(running) {
+                if !running.is_null() {
+                    PostMessageW(running, if quit { WM_CLOSE } else { WM_APP_SHOW }, 0, 0);
+                }
+                return;
             }
-            return;
         }
     }
 

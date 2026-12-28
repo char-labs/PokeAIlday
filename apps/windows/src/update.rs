@@ -87,7 +87,7 @@ pub fn news(current: &str) -> Option<&'static [&'static str]> {
 }
 
 /// Whether dotted version `a` is past `b` (`0.10.0` > `0.9.3`); None when either is not numbers.
-pub(crate) fn newer(a: &str, b: &str) -> Option<bool> {
+pub fn newer(a: &str, b: &str) -> Option<bool> {
     let parts = |v: &str| -> Option<Vec<u64>> { v.split('.').map(|p| p.parse().ok()).collect() };
     let (mut a, mut b) = (parts(a)?, parts(b)?);
     let n = a.len().max(b.len());

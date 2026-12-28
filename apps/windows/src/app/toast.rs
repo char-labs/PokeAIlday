@@ -73,6 +73,16 @@ fn worker(
     let _ = std::thread::Builder::new()
         .name("toasts".into())
         .spawn(move || {
+            if cfg!(feature = "bundled")
+                && let (Some(path), Ok(bytes)) = (
+                    &icon,
+                    pokeailday::assets::read(std::path::Path::new("app.ico")),
+                )
+                && std::fs::read(path).ok().as_deref() != Some(&bytes[..])
+            {
+                let _ = path.parent().map(std::fs::create_dir_all);
+                let _ = std::fs::write(path, bytes);
+            }
             let icon = icon
                 .filter(|i| i.is_file())
                 .map(|i| i.to_string_lossy().into_owned());

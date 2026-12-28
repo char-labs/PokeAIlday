@@ -4305,11 +4305,14 @@ impl Panel {
         if loaded.trade_sequence_pending {
             return;
         }
-        if !animations_on() {
+        let animated = animations_on();
+        loaded.trade_sequence_pending = animated;
+        // Seen once per trade: the party screens still hold the Pokémon that left.
+        self.rebuild_party();
+        if !animated {
             super::trade::act(&pokeailday::ui::trade::Action::Finish);
             return;
         }
-        loaded.trade_sequence_pending = true;
         // 219d5df6 and 79778d13: the battle's HGSS front sprite, in shiny colours for a shiny Pokémon.
         let sheets = |p: &pokeailday::link::pokemon::GamePokemon| {
             let dex = pokeailday::ui::trade::species(snap, p).0;

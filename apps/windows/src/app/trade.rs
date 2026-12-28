@@ -252,10 +252,8 @@ impl App {
     }
 
     fn trade_effects(&mut self) {
+        // No early return without effects: trainers found or gone and the other side's lines only change the screen.
         let effects = self.trade.center.take_effects();
-        if effects.is_empty() {
-            return;
-        }
         let mut presence = false;
         for effect in effects {
             match effect {
