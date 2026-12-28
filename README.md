@@ -17,8 +17,6 @@
 
 <sub>macOS 14 이상 · Apple Silicon·Intel 공용 · Windows 시험판은 [홈페이지](https://pokeailday.com/#download)에서 안내해요</sub>
 
-<img src="https://pokeailday.com/sprites/footage/encounter-ko.png" width="480" alt="풀숲을 지켜보던 피카츄 앞에 야생 포켓몬이 나타난 게임 화면">
-
 </div>
 
 PokeAIlday는 AI 코딩 도구와 함께 자라는 데스크톱 포켓몬 펫이에요. 평소처럼 일하면 그 작업에 쓴 토큰이 경험치가 돼요. 가입 없이 무료로 쓰는 비공식·비영리 팬 프로젝트예요.
@@ -31,9 +29,8 @@ PokeAIlday는 AI 코딩 도구와 함께 자라는 데스크톱 포켓몬 펫이
 - **나누기:** 같은 네트워크에 있는 친구와 포켓몬을 교환하고 대전해요.
 - **자랑하기:** GitHub 프로필 README에 대표 펫을 띄워요.
 
-<div align="center">
-<img src="https://pokeailday.com/sprites/footage/battle-ko.png" width="260" alt="피카츄가 야생 갸라도스와 싸우며 기술을 고르는 배틀 화면">
-</div>
+<img src="https://pokeailday.com/sprites/footage/encounter-ko.png" width="480" alt="풀숲을 지켜보던 피카츄 앞에 야생 포켓몬이 나타난 게임 화면"> | <img src="https://pokeailday.com/sprites/footage/battle-ko.png" width="260" alt="피카츄가 야생 갸라도스와 싸우며 기술을 고르는 배틀 화면">
+--|--|
 
 ## 시작하기
 
