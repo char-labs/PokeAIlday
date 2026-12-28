@@ -12,6 +12,10 @@
 
 - 공개 범위: Windows 시험판 받기와 다운로드 메뉴는 이 페이지와 운영 사이트(`pokeailday.com`)에 모두 나온다(사용자가 직접 써 본 뒤 결정, 2026-12-28). 새 시험판은 이 페이지에서 먼저 확인하고 운영에 배포한다.
 
+## 배포 빌드 (`make windows-dist`)
+
+1.0.0부터 공개하는 실행 파일은 `make windows-dist`로 만든다. release 프로필이라 분석이 운영 프로젝트와 `environment: production`을 쓴다. `POKEAILDAY_MIXPANEL_TOKEN_RELEASE`와 `POKEAILDAY_GITHUB_APP_CLIENT_ID`를 환경 변수로 넣는다. 값이 없거나, 토큰이 `scripts/release_analytics.py`의 운영 프로젝트와 다르거나, 실행 파일에 빌드 PC의 홈 경로가 남으면 멈춘다. 결과는 `apps/windows/target/release-download/`의 `pokeailday-x64.exe`, `pokeailday-arm64.exe`와 각 `.sha256`이다. 이름이 달라 한 릴리스에 함께 올릴 수 있다.
+
 ## 올리기
 
 1. `make windows-check`가 통과한 커밋에서 `make windows-dev-dist`.

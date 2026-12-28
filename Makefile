@@ -4,7 +4,7 @@ export DEVELOPER_DIR
 
 .DEFAULT_GOAL := help
 
-.PHONY: help windows-check windows-build windows-dev-dist web-build contract-lint api-lint api-test api-load-test api-load-constrained api-load-k6 macos-test macos-release-verify macos-audit-en ui-check web-footage web-deploy layout-check check harness-setup harness-sync claude-setup
+.PHONY: help windows-check windows-build windows-dev-dist windows-dist web-build contract-lint api-lint api-test api-load-test api-load-constrained api-load-k6 macos-test macos-release-verify macos-audit-en ui-check web-footage web-deploy layout-check check harness-setup harness-sync claude-setup
 
 help:
 	@printf '%s\n' 'PokeAIlday monorepo commands:' \
@@ -133,6 +133,24 @@ windows-dev-dist: windows-build
 		(cd $$d && shasum -a 256 pokeailday.exe > pokeailday.exe.sha256); \
 	done
 	ls -la apps/windows/target/dev-download/*/*.exe
+
+# Release executables for the GitHub release: the release profile, so analytics is production. The two values come from the
+# environment and are never printed; both must be set. See docs/operations/windows-dev-download.md.
+windows-dist: windows-build
+	@test -n "$$POKEAILDAY_MIXPANEL_TOKEN_RELEASE" && test -n "$$POKEAILDAY_GITHUB_APP_CLIENT_ID" || { echo "windows-dist: set POKEAILDAY_MIXPANEL_TOKEN_RELEASE and POKEAILDAY_GITHUB_APP_CLIENT_ID" >&2; exit 1; }
+	@python3 -c 'import hashlib, os, sys; sys.path.insert(0, "scripts"); from release_analytics import PROJECT_TOKEN_SHA256 as pin; sys.exit(hashlib.sha256(os.environ["POKEAILDAY_MIXPANEL_TOKEN_RELEASE"].encode()).hexdigest() != pin and "windows-dist: not the production Mixpanel project")'
+	rm -rf apps/windows/target/release-download && mkdir -p apps/windows/target/release-download
+	python3 apps/windows/scripts/bundle.py
+	@set -e; cd apps/windows; d=target/release-download; for t in x86_64 aarch64; do \
+		cargo xwin build --features bundled --release --target $$t-pc-windows-msvc --config "target.'cfg(all(windows, target_env = \"msvc\"))'.rustflags=['--remap-path-prefix=$$HOME=~']"; \
+		exe=target/$$t-pc-windows-msvc/release/pokeailday.exe; \
+		! grep -qaF "$$HOME" $$exe || { echo "windows-dist: the exe names this computer's home folder" >&2; exit 1; }; \
+		for v in "$$POKEAILDAY_MIXPANEL_TOKEN_RELEASE" "$$POKEAILDAY_GITHUB_APP_CLIENT_ID"; do \
+			grep -qaF "$$v" $$exe || { echo "windows-dist: the exe lacks a release value" >&2; exit 1; }; done; \
+		case $$t in x86_64) name=pokeailday-x64.exe;; *) name=pokeailday-arm64.exe;; esac; \
+		cp $$exe $$d/$$name; (cd $$d && shasum -a 256 $$name > $$name.sha256); \
+	done
+	ls -la apps/windows/target/release-download/*.exe
 
 macos-release-verify:
 	python3 scripts/verify-macos-release-pair.py "$(PREVIOUS_DMG)" "$(PREVIOUS_MANIFEST)" "$(CANDIDATE_DMG)" "$(CANDIDATE_MANIFEST)" "$(CANDIDATE_APPCAST)" $(if $(filter 1,$(STYLED_DMG)),--styled-dmg)
