@@ -8,7 +8,7 @@ web
 
 ## Users
 
-Claude Code·Codex 같은 AI 도구로 일하는 포켓몬 팬. 한국어 사용자가 우선이고 영어 페이지도 제공한다. 이 사이트의 일은 처음 온 방문자가 무엇인지 이해하고 설치 파일을 받게 하는 것이다(2026-12-07 사용자 확인).
+Claude Code·Codex·Cursor 같은 AI 코딩 도구로 일하는 포켓몬 팬. 한국어 사용자가 우선이고 영어 페이지도 제공한다. 이 사이트의 일은 처음 온 방문자가 무엇인지 이해하고 설치 파일을 받게 하는 것이다(2026-12-07 사용자 확인).
 
 ## Product Purpose
 
@@ -16,13 +16,13 @@ AI 도구로 일하는 동안 화면 한쪽에 포켓몬 펫이 함께 있게 �
 
 ## Positioning
 
-- 실제 AI 작업이 경험치다. Mac에 남은 Claude Code·Codex 토큰 사용량이 포켓몬 경험치가 되고, AI가 작업하는 동안 펫이 뛰어다닌다.
+- 실제 AI 작업이 경험치다. 컴퓨터에 남은 AI 코딩 도구의 토큰 사용량이 포켓몬 경험치가 되고, AI가 작업하는 동안 펫이 뛰어다닌다.
 - 대화와 코드는 기기 밖으로 나가지 않는다. 토큰 처리는 로컬에서만 하고 원본 대화·코드·로그를 올리지 않는다.
 - 비공식·비영리 팬 프로젝트다. 광고·판매·인앱 결제·후원 등 어떤 수익도 내지 않는다.
 
 ## Operating Context
 
-방문자는 Claude Code·Codex를 쓰는 개발 환경에서 링크나 검색으로 들어온다. 지금은 macOS 14 이상(Apple Silicon·Intel) DMG와 Windows 10·11(x64·ARM64) 시험판 zip을 받을 수 있다. 웹·클라우드에서 실행한 AI 작업과 ChatGPT·Claude 채팅은 경험치가 되지 않는다.
+방문자는 Claude Code·Codex 같은 AI 코딩 도구를 쓰는 개발 환경에서 링크나 검색으로 들어온다. 지금은 macOS 14 이상(Apple Silicon·Intel) DMG와 Windows 10·11(x64·ARM64) 시험판 zip을 받을 수 있다. 웹·클라우드에서 실행한 AI 작업과 ChatGPT·Claude 채팅은 경험치가 되지 않는다.
 
 ## Evidence on Hand
 
@@ -37,7 +37,7 @@ AI 도구로 일하는 동안 화면 한쪽에 포켓몬 펫이 함께 있게 �
 
 ## Product
 
-한국어 우선 개발자 대상 데스크톱 팬 펫 소개. macOS 설치 파일과 Windows 시험판을 받을 수 있다. 확인된 Claude Code·Codex 작업에 펫이 반응하고 그 작업의 유효 토큰으로 성장한다. 원본 대화·코드·로그를 업로드하지 않으며 계정·게임 상태·활동 크레딧 동기화는 존재한다.
+한국어 우선 개발자 대상 데스크톱 팬 펫 소개. macOS 설치 파일과 Windows 시험판을 받을 수 있다. 확인된 AI 코딩 도구(Claude Code·Codex·Cursor·Gemini CLI·GitHub Copilot CLI·Antigravity·OpenCode) 작업에 펫이 반응하고 그 작업의 유효 토큰으로 성장한다. 원본 대화·코드·로그를 업로드하지 않으며 계정·게임 상태·활동 크레딧 동기화는 존재한다.
 
 ## Confirmed brief
 

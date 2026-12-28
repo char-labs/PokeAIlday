@@ -14,7 +14,7 @@ const ko = {
   updatesAll: "바뀐 점 모두 보기",
   releasesSeoTitle: "PokeAIlday 업데이트 소식 | 버전별 바뀐 점",
   releasesDescription:
-    "Claude Code·Codex와 함께 자라는 데스크톱 펫 PokeAIlday의 버전별 바뀐 점을 실제 게임 화면과 함께 봐요.",
+    "AI 코딩 도구와 함께 자라는 데스크톱 펫 PokeAIlday의 버전별 바뀐 점을 실제 게임 화면과 함께 봐요.",
   releasesLatest: "최신 버전",
   releasesGet: "최신 버전 받기",
   releasesJump: "버전 바로 가기",
@@ -47,7 +47,8 @@ const ko = {
   heroTitle: "내 AI 작업 공간에",
   heroAccent: "포켓몬이 찾아왔다.",
   heroBody:
-    "Claude Code나 Codex로 일하는 동안 화면 한쪽에서 포켓몬이 함께해요.",
+    "AI 코딩 도구로 일하는 동안 화면 한쪽에서 포켓몬이 함께해요.",
+  heroTools: "Claude Code · Codex · Cursor 등 AI 코딩 도구",
   heroCompanion: "데스크톱에 사는 작은 동료, PokeAIlday.",
   viewGuide: "사용 가이드 보기 →",
   desktopSupport: "AI가 작업을 시작하면 펫이 뛰어다녀요.",
@@ -60,13 +61,13 @@ const ko = {
   aboutTitle: "나는 작업하고,",
   aboutAccent: "포켓몬은 레벨업!",
   aboutBody:
-    "평소처럼 Claude Code나 Codex를 쓰세요. 그 작업에서 쓴 토큰이 포켓몬의 경험치가 돼요.",
+    "평소처럼 AI 코딩 도구를 쓰세요. 그 작업에서 쓴 토큰이 포켓몬의 경험치가 돼요.",
   tokensTitle: "작업 한 번, 경험치 한 걸음",
   tokensBody:
-    "토큰은 AI가 글이나 코드를 읽고 쓸 때 쓰는 단위예요. 앱이 Claude Code와 Codex의 작업량을 컴퓨터에서 읽어 포켓몬 경험치로 바꿔요.",
+    "토큰은 AI가 글이나 코드를 읽고 쓸 때 쓰는 단위예요. 앱이 AI 코딩 도구의 작업량을 컴퓨터에서 읽어 포켓몬 경험치로 바꿔요.",
   desktopTitle: "AI가 일하면 펫이 뛰어다녀요",
   desktopBody:
-    "Claude Code나 Codex가 작업하는 동안 펫이 움직여요. 작업이 끝나면 펫도 쉬어요.",
+    "AI 코딩 도구가 작업하는 동안 펫이 움직여요. 작업이 끝나면 펫도 쉬어요.",
   privacyTitle: "PokeAIlday는 대화와 코드를 보내지 않아요",
   privacyBody:
     "AI에게 보낸 글, 답변, 코드, 도구의 원본 기록은 업로드하지 않아요. 앱 사용 여부 같은 제품 분석 이벤트는 따로 보내요.",
@@ -77,6 +78,8 @@ const ko = {
   noteColumn: "알아둘 점",
   cliActivity: "네, AI가 작업할 때 올라요",
   cliNote: "컴퓨터에 남은 토큰 사용량으로 계산해요.",
+  otherToolsNote:
+    "컴퓨터에 남은 기록으로 계산해요. Cursor는 에디터에서 한 작업만 세고, 토큰 수가 없으면 답변 길이로 추정해요.",
   appActivity: "네, 작업 기록이 남으면 올라요",
   appNote: "Claude Desktop의 Code·Work 세션과 Codex Desktop 채팅은 이 컴퓨터에 남은 사용량으로 계산해요.",
   chatTools: "ChatGPT · Claude 채팅",
@@ -130,7 +133,7 @@ const ko = {
   faqTitle: "출발 전에 궁금한 점",
   faqTokensQuestion: "ChatGPT나 Claude를 웹에서 써도 포켓몬이 자라나요?",
   faqTokensAnswer:
-    "내 컴퓨터에서 실행한 Claude Code·Codex 작업, 그리고 컴퓨터에 기록이 남는 Claude Desktop의 Code·Work 세션과 Codex Desktop 채팅이 경험치가 돼요. ChatGPT·Claude 채팅과 웹·클라우드에서 실행한 Claude Code·Codex 작업(Claude 앱의 클라우드 세션, Codex Cloud 포함)은 컴퓨터에 기록이 남지 않아 경험치가 오르지 않아요.",
+    "내 컴퓨터에서 Claude Code, Codex, Cursor 같은 AI 코딩 도구로 한 작업, 그리고 컴퓨터에 기록이 남는 Claude Desktop의 Code·Work 세션과 Codex Desktop 채팅이 경험치가 돼요. ChatGPT·Claude 채팅과 웹·클라우드에서 실행한 작업(Claude 앱의 클라우드 세션, Codex Cloud 포함)은 컴퓨터에 기록이 남지 않아 경험치가 오르지 않아요.",
   faqPrivacyQuestion: "내 대화나 코드 내용이 서버에 전송되나요?",
   faqPrivacyAnswer:
     "PokeAIlday는 대화와 코드 내용을 서버에 보내지 않아요. 내 컴퓨터에서 돌아가는 로컬 기반 데스크톱 앱이고, 더 나은 업데이트를 위해 앱을 열거나 첫 포켓몬을 고른 시점 같은 분석 이벤트만 보내요.",
@@ -173,7 +176,7 @@ const ko = {
   windowsNote: "Windows 버전을 만들고 있어요. 나오면 여기서 받을 수 있어요.",
   seoTitle: "PokeAIlday · Claude Code·Codex와 함께 자라는 포켓몬 펫",
   description:
-    "Claude Code와 Codex로 일하는 동안 화면 옆에서 뛰어다니고 함께 자라는 데스크톱 포켓몬 펫. macOS에서 쓸 수 있고 Windows는 시험판이에요. 대화와 코드는 보내지 않는 비공식 팬 프로젝트예요.",
+    "Claude Code, Codex, Cursor 같은 AI 코딩 도구로 일하는 동안 화면 옆에서 뛰어다니고 함께 자라는 데스크톱 포켓몬 펫. macOS에서 쓸 수 있고 Windows는 시험판이에요. 대화와 코드는 보내지 않는 비공식 팬 프로젝트예요.",
   platformNote: "macOS · Windows 시험판",
   downloadMenu: {
     button: "다운로드",
@@ -271,7 +274,7 @@ const en: SiteCopy = {
   updatesAll: "See every change",
   releasesSeoTitle: "PokeAIlday updates | What changed in each version",
   releasesDescription:
-    "What changed in each version of PokeAIlday, the desktop pet that grows with Claude Code and Codex, shown with real game screens.",
+    "What changed in each version of PokeAIlday, the desktop pet that grows with your AI coding tools, shown with real game screens.",
   releasesLatest: "Latest version",
   releasesGet: "Get the latest version",
   releasesJump: "Jump to a version",
@@ -304,7 +307,8 @@ const en: SiteCopy = {
   heroTitle: "Your AI workspace,",
   heroAccent: "now with Pokémon.",
   heroBody:
-    "Put a Pokémon on your desktop while you work in Claude Code or Codex.",
+    "Put a Pokémon on your desktop while you work with your AI coding tools.",
+  heroTools: "Claude Code · Codex · Cursor and more",
   heroCompanion: "Meet PokeAIlday, your new desktop companion.",
   viewGuide: "Read the guide →",
   desktopSupport: "When the AI gets to work, your pet runs around.",
@@ -317,13 +321,13 @@ const en: SiteCopy = {
   aboutTitle: "You get to work.",
   aboutAccent: "Your Pokémon levels up.",
   aboutBody:
-    "Use Claude Code or Codex as usual. The tokens those tools use during a task earn XP for your Pokémon.",
+    "Use your AI coding tools as usual. The tokens those tools use during a task earn XP for your Pokémon.",
   tokensTitle: "AI work earns XP",
   tokensBody:
-    "Tokens are the bits of text an AI reads and writes. PokeAIlday reads how many tokens Claude Code or Codex used on your computer and turns that activity into XP.",
+    "Tokens are the bits of text an AI reads and writes. PokeAIlday reads how much your AI coding tools worked on your computer and turns that activity into XP.",
   desktopTitle: "When the AI works, your pet runs around",
   desktopBody:
-    "Your pet moves while Claude Code or Codex is working. When the task is done, your pet takes a break too.",
+    "Your pet moves while your AI coding tools are working. When the task is done, your pet takes a break too.",
   privacyTitle: "PokeAIlday keeps your chats and code private",
   privacyBody:
     "PokeAIlday doesn’t upload your prompts, replies, code, or raw tool logs. The app separately sends product events, such as when you open it.",
@@ -334,6 +338,8 @@ const en: SiteCopy = {
   noteColumn: "Good to know",
   cliActivity: "Yes, when the AI is working",
   cliNote: "XP is based on token usage recorded on your computer.",
+  otherToolsNote:
+    "XP is based on records on your computer. Cursor counts work in the editor only, estimated from the length of its answers when it leaves no token count.",
   appActivity: "Yes, when the session leaves a record",
   appNote: "Code and Work sessions in Claude Desktop and Codex Desktop chats count from the usage they leave on your computer.",
   chatTools: "ChatGPT · Claude chats",
@@ -388,7 +394,7 @@ const en: SiteCopy = {
   faqTokensQuestion:
     "Will using ChatGPT or Claude on the web help my Pokémon grow?",
   faqTokensAnswer:
-    "Claude Code and Codex work that runs on your computer earns XP, and so do Claude Desktop Code and Work sessions and Codex Desktop chats that leave a record on your computer. Chats in ChatGPT or Claude, and Claude Code or Codex tasks run on the web or in the cloud (including cloud sessions in the Claude app and Codex Cloud), leave no record on your computer, so they don’t earn XP.",
+    "Work you do on your computer with AI coding tools like Claude Code, Codex and Cursor earns XP, and so do Claude Desktop Code and Work sessions and Codex Desktop chats that leave a record on your computer. Chats in ChatGPT or Claude, and tasks run on the web or in the cloud (including cloud sessions in the Claude app and Codex Cloud), leave no record on your computer, so they don’t earn XP.",
   faqPrivacyQuestion: "Are my conversations or code sent to a server?",
   faqPrivacyAnswer:
     "PokeAIlday does not send your conversations or code to a server. It is a desktop app that runs locally on your computer, and it only sends analytics events, such as opening the app or choosing a starter, to help improve updates.",
@@ -432,7 +438,7 @@ const en: SiteCopy = {
   windowsNote: "We're building the Windows version. It will be available here.",
   seoTitle: "PokeAIlday · The Pokémon pet that grows with Claude Code & Codex",
   description:
-    "A desktop Pokémon pet that runs around and grows with you while you work in Claude Code or Codex. Available on macOS, with a Windows beta. Your chats and code are never uploaded. Unofficial fan project.",
+    "A desktop Pokémon pet that runs around and grows with you while you work with AI coding tools like Claude Code, Codex and Cursor. Available on macOS, with a Windows beta. Your chats and code are never uploaded. Unofficial fan project.",
   platformNote: "macOS · Windows beta",
   downloadMenu: {
     button: "Download",

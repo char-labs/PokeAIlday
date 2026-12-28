@@ -189,7 +189,7 @@ export default function LandingPage({ locale }: { locale: Locale }) {
               </a>
             </div>
             <p className="hero-note">
-              Claude Code · Codex
+              {copy.heroTools}
               <br />
               {copy.desktopSupport}
             </p>
@@ -292,6 +292,11 @@ export default function LandingPage({ locale }: { locale: Locale }) {
                   <th scope="row">Claude Code · Codex</th>
                   <td data-label={copy.growthColumn}>{copy.cliActivity}</td>
                   <td data-label={copy.noteColumn}>{copy.cliNote}</td>
+                </tr>
+                <tr>
+                  <th scope="row">Cursor · Gemini CLI · GitHub Copilot CLI · Antigravity · OpenCode</th>
+                  <td data-label={copy.growthColumn}>{copy.cliActivity}</td>
+                  <td data-label={copy.noteColumn}>{copy.otherToolsNote}</td>
                 </tr>
                 <tr>
                   <th scope="row">Claude Desktop · Codex Desktop</th>

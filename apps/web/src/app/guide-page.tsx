@@ -30,7 +30,7 @@ const chapters: Record<Locale, Chapter[]> = {
       clip: "pet",
       nav: "펫",
       title: "펫을 내 화면에 맞추기",
-      body: "Claude Code나 Codex로 평소처럼 일하면 경험치가 쌓여요. 펫의 크기와 움직임은 마음대로 바꿔요.",
+      body: "AI 코딩 도구로 평소처럼 일하면 경험치가 쌓여요. 펫의 크기와 움직임은 마음대로 바꿔요.",
       steps: [
         "펫을 끌어서 원하는 자리에 놓아요.",
         "펫을 우클릭하면 고정, 미니 펫, 이름, 크기를 바꾸는 메뉴가 나와요.",
@@ -102,7 +102,7 @@ const chapters: Record<Locale, Chapter[]> = {
       clip: "pet",
       nav: "Pet",
       title: "Make the pet fit your screen",
-      body: "Work with Claude Code or Codex as usual and your Pokémon earns XP. Its size and movement are up to you.",
+      body: "Work with your AI coding tools as usual and your Pokémon earns XP. Its size and movement are up to you.",
       steps: [
         "Drag the pet to where you want it.",
         "Right-click the pet to keep it in place, make it mini, show its name or change its size.",
