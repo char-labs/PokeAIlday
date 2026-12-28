@@ -10,13 +10,13 @@
 - 빌드: `make windows-dev-dist`가 `pokeailday.exe`와 `pokeailday.exe.sha256`을 `apps/windows/target/dev-download/` 아래 `x86_64/`와 `aarch64/`에 각각 만든다. cargo 프로필 `dev-dist`는 release 최적화에 `debug-assertions`만 켠 것이라 분석이 디버그 Mixpanel 토큰과 `environment: development`를 쓴다. `debug_assertions`를 읽는 게임 코드는 없다. 빌드할 때 `POKEAILDAY_MIXPANEL_TOKEN_DEBUG`가 없으면 멈춘다. 토큰 없이 올릴 때는 `NO_ANALYTICS=1`을 붙인다. GitHub 프로필 펫의 연결 기능은 `POKEAILDAY_GITHUB_APP_CLIENT_ID`도 환경 변수로 넣어야 켜지고, 없으면 **GIF로 저장**만 보인다. 두 값 모두 Git에 넣지 않는다.
 - 다운로드는 `pokeailday.exe` 하나다. `scripts/bundle.py`가 준비된 그림·글꼴·데이터 목록을 만들고 `bundled` 빌드가 파일을 내장한다. 압축 해제나 설치가 필요 없다. `dist/`는 VM 개발용이며 그대로 올리지 않는다.
 
-- 공개 범위: Windows 테스트가 끝날 때까지 Windows 받기와 다운로드 메뉴는 이 페이지에만 올린다. 운영 사이트(`pokeailday.com`)에는 배포하지 않는다(사용자 결정 2026-12-25). 그래서 웹의 Windows 받기, 헤더 다운로드 메뉴, "시험판" 문구는 `POKEAILDAY_WINDOWS_BETA=1`로 빌드할 때만 나온다. `make web-deploy`에는 이 값을 넣지 않는다.
+- 공개 범위: Windows 시험판 받기와 다운로드 메뉴는 이 페이지와 운영 사이트(`pokeailday.com`)에 모두 나온다(사용자가 직접 써 본 뒤 결정, 2026-12-28). 새 시험판은 이 페이지에서 먼저 확인하고 운영에 배포한다.
 
 ## 올리기
 
 1. `make windows-check`가 통과한 커밋에서 `make windows-dev-dist`.
 2. 두 파일의 이름이 같으므로 `char-labs/PokeAIlday-downloads`에 아키텍처별 사전 릴리스를 만든다. `windows-v<버전>-dev.<번호>-x64`에는 x86_64, `windows-v<버전>-dev.<번호>-arm64`에는 aarch64의 실행 파일과 체크섬을 올린다. Latest로 표시하지 않는다.
-3. `releaseWindowsX64Url`과 `releaseWindowsArmUrl`을 각각 공개된 실행 파일 주소와 대조하고 `POKEAILDAY_WINDOWS_BETA=1 make web-build`를 돌린다. 이어서 `printf '/*\n  X-Robots-Tag: noindex, nofollow\n' > apps/web/out/_headers`를 실행하고 `npx wrangler deploy -c apps/windows/dev-download/wrangler.jsonc`로 올린다. `_headers`는 `out/`에만 둔다. `public/`에 넣으면 운영 빌드에도 들어간다.
+3. `releaseWindowsX64Url`과 `releaseWindowsArmUrl`을 각각 공개된 실행 파일 주소와 대조하고 `make web-build`를 돌린다. 이어서 `printf '/*\n  X-Robots-Tag: noindex, nofollow\n' > apps/web/out/_headers`를 실행하고 `npx wrangler deploy -c apps/windows/dev-download/wrangler.jsonc`로 올린다. `_headers`는 `out/`에만 둔다. `public/`에 넣으면 운영 빌드에도 들어간다.
 4. `curl -I https://dev.pokeailday.com/`로 200과 `x-robots-tag`, 두 링크에서 각각 받은 실행 파일의 SHA-256이 `.sha256`과 같은지 확인한다.
 
 ## 한계

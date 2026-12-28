@@ -3,10 +3,6 @@ export type Locale = "ko" | "en";
 type SiteNotice = { id: string; text: string; link: string; href: string } | null;
 const installerNoticeId = "2026-12-04-installer";
 
-// The Windows beta (download menu, links and copy) is for dev.pokeailday.com only until Windows testing
-// is done. Build with POKEAILDAY_WINDOWS_BETA=1 to show it; pokeailday.com builds leave it unset.
-export const windowsBeta = process.env.POKEAILDAY_WINDOWS_BETA === "1";
-
 const ko = {
   skip: "본문으로 건너뛰기",
   home: "PokeAIlday 홈",
@@ -176,12 +172,9 @@ const ko = {
   notFoundDialog: "잠만보가 길을 막고 자고 있다…",
   windowsNote: "Windows 버전을 만들고 있어요. 나오면 여기서 받을 수 있어요.",
   seoTitle: "PokeAIlday · Claude Code·Codex와 함께 자라는 포켓몬 펫",
-  description: `Claude Code와 Codex로 일하는 동안 화면 옆에서 뛰어다니고 함께 자라는 데스크톱 포켓몬 펫. ${
-    windowsBeta
-      ? "macOS에서 쓸 수 있고 Windows는 시험판이에요."
-      : "지금은 macOS에서 쓸 수 있고 Windows 버전을 만들고 있어요."
-  } 대화와 코드는 보내지 않는 비공식 팬 프로젝트예요.`,
-  platformNote: windowsBeta ? "macOS · Windows 시험판" : "macOS · Windows 준비 중",
+  description:
+    "Claude Code와 Codex로 일하는 동안 화면 옆에서 뛰어다니고 함께 자라는 데스크톱 포켓몬 펫. macOS에서 쓸 수 있고 Windows는 시험판이에요. 대화와 코드는 보내지 않는 비공식 팬 프로젝트예요.",
+  platformNote: "macOS · Windows 시험판",
   downloadMenu: {
     button: "다운로드",
     pick: "컴퓨터에 맞는 버전을 골라 주세요.",
@@ -438,10 +431,9 @@ const en: SiteCopy = {
   notFoundDialog: "Snorlax is asleep, blocking the path…",
   windowsNote: "We're building the Windows version. It will be available here.",
   seoTitle: "PokeAIlday · The Pokémon pet that grows with Claude Code & Codex",
-  description: `A desktop Pokémon pet that runs around and grows with you while you work in Claude Code or Codex. Available on macOS, with a Windows ${
-    windowsBeta ? "beta" : "version in development"
-  }. Your chats and code are never uploaded. Unofficial fan project.`,
-  platformNote: windowsBeta ? "macOS · Windows beta" : "macOS · Windows in development",
+  description:
+    "A desktop Pokémon pet that runs around and grows with you while you work in Claude Code or Codex. Available on macOS, with a Windows beta. Your chats and code are never uploaded. Unofficial fan project.",
+  platformNote: "macOS · Windows beta",
   downloadMenu: {
     button: "Download",
     pick: "Choose the version for your computer.",
