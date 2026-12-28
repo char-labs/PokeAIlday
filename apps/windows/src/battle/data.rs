@@ -67,10 +67,16 @@ pub struct EncounterEntry {
     pub weight: i64,
     pub minimum_level: i64,
     pub requires_special_victories: bool,
+    /// Legendary rows only; other Johto rows use `is_open`.
+    pub minimum_johto_badges: i64,
+    /// Legendary rows only: the party's median level that opens the row, on top of `minimum_level` in the window.
+    pub minimum_median_level: i64,
+    /// Always appears at `minimum_level`.
+    pub fixed_level: bool,
 }
 
 #[derive(Deserialize)]
-struct RawEncounter(u32, u32, String, i64, i64, bool);
+struct RawEncounter(u32, u32, String, i64, i64, bool, i64, i64, bool);
 
 impl RawEncounter {
     fn entry(self) -> EncounterEntry {
@@ -81,6 +87,9 @@ impl RawEncounter {
             weight: self.3,
             minimum_level: self.4,
             requires_special_victories: self.5,
+            minimum_johto_badges: self.6,
+            minimum_median_level: self.7,
+            fixed_level: self.8,
         }
     }
 }

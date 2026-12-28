@@ -59,6 +59,12 @@ enum LocalBattleCatalog {
     struct Encounter: Decodable {
         let dexNumber: Int; let minimumBadges: Int; let category: String; let weight: Int; let minimumLevel: Int
         let requiresSpecialVictories: Bool?
+        /// Legendary rows only; other Johto rows use `isOpen`.
+        let minimumJohtoBadges: Int?
+        /// Legendary rows only: the party's median level that opens the row, on top of `minimumLevel` in the window.
+        let minimumMedianLevel: Int?
+        /// Always appears at `minimumLevel`.
+        let fixedLevel: Bool?
     }
     struct Tier: Decodable { let badgeCount: Int; let basisPoints: [String: Int] }
     struct Encounters: Decodable {
@@ -105,7 +111,9 @@ enum LocalBattleCatalog {
             let up = night ? nightOwls : dayBugs, down = night ? dayBugs : nightOwls
             let weight = up.contains(entry.dexNumber) ? entry.weight * 2 : down.contains(entry.dexNumber) ? entry.weight / 2 : entry.weight
             return Encounter(dexNumber: entry.dexNumber, minimumBadges: entry.minimumBadges, category: entry.category, weight: weight,
-                             minimumLevel: entry.minimumLevel, requiresSpecialVictories: entry.requiresSpecialVictories)
+                             minimumLevel: entry.minimumLevel, requiresSpecialVictories: entry.requiresSpecialVictories,
+                             minimumJohtoBadges: entry.minimumJohtoBadges,
+                             minimumMedianLevel: entry.minimumMedianLevel, fixedLevel: entry.fixedLevel)
         }
     }
     static let uniqueEncounters = encounters.species.filter { $0.category == "L" }

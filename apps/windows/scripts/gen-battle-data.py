@@ -95,13 +95,15 @@ data = {
     "matchups": [[m["attack"], m["defense"], m["factor"]] for m in battle["matchups"] if m["factor"] != 100],
     "encounters": [
         [e["dexNumber"], e["minimumBadges"], e["category"], e["weight"], e["minimumLevel"],
-         bool(e.get("requiresSpecialVictories"))]
+         bool(e.get("requiresSpecialVictories")), e.get("minimumJohtoBadges", 0),
+         e.get("minimumMedianLevel", 0), bool(e.get("fixedLevel"))]
         for e in encounters["species"]
     ],
     # Johto stage 4: #152+ rows, drawn with the Kanto ones (`LocalBattleCatalog.johtoEncounterSpecies`).
     "johto_encounters": [
         [e["dexNumber"], e["minimumBadges"], e["category"], e["weight"], e["minimumLevel"],
-         bool(e.get("requiresSpecialVictories"))]
+         bool(e.get("requiresSpecialVictories")), e.get("minimumJohtoBadges", 0),
+         e.get("minimumMedianLevel", 0), bool(e.get("fixedLevel"))]
         for e in encounters["johtoSpecies"]
     ],
     "tiers": [[t["badgeCount"], t["basisPoints"]] for t in encounters["tiers"]],

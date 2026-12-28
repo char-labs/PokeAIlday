@@ -101,7 +101,8 @@ extension TrainerGame {
         for entry in entries {
             lowerBound -= entry.weight
             guard roll >= lowerBound else { continue }
-            guard gymBadgeTier >= entry.minimumBadges, entry.minimumLevel <= localWildLevelRange.upperBound,
+            guard gymBadgeTier >= entry.minimumBadges, johtoBadgeTier >= entry.minimumJohtoBadges ?? 0,
+                  entry.minimumLevel <= localWildLevelRange.upperBound, localLevelCenter >= entry.minimumMedianLevel ?? 0,
                   entry.requiresSpecialVictories != true || (hasDefeated(.green) && hasDefeated(.red)),
                   let species = KantoSpecies.species(dexNumber: entry.dexNumber),
                   !wildCaughtUniqueSpecies.contains(entry.dexNumber),
@@ -112,7 +113,8 @@ extension TrainerGame {
         return nil
     }
 
-    /// Lugia, Ho-Oh and Celebi (spec 2026-12-17-johto-generation section 8): the same slots and rules as the Kanto five,
+    /// Lugia, Ho-Oh and Celebi (specs 2026-12-17-johto-generation section 8, 2026-12-28-legendary-encounter-conditions):
+    /// the same slots and one-per-species rules as the Kanto five,
     /// in a roll on its own stream so the tier points and the wild stream stay as they are (app choice).
     func localJohtoUniqueEncounter(seed: UInt64) -> LocalBattleCatalog.Encounter? {
         var random = LocalBattleRandom(state: seed ^ 0x4A4F_4854_4F4C_4547)
@@ -320,6 +322,7 @@ extension TrainerGame {
             level = max(selected.minimumLevel, window.lowerBound + random.next(window.count))
             // App choice (spec 2026-12-17-johto-generation section 1): a baby comes at the bottom of the window.
             if LocalWildEncounterPolicy.babies.contains(selected.dexNumber) { level = max(selected.minimumLevel, window.lowerBound) }
+            if selected.fixedLevel == true { level = selected.minimumLevel }
             dex = localWildEvolution(of: selected, level: &level, seed: attemptSeed, johto: johto, night: night)
             if !recentWildSpecies.contains(dex) || !LocalWildEvolution.restsAfterAppearing(dex, johto: johto) { break }
         }

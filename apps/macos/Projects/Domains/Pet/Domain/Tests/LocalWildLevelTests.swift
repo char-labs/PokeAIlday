@@ -4,7 +4,7 @@ import Testing
 
 struct LocalWildLevelTests {
     @Test func uniqueSpeciesHaveExactSharesPerTenThousandEncounters() throws {
-        // Lv.70 so that every legendary floor (Mewtwo and Mew Lv.70) is inside the wild window.
+        // Lv.70 so that every legendary floor (Mewtwo Lv.70) is inside the wild window.
         var game = try readyGame(levels: [70, 70, 70])
         func shares(_ game: TrainerGame) -> [Int: Int] {
             var counts: [Int: Int] = [:]
@@ -20,7 +20,7 @@ struct LocalWildLevelTests {
         let birds = [144: 8, 145: 8, 146: 8]
         for defeated in [[], ["green"], ["red"]] {
             game.defeatedSpecialTrainers = defeated
-            #expect(shares(game) == birds)
+            #expect(shares(game) == birds.merging([151: 1]) { $1 })
         }
         game.defeatedSpecialTrainers = ["green", "red"]
         game.caughtSpecies += [144, 145, 146, 150, 151]
@@ -40,7 +40,10 @@ struct LocalWildLevelTests {
             let created = copy.createLocalEncounter(now: Date(), seed: seed)
             #expect(created)
             let dex = try #require(copy.pendingEncounter?.pokemon.serverStats?.dexNumber)
-            if let target = game.localUniqueEncounter(for: roll) { #expect(dex == target.dexNumber) }
+            if let target = game.localUniqueEncounter(for: roll) {
+                #expect(dex == target.dexNumber)
+                if let fixed = [150: 70, 151: 50][dex] { #expect(copy.pendingEncounter?.pokemon.progression.profile.level == fixed) }
+            }
             else { #expect(![144, 145, 146, 150, 151].contains(dex)) }
             if seen.count == 30 { break }
         }
@@ -211,15 +214,17 @@ struct LocalWildLevelTests {
             #expect(wild.progression.profile.level <= 31, "\(wild.name) Lv.\(wild.progression.profile.level)")
             #expect(wild.name != "Rhydon")
         }
-        // Mew now has the same Lv.70 floor as Mewtwo; with the eighth badge, Green and Red beaten, a Lv.50 party
-        // meets only the birds, and a Lv.70 party meets all five.
-        #expect(LocalBattleCatalog.encounters.species.first { $0.dexNumber == 151 }?.minimumLevel == 70)
+        // Spec 2026-12-28-legendary-encounter-conditions: with the eighth badge a Lv.50 median meets the birds and Mew,
+        // a Lv.49 one only the birds, and Mewtwo waits for a Lv.70 window with Green and Red beaten.
         var legends = try readyGame(levels: [50])
         for badge in GymBadge.allCases { legends.applyGymBattleResult(.init(badge: badge, outcome: .victory)) }
-        legends.defeatedSpecialTrainers = ["green", "red"]
         func uniques(_ game: TrainerGame) -> Set<Int> { Set((9_900..<10_000).compactMap { game.localUniqueEncounter(for: $0)?.dexNumber }) }
+        #expect(uniques(legends) == [144, 145, 146, 151])
+        legends.pokemon[0] = GamePokemon(species: "Bulbasaur", level: 49)
         #expect(uniques(legends) == [144, 145, 146])
         legends.pokemon[0] = GamePokemon(species: "Bulbasaur", level: 70)
+        #expect(uniques(legends) == [144, 145, 146, 151])
+        legends.defeatedSpecialTrainers = ["green", "red"]
         #expect(uniques(legends) == [144, 145, 146, 150, 151])
     }
 

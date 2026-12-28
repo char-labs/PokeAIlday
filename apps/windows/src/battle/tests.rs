@@ -470,6 +470,59 @@ fn a_roamer_runs_keeps_its_hp_and_is_gone_once_caught() {
     assert!(t.roaming_legends.is_empty());
 }
 
+/// `JohtoLegendaryTests`, `LocalWildLevelTests` (spec 2026-12-28-legendary-encounter-conditions): what opens Mewtwo,
+/// Mew, Lugia, Ho-Oh and Celebi, and the fixed levels.
+#[test]
+fn legends_open_at_their_badges_and_median_and_come_at_a_fixed_level() {
+    let d = data();
+    let cx = Cx {
+        d,
+        lang: Language::Korean,
+        link: false,
+        mirrored: false,
+        foe: None,
+    };
+    let trainer = |level: i64, johto: usize, victories: bool| {
+        let mut lead = Fighter::new(d, "Typhlosion", level, "lead".into());
+        lead.refresh_stats(d, &mut Random(1), Some([31; 6]), Some("hardy"));
+        let mut t = Trainer::new(vec![lead]);
+        t.badges = 8;
+        t.encounter_xp = 400;
+        t.earned_johto_badges = vec![("zephyr".to_owned(), 0); johto];
+        t.wild_caught_unique = vec![243, 244, 245];
+        if victories {
+            t.defeated_special_trainers = vec!["green".into(), "red".into()];
+        }
+        t
+    };
+    let open = |t: &Trainer| {
+        let mut found: Vec<u32> = [&d.encounters, &d.johto_encounters]
+            .into_iter()
+            .flat_map(|rows| {
+                (9_900..10_000)
+                    .filter_map(|roll| t.unique_encounter(&cx, roll, rows).map(|e| e.dex))
+            })
+            .collect();
+        found.sort_unstable();
+        found.dedup();
+        found
+    };
+    assert_eq!(open(&trainer(49, 8, false)), [144, 145, 146]);
+    assert_eq!(open(&trainer(50, 7, false)), [144, 145, 146, 151]);
+    assert_eq!(open(&trainer(50, 8, false)), [144, 145, 146, 151, 249, 250]);
+    assert_eq!(open(&trainer(70, 0, true)), [144, 145, 146, 150, 151, 251]);
+
+    let t = trainer(80, 8, true);
+    for (name, level) in [("Mewtwo", 70), ("Mew", 50), ("Lugia", 50), ("Ho-Oh", 50)] {
+        let met = (0..200_000u64).find_map(|seed| {
+            let mut probe = t.clone();
+            probe.create_encounter_at(&cx, 1_000_000, seed, false);
+            probe.pending.filter(|p| p.species == name)
+        });
+        assert_eq!(met.map(|p| p.level), Some(level), "{name}");
+    }
+}
+
 /// `LocalSwitchPlaybackTests.trappedActivePokemonBlocksOnlyVoluntarySwitch`: binding, Ingrain, Mean Look and
 /// trapping Abilities hold the active Pokémon in on a voluntary switch, in a local and a nearby battle.
 #[test]

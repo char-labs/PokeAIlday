@@ -398,7 +398,7 @@ impl Trainer {
     }
 
     /// `localUniqueEncounter(for:in:)`: each legend owns fixed slots at the top of the 10,000-point roll.
-    fn unique_encounter<'a>(
+    pub(super) fn unique_encounter<'a>(
         &self,
         cx: &Cx,
         roll: i64,
@@ -420,7 +420,9 @@ impl Trainer {
                 .iter()
                 .all(|t| self.has_defeated(t.raw()));
             if i64::from(entry.minimum_badges) > self.badges
+                || entry.minimum_johto_badges > self.johto_badge_tier() as i64
                 || entry.minimum_level > self.wild_level_range().1
+                || entry.minimum_median_level > self.level_center()
                 || (entry.requires_special_victories && !special_victories)
                 || self.wild_caught_unique.contains(&entry.dex)
                 || held
@@ -988,6 +990,9 @@ impl Trainer {
             // A baby comes at the bottom of the window.
             if BABIES.contains(&selected.dex) {
                 level = selected.minimum_level.max(low);
+            }
+            if selected.fixed_level {
+                level = selected.minimum_level;
             }
             dex = self.wild_evolution(cx, &selected, &mut level, attempt_seed, night);
             if !self.recent_wild_species.contains(&dex) || !rests_after_appearing(cx, dex) {
