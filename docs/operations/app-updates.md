@@ -87,6 +87,8 @@ v0.2.9 이하 빌드는 `.com`만 읽어 앱 안에서 새 버전을 알 수 없
 
 Release `build-dmg.sh`는 DMG 옆에 같은 빌드의 `PokeAIlday.app.dSYM`(공개 미리보기는 `PokeAIlday-public-preview.app.dSYM`)을 남긴다. 공개 저장소·다운로드에는 올리지 않고, 배포 Mac의 `~/Library/Application Support/PokeAIlday-release/dSYMs/vX.Y.Z-<build>/`에 릴리스마다 보관한다(다음 빌드가 DMG 옆 dSYM을 덮어쓴다). 보관 뒤 `dwarfdump --uuid`가 DMG 안 앱의 실행 파일과 같은지 확인한다. Mixpanel `app_crashed`의 `appBinaryUUID`가 `dwarfdump --uuid`와 같은 dSYM을 골라 `atos -arch arm64 -o <dSYM>/Contents/Resources/DWARF/PokeAIlday -l 0x100000000 <0x100000000 + appFrames 값>`으로 줄을 찾는다([크래시 진단 명세](../specs/2026-12-04-crash-diagnostics.md)).
 
+`build-dmg.sh`는 DMG에 넣는 Release 앱에서 로컬·디버그·Swift 심볼을 제거하고, 세이브 키 조립 코드의 이름이 남아 있으면 빌드를 중단한다. UUID와 코드 오프셋은 그대로라서 위 dSYM으로 계속 해석할 수 있다. 이 처리는 역공학을 어렵게 할 뿐이다. Swift 타입 메타데이터, 앱 안의 그림·JSON, 앱에 들어 있는 세이브 키는 여전히 추출할 수 있으므로 앱에 서버 비밀값을 넣지 않는다.
+
 최소 버전을 올릴 때 호환 가능한 published 릴리스가 필요하다. 문제가 생기면 enforcement를 끄고 더 큰 policyVersion으로 복구한다. 이미 배포한 build 번호를 재사용하지 않는다.
 
 ## 보존과 실패 처리

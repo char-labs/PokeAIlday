@@ -79,6 +79,20 @@ if [[ -f "$MANIFEST" ]]; then
 fi
 PACKAGED_APP="$STAGING_DIRECTORY/PokeAIlday.app"
 cp -R "$APP" "$PACKAGED_APP"
+if [[ "$CONFIGURATION" == Release ]]; then
+  # Names help reverse engineering; crash reports only need offsets and the dSYM kept below. Sparkle stays as shipped.
+  for framework in "$PACKAGED_APP"/Contents/Frameworks/*.framework(N); do
+    [[ "${framework:t}" == Sparkle.framework ]] && continue
+    strip -x -S -T "$framework/Versions/A/${framework:t:r}"
+    codesign --force --sign "$SIGNING_IDENTITY" "${PACKAGE_SIGNING_FLAGS[@]}" "$framework"
+  done
+  strip -x -S -T "$PACKAGED_APP/Contents/MacOS/PokeAIlday"
+  packaged_symbols=$(nm "$PACKAGED_APP/Contents/MacOS/PokeAIlday")
+  if [[ "$packaged_symbols" == *OwnerBuildSaveKey* ]]; then
+    print -u2 "The packaged app still names the save key code."
+    exit 1
+  fi
+fi
 NOTICES_DIRECTORY="$PACKAGED_APP/Contents/Resources/Notices"
 mkdir -p "$NOTICES_DIRECTORY"
 cp "$REPOSITORY_ROOT/LICENSE" "$REPOSITORY_ROOT/THIRD_PARTY_NOTICES.md" "$NOTICES_DIRECTORY/"
