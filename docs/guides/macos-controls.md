@@ -262,7 +262,7 @@ English에서는 포켓몬·기술·특성·성격·도구·타입 이름과 설
 
 ## AI 작업 반응
 
-펫은 Codex Chat·Computer Use와 Claude Code·로컬 Work의 작업이 로컬 기록으로 확인되면 춤춥니다. Claude Desktop과 ChatGPT를 전면에서 사용할 때는 최근 입력에 반응합니다. Codex·Claude Computer Use가 다른 앱을 조작할 때도 작업을 감지할 수 있습니다. 확인된 작업의 유효 토큰은 경험치와 조우 게이지에 반영합니다. Claude Chat은 전면 사용 시간이 조우 게이지에 쌓입니다. [상세 정책](../domain/progression.md).
+펫은 Codex Chat·Computer Use와 Claude Code·로컬 Work의 작업이 로컬 기록으로 확인되면 춤춥니다. Claude Desktop과 ChatGPT를 전면에서 사용할 때는 최근 입력에 반응합니다. Codex·Claude Computer Use가 다른 앱을 조작할 때도 작업을 감지할 수 있습니다. Antigravity·Gemini CLI·GitHub Copilot CLI·OpenCode·Cursor IDE의 작업도 로컬 기록으로 감지합니다. 확인된 작업의 유효 토큰은 경험치와 조우 게이지에 반영합니다. Claude Chat은 전면 사용 시간이 조우 게이지에 쌓입니다. [상세 정책](../domain/progression.md).
 
 ## 관동 체육관
 

@@ -6,6 +6,7 @@
 
 ## 명시된 승인·설계·검토 상태
 
+- [Antigravity·Gemini CLI·Copilot CLI·OpenCode·Cursor 작업 추적](2026-12-28-more-agent-usage-sources.md) — Implemented (2026-12-28) — 다섯 도구의 로컬 기록으로 춤추고 적립한다(macOS·Windows). Cursor는 응답 길이로 추정한다. 다섯 도구를 실제 프로그램으로, Windows 감지 지연 수정을 VM에서 확인했고, Cursor 승인 대기·Antigravity IDE 실물 확인이 남았다.
 - [웹 업데이트 소식 페이지와 실제 게임 화면 영상](2026-12-25-web-release-notes-and-footage.md) — Implemented (2026-12-25) — `/updates/`에 버전별 바뀐 점을 모으고 앱이 그린 게임 영상을 보여 준다.
 - [웹 사용 가이드 페이지](2026-12-25-web-guide-page.md) — Implemented (2026-12-25) — `/guide/`에서 설치부터 스타팅 가방, 배틀, 가방, 라운지까지 실제 앱 영상으로 알려 준다.
 - [GitHub 프로필 펫의 사용과 이탈 분석](2026-12-23-github-pet-analytics.md) — Implementing (2026-12-23 테스트, 실제 GitHub 연결·운영 Mixpanel 수신 확인 남음) — 연결, 게시, 제거, 해제 이벤트와 `githubPetStatus` 속성으로 사용자 수와 이탈 지점을 본다.

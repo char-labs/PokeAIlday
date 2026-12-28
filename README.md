@@ -3,7 +3,7 @@
 PokeAIlday is an unofficial, non-commercial macOS Pokémon fan pet that dances and grows with confirmed Claude Code and Codex work. It is a monorepo containing the local-first macOS app,
 its future static landing page, and a server foundation for later releases.
 
-The macOS app reads Claude Code and Codex turn events and token counts locally. Tokens associated with a confirmed turn contribute to XP, including its final usage recorded shortly after completion. Opening Claude Desktop, ChatGPT, or Codex leaves the pet idle. Prompt and response content stays private.
+The macOS app reads Claude Code and Codex turn events and token counts locally. The macOS and Windows apps also read the local records of Antigravity, Gemini CLI, GitHub Copilot CLI, OpenCode and the Cursor IDE; Cursor stores no usable token counts, so its share is estimated from the length of its answers. Tokens associated with a confirmed turn contribute to XP, including its final usage recorded shortly after completion. Opening Claude Desktop, ChatGPT, or Codex leaves the pet idle. Prompt and response content stays private.
 
 The approved future boundary keeps single-player progression, encounters and battles on the client; the server handles accounts, casual PvP, trading and cloud saves/synchronization. Local Pokémon may enter casual online play. Snapshot-choice and concurrent-progress-merge synchronization remain alternatives under review. See the [responsibility spec](docs/specs/2026-11-09-client-server-responsibilities.md) and [server design draft](docs/specs/2026-11-09-online-services-design.md). This does not enable online features in the current app.
 
