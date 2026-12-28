@@ -72,8 +72,8 @@ Game artwork lives in a separate private repository (`private-assets`). Without 
 
 ## License and rights
 
-Original code, documentation and the [logo and icon](apps/web/public/brand) are available under the [MIT License](LICENSE).
+Original code and documentation are available under the [MIT License](LICENSE).
 
-Pokémon artwork, game text and data, names and trademarks are not covered by the MIT License and belong to their respective owners. Fonts and other third-party materials keep their own licenses. See the [third-party notices](THIRD_PARTY_NOTICES.md) for sources and unresolved permissions.
+Pokémon artwork, game text and data, names, trademarks and the Poké Ball-based [logo and icon](apps/web/public/brand) are not covered by the MIT License. All Pokémon rights belong to their respective owners. Fonts and other third-party materials keep their own licenses. See the [third-party notices](THIRD_PARTY_NOTICES.md) for sources and unresolved permissions.
 
 PokeAIlday is not affiliated with, endorsed or sponsored by Nintendo, Creatures Inc., GAME FREAK or The Pokémon Company. It earns no money from ads, sales, donations or anything else.

@@ -85,7 +85,7 @@ the absence of `REUSE.toml` alone does not invalidate an otherwise documented li
 ## PokeAIlday logo and icon
 
 - Files: `apps/web/public/brand/*.svg`.
-- Drawn for this project with OpenAI's GPT through Codex on 2026-12-28. They contain no game artwork and are offered under the project's MIT license to the extent the project holds rights in them.
+- Drawn for this project with OpenAI's GPT through Codex on 2026-12-28. They contain no copied game artwork. The symbol refers to the Poké Ball, whose design and trademark rights remain with the Pokémon rights holders, so the logo and icon are excluded from the project's MIT grant.
 
 ## Dependencies and distribution
 
