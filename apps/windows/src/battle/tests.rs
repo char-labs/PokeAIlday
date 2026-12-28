@@ -509,11 +509,20 @@ fn legends_open_at_their_badges_and_median_and_come_at_a_fixed_level() {
     };
     assert_eq!(open(&trainer(49, 8, false)), [144, 145, 146]);
     assert_eq!(open(&trainer(50, 7, false)), [144, 145, 146, 151]);
-    assert_eq!(open(&trainer(50, 8, false)), [144, 145, 146, 151, 249, 250]);
-    assert_eq!(open(&trainer(70, 0, true)), [144, 145, 146, 150, 151, 251]);
+    assert_eq!(
+        open(&trainer(50, 8, false)),
+        [144, 145, 146, 151, 249, 250, 251]
+    );
+    assert_eq!(open(&trainer(70, 0, true)), [144, 145, 146, 150, 151]);
 
     let t = trainer(80, 8, true);
-    for (name, level) in [("Mewtwo", 70), ("Mew", 50), ("Lugia", 50), ("Ho-Oh", 50)] {
+    for (name, level) in [
+        ("Mewtwo", 70),
+        ("Mew", 50),
+        ("Lugia", 50),
+        ("Ho-Oh", 50),
+        ("Celebi", 50),
+    ] {
         let met = (0..200_000u64).find_map(|seed| {
             let mut probe = t.clone();
             probe.create_encounter_at(&cx, 1_000_000, seed, false);

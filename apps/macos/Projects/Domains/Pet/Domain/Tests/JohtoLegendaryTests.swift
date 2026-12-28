@@ -9,7 +9,7 @@ struct JohtoLegendaryTests {
     /// Slots out of 10,000: Lugia and Ho-Oh like Mewtwo (0.05%), Celebi like Mew (0.01%).
     private static let slots = [249: 5, 250: 5, 251: 1]
 
-    /// Every Kanto and Johto badge and a Lv.70 window (Celebi's floor, as Mewtwo). Roamers already caught, so they stay out.
+    /// Every Kanto and Johto badge and a Lv.70 party. Roamers already caught, so they stay out.
     private func game(defeated: [String] = ["green", "red"], level: Int = 70, johtoBadges: Int = 8) throws -> TrainerGame {
         var game = try JohtoEncounterFingerprint.readyGame(levels: [level, level, level])
         for badge in GymBadge.allCases { game.applyGymBattleResult(.init(badge: badge, outcome: .victory)) }
@@ -45,29 +45,20 @@ struct JohtoLegendaryTests {
         return try #require(seed)
     }
 
-    /// Spec 2026-12-28-legendary-encounter-conditions: Lugia and Ho-Oh need the eighth Johto badge and a Lv.50 median, not Green and Red.
-    @Test func lugiaAndHoOhOpenWithTheEighthJohtoBadgeAndAMedianOf50() throws {
-        let birds = [249: 5, 250: 5]
-        #expect(shares(try game(defeated: [], level: 50)) == birds)
+    /// Spec 2026-12-28-legendary-encounter-conditions: the three need the eighth Johto badge and a Lv.50 median, not Green and Red.
+    @Test func theyOpenWithTheEighthJohtoBadgeAndAMedianOf50() throws {
+        #expect(shares(try game(defeated: [], level: 50)) == Self.slots)
         #expect(shares(try game(defeated: [], level: 50, johtoBadges: 7)).isEmpty)
         // A Lv.49 median reaches Lv.50 in its window, but the median itself must be 50.
         #expect(shares(try game(defeated: [], level: 49)).isEmpty)
         for level in [50, 70, 100] {
             let game = try game(defeated: [], level: level)
-            for dex in birds.keys {
+            for dex in Self.slots.keys {
                 let wild = try #require(encounter(game, seed: try seed(meeting: dex, in: game)))
                 #expect(wild.serverStats?.dexNumber == dex)
                 #expect(wild.progression.profile.level == 50)
             }
         }
-    }
-
-    @Test func celebiStillWaitsForGreenAndRedAtLevel70() throws {
-        for defeated in [[], ["green"], ["red"]] { #expect(shares(try game(defeated: defeated))[251] == nil) }
-        #expect(shares(try game()) == Self.slots)
-        #expect(shares(try game(johtoBadges: 0)) == [251: 1])
-        // Below the Lv.70 floor it waits, as Mewtwo does.
-        #expect(shares(try game(level: 68))[251] == nil)
     }
 
     @Test func eachIsDrawnAtItsChanceThroughTheWildEncounter() throws {
@@ -76,7 +67,7 @@ struct JohtoLegendaryTests {
             let seed = try seed(meeting: dex, in: game)
             let wild = try #require(encounter(game, seed: seed))
             #expect(wild.serverStats?.dexNumber == dex)
-            #expect(dex == 251 ? wild.progression.profile.level >= 70 : wild.progression.profile.level == 50)
+            #expect(wild.progression.profile.level == 50)
         }
         // Over 200,000 seeds: 0.05% is 100 (σ ≈ 10), 0.01% is 20 (σ ≈ 4.5); bounds are about three σ.
         var counts: [Int: Int] = [:]

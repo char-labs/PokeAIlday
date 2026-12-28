@@ -1839,8 +1839,10 @@
       "minimumBadges": 8,
       "category": "L",
       "weight": 1,
-      "minimumLevel": 70,
-      "requiresSpecialVictories": true
+      "minimumLevel": 50,
+      "minimumJohtoBadges": 8,
+      "minimumMedianLevel": 50,
+      "fixedLevel": true
     }
   ]
 }
