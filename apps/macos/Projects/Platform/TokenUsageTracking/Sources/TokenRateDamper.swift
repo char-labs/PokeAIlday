@@ -1,7 +1,7 @@
 import Foundation
 
 /// Local play credits the first `fullRate` tokens of each minute in full and the rest of that minute at half, shared by
-/// Claude and Codex, so many parallel sessions and subagents still grow faster but not in proportion
+/// all agents, so many parallel sessions and subagents still grow faster but not in proportion
 /// (spec 2026-12-16-parallel-token-damping). Minutes come from the usage rows' own timestamps, so the credit does not
 /// depend on how the rows are batched into reads.
 final class TokenRateDamper: @unchecked Sendable {

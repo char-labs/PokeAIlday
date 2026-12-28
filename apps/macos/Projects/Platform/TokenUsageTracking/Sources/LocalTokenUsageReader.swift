@@ -31,6 +31,8 @@ public final class LocalTokenUsageReader: @unchecked Sendable {
     private let codexRoots: [URL]
     private let codexActivity: AgentActivityReader
     private let claudeActivity: AgentActivityReader
+    /// Antigravity, Gemini CLI, Copilot CLI, OpenCode and Cursor; only with the default folders, as tests bring their own.
+    private let otherActivity: OtherAgentActivityReader?
     private let homeDiscovery: AgentHomeDiscovery?
     /// Folders already read once; one first read after the initial scan is history, not new usage.
     private var scannedRoots = Set<String>()
@@ -98,7 +100,7 @@ public final class LocalTokenUsageReader: @unchecked Sendable {
         self.init(claudeRoot: claudeRoot, codexRoot: codexRoot, collectionStartedAt: collectionStartedAt, homeDiscovery: nil)
     }
 
-    init(claudeRoot: URL, codexRoot: URL, collectionStartedAt: Date, homeDiscovery: AgentHomeDiscovery?) {
+    init(claudeRoot: URL, codexRoot: URL, collectionStartedAt: Date, homeDiscovery: AgentHomeDiscovery?, otherAgentsHome: URL? = nil) {
         self.claudeRoot = claudeRoot
         let home = FileManager.default.homeDirectoryForCurrentUser
         let defaultRoot = home.appending(path: ".codex/sessions")
@@ -113,8 +115,12 @@ public final class LocalTokenUsageReader: @unchecked Sendable {
         // Homes set at launch (an alias, an Orca account or profile, a cmux profile) are read from running agents.
         let discovery = homeDiscovery ?? (isDefaultCodexRoot && isDefaultClaudeRoot ? AgentHomeDiscovery(defaults: .standard) : nil)
         self.homeDiscovery = discovery
-        // Claude and Codex share one per-minute allowance.
+        // All agents share one per-minute allowance.
         let rateDamper = TokenRateDamper()
+        self.otherActivity = (otherAgentsHome ?? (isDefaultCodexRoot && isDefaultClaudeRoot ? home : nil)).map {
+            OtherAgentActivityReader(home: $0, collectionStartedAt: collectionStartedAt, rateDamper: rateDamper,
+                                     copilotHomes: { Array(discovery?.homes().copilot ?? []) })
+        }
         self.codexActivity = AgentActivityReader(provider: .codex, roots: roots, collectionStartedAt: collectionStartedAt,
             discoveredRoots: { Self.folders(discovery?.homes().codex, "sessions") }, rateDamper: rateDamper)
         let workRoot = isDefaultClaudeRoot
@@ -131,10 +137,9 @@ public final class LocalTokenUsageReader: @unchecked Sendable {
     }
 
     public func readAgentActivity() -> AgentActivityObservation {
-        let codex = codexActivity.read()
-        let claude = claudeActivity.read()
-        return AgentActivityObservation(isActive: codex.isActive || claude.isActive,
-            confirmedTokens: codex.confirmedTokens + min(claude.confirmedTokens, Int.max - codex.confirmedTokens))
+        let observations = [codexActivity.read(), claudeActivity.read()] + (otherActivity.map { [$0.read()] } ?? [])
+        return AgentActivityObservation(isActive: observations.contains { $0.isActive },
+            confirmedTokens: observations.reduce(0) { $0 + min($1.confirmedTokens, Int.max - $0) })
     }
 
     public func readSnapshot() -> TokenUsageSnapshot {

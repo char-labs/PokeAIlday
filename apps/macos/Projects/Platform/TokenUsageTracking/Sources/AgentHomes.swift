@@ -2,16 +2,19 @@ import Darwin
 import Foundation
 
 /// Agent home folders chosen at launch: an alias (`CODEX_HOME=… codex`), an Orca account or Claude profile, or a
-/// cmux agent profile. Codex writes `$CODEX_HOME/sessions`, Claude Code `$CLAUDE_CONFIG_DIR/projects`.
+/// cmux agent profile. Codex writes `$CODEX_HOME/sessions`, Claude Code `$CLAUDE_CONFIG_DIR/projects`, Copilot CLI
+/// `$COPILOT_HOME/session-state`.
 struct AgentHomes: Equatable, Sendable {
     var codex: Set<URL> = []
     var claude: Set<URL> = []
+    var copilot: Set<URL> = []
 
-    static let variables = ["CODEX_HOME", "CLAUDE_CONFIG_DIR"]
+    static let variables = ["CODEX_HOME", "CLAUDE_CONFIG_DIR", "COPILOT_HOME"]
 
     mutating func formUnion(_ other: AgentHomes) {
         codex.formUnion(other.codex)
         claude.formUnion(other.claude)
+        copilot.formUnion(other.copilot)
     }
 
     /// One process that may be an agent CLI. A reused pid has another start time, and `exec` changes the name.
@@ -27,7 +30,7 @@ struct AgentHomes: Equatable, Sendable {
         return { running(known: &known) }
     }
 
-    /// The homes of the user's running `claude`/`codex` processes. Only the two home variables are kept.
+    /// The homes of the user's running `claude`/`codex`/`copilot` processes. Only the home variables are kept.
     /// A process under 10 seconds old is read again next time: just after a fork it still shows its parent's arguments.
     static func running(known: inout [Candidate: AgentHomes], now: Date = Date(), candidates: () -> [Candidate] = candidates,
                         arguments: (pid_t) -> [UInt8]? = processArguments) -> AgentHomes {
@@ -62,22 +65,24 @@ struct AgentHomes: Equatable, Sendable {
     /// The native Claude Code binary is named for its version (`~/.local/share/claude/versions/2.1.322`), so the
     /// kernel lists it as `2.1.322`; `ps` shows `claude` because that is its `argv[0]`.
     static func isCandidate(_ name: String) -> Bool {
-        ["claude", "codex", "node"].contains(name) || (!name.isEmpty && name.allSatisfy { $0.isNumber || $0 == "." })
+        ["claude", "codex", "copilot", "node"].contains(name) || (!name.isEmpty && name.allSatisfy { $0.isNumber || $0 == "." })
     }
 
-    /// Homes named in one process's `KERN_PROCARGS2` buffer, if it is a Claude Code or Codex process.
+    /// Homes named in one process's `KERN_PROCARGS2` buffer, if it is a Claude Code, Codex or Copilot CLI process.
     /// A `node` process counts only when it runs the npm-installed CLI.
     static func homes(name: String, processArguments buffer: [UInt8]) -> AgentHomes {
         guard let (executable, arguments, environment) = parse(buffer) else { return AgentHomes() }
         let command = ((arguments.first ?? "") as NSString).lastPathComponent
         var isClaude = command == "claude" || executable.contains("/claude/versions/")
         var isCodex = command == "codex"
+        var isCopilot = command == "copilot"
         if name == "node" || command == "node" {
             // A shebang launch passes the linked bin path (`/usr/local/bin/claude`), not the package path.
             let script = arguments.dropFirst().first ?? ""
             let command = (script as NSString).lastPathComponent
             isClaude = command == "claude" || script.contains("@anthropic-ai/claude-code/")
             isCodex = command == "codex" || script.contains("@openai/codex/")
+            isCopilot = command == "copilot" || script.contains("@github/copilot/")
         }
         var homes = AgentHomes()
         // An empty or relative value names no folder this app can find.
@@ -86,6 +91,7 @@ struct AgentHomes: Equatable, Sendable {
         }
         if isCodex, let home = url("CODEX_HOME") { homes.codex.insert(home) }
         if isClaude, let home = url("CLAUDE_CONFIG_DIR") { homes.claude.insert(home) }
+        if isCopilot, let home = url("COPILOT_HOME") { homes.copilot.insert(home) }
         return homes
     }
 
@@ -150,7 +156,7 @@ final class AgentHomeDiscovery: @unchecked Sendable {
                 return FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory) && isDirectory.boolValue
             }.map { URL(fileURLWithPath: $0, isDirectory: true) })
         }
-        known = AgentHomes(codex: folders("codex"), claude: folders("claude"))
+        known = AgentHomes(codex: folders("codex"), claude: folders("claude"), copilot: folders("copilot"))
     }
 
     func homes(now: Date = Date()) -> AgentHomes {
@@ -166,7 +172,8 @@ final class AgentHomeDiscovery: @unchecked Sendable {
     }
 
     private func save() {
-        defaults?.set(["codex": known.codex.map(\.path).sorted(), "claude": known.claude.map(\.path).sorted()],
+        defaults?.set(["codex": known.codex.map(\.path).sorted(), "claude": known.claude.map(\.path).sorted(),
+                       "copilot": known.copilot.map(\.path).sorted()],
                       forKey: Self.defaultsKey)
     }
 }

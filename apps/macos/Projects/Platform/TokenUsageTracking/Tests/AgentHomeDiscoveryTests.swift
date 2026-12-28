@@ -36,12 +36,13 @@ struct AgentHomeDiscoveryTests {
 
     @Test func onlyTheHomeVariablesOfAgentProcessesAreKept() throws {
         let environment = ["PATH=/usr/bin", "OPENAI_API_KEY=secret", "CLAUDE_CONFIG_DIR=/Users/me/.claude-work",
-                           "CODEX_HOME=/Users/me/.codex-work"]
+                           "CODEX_HOME=/Users/me/.codex-work", "COPILOT_HOME=/Users/me/.copilot-work"]
         // An npm install runs Claude Code as `node /usr/local/bin/claude` through the bin link's shebang.
         let node = processArguments(argc: 2, executable: "/usr/local/bin/node", ["node", "/usr/local/bin/claude"] + environment)
         let parsed = try #require(AgentHomes.parse(node))
         #expect(parsed.arguments == ["node", "/usr/local/bin/claude"])
-        #expect(parsed.environment == ["CLAUDE_CONFIG_DIR": "/Users/me/.claude-work", "CODEX_HOME": "/Users/me/.codex-work"])
+        #expect(parsed.environment == ["CLAUDE_CONFIG_DIR": "/Users/me/.claude-work", "CODEX_HOME": "/Users/me/.codex-work",
+                                       "COPILOT_HOME": "/Users/me/.copilot-work"])
         #expect(AgentHomes.homes(name: "node", processArguments: node)
             == AgentHomes(claude: [URL(fileURLWithPath: "/Users/me/.claude-work", isDirectory: true)]))
 
@@ -55,6 +56,12 @@ struct AgentHomeDiscoveryTests {
                                      ["/usr/local/lib/node_modules/@openai/codex/vendor/aarch64-apple-darwin/codex/codex"] + environment)
         #expect(AgentHomes.homes(name: "codex", processArguments: codex)
             == AgentHomes(codex: [URL(fileURLWithPath: "/Users/me/.codex-work", isDirectory: true)]))
+        let copilotHome = AgentHomes(copilot: [URL(fileURLWithPath: "/Users/me/.copilot-work", isDirectory: true)])
+        let copilot = processArguments(argc: 1, executable: "/opt/homebrew/bin/copilot", ["copilot"] + environment)
+        #expect(AgentHomes.isCandidate("copilot") && AgentHomes.homes(name: "copilot", processArguments: copilot) == copilotHome)
+        let npm = processArguments(argc: 2, executable: "/usr/local/bin/node",
+                                   ["node", "/usr/local/lib/node_modules/@github/copilot/npm-loader.js"] + environment)
+        #expect(AgentHomes.homes(name: "node", processArguments: npm) == copilotHome)
         // Another program carrying the variables (a dev server, a test) names no agent home.
         let server = processArguments(argc: 2, executable: "/usr/local/bin/node", ["node", "/srv/server.js"] + environment)
         #expect(AgentHomes.homes(name: "node", processArguments: server) == AgentHomes())
@@ -103,12 +110,12 @@ struct AgentHomeDiscoveryTests {
         let alias = root.appending(path: "codex-work", directoryHint: .isDirectory)
         let removed = root.appending(path: "claude-gone", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: alias, withIntermediateDirectories: true)
-        let seen = AgentHomes(codex: [alias], claude: [removed])
+        let seen = AgentHomes(codex: [alias], claude: [removed], copilot: [alias])
         #expect(AgentHomeDiscovery(interval: 0, defaults: defaults) { seen }.homes() == seen)
 
         // Relaunched with no agent running: the folder that still exists is known before any process is seen.
         let relaunched = AgentHomeDiscovery(interval: 0, defaults: defaults) { AgentHomes() }
-        #expect(relaunched.homes() == AgentHomes(codex: [alias]))
+        #expect(relaunched.homes() == AgentHomes(codex: [alias], copilot: [alias]))
         let rollout = alias.appending(path: "sessions/2026/12/02/rollout-short.jsonl")
         try write("{\"type\":\"session_meta\",\"payload\":{\"id\":\"short\"}}\n" + codexUsage(1_000), to: rollout)
         let reader = LocalTokenUsageReader(claudeRoot: root.appending(path: "claude"), codexRoot: root.appending(path: "codex"),
