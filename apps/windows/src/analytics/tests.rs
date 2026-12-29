@@ -531,3 +531,21 @@ fn diagnostic_requires_the_same_process_and_carries_only_version_and_exception()
         ]
     );
 }
+
+#[test]
+fn crash_marker_survives_delivery_and_a_stale_device_file() {
+    let mut queue: Queue = serde_json::from_str(r#"{"items":[]}"#).unwrap();
+    let mut crash = Event::new("app_crashed", vec![]);
+    assert!(queue.push_crash(&crash, &context()));
+    // Retry the original payload if the first file replacement failed.
+    let stored = serde_json::to_vec(&queue).unwrap();
+    let mut restored: Queue = serde_json::from_slice(&stored).unwrap();
+    crash.time_ms += 86_400_000;
+    assert!(!restored.push_crash(&crash, &context()));
+    assert_eq!(restored.items.len(), 1);
+    restored.delivered(1);
+    let mut empty: Queue = serde_json::from_slice(&serde_json::to_vec(&restored).unwrap()).unwrap();
+    assert!(!empty.push_crash(&crash, &context()));
+    assert!(empty.items.is_empty());
+    assert!(empty.push_crash(&Event::new("app_crashed", vec![]), &context()));
+}

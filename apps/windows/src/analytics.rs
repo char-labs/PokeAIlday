@@ -626,9 +626,25 @@ pub struct Queued {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Queue {
     pub items: Vec<Queued>,
+    /// Survives delivery and pruning, even if the separate device file still has an old stamp.
+    #[serde(default)]
+    last_crash: Option<String>,
 }
 
 impl Queue {
+    pub fn push_crash(&mut self, event: &Event, context: &Context) -> bool {
+        if self.last_crash.as_ref() == Some(&event.id) {
+            return false;
+        }
+        self.push(Queued {
+            endpoint: Endpoint::Track,
+            time_ms: event.time_ms,
+            body: context.track(event, false),
+        });
+        self.last_crash = Some(event.id.clone());
+        true
+    }
+
     /// Adds one payload; the oldest go when the queue is full.
     pub fn push(&mut self, item: Queued) {
         self.items.push(item);
