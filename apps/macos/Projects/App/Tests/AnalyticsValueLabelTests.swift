@@ -25,6 +25,8 @@ struct AnalyticsValueLabelTests {
         #expect(["app", "disconnect", "readme"].allSatisfy { isLabeled("removedFrom", $0) })
         #expect(["user", "expired"].allSatisfy { isLabeled("disconnectReason", $0) })
         #expect(["user", "anotherMac"].allSatisfy { isLabeled("autoPublishReason", $0) })
+        #expect(AnalyticsBattlePhase.allCases.allSatisfy { isLabeled("battlePhase", $0.rawValue) })
+        #expect(AnalyticsPanelVisibility.allCases.allSatisfy { isLabeled("panelVisibility", $0.rawValue) })
         #expect(isLabeled("item", "github"))
         #expect(["enabled", "requiresApproval", "failed"].allSatisfy { isLabeled("loginItemStatus", $0) })
         #expect(["checking", "downloading", "validating", "extracting", "preparing", "installing"].allSatisfy { isLabeled("failedStage", $0) })

@@ -74,10 +74,12 @@ struct AnalyticsDisplayTrackerTests {
         var game = starter()
         var tracker = AnalyticsDisplayTracker(game: game)
 
-        let events = apply(tracker.resolve(.battleStalled, game: game), to: &game)
+        let events = apply(tracker.resolve(.battleStalled(.recall, panel: .covered), game: game), to: &game)
 
         #expect(events.map(\.name) == ["battle_blocked"])
         #expect(events.first?.properties["reason"] == .string("timeout"))
+        #expect(events.first?.properties["battlePhase"] == .string("recall"))
+        #expect(events.first?.properties["panelVisibility"] == .string("covered"))
     }
 
     @Test func panelOpenIsMeaningfulOnlyWhenTheUserOpensAGrowthPanel() {

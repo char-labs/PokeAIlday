@@ -86,8 +86,9 @@ extension PetView {
         .task(id: battleStallKey) {
             // Restarts whenever the phase changes; waiting for the user never sets a key.
             guard battleStallKey != nil else { return }
+            let phase = battleStallPhase
             do { try await Task.sleep(for: PetViewTiming.battleStallTimeout) } catch { return }
-            store.recordDisplay(.battleStalled)
+            store.recordDisplay(.battleStalled(phase, panel: PixelGamePanelVisibility.current))
         }
         .onChange(of: store.connectionIssue) { _, issue in
             if issue != nil { showsConnectionPanel = true; showsStatus = true }

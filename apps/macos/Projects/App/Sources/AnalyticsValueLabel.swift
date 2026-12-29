@@ -39,6 +39,13 @@ enum AnalyticsValueLabel {
         "shownFrom": ["entrance": "배틀 등장", "idle": "명령 대기", "page": "앞 대사 페이지"],
         "kind": ["levelUp": "레벨업", "moveLearning": "기술 습득", "evolution": "진화"],
         "battleKind": ["wild": "야생", "gym": "관장전", "trainer": "트레이너전"],
+        "battlePhase": [
+            "entrance": "배틀 등장", "trainer": "트레이너 등장·퇴장", "weather": "날씨", "confusion": "혼란",
+            "residual": "턴 종료 피해·회복", "battleExit": "배틀 화면 닫기", "defeat": "패배", "recall": "포켓몬 불러들이기",
+            "sendOut": "포켓몬 내보내기", "forcedExit": "포켓몬 강제 퇴장", "capture": "포획", "faint": "기절",
+            "statChange": "능력 변화", "experience": "경험치", "move": "기술·HP 변화", "remote": "온라인 배틀",
+        ],
+        "panelVisibility": ["visible": "보임", "covered": "가려짐", "closed": "닫힘"],
         "boss": ["green": "그린", "red": "레드"],
         "badge": ["boulder": "1 그레이배지(웅)", "cascade": "2 블루배지(이슬)", "thunder": "3 오렌지배지(마티스)",
                   "rainbow": "4 레인보우배지(민화)", "soul": "5 핑크배지(독수)", "marsh": "6 골드배지(초련)",

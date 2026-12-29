@@ -55,8 +55,10 @@ struct AnalyticsDisplayTracker {
             return [.marker(key: AnalyticsTransition.encounterKey(id)) { id in
                 AnalyticsEvent(name: "encounter_opened", properties: ["encounterId": .string(id.uuidString)])
             }]
-        case .battleStalled:
-            return [.event(AnalyticsEvent(name: "battle_blocked", properties: ["reason": .string("timeout")]))]
+        case let .battleStalled(phase, panel):
+            return [.event(AnalyticsEvent(name: "battle_blocked", properties: [
+                "reason": .string("timeout"), "battlePhase": .string(phase.rawValue), "panelVisibility": .string(panel.rawValue),
+            ]))]
         case let .battleStep(id):
             guard let pending = pendingResult, pending.stepID == id else { return [] }
             pendingResult = nil

@@ -297,6 +297,13 @@ private final class PanelAnchorView: NSView {
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 }
 
+@MainActor enum PixelGamePanelVisibility {
+    static var current: AnalyticsPanelVisibility {
+        let panel = NSApp.windows.first { $0 is PixelGamePanel && $0.isVisible }
+        return AnalyticsPanelVisibility(isOpen: panel != nil, isUncovered: panel?.occlusionState.contains(.visible) == true)
+    }
+}
+
 private final class PixelGamePanel: NSPanel {
     // Under XCTest the panel must not take the keyboard from whoever is typing on this Mac.
     override var canBecomeKey: Bool { NSClassFromString("XCTestCase") == nil }

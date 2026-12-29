@@ -10,6 +10,12 @@ extension PetView {
         return battleSteps.first?.id.uuidString ?? "entrance"
     }
 
+    var battleStallPhase: AnalyticsBattlePhase {
+        if frames.live.entrance { return .entrance }
+        if frames.live.remote { return .remote }
+        return battleSteps.first.map(AnalyticsBattlePhase.init(step:)) ?? .entrance
+    }
+
     var battlePlaybackKey: String {
         "\(updateState.visible)-\(updateState.blocksGameplay)-\(store.online?.battlePresentation?.id.uuidString ?? "none")-\(showsStatus)-\(destination.rawValue)-\(showsMainMenu)-\(selectedRecoveryItem != nil)-\(battleSurfaceAvailable)-\(reduceMotion)"
     }

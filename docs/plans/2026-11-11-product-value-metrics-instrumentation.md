@@ -79,7 +79,7 @@
 4. **이벤트: 1~4순위 + 안정성** — 스펙 이벤트 표의 `app_first_ui_opened`, `starter_selected`, `meaningful_action`, `growth_applied`/`growth_feedback_shown`, `milestone_created`/`milestone_shown`, `battle_started`/`battle_resolved`/`battle_result_shown`, `capture_completed`, `save_result`, `startup_result`, `battle_blocked`. `encounter_available`/`encounter_opened`는 5순위지만 모험 경로 연결에 필요하면 포함한다. 각 이벤트의 발행 지점과 중복 방지(같은 마일스톤은 최초 표시 1회)를 테스트한다. **완료(2026-11-11):**
    - 상태 변화 이벤트(4a): `AnalyticsTransition`이 저장 직전 이전·다음 상태를 비교해 `starter_selected`, `growth_applied`(`source` activity/command), `milestone_created`(`kind` levelUp/moveLearning/evolution), `encounter_available`, `battle_started`, `battle_resolved`(`outcome` won/lost/captured/fled/forfeited), `capture_completed`, `meaningful_action`(battle·manage·gym, `command`)을 만들고, `changeLocal`이 저장에 성공한 뒤에만 기록한다. `save_result`는 실패를 즉시, 성공을 1시간 단위 건수로 보낸다. `startup_result`는 `ok`·`recoveredFromBackup`·`blocked`(+`reason`).
    - 표시 이벤트(4b): 펫 화면이 `AnalyticsDisplay`(패널 열기, 포켓몬 레벨·경험치 표시, 기술 습득 패널, 진화 연출, 조우 화면, 전투 단계)를 보고하고 `AnalyticsDisplayTracker`가 이벤트로 바꾼다. 최초 1회여야 하는 표시(`app_first_ui_opened`, `milestone_shown`, `encounter_opened`)는 세이브의 표시 마커(`analyticsMilestones`, 최대 100개)를 저장으로 소비한 뒤에만 기록해 재시작 후에도 다시 세지 않는다. 첫 UI 마커는 새 모험 프로필에만 만든다. 지나간 조우의 마커는 다음 저장에서 지운다. `growth_feedback_shown`은 마지막으로 화면에 보인 레벨·경험치보다 늘었을 때만, `battle_result_shown`은 결과를 낸 명령의 마지막 전투 단계가 보일 때 한 번 기록한다(실행 중 메모리 기준). 표시 이벤트에는 `surface`(status·party·summary·battle·evolution)를 붙이고, `meaningful_action`(`actionKind: panel`)은 사용자가 직접 연 상태·파티·요약 패널만 센다. 자동으로 열린 패널은 `app_first_ui_opened`에만 쓴다.
-   - 전투 진행 불가(4c): 전투 중 명령을 도메인이 상태 변화 없이 거부하면 `battle_blocked`(`reason: rejected`, `command`). 2026-12-29 macOS·Windows 수정부터 트레이너전·속박·상대 특성으로 도망이 금지된 경우는 같은 안내가 반복돼 상태가 그대로여도 제외한다. 도메인에 세분된 오류 case가 없어 E1의 "오류 case 이름" 대신 명령 이름을 보낸다. 자동 진행 단계(전투 연출 재생·입장 애니메이션)가 패널에 보이는 채로 30초 동안 바뀌지 않으면 `battle_blocked`(`reason: timeout`)를 한 번 기록한다. 대화 넘기기·명령 선택·조우 선택 대기는 세지 않는다.
+   - 전투 진행 불가(4c): 전투 중 명령을 도메인이 상태 변화 없이 거부하면 `battle_blocked`(`reason: rejected`, `command`). 2026-12-29 macOS·Windows 수정부터 트레이너전·속박·상대 특성으로 도망이 금지된 경우는 같은 안내가 반복돼 상태가 그대로여도 제외한다. 도메인에 세분된 오류 case가 없어 E1의 "오류 case 이름" 대신 명령 이름을 보낸다. 자동 진행 단계(전투 연출 재생·입장 애니메이션)가 패널에 보이는 채로 30초 동안 바뀌지 않으면 `battle_blocked`(`reason: timeout`)를 한 번 기록한다. 2026-12-29부터 macOS는 여기에 멈춘 연출 종류(`battlePhase`)와 기록 시점의 게임 창 상태(`panelVisibility`: 보임·가려짐·닫힘)를 함께 보낸다. 화면 꺼짐·잠금도 가려짐에 들어간다. 다른 창의 이름이나 내용은 읽지 않는다. 대화 넘기기·명령 선택·조우 선택 대기는 세지 않는다.
    - 범위 밖: 온라인(서버 권한) 경로는 v0.1.0에서 꺼져 있어 표시 이벤트를 연결하지 않았다. 단계 없이 끝난 전투(`resolveVictory` 직접 호출)는 `battle_result_shown`이 없다.
    - 함께 고친 것: 4a의 기술 습득 마일스톤 키가 옵셔널 `moveId`를 그대로 문자열에 넣던 문제(`Optional(…)`)를 고쳤다. 아직 푸시 전이라 기존 세이브 영향은 없다.
    - 검증: `AnalyticsDisplayTrackerTests` 5개, `AnalyticsRuntimeTests` 5개 포함 GameSyncClientTests 45개 통과.
@@ -119,7 +119,8 @@ Lexicon 등록 대응표(개발·운영 프로젝트 모두, 관리자 권한 �
 | `command` | 명령 | `clockAnomaly` | 시계 역행 |
 | `petScalePercent` | 펫 크기(%) | `petPinned` | 펫 고정 |
 | `petMini` | 미니 펫 | `petShowsName` | 이름 표시 |
-| `petShowsExperience` | 경험치 표시 | | |
+| `petShowsExperience` | 경험치 표시 | `battlePhase` | 멈춘 연출 |
+| `panelVisibility` | 게임 창 상태 | | |
 
 속성 값 예: `outcome` 승리·패배·포획·도주·기권, `actionKind` 전투·관리·관장·패널 열기, `environment` 개발·운영. 전체 목록은 `AnalyticsValueLabel.swift`이고, `AnalyticsValueLabelTests`가 앱이 보내는 코드마다 한글 값이 있는지 확인한다.
 
