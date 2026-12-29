@@ -47,6 +47,7 @@ extension PetView {
                 Button(PetMenuItem.smaller.title) { performPetMenu(.smaller, from: .pet) }
                     .disabled(petScale <= PetDisplayPreferences.petScaleRange.lowerBound)
                 Divider()
+                Button(PetMenuItem.adventureCard.title) { performPetMenu(.adventureCard, from: .pet) }
                 Button(PetMenuItem.github.title) { performPetMenu(.github, from: .pet) }
                 Divider()
             }

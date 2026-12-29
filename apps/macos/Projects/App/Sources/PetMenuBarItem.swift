@@ -64,6 +64,7 @@ final class PetMenuBarItem: NSObject, NSMenuDelegate {
         menu.addItem(item(.smaller, enabled: petEnabled && scale > PetDisplayPreferences.petScaleRange.lowerBound))
         menu.addItem(.separator())
         if PetMenuItem.github.isShown(hasPokemon: petEnabled) {
+            menu.addItem(item(.adventureCard, enabled: true))
             menu.addItem(item(.github, enabled: true))
             menu.addItem(.separator())
         }

@@ -5,7 +5,7 @@ import PetDomain
 /// The pet's own controls, the same from the right-click menu, settings and the menu bar
 /// (spec 2026-12-17-pet-menu-discoverability).
 public enum PetMenuItem: String, CaseIterable, Sendable {
-    case open, pin, mini, name, experience, larger, smaller, github, quit
+    case open, pin, mini, name, experience, larger, smaller, adventureCard, github, quit
 
     /// The on/off items in menu order, with the setting each one keeps on this Mac.
     public static let toggles: [PetMenuItem] = [.pin, .mini, .name, .experience]
@@ -19,13 +19,14 @@ public enum PetMenuItem: String, CaseIterable, Sendable {
         case .experience: L10n.t("경험치 표시")
         case .larger: L10n.t("크게")
         case .smaller: L10n.t("작게")
+        case .adventureCard: L10n.t("모험 카드 저장…")
         case .github: L10n.t("GitHub 프로필에 펫 올리기")
         case .quit: L10n.t("종료")
         }
     }
 
     /// The GitHub page shows the party's first Pokémon, so the item is left out without one (spec 2026-12-21 §2).
-    public func isShown(hasPokemon: Bool) -> Bool { self != .github || hasPokemon }
+    public func isShown(hasPokemon: Bool) -> Bool { hasPokemon || (self != .github && self != .adventureCard) }
 
     /// Whether a toggle is on; nil for an action. Pinning is the walking setting turned the other way.
     public func isOn(in defaults: UserDefaults = .standard) -> Bool? {
@@ -85,6 +86,10 @@ extension PetView {
         case .larger, .smaller:
             guard hasPokemon else { return }
             PetDisplayPreferences.stepPetScale(by: item == .larger ? 1 : -1)
+        case .adventureCard:
+            guard hasPokemon else { return }
+            store.saveAdventureCard()
+            return
         case .github:
             guard hasPokemon else { return }
             if !showsStatus { toggleStatusByUser() }

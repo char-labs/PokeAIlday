@@ -27,6 +27,7 @@ public protocol TokenUsageViewState: AnyObject, Observable {
     var githubPet: (any GitHubPetViewState)? { get }
     func advanceLocalBattleDialogue()
     func chooseBattleLearnedMove(pokemonID: UUID, moveID: Int, replacing slot: Int)
+    func saveAdventureCard()
     func exportLocalSave()
     func retryLocalSave()
     func importLocalSave()
@@ -135,6 +136,8 @@ public extension TokenUsageViewState {
     func recordLoungeVisit() {}
 
     func recordLoungeFacility(_ facility: String) {}
+
+    func saveAdventureCard() {}
 
     func recordPetMenu(item: String, from: String) {}
 

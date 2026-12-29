@@ -6,6 +6,8 @@
 
 ## 명시된 승인·설계·검토 상태
 
+- [웹 첫 방문과 모험 카드](2026-12-29-discovery-and-adventure-card.md) — Implemented (로컬 웹과 Debug 앱 확인, 웹 배포와 운영 수신 미확인)
+
 - [루기아·칠색조·세레비·뮤·뮤츠 출현 조건 조정](2026-12-28-legendary-encounter-conditions.md) — Implemented (2026-12-28 테스트, 실제 앱 확인 남음) — 루기아·칠색조·세레비는 성도 배지 8개, 뮤는 관동 배지 8개와 중앙값 50에서 Lv.50으로, 뮤츠는 기존 조건에서 Lv.70으로 나온다.
 - [Antigravity·Gemini CLI·Copilot CLI·OpenCode·Cursor 작업 추적](2026-12-28-more-agent-usage-sources.md) — Implemented (2026-12-28) — 다섯 도구의 로컬 기록으로 춤추고 적립한다(macOS·Windows). Cursor는 응답 길이로 추정한다. 다섯 도구를 실제 프로그램으로, Windows 감지 지연 수정을 VM에서 확인했고, Cursor 승인 대기·Antigravity IDE 실물 확인이 남았다.
 - [웹 업데이트 소식 페이지와 실제 게임 화면 영상](2026-12-25-web-release-notes-and-footage.md) — Implemented (2026-12-25) — `/updates/`에 버전별 바뀐 점을 모으고 앱이 그린 게임 영상을 보여 준다.
@@ -51,7 +53,7 @@
 - [Windows 앱 — macOS 앱 UI 전부 옮기기](2026-12-12-windows-macos-ui-parity.md) — Approved — 1차 non-goal인 게임 화면 전체를 macOS와 같은 모양·동작으로 옮긴다. 우클릭 메뉴는 Windows 메뉴에 macOS 항목, 단축키는 Ctrl. 소프트웨어 캔버스·Rust 규칙 이식·걷기/둥실 효과는 절전 시 정지(P1~P5 승인).
 - [Windows 앱 — 설정 화면 다섯 행](2026-12-13-windows-settings.md) — Approved — 알림(트레이 풍선)·언어·배틀 대기 화면(기존 화면 이식)·라운지 켜기·끄기·업데이트 확인(누를 때만 `latest.json`의 `windows` 항목을 읽음)을 Windows에서 동작하게 한다.
 - [Windows 앱 — 근처 교환과 통신 대전](2026-12-14-windows-trade-and-link-battle.md) — Approved — macOS와 같은 Bonjour 프로토콜로 Windows↔Windows·Windows↔Mac 교환과 통신 대전을 연다. 대전은 전투 엔진을 macOS와 바이트 단위로 맞춘다.
-- [크래시 진단 분석](2026-12-04-crash-diagnostics.md) — Implementing — MetricKit 크래시 진단을 받으면 `app_crashed`에 버전·예외 번호·앱 프레임 오프셋(최대 8개)·실행 파일 UUID만 보낸다. 줄 번호는 릴리스 dSYM으로 푼다.
+- [크래시 진단 분석](2026-12-04-crash-diagnostics.md) — Implemented (2026-12-29 격리 Release의 Mixpanel QA 수신 확인) — MetricKit 크래시 진단을 받으면 `app_crashed`에 버전·예외 번호·앱 프레임 오프셋(최대 8개)·실행 파일 UUID만 보낸다. 줄 번호는 릴리스 dSYM으로 푼다.
 - [조우 게이지에서 만나는 일반 트레이너전](2026-12-04-local-trainer-battles.md) — Implementing — 야생 세 번 뒤 네 번째 조우는 HGSS 일반 트레이너 14직업(엘리트트레이너 포함) 중 하나. 원작 파티 구성(최대 5마리, 4~5마리는 드묾)·상금 계수, 파티에 맞춘 레벨, 경험치 야생과 같은 1.25배, 도망 불가 문구, 회복 없음.
 - [배틀 파티 화면의 HP 회복 연출](2026-12-04-battle-party-hp-restore.md) — Implemented; 실제 앱 확인 완료 — 배틀 중 회복 도구는 배틀 파티 화면에서 원작 결과 문구와 함께 카드 HP가 한 프레임에 1씩 오르고, 입력 뒤 쓰고 배틀로 돌아간다.
 - [선택 업데이트 "나중에"를 빌드마다 한 번만](2026-12-04-update-later-once-per-build.md) — Implementing — 나중에 누른 빌드는 재실행해도 다시 띄우지 않고, 더 새 빌드에서 한 번 다시 보인다.
