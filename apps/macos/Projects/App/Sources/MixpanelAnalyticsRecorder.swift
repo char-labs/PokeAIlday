@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Mixpanel
 import PetDomain
@@ -14,6 +15,7 @@ final class MixpanelAnalyticsRecorder: AnalyticsRecorder {
     private static let lastEventTimeKey = "analytics-last-event-time"
 
     private let mixpanel: MixpanelInstance
+    private var inactiveFlush: Task<Void, Never>?
     private let trafficProperties: Properties
     private var identity: AnalyticsIdentity
     private let defaults: UserDefaults
@@ -126,8 +128,19 @@ final class MixpanelAnalyticsRecorder: AnalyticsRecorder {
         for (key, value) in event.properties { properties[key] = Self.mixpanelValue(property: key, value) }
         registerPetSettings()
         mixpanel.track(event: event.name, properties: properties)
+        // The SDK stops its timer on resigning active. The menu bar pet keeps producing events.
+        guard !NSApp.isActive, inactiveFlush == nil else { return }
+        inactiveFlush = Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(60)) } catch { return }
+            self?.inactiveFlush = nil
+            self?.mixpanel.flush()
+        }
     }
 
     /// The SDK runs a flush after every earlier `track` on the same queue, so completion means they are stored.
-    func flush(completion: @escaping @Sendable () -> Void) { mixpanel.flush(completion: completion) }
+    func flush(completion: @escaping @Sendable () -> Void) {
+        inactiveFlush?.cancel()
+        inactiveFlush = nil
+        mixpanel.flush(completion: completion)
+    }
 }

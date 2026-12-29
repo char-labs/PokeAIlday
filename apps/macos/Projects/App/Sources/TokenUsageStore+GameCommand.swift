@@ -330,7 +330,8 @@ extension TokenUsageStore {
         let action = command.name
         var steps = initialSteps
         // The domain rejects a battle command by leaving the game unchanged; it has no finer error cases.
-        if result == .unchanged, before.battle != nil, command.isBattleAction {
+        if result == .unchanged, before.battle != nil, command.isBattleAction,
+           !(command == .runAway && before.runAwayRestriction != nil) {
             analytics.record(AnalyticsEvent(name: "battle_blocked",
                 properties: ["reason": .string("rejected"), "command": .string(action)]))
         }

@@ -182,7 +182,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
         [AppUpdateAnalytics.launchEvent(defaults: .standard, build: AppUpdateIdentity.current.build),
          AppUpdateAnalytics.moveLaunchEvent(defaults: .standard, canReplace: updateAnalytics.canReplace)]
             .compactMap { $0 }.forEach(tokenUsageStore.recordAppEvent)
-        crashDiagnostics = CrashDiagnosticSubscriber { [weak tokenUsageStore] in tokenUsageStore?.recordAppEvent($0) }
+        crashDiagnostics = CrashDiagnosticSubscriber { [weak tokenUsageStore] in tokenUsageStore?.recordCrashDiagnostics($0) }
         updateAnalyticsSubscription = updates.$state.sink { [weak self] state in
             guard let self else { return }
             self.updateAnalytics.events(for: state).forEach(self.tokenUsageStore.recordAppEvent)

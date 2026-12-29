@@ -9,6 +9,11 @@ import Testing
 final class RecordingAnalytics: AnalyticsRecorder {
     private(set) var identified: [AnalyticsProfile] = []
     private(set) var events: [AnalyticsEvent] = []
+    private(set) var flushSizes: [Int] = []
+    func flush(completion: @escaping @Sendable () -> Void) {
+        flushSizes.append(events.count)
+        completion()
+    }
     func identify(_ profile: AnalyticsProfile) { identified.append(profile) }
     func record(_ event: AnalyticsEvent) { events.append(event) }
 }
@@ -483,6 +488,37 @@ struct AnalyticsRuntimeTests {
         #expect(first.events.map(\.name) == ["startup_result", "app_first_ui_opened", "meaningful_action"])
         #expect(first.events[2].properties["actionKind"] == .string("panel"))
         #expect(second.events.map(\.name) == ["startup_result", "meaningful_action"])
+    }
+
+    @Test func crashDeliveryFlushesAfterRecordingTheBatch() throws {
+        let suite = "analytics-crashes-\(UUID())"
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
+        defer { UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite); try? FileManager.default.removeItem(at: folder) }
+        let analytics = RecordingAnalytics()
+        let store = try makeStore(suite, url: folder.appendingPathComponent("game.json"), analytics: analytics)
+        let start = analytics.events.count
+        store.recordCrashDiagnostics([])
+        #expect(analytics.flushSizes.isEmpty)
+        store.recordCrashDiagnostics([AnalyticsEvent(name: "app_crashed"), AnalyticsEvent(name: "app_crashed")])
+        #expect(analytics.events.dropFirst(start).map(\.name) == ["app_crashed", "app_crashed"])
+        #expect(analytics.flushSizes == [start + 2])
+    }
+
+    @Test func repeatedTrainerRunRestrictionIsNotABattleFailure() async throws {
+        let suite = "analytics-run-\(UUID())"
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
+        defer { UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite); try? FileManager.default.removeItem(at: folder) }
+        let analytics = RecordingAnalytics()
+        let store = try makeStore(suite, url: folder.appendingPathComponent("game.json"), analytics: analytics)
+        await store.prepareStarter("Bulbasaur")
+        store.startGym(.boulder)
+        while !store.localBattleSteps.isEmpty { store.advanceLocalBattleDialogue() }
+        try #require(store.game.battle?.gym != nil)
+        store.runAway()
+        store.runAway()
+        #expect(store.game.message == TrainerGame.noRunningFromTrainerMessage)
+        #expect(store.game.battle != nil)
+        #expect(!analytics.events.contains { $0.name == "battle_blocked" })
     }
 
     @Test func rejectedBattleCommandIsRecordedAsBlocked() async throws {

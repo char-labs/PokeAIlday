@@ -5,9 +5,9 @@ import OSLog
 /// Receives the crash diagnostics macOS hands over through MetricKit, usually on the launch after a crash.
 final class CrashDiagnosticSubscriber: NSObject, MXMetricManagerSubscriber {
     private static let logger = Logger(subsystem: "com.pokeailday.macos", category: "MetricKit")
-    private let record: @MainActor @Sendable (AnalyticsEvent) -> Void
+    private let record: @MainActor @Sendable ([AnalyticsEvent]) -> Void
 
-    init(record: @escaping @MainActor @Sendable (AnalyticsEvent) -> Void) {
+    init(record: @escaping @MainActor @Sendable ([AnalyticsEvent]) -> Void) {
         self.record = record
         super.init()
         MXMetricManager.shared.add(self)
@@ -26,8 +26,7 @@ final class CrashDiagnosticSubscriber: NSObject, MXMetricManagerSubscriber {
                 exceptionCode: diagnostic.exceptionCode?.intValue, signal: diagnostic.signal?.intValue,
                 callStackTree: diagnostic.callStackTree.jsonRepresentation(), appBinary: binary)
         }
-        guard !events.isEmpty else { return }
         let record = record
-        Task { @MainActor in events.forEach(record) }
+        Task { @MainActor in record(events) }
     }
 }

@@ -5,6 +5,12 @@ import PetPresentation
 extension TokenUsageStore {
     func recordAppEvent(_ event: AnalyticsEvent) { analytics.record(event) }
 
+    func recordCrashDiagnostics(_ events: [AnalyticsEvent]) {
+        guard !events.isEmpty else { return }
+        events.forEach(analytics.record)
+        analytics.flush {}
+    }
+
     /// Waits until the analytics queue has stored what was recorded, or `timeout` passes, so a quit keeps `app_quit`.
     func flushAnalytics(timeout: Duration) async {
         let flushed = FlushSignal()

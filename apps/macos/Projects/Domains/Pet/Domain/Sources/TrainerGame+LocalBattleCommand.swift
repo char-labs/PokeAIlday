@@ -4,6 +4,22 @@ extension TrainerGame {
     /// HGSS msg_0197_00793. The Korean wording is not checked against a Korean ROM.
     public static var noRunningFromTrainerMessage: String { L10n.t("안 돼! 승부 도중에 상대에게 등을 보일 수는 없어!") }
 
+    /// A normal battle restriction still applies when the same command is repeated.
+    public var runAwayRestriction: String? {
+        if battle?.gym != nil || battle == nil && pendingEncounter?.trainer != nil {
+            return Self.noRunningFromTrainerMessage
+        }
+        guard active?.ability?.identifier != "run-away" else { return nil }
+        let conditions = battle?.playerConditions ?? [:]
+        if ["ingrain", "trap", "mean-look"].contains(where: { conditions[$0] != nil }) {
+            return L10n.t("지금은 도망칠 수 없습니다.")
+        }
+        if let active, let target = battle?.wild, LocalAbilityLifecycle.trapped(active, by: target) {
+            return L10n.t("상대의 특성 때문에 도망칠 수 없습니다.")
+        }
+        return nil
+    }
+
     /// BattlerCanSwitch: the voluntary-switch refusals in `switchGym` (binding, Ingrain, Mean Look, a trapping Ability),
     /// which the battle party screen shows on Shift. A forced switch (fainted, Baton Pass) is never held in.
     public var playerSwitchTrapped: Bool {
@@ -218,13 +234,9 @@ extension TrainerGame {
             battle = current; finishLocalTurn(now: now, onStep: onStep)
         case .forfeitGym, .runAway:
             // msg_0197_00793 for every trainer battle, and for a gauge trainer who is still waiting to battle.
-            if command == .runAway, battle?.gym != nil || battle == nil && pendingEncounter?.trainer != nil {
-                message = Self.noRunningFromTrainerMessage; return
+            if command == .runAway, let restriction = runAwayRestriction {
+                message = restriction; return
             }
-            if command == .runAway, active?.ability?.identifier != "run-away", battle?.playerConditions?["ingrain"] != nil || battle?.playerConditions?["trap"] != nil || battle?.playerConditions?["mean-look"] != nil {
-                message = L10n.t("지금은 도망칠 수 없습니다."); return
-            }
-            if command == .runAway, let active, let target = battle?.wild, active.ability?.identifier != "run-away", LocalAbilityLifecycle.trapped(active, by: target) { message = L10n.t("상대의 특성 때문에 도망칠 수 없습니다."); return }
             guard battle != nil || pendingEncounter != nil else { return }
             // Forfeiting a gym or trainer battle is a defeat with its usual penalty (kanto-gyms contract).
             if command == .forfeitGym, let current = battle, current.gym != nil {
