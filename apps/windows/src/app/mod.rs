@@ -174,7 +174,7 @@ struct App {
     saver: saver::Saver,
     /// What the GitHub profile pet's worker was last told, so only a change is sent.
     github: Option<GitHubPet>,
-    award: Option<std::thread::JoinHandle<()>>,
+    award: Option<export::Job>,
     /// The Pokémon the desktop picture shows: when the first one faints or is healed, another picture is read.
     lead: Option<String>,
     /// `app_quit`'s reason, set by the way out taken.
@@ -656,8 +656,16 @@ pub fn run() {
             DispatchMessageW(&message);
         }
     }
+    finish_award();
     APP.with(|slot| slot.borrow_mut().take());
     panel::destroy();
+}
+
+/// Join an accepted export only after releasing the thread-local App borrow.
+fn finish_award() {
+    if let Some(job) = with_app(|app| app.award.take()) {
+        job.finish();
+    }
 }
 
 /// Claude Desktop's local Work sessions, with the default homes. The Store (MSIX) app keeps its data in
@@ -2130,12 +2138,7 @@ impl App {
                 if self.game.lead().is_some()
                     && self.award.as_ref().is_none_or(|t| t.is_finished()) =>
             {
-                let game = self.game.clone();
-                let lang = self.language();
-                self.award = std::thread::Builder::new()
-                    .name("award".into())
-                    .spawn(move || export::save_card(game, lang))
-                    .ok();
+                self.award = export::Job::start(self.game.clone(), self.language());
             }
             MENU_GITHUB => {
                 self.set_shown(true);
@@ -3519,6 +3522,9 @@ unsafe extern "system" fn window_proc(
         return 0;
     }
     let handled = with_app(|app| handle(app, message, wparam, lparam));
+    if message == WM_ENDSESSION && wparam != 0 && handled.is_some() {
+        finish_award();
+    }
     if message == WM_APP_USAGE && handled.is_none() {
         // SAFETY: never drop earned tokens; handle them once the current handler returns.
         unsafe { PostMessageW(window, message, wparam, lparam) };

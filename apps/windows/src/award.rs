@@ -87,8 +87,8 @@ impl Award {
         })
     }
 
-    pub fn png(&self, root: &Path) -> Option<Vec<u8>> {
-        let fonts = Fonts::load(&root.join("Fonts"))?;
+    pub fn png(&self, root: &Path, font_folder: &Path) -> Option<Vec<u8>> {
+        let fonts = Fonts::load(font_folder)?;
         self.render(root, &fonts)
     }
 
@@ -357,6 +357,11 @@ mod tests {
         save.encounter
             .defeated_special_trainers
             .extend(["koga", "bruno", "karen", "silver", "red"].map(String::from));
+        save.trainer = Some(crate::save::Trainer {
+            name: "First".into(),
+            appearance: "male".into(),
+            id: "trainer-a".into(),
+        });
         let full = Award::new(&save, Language::Korean).unwrap();
         assert_eq!(full.elite, 4);
         assert_eq!(full.bosses, [ResultMark::Won; 4]);
@@ -367,10 +372,18 @@ mod tests {
         if !root.join("HGSSPokemonEntry/094-front-male.png").exists() {
             return;
         }
-        for card in [start, partial, full] {
-            let png = card.render(root, &crate::ui::reference::fonts()).unwrap();
+        let fonts =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../macos/Projects/App/Resources/Fonts");
+        for card in [start, partial] {
+            let png = card.png(root, &fonts).unwrap();
             assert_eq!(&png[16..24], &[0, 0, 4, 176, 0, 0, 2, 118]);
-            assert!(!png.windows(7).any(|w| w == b"PRIVATE"));
         }
+        let original = full.png(root, &fonts).unwrap();
+        save.party[0].nickname = Some("Another".into());
+        let trainer = save.trainer.as_mut().unwrap();
+        trainer.name = "Second".into();
+        trainer.id = "trainer-b".into();
+        let changed = Award::new(&save, Language::Korean).unwrap();
+        assert_eq!(original, changed.png(root, &fonts).unwrap());
     }
 }
