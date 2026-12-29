@@ -85,6 +85,10 @@ Next.js 정적 빌드의 한국어와 영어 다운로드 버튼은 기본으로
 
 언어별 `title`·`description`에 `Claude Code`, `Codex`, 맥 포켓몬 데스크톱 펫 계열 검색어를 자연스럽게 넣는다. `/robots.txt`, `/sitemap.xml`(언어 대체 링크 포함), 언어별 `SoftwareApplication` JSON-LD를 정적 빌드에 포함한다. 사이트 주소는 `POKEAILDAY_SITE_URL`(기본 `https://pokeailday.com`, 2026-11-18 전환) 하나로 정한다. `www.pokeailday.com`은 Vercel에서 루트로 308 리디렉션한다. 설치된 앱의 업데이트 피드가 `https://pokeailday.vercel.app/releases/`를 쓰므로 vercel.app의 `/releases/`는 리디렉션 없이 계속 제공한다. vercel.app의 페이지 `/`·`/en/`도 리디렉션하지 않는다(2026-11-24). `pokeailday.com`이 차단된 네트워크에서도 다운로드 페이지가 열리게 하기 위해서다. 검색 대표 주소는 페이지 canonical(`pokeailday.com`)로 정한다. 근거는 [업데이트 예비 주소 스펙](../../docs/specs/2026-11-24-update-feed-fallback-host.md)에 있다. 검색 순위나 검색량은 보장하지 않으며, Search Console 등록과 sitemap 제출은 운영자가 직접 한다. Search Console 소유권 확인용 HTML 파일(`apps/web/public/google45102f6e2bb8ee5f.html`)은 인증 유지를 위해 삭제하지 않는다. 근거는 [웹 SEO 스펙](../../docs/specs/2026-11-15-web-seo.md)에 있다.
 
+## 첫 방문과 모험 공유
+
+한국어·영어 첫 화면에서 AI 작업으로 얻는 경험치와 진화, 야생 배틀과 포획을 소개한다. 무료 다운로드와 GitHub 예시 아래 버튼은 Mac에서 바로 내려받고 다른 기기에서는 운영체제 선택 칸으로 간다. 실제 플레이 링크는 기존 앱 영상으로, GitHub 펫 링크는 README 예시와 설정 안내로 이동한다. 가이드 링크는 헤더와 영상 설명에 있다.
+
 ## 웹 다운로드 지표
 
 빌드 시 `NEXT_PUBLIC_POKEAILDAY_MIXPANEL_TOKEN`을 설정하면 Mixpanel로 `web_page_viewed`와 `download_clicked`를 보낸다. 언어와 시각을 기록하고, 클릭에는 버튼 위치도 기록한다. 같은 브라우저 탭의 이벤트는 세션 저장소의 무작위 ID로 연결한다. 쿠키와 IP 기반 위치 추정을 사용하지 않으며, 브라우저에서 추적 금지를 켜면 이벤트를 보내지 않는다.
@@ -95,6 +99,10 @@ Mixpanel Funnels에서 방문과 클릭을 순서대로 조회한다. GitHub 다
 gh api repos/char-yb/PokeAIlday-downloads/releases/tags/v0.3.7 \
   --jq '.assets[] | select(.name == "pokeAIlday.dmg") | .download_count'
 ```
+
+운영 배포 빌드는 `scripts/web-analytics.py`로 공개 웹 설정을 확인한다. 환경 변수 미지정 시 macOS Release와 같은 운영 프로젝트의 기존 설정을 사용한다. 운영 프로젝트가 다르거나 정적 번들에서 두 이벤트와 설정을 확인할 수 없으면 배포를 중단한다. 일반 개발 빌드는 설정 없이도 동작한다.
+
+두 이벤트의 `acquisitionChannel`은 탭에서 처음 관측한 유입 분류(`github`, `search`, `other`, `direct_or_unknown`)다. 참조 주소의 호스트만 브라우저에서 분류한다. 원본 주소·검색어는 보관하거나 전송하지 않는다. 주소가 없거나 내부 이동으로 첫 관측이 시작되면 직접 방문과 미확인을 구분하지 않는다. 저장소가 차단되면 해당 페이지에서만 분류한다. GitHub 예시의 다운로드 클릭은 `placement=github_pet`이다. [변경 범위와 검증](../../docs/specs/2026-12-29-discovery-and-adventure-card.md)
 
 운영 사이트 검증은 새 탭에서 `?qa=1`을 붙여 시작한다. 해당 탭의 방문과 클릭은 별도 세션 ID와 `traffic_type=qa`로 전송한다. 일반 방문은 `traffic_type=production`으로 전송한다. 운영 퍼널은 QA 세션을 제외한다.
 

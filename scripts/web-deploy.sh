@@ -47,12 +47,14 @@ if ! $VERCEL link --yes --project pokeailday --scope ybchars-projects </dev/null
   exit 1
 fi
 $VERCEL pull --yes --environment=production </dev/null
-$VERCEL build --prod </dev/null
+python3 scripts/web-analytics.py $VERCEL build --prod </dev/null
 BUILT_FEED=$(find .vercel/output apps/web/.vercel/output -path '*/static/releases/latest.json' 2>/dev/null || true)
 if [ -z "$BUILT_FEED" ] || [ "$(printf '%s\n' "$BUILT_FEED" | wc -l)" -ne 1 ]; then
   echo "web-deploy: expected one built releases/latest.json, found: ${BUILT_FEED:-none}" >&2
   exit 1
 fi
+
+python3 scripts/web-analytics.py verify "$(dirname "$(dirname "$BUILT_FEED")")"
 
 # The download buttons must link the DMG committed in landing-page.tsx. A local apps/web/.env.production
 # once set POKEAILDAY_DMG_URL to v0.1.0, so this deploy sent new players to v0.1.0 (2026-12-04).

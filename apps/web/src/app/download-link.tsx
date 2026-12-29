@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { acquisitionChannel } from "./acquisition";
 import type { Locale } from "./messages";
 
 type DownloadLinkProps = {
   href: string;
   className: string;
   locale: Locale;
-  placement: "hero" | "guide" | "download_section" | "header" | "updates_page";
+  placement: "hero" | "github_pet" | "guide" | "download_section" | "header" | "updates_page";
   // Sent only for non-macOS links, so existing macOS download events keep their shape.
   platform?: "windows";
   children: ReactNode;
@@ -44,6 +45,19 @@ function getSessionId(trafficType: "qa" | "production") {
   return id;
 }
 
+function firstChannel(trafficType: "qa" | "production") {
+  const key = `${sessionKey}.${trafficType}.channel`;
+  const channel = acquisitionChannel(document.referrer, window.location.hostname);
+  try {
+    const saved = window.sessionStorage.getItem(key);
+    if (saved && ["github", "search", "other", "direct_or_unknown"].includes(saved)) return saved;
+    window.sessionStorage.setItem(key, channel);
+  } catch {
+    // With session storage disabled the current page is the only attribution available.
+  }
+  return channel;
+}
+
 function trackWebEvent(
   event: "web_page_viewed" | "download_clicked",
   locale: Locale,
@@ -73,6 +87,7 @@ function trackWebEvent(
             $insert_id: window.crypto.randomUUID(),
             time: Date.now(),
             source: "web",
+            acquisitionChannel: firstChannel(trafficType),
             locale,
             ...(placement && { placement }),
             ...(platform && { platform }),

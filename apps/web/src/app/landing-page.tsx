@@ -1,5 +1,5 @@
 import { messages, type Locale } from "./messages";
-import DownloadLink, { MacAction, WebPageVisit } from "./download-link";
+import DownloadLink, { MacAction, SmartDownload, WebPageVisit } from "./download-link";
 import PartyPreview from "./party-preview";
 import GitHubPetPreview from "./github-pet-preview";
 import { ExpCutscene, LevelCutscene, WorkCutscene } from "./cutscenes";
@@ -184,14 +184,15 @@ export default function LandingPage({ locale }: { locale: Locale }) {
               {copy.heroCompanion}
             </p>
             <div className="hero-actions">
-              <a className="text-link" href={`${home}guide/`}>
-                {copy.viewGuide}
-              </a>
+              <SmartDownload url={downloadUrl} section="#download" className="button" locale={locale} placement="hero">
+                {copy.getFree}
+              </SmartDownload>
+              <a className="text-link" href="#play">{copy.seePlay}</a>
             </div>
             <p className="hero-note">
               {copy.heroTools}
               <br />
-              {copy.desktopSupport}
+              <a className="text-link" href="#github-pet">{copy.seeProfile}</a>
             </p>
           </div>
           <div className="hero-device">
@@ -266,6 +267,7 @@ export default function LandingPage({ locale }: { locale: Locale }) {
           <div className="section-head">
             <h2 id="play-title">{copy.playTitle}</h2>
             <p>{copy.playBody}</p>
+            <a className="text-link" href={`${home}guide/`}>{copy.viewGuide}</a>
           </div>
           <Footage clip="battle" locale={locale} />
           <Footage clip="encounter" locale={locale} />
@@ -317,6 +319,9 @@ export default function LandingPage({ locale }: { locale: Locale }) {
           <div className="section-head">
             <h2 id="github-pet-title">{copy.githubPetTitle}</h2>
             <p>{copy.githubPetBody}</p>
+            <SmartDownload url={downloadUrl} section="#download" className="button compact" locale={locale} placement="github_pet">
+              {copy.getFree}
+            </SmartDownload>
           </div>
           <GitHubPetPreview
             locale={locale}

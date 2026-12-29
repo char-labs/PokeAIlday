@@ -503,7 +503,11 @@ tbody th {
   word-break: keep-all;
 }
 .hero-actions {
-  margin-top: 28px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 22px;
+  margin-top: 24px;
 }
 .text-link {
   display: inline-flex;
@@ -517,8 +521,11 @@ tbody th {
 .text-link:hover {
   color: var(--heading-accent);
 }
+.github-pet .section-head .button {
+  margin-top: 16px;
+}
 .hero-copy .hero-note {
-  margin-top: 28px;
+  margin-top: 18px;
   color: var(--text-muted);
   font-size: 13px;
   line-height: 1.8;
