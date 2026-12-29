@@ -104,6 +104,18 @@ Lexicon 등록 대응표(개발·운영 프로젝트 모두, 관리자 권한 �
 | `encounter_available` | 조우 발생 | `$ae_first_open` | 첫 실행(자동) |
 | `encounter_opened` | 조우 열람 | `$ae_updated` | 앱 업데이트(자동) |
 | | | `$ae_session` | 세션(자동) |
+| `app_quit` | 앱 종료 | `app_crashed` | 앱 크래시 |
+| `app_update_shown` | 업데이트 안내 표시 | `app_update_started` | 업데이트 시작 |
+| `app_update_completed` | 업데이트 완료 | `app_update_failed` | 업데이트 실패 |
+| `login_item_registered` | 로그인 시 실행 등록 | `pet_menu_used` | 펫 메뉴 사용 |
+| `lounge_entered` | 라운지 입장 | `lounge_facility_used` | 라운지 시설 이용 |
+| `lounge_setting_changed` | 라운지 설정 변경 | `encounter_theme_selected` | 대기 화면 테마 선택(종료) |
+| `starter_level_up` | 스타팅 포켓몬 레벨업 | `gym_badge_earned` | 관장 배지 획득 |
+| `boss_cleared` | 보스 첫 승리 | `token_growth_daily` | 일별 토큰 성장 |
+| `token_growth_window` | 토큰 성장 구간 | `token_growth_evolution` | 토큰 성장 후 진화 |
+| `github_pet_connect_started` | GitHub 펫 연결 시작 | `github_pet_connected` | GitHub 펫 연결 완료 |
+| `github_pet_connect_failed` | GitHub 펫 연결 실패 | `github_pet_setup_needed` | GitHub 펫 추가 설정 필요 |
+| `github_pet_published` | GitHub 펫 게시 | `github_pet_disconnected` | GitHub 펫 연결 해제 |
 
 | 속성 | 표시 이름 | 속성 | 표시 이름 |
 | --- | --- | --- | --- |
@@ -121,6 +133,34 @@ Lexicon 등록 대응표(개발·운영 프로젝트 모두, 관리자 권한 �
 | `petMini` | 미니 펫 | `petShowsName` | 이름 표시 |
 | `petShowsExperience` | 경험치 표시 | `battlePhase` | 멈춘 연출 |
 | `panelVisibility` | 게임 창 상태 | | |
+| `speciesId` | 도감 번호 | `startingLevel` | 시작 레벨 |
+| `fromSpeciesId` | 진화 전 도감 번호 | `toSpeciesId` | 진화 후 도감 번호 |
+| `fromLevel` | 이전 레벨 | `toLevel` | 이후 레벨 |
+| `growthSource` | 스타팅 성장 원인 | `xpGained` | 획득 경험치 |
+| `tokenUsageBucket` | 토큰 사용량 구간 | `durationBucket` | 경과 시간 구간 |
+| `growthDay` | 성장 날짜(KST) | `growthWindowId` | 성장 구간 ID |
+| `unlockedEvolution` | 진화 조건 달성 | `desktopContribution` | 데스크톱 기여 비중 |
+| `encounterRulesVersion` | 조우 규칙 버전 | `badge` | 관장 배지 |
+| `boss` | 보스 | `backfilled` | 과거 기록 소급 |
+| `traffic_type` | 트래픽 구분 | `quitReason` | 종료 방법 |
+| `fromBuild` | 이전 빌드 | `targetBuild` | 대상 빌드 |
+| `required` | 필수 업데이트 | `canReplace` | 앱 안 업데이트 가능 |
+| `inApp` | 앱 안에서 업데이트 | `failedStage` | 실패 단계 |
+| `loginItemStatus` | 로그인 시 실행 상태 | `enabled` | 설정 켜짐 |
+| `item` | 펫 메뉴 항목 | `from` | 펫 메뉴 경로 |
+| `facility` | 라운지 시설 | `claudeCodeFound` | Claude Code 기록 있음 |
+| `codexFound` | Codex 기록 있음 | `theme` | 선택한 테마 |
+| `previousTheme` | 이전 테마 | `githubPetStatus` | GitHub 펫 상태 |
+| `trigger` | 실행 방식 | `newlyShown` | README에 새로 표시 |
+| `readmeMini` | README 미니 펫 | `readmeScale` | README 펫 크기(%) |
+| `setupNeed` | 필요한 설정 | `connectFailure` | 연결 실패 원인 |
+| `disconnectReason` | 연결 해제 원인 | `petRemoved` | README에서 펫 제거 |
+| `crashVersion` | 크래시 앱 버전 | `crashBuild` | 크래시 앱 빌드 |
+| `exceptionType` | 예외 유형 | `exceptionCode` | 예외 코드 |
+| `signal` | 종료 시그널 | `appFrames` | 앱 스택 주소 |
+| `appBinaryUUID` | 앱 바이너리 UUID | | |
+
+등록 상태(2026-12-30): 운영과 개발 프로젝트에 이미 수집된 항목만 등록했다. Mixpanel은 한 번도 수집되지 않은 이름을 거부하므로, 운영의 `battlePhase`·`panelVisibility`·`clockAnomaly`와 개발에서 아직 수집되지 않은 항목은 처음 수집된 뒤 등록한다. `encounter_theme_selected`는 테마 선택 기능이 없어져 새 버전이 보내지 않는다.
 
 속성 값 예: `outcome` 승리·패배·포획·도주·기권, `actionKind` 전투·관리·관장·패널 열기, `environment` 개발·운영. 전체 목록은 `AnalyticsValueLabel.swift`이고, `AnalyticsValueLabelTests`가 앱이 보내는 코드마다 한글 값이 있는지 확인한다.
 
