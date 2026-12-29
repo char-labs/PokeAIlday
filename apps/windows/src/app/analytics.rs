@@ -176,8 +176,20 @@ fn run(folder: &Path, mut context: Context, receiver: &Receiver<Message>) {
     context.device_id = device.id.clone();
     context.os_version = os_version();
     let server = server();
-    let mut pending = analytics::launch_events(&mut device, &context.app_version);
-    let mut due: Option<Instant> = (!queue.items.is_empty()).then(Instant::now);
+    let previous = std::mem::replace(&mut device.process, super::crash::current());
+    let mut pending = Vec::new();
+    if let (Some(stamp), Some(version)) = (previous, device.last_version.as_deref())
+        && let Some(crash) = super::crash::previous(&stamp, version)
+    {
+        pending.push(crash);
+    }
+    pending.extend(analytics::launch_events(&mut device, &context.app_version));
+    let mut due: Option<Instant> =
+        (!pending.is_empty() || !queue.items.is_empty()).then(Instant::now);
+    // Persist the process stamp even on a quiet launch with no version change.
+    if pending.is_empty() {
+        write(&device_path, &device);
+    }
     let mut retry = FIRST_RETRY;
     // The pet settings last put on the profile, so `$set` goes only when they change.
     let mut profile_pet: Option<(PetSettings, &'static str)> = None;

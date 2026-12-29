@@ -39,3 +39,12 @@ Windows에 빌드 번호가 없어 `app_update_completed`는 `fromBuild`·`targe
 - [ ] Windows VM에서 토큰을 넣은 debug 빌드로 캡처 서버에 실제 전송된 payload 확인.
 - [ ] 운영 Mixpanel에서 `$os = Windows` 수신 확인.
 - [x] [개인정보 안내](../operations/macos-privacy.md)에 Windows 항목 추가.
+
+## 2026-12-29 플랫폼 간 일치
+
+트레이너전·구속 상태·특성 때문에 도망이 거부되면 반복 시에도 battle_blocked에서 제외한다. 도망 성공이나 패배로 세지 않는다. 기존 Windows 전송 스레드는 창 활성화와 무관하게 큐를 처리한다. 종료나 작업 스레드 오류만으로 크래시를 추론하지 않는다.
+
+사용자 승인으로 직전 실행의 Windows Application Error 1000 진단을 다음 실행에서 조회한다. 토큰이 있는 분석 작업자에서만 수행하며 QA와 운영은 구분한다. 실행 파일 경로·프로세스 ID·생성 시각이 모두 일치할 때만 app_crashed로 기록한다. 경로와 프로세스 정보는 전송하지 않는다. 예외 코드와 해당 앱 버전만 기존 공통 속성에 추가한다. 원문·덤프·스택은 저장하지 않는다. 진단 지연, 로그 비활성화·접근 실패, 경로 변경으로 누락될 수 있어 포착률 또는 crash-free 산출 근거로 쓰지 않는다.
+
+- [Windows 이벤트 로그 API](https://learn.microsoft.com/en-us/windows/win32/api/winevt/nf-winevt-evtcreaterendercontext)로 같은 실행 경로의 최근 5일 진단 중 최신 8건까지 조사한다. 직전 실행별로 같은 이벤트 ID를 사용한다. 기록 시각은 다음 실행에서 확인한 시각이다. 기기 기준으로 기록하므로 사용자·세션 기준 무충돌률 계산에 사용하지 않는다.
+- 2026-12-29 Rust 테스트에서 PID 재사용·다른 프로세스·예외 코드 0을 거부하고 버전과 예외 코드만 진단 속성으로 넣는지 검증했다. 트레이너전 연속 도망도 검사했다. 실제 Windows 충돌 유도와 운영 프로젝트 수신은 확인하지 않았다.

@@ -253,7 +253,7 @@ impl Host for Shell {
     }
 
     fn save_gif(&mut self, gif: &[u8]) -> Option<bool> {
-        let path = ask_where()?;
+        let path = super::export::ask_where(panel::window(), readme::GIF_PATH, "gif")?;
         Some(std::fs::write(path, gif).is_ok())
     }
 
@@ -366,42 +366,4 @@ fn copy(window: HWND, text: &str) {
         }
         CloseClipboard();
     }
-}
-
-/// The save dialog, over the panel (which stays on top) and on this thread, so the pet keeps moving.
-fn ask_where() -> Option<PathBuf> {
-    use std::os::windows::ffi::OsStringExt;
-    use windows_sys::Win32::System::Com::{
-        COINIT_APARTMENTTHREADED, CoInitializeEx, CoUninitialize,
-    };
-    use windows_sys::Win32::UI::Controls::Dialogs::{
-        GetSaveFileNameW, OFN_HIDEREADONLY, OFN_NOCHANGEDIR, OFN_OVERWRITEPROMPT,
-        OFN_PATHMUSTEXIST, OPENFILENAMEW,
-    };
-    let mut file = wide(readme::GIF_PATH);
-    file.resize(4096, 0);
-    // `wide` ends each part with a null; a second one ends the list.
-    let filter = wide("GIF\0*.gif\0");
-    let extension = wide("gif");
-    let mut dialog = OPENFILENAMEW {
-        lStructSize: size_of::<OPENFILENAMEW>() as u32,
-        hwndOwner: panel::window(),
-        lpstrFilter: filter.as_ptr(),
-        lpstrFile: file.as_mut_ptr(),
-        nMaxFile: file.len() as u32,
-        lpstrDefExt: extension.as_ptr(),
-        Flags: OFN_HIDEREADONLY | OFN_NOCHANGEDIR | OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST,
-        ..Default::default()
-    };
-    // SAFETY: the buffers outlive the call; COM is left again only when this call entered it.
-    let chosen = unsafe {
-        let com = CoInitializeEx(std::ptr::null(), COINIT_APARTMENTTHREADED as u32) >= 0;
-        let chosen = GetSaveFileNameW(&mut dialog) != 0;
-        if com {
-            CoUninitialize();
-        }
-        chosen
-    };
-    let end = file.iter().position(|c| *c == 0)?;
-    chosen.then(|| std::ffi::OsString::from_wide(&file[..end]).into())
 }

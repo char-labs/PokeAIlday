@@ -509,3 +509,25 @@ fn a_level_up_page_names_the_member_it_is_about() {
             .all(|p| p.level_up_of.as_deref() == Some(LEAD))
     );
 }
+
+#[test]
+fn diagnostic_requires_the_same_process_and_carries_only_version_and_exception() {
+    let stamp = ProcessStamp {
+        pid: 17,
+        created: 123456,
+        insert_id: new_uuid(),
+    };
+    assert!(stamp.diagnostic(18, 123456, 5, "1.0.0").is_none());
+    assert!(stamp.diagnostic(17, 123457, 5, "1.0.0").is_none());
+    assert!(stamp.diagnostic(17, 123456, 0, "1.0.0").is_none());
+    let e = stamp.diagnostic(17, 123456, 0xc0000005, "1.0.0").unwrap();
+    assert_eq!(e.id, stamp.insert_id);
+    assert_eq!(e.name, "app_crashed");
+    assert_eq!(
+        e.properties,
+        vec![
+            ("crashVersion", "1.0.0".into()),
+            ("exceptionCode", 3221225477i64.into())
+        ]
+    );
+}

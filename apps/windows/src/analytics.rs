@@ -669,6 +669,40 @@ pub struct Device {
     pub id: String,
     pub last_event_ms: Option<i64>,
     pub last_version: Option<String>,
+    pub process: Option<ProcessStamp>,
+}
+
+/// Local correlation only. A PID may be reused, so also require the exact Windows creation FILETIME.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ProcessStamp {
+    pub pid: u32,
+    pub created: u64,
+    pub insert_id: String,
+}
+
+impl ProcessStamp {
+    pub fn diagnostic(&self, pid: u64, created: u64, code: u64, version: &str) -> Option<Event> {
+        if self.pid == 0
+            || self.created == 0
+            || u64::from(self.pid) != pid
+            || self.created != created
+            || code == 0
+            || !version.bytes().all(|b| b.is_ascii_digit() || b == b'.')
+            || version.is_empty()
+            || version.len() > 32
+        {
+            return None;
+        }
+        let mut event = Event::new(
+            "app_crashed",
+            vec![
+                ("crashVersion", version.into()),
+                ("exceptionCode", i64::from(u32::try_from(code).ok()?).into()),
+            ],
+        );
+        event.id.clone_from(&self.insert_id);
+        Some(event)
+    }
 }
 
 /// `AppUpdateAnalytics.launchEvent` and the SDK's `$ae_first_open`/`$ae_updated`: what this launch's version
