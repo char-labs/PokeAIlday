@@ -154,14 +154,14 @@ fn read<T: serde::de::DeserializeOwned + Default>(path: &Path) -> T {
 }
 
 /// Replaces the file whole, so an exit mid-write leaves the previous one.
-fn write<T: serde::Serialize>(path: &Path, value: &T) {
+fn write<T: serde::Serialize>(path: &Path, value: &T) -> bool {
     let Ok(bytes) = serde_json::to_vec(value) else {
-        return;
+        return false;
     };
     let temp = path.with_extension("tmp");
-    if std::fs::write(&temp, bytes).is_ok() {
-        let _ = std::fs::rename(&temp, path);
-    }
+    std::fs::write(&temp, bytes)
+        .and_then(|_| std::fs::rename(&temp, path))
+        .is_ok()
 }
 
 fn run(folder: &Path, mut context: Context, receiver: &Receiver<Message>) {
@@ -176,8 +176,18 @@ fn run(folder: &Path, mut context: Context, receiver: &Receiver<Message>) {
     context.device_id = device.id.clone();
     context.os_version = os_version();
     let server = server();
+    let previous = std::mem::replace(&mut device.process, super::crash::current());
+    let crash_pending = previous
+        .as_ref()
+        .zip(device.last_version.as_deref())
+        .and_then(|(stamp, version)| super::crash::previous(stamp, version))
+        .is_some_and(|event| queue.push_crash(&event, &context));
     let mut pending = analytics::launch_events(&mut device, &context.app_version);
-    let mut due: Option<Instant> = (!queue.items.is_empty()).then(Instant::now);
+    let mut due = (!pending.is_empty() || !queue.items.is_empty()).then(Instant::now);
+    let mut dirty = crash_pending;
+    if !dirty && pending.is_empty() {
+        write(&device_path, &device);
+    }
     let mut retry = FIRST_RETRY;
     // The pet settings last put on the profile, so `$set` goes only when they change.
     let mut profile_pet: Option<(PetSettings, &'static str)> = None;
@@ -236,9 +246,13 @@ fn run(folder: &Path, mut context: Context, receiver: &Receiver<Message>) {
             }
         }
         let pruned = queue.prune(analytics::now_ms());
-        if changed || pruned {
-            write(&device_path, &device);
-            write(&queue_path, &queue);
+        // Commit the diagnostic and its deduplication marker before advancing the process
+        // stamp or sending. A failed replace keeps the old stamp available on restart.
+        if changed || pruned || dirty {
+            dirty = !write(&queue_path, &queue);
+            if !dirty {
+                write(&device_path, &device);
+            }
         }
         for done in flushed {
             let _ = done.send(());
@@ -247,6 +261,13 @@ fn run(folder: &Path, mut context: Context, receiver: &Receiver<Message>) {
             return;
         }
         let now = Instant::now();
+        if dirty {
+            if due.is_none_or(|d| d <= now) {
+                due = Some(now + retry);
+                retry = (retry * 2).min(LAST_RETRY);
+            }
+            continue;
+        }
         if due.is_some_and(|d| d <= now) {
             due = None;
             while let Some((endpoint, body, count)) = queue.batch() {

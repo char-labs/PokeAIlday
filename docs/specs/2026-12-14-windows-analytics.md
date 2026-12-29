@@ -17,7 +17,8 @@
 | 구분 | 이벤트 |
 | --- | --- |
 | 같은 조건으로 보냄 | `startup_result`(`ok`·`recoveredFromBackup`), `save_result`, `starter_selected`, `growth_applied`, `milestone_created`, `starter_level_up`, `encounter_available`, `shiny_encounter_available`, `battle_started`, `battle_resolved`, `capture_completed`, `shiny_capture_completed`, `meaningful_action`, `gym_badge_earned`, `boss_cleared`(그린·레드만, 아래), `token_growth_daily`, `token_growth_window`, `token_growth_evolution`, `encounter_theme_selected`, `lounge_setting_changed`, `lounge_entered`, `lounge_facility_used`, `app_first_ui_opened`, `growth_feedback_shown`, `milestone_shown`, `encounter_opened`, `battle_result_shown`, `battle_blocked`(`rejected`: 배틀 중 명령 뒤 게임이 그대로일 때), `battle_hp_display_mismatch`(HUD가 마지막으로 그린 HP는 페이지가 멈추는 값으로 본다. 넘긴 HP 스크롤 중간값은 비교하지 않는다), `app_update_shown`, `app_update_completed`(`inApp`은 항상 false), `$ae_first_open`, `$ae_updated` |
-| Windows에 해당 기능이 없어 보내지 않음 | `app_move_started`·`app_move_completed`·`app_move_failed`(DMG 위치 이동), `app_update_started`·`app_update_failed`(앱 안 설치 없음, 다운로드 페이지를 연다), `login_item_registered`(로그인 항목 없음), `app_crashed`(MetricKit 없음), `battle_blocked`의 `timeout`(자동 진행 단계 대기 감시 없음), `$ae_session`(앱 활성 시간 기준이 macOS 메뉴 막대 앱과 다르다) |
+| Windows 이벤트 로그로 확인 | `app_crashed` — 승인된 범위에서 토큰이 있는 분석 작업자가 다음 실행 시 Application Error 1000의 실행 경로·PID·생성 시각이 직전 실행과 모두 일치하면 기록한다. QA와 운영은 구분하며 경로와 프로세스 정보는 전송하지 않는다. |
+| Windows에 해당 기능이 없어 보내지 않음 | `app_move_started`·`app_move_completed`·`app_move_failed`(DMG 위치 이동), `app_update_started`·`app_update_failed`(앱 안 설치 없음, 다운로드 페이지를 연다), `login_item_registered`(로그인 항목 없음), `battle_blocked`의 `timeout`(자동 진행 단계 대기 감시 없음), `$ae_session`(앱 활성 시간 기준이 macOS 메뉴 막대 앱과 다르다) |
 
 Windows에 빌드 번호가 없어 `app_update_completed`는 `fromBuild`·`targetBuild` 대신 `fromVersion`·`targetVersion`(문자열)을, `app_update_shown`은 `targetVersion`과 `required: false`·`canReplace: false`를 보낸다. `$ae_updated`에는 `$ae_updated_version`을 붙인다. 해당 기능이 Windows에 들어오면 macOS와 같은 이벤트를 같은 변경에서 추가한다.
 
@@ -39,3 +40,13 @@ Windows에 빌드 번호가 없어 `app_update_completed`는 `fromBuild`·`targe
 - [ ] Windows VM에서 토큰을 넣은 debug 빌드로 캡처 서버에 실제 전송된 payload 확인.
 - [ ] 운영 Mixpanel에서 `$os = Windows` 수신 확인.
 - [x] [개인정보 안내](../operations/macos-privacy.md)에 Windows 항목 추가.
+
+## 2026-12-29 플랫폼 간 일치
+
+트레이너전·구속 상태·특성 때문에 도망이 거부되면 반복 시에도 battle_blocked에서 제외한다. 도망 성공이나 패배로 세지 않는다. 기존 Windows 전송 스레드는 창 활성화와 무관하게 큐를 처리한다. 종료나 작업 스레드 오류만으로 크래시를 추론하지 않는다.
+
+사용자 승인으로 직전 실행의 Windows Application Error 1000 진단을 다음 실행에서 조회한다. 토큰이 있는 분석 작업자에서만 수행하며 QA와 운영은 구분한다. 실행 파일 경로·프로세스 ID·생성 시각이 모두 일치할 때만 app_crashed로 기록한다. 경로와 프로세스 정보는 전송하지 않는다. 예외 코드와 해당 앱 버전만 기존 공통 속성에 추가한다. 원문·덤프·스택은 저장하지 않는다. 진단 지연, 로그 비활성화·접근 실패, 경로 변경으로 누락될 수 있어 포착률 또는 crash-free 산출 근거로 쓰지 않는다.
+
+- [Windows 이벤트 로그 API](https://learn.microsoft.com/en-us/windows/win32/api/winevt/nf-winevt-evtcreaterendercontext)로 같은 실행 경로의 최근 5일 진단 중 최신 8건까지 조사한다. 직전 실행별로 같은 이벤트 ID를 사용한다. 진단과 마지막 보고 ID를 큐 파일에 함께 저장한 뒤 실행 정보를 갱신하고 전송한다. 큐 저장 실패 시 재시도하며 전송 후에도 마지막 보고 ID를 유지한다. 기록 시각은 다음 실행에서 확인한 시각이다. 기기 기준으로 기록하므로 사용자·세션 기준 무충돌률 계산에 사용하지 않는다.
+- 2026-12-29 Rust 테스트에서 PID 재사용·다른 프로세스·예외 코드 0을 거부하고 버전과 예외 코드만 진단 속성으로 넣는지 검증했다. 트레이너전 연속 도망도 검사했다. 실제 Windows 충돌 유도와 운영 프로젝트 수신은 확인하지 않았다.
+- PR #25 검증에서 큐 파일 교체 실패, 기기 파일 교체 실패, 재실행을 차례로 모의했다. 첫 실패 때 이전 실행 정보를 유지했고 동일한 진단을 모의 전송한 횟수는 총 1회였다. 날짜가 바뀌고 전송이 끝난 뒤에도 중복을 막는 회귀 테스트를 추가했다.

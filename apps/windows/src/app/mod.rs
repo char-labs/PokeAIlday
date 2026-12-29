@@ -3,7 +3,9 @@
 //! docs/specs/2026-12-06-windows-app.md.
 
 mod analytics;
+mod crash;
 mod evolve;
+mod export;
 mod fight;
 mod github;
 mod link_battle;
@@ -125,6 +127,7 @@ const MENU_SMALLER: usize = 8;
 /// "게임 열기" in the tray menu.
 const MENU_OPEN: usize = 9;
 const MENU_GITHUB: usize = 10;
+const MENU_AWARD: usize = 11;
 /// A separator line in `show_menu`.
 const MENU_SEPARATOR: usize = 0;
 
@@ -171,6 +174,7 @@ struct App {
     saver: saver::Saver,
     /// What the GitHub profile pet's worker was last told, so only a change is sent.
     github: Option<GitHubPet>,
+    award: Option<export::Job>,
     /// The Pokémon the desktop picture shows: when the first one faints or is healed, another picture is read.
     lead: Option<String>,
     /// `app_quit`'s reason, set by the way out taken.
@@ -532,6 +536,7 @@ pub fn run() {
             saver: saver::Saver::start(store, analytics.clone()),
             quit_reason: None,
             github: None,
+            award: None,
             lead,
             seen: pokeailday::analytics::transition::Snapshot::of(&game),
             display: pokeailday::analytics::display::Tracker::new(&game),
@@ -651,8 +656,16 @@ pub fn run() {
             DispatchMessageW(&message);
         }
     }
+    finish_award();
     APP.with(|slot| slot.borrow_mut().take());
     panel::destroy();
+}
+
+/// Join an accepted export only after releasing the thread-local App borrow.
+fn finish_award() {
+    if let Some(job) = with_app(|app| app.award.take()) {
+        job.finish();
+    }
 }
 
 /// Claude Desktop's local Work sessions, with the default homes. The Store (MSIX) app keeps its data in
@@ -1913,6 +1926,7 @@ impl App {
         ];
         // The GitHub page shows the party's first Pokémon, so the item is left out without one.
         if has_pet {
+            items.push(MenuItem::new(MENU_AWARD, language.s("모험 카드 저장…"), 0));
             items.push(MenuItem::new(
                 MENU_GITHUB,
                 language.s("GitHub 프로필에 펫 올리기"),
@@ -1956,6 +1970,7 @@ impl App {
             ),
             MenuItem::new(MENU_SMALLER, language.s("작게"), grey(display.can_step(-1))),
             MenuItem::separator(),
+            MenuItem::new(MENU_AWARD, language.s("모험 카드 저장…"), 0),
             MenuItem::new(MENU_GITHUB, language.s("GitHub 프로필에 펫 올리기"), 0),
             MenuItem::new(MENU_QUIT, language.s("종료"), 0),
         ]
@@ -2118,6 +2133,12 @@ impl App {
                 self.set_shown(true);
                 // SAFETY: a post to our own window; the panel opens once this handler returns.
                 unsafe { PostMessageW(self.window, WM_APP_OPEN_PANEL, 0, 0) };
+            }
+            MENU_AWARD
+                if self.game.lead().is_some()
+                    && self.award.as_ref().is_none_or(|t| t.is_finished()) =>
+            {
+                self.award = export::Job::start(self.game.clone(), self.language());
             }
             MENU_GITHUB => {
                 self.set_shown(true);
@@ -3014,13 +3035,9 @@ fn battle_command(
             Command::Forfeit => "forfeitGym",
             Command::UseItem { .. } => "useItem",
         };
-        // The domain refuses a battle command by leaving the game as it was (`battle_blocked: rejected`).
-        let before = app
-            .game
-            .encounter
-            .battle
-            .is_some()
-            .then(|| app.game.clone());
+        // A Run during battle either exits it or explains a normal restriction.
+        let before =
+            pokeailday::adventure::check_rejection(&app.game, command).then(|| app.game.clone());
         let outcome = pokeailday::adventure::command(&mut app.game, language, now, seed, command);
         if before.as_ref() == Some(&app.game) {
             app.analytics.record(pokeailday::analytics::Event::new(
@@ -3505,6 +3522,9 @@ unsafe extern "system" fn window_proc(
         return 0;
     }
     let handled = with_app(|app| handle(app, message, wparam, lparam));
+    if message == WM_ENDSESSION && wparam != 0 && handled.is_some() {
+        finish_award();
+    }
     if message == WM_APP_USAGE && handled.is_none() {
         // SAFETY: never drop earned tokens; handle them once the current handler returns.
         unsafe { PostMessageW(window, message, wparam, lparam) };

@@ -2,7 +2,9 @@
 
 ## Product and repository boundaries
 
-- This is an unofficial, non-commercial macOS Pokémon fan pet and a polyglot monorepo.
+- Develop shared desktop features, bug fixes, UI changes and analytics for both macOS and Windows in the same task by default. Check both implementations and contracts, adapt to native platform conventions, and test and report each separately. Respect an explicit single-platform scope. Document OS-specific exceptions and verification gaps. Read `apps/windows/AGENTS.md` before Windows changes.
+
+- This is an unofficial, non-commercial macOS and Windows Pokémon fan pet and a polyglot monorepo.
 - Keep token processing local. Never add prompt/response collection, telemetry, or upload of raw CLI logs without an explicit product decision.
 - Preserve the boundaries documented in `docs/architecture/monorepo.md`, `docs/architecture/server-and-sync.md`, and `docs/adr/0001-server-platform.md`.
 - Start with the matching current domain/architecture/guide contract linked from `docs/README.md`, then affected code/tests. Read an applicable active spec/plan under `docs/specs/` or `docs/plans/` for ongoing changes. Search file names/topics first; do not preload whole directories. Read `docs/archive/` only for a missing requirement, approval provenance, regression or execution evidence.

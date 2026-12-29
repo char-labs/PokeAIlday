@@ -1094,6 +1094,12 @@ fn side(cx: &crate::battle::Cx, f: &Fighter) -> Side {
     }
 }
 
+/// An unchanged save normally means a rejected command. Run has no such failure:
+/// it either ends the battle or shows the trainer, trap or ability restriction.
+pub fn check_rejection(save: &GameSave, command: &Command) -> bool {
+    save.encounter.battle.is_some() && !matches!(command, Command::Run)
+}
+
 /// Runs `command` on the save's trainer and writes the result back.
 pub fn command(
     save: &mut GameSave,
@@ -2107,6 +2113,30 @@ mod tests {
         let (_, side) = &used.party[0];
         // A potion restores 20; the wild Pokémon may hit back once.
         assert!(side.hp > 3 || used.battle.is_none(), "hp {}", side.hp);
+    }
+
+    #[test]
+    fn trainer_run_is_never_a_blocked_command() {
+        let mut save = GameSave {
+            pet: Some(Pet::starter("Bulbasaur")),
+            party: vec![
+                PartyPokemon::new(&Data::load().catalog, "Bulbasaur", 5, "test".into(), 1).unwrap(),
+            ],
+            ..GameSave::default()
+        };
+        assert!(start_gym(&mut save, crate::battle::gym::GymBadge::ALL[0]));
+        for _ in 0..2 {
+            assert!(!check_rejection(&save, &Command::Run));
+            let result = command(
+                &mut save,
+                crate::l10n::Language::Korean,
+                1,
+                1,
+                &Command::Run,
+            );
+            assert!(result.battle.is_some());
+            assert!(check_rejection(&save, &Command::Fight(0)));
+        }
     }
 
     #[test]
