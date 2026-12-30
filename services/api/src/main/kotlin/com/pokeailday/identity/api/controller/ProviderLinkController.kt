@@ -7,6 +7,7 @@ import com.pokeailday.identity.api.response.LinkStartResponse
 import com.pokeailday.identity.application.OAuthService
 import org.springframework.http.CacheControl
 import org.springframework.http.ResponseEntity
+import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
@@ -24,6 +25,15 @@ class ProviderLinkController(
     fun providers(
         @RequestAttribute(DeviceSessionFilter.PRINCIPAL_ATTRIBUTE) principal: AuthenticatedDevice,
     ): List<String> = service.linkedProviders(principal)
+
+    @DeleteMapping("/providers/{provider}")
+    fun unlink(
+        @RequestAttribute(DeviceSessionFilter.PRINCIPAL_ATTRIBUTE) principal: AuthenticatedDevice,
+        @PathVariable provider: String,
+    ): ResponseEntity<Void> {
+        service.unlink(provider, principal)
+        return ResponseEntity.noContent().build()
+    }
 
     @PostMapping("/{provider}/link/start")
     fun start(

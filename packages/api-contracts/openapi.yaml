@@ -570,6 +570,28 @@ paths:
                 uniqueItems: true
                 items: { type: string, enum: [github, google] }
         "401": { description: Device session required. }
+  /v1/auth/providers/{provider}:
+    delete:
+      operationId: unlinkLoginProvider
+      summary: Remove one login method while retaining access to the same game account.
+      description: |
+        Requires an active device session issued by an interactive login code exchange
+        in the last ten minutes. A refreshed session cannot authorize removal.
+        Success revokes sessions and unused login codes from the removed provider or
+        unknown legacy origins, and cancels pending links. The calling session may
+        itself be revoked. The game account, saves and upstream accounts are retained.
+      parameters:
+        - name: provider
+          in: path
+          required: true
+          schema: { type: string, enum: [github, google] }
+      responses:
+        "204": { description: Login method removed. }
+        "401": { description: An active device session is required. }
+        "403": { description: Sign in again before removing a login method. }
+        "404": { description: Provider is unknown or not linked to this account. }
+        "409": { description: Cannot unlink the last login method. }
+        "503": { description: Remaining provider is not configured. No changes made. }
   /v1/auth/{provider}/link/start:
     post:
       operationId: startProviderLink
