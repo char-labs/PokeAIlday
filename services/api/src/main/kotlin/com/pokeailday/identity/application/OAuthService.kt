@@ -1,5 +1,6 @@
 package com.pokeailday.identity.application
 
+import com.pokeailday.identity.AuthenticatedDevice
 import com.pokeailday.identity.application.port.IdentityRepository
 import org.springframework.http.HttpStatus
 import org.springframework.scheduling.annotation.Scheduled
@@ -38,12 +39,39 @@ class OAuthService(
         deviceName: String,
         callbackUri: String,
     ): String {
-        val strategy = strategy(provider)
         if (callbackUri != "pokeailday://auth/callback") {
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Unsupported OAuth callback URI")
         }
+        return begin(provider, deviceId, deviceName, callbackUri, null)
+    }
+
+    fun linkedProviders(principal: AuthenticatedDevice): List<String> = repository.linkedProviders(principal.userId)
+
+    fun startLink(
+        provider: String,
+        principal: AuthenticatedDevice,
+    ): String = begin(provider, principal.deviceId, "Link", "pokeailday://auth/callback", principal)
+
+    private fun begin(
+        provider: String,
+        deviceId: UUID,
+        deviceName: String,
+        callbackUri: String,
+        linkOwner: AuthenticatedDevice?,
+    ): String {
+        val strategy = strategy(provider)
         val state = randomSecret()
         transaction.executeWithoutResult {
+            if (linkOwner != null) {
+                if (!repository.lockExistingAccount(linkOwner.userId) ||
+                    !repository.lockActiveSession(linkOwner, Instant.now().minusSeconds(600))
+                ) {
+                    throw ResponseStatusException(HttpStatus.FORBIDDEN, "Recent sign-in required")
+                }
+                if (provider in linkedProviders(linkOwner)) {
+                    throw ResponseStatusException(HttpStatus.CONFLICT, "Provider already linked")
+                }
+            }
             // Serialize admissions across API instances before reading the shared capacity.
             repository.lockOAuthStateAdmission()
             repository.deleteExpiredOAuthStates()
@@ -57,6 +85,7 @@ class OAuthService(
                 deviceName.take(120),
                 callbackUri,
                 Instant.now().plusSeconds(600),
+                linkOwner,
             )
         }
         return strategy.authorizationUrl(state)
@@ -75,26 +104,63 @@ class OAuthService(
             repository.consumeOAuthState(provider, TokenHash.sha256(state))
                 ?: return "pokeailday://auth/callback?error=invalid_state"
 
-        if (code.isNullOrBlank()) return "${stateRow.third}?error=access_denied"
+        if (code.isNullOrBlank()) return "${stateRow.callbackUri}?error=access_denied"
         // Keep provider calls outside database transactions and never forward tokens or upstream errors.
         val identity =
             try {
                 strategy.authenticate(code, state)
             } catch (_: RuntimeException) {
-                return "${stateRow.third}?error=authentication_failed"
+                return "${stateRow.callbackUri}?error=authentication_failed"
             }
         val oneTimeCode = randomSecret()
+        val principal = stateRow.linkOwner
+        if (principal != null) {
+            val issued =
+                transaction.execute {
+                    if (!lockSession(principal)) return@execute false
+                    repository.insertLinkCode(
+                        principal,
+                        provider,
+                        identity.subject,
+                        TokenHash.sha256(oneTimeCode),
+                        Instant.now().plusSeconds(120),
+                    )
+                    true
+                }
+            return if (issued == true) "${stateRow.callbackUri}?linkCode=$oneTimeCode" else "${stateRow.callbackUri}?error=invalid_state"
+        }
         transaction.executeWithoutResult {
             val userId = repository.upsertUser(provider, identity.subject, identity.displayName)
             repository.insertLoginCode(
                 TokenHash.sha256(oneTimeCode),
                 userId,
-                stateRow.first,
-                stateRow.second,
+                stateRow.deviceId,
+                stateRow.deviceName,
                 Instant.now().plusSeconds(120),
             )
         }
-        return "${stateRow.third}?code=$oneTimeCode"
+        return "${stateRow.callbackUri}?code=$oneTimeCode"
+    }
+
+    private fun lockSession(principal: AuthenticatedDevice): Boolean =
+        repository.lockExistingAccount(principal.userId) && repository.lockActiveSession(principal)
+
+    fun confirmLink(
+        provider: String,
+        principal: AuthenticatedDevice,
+        code: String,
+    ) {
+        if (provider !in providers) throw ResponseStatusException(HttpStatus.NOT_FOUND)
+        val attached =
+            transaction.execute {
+                if (!lockSession(principal)) throw ResponseStatusException(HttpStatus.UNAUTHORIZED)
+                val subject =
+                    repository.consumeLinkCode(principal, provider, TokenHash.sha256(code))
+                        ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid link code")
+                repository.attachIdentity(principal.userId, provider, subject)
+            }
+        // Return a conflict only after committing the consumption of the one-time code.
+        if (attached != true) throw ResponseStatusException(HttpStatus.CONFLICT, "Identity or provider already linked")
     }
 
     private fun randomSecret(): String =

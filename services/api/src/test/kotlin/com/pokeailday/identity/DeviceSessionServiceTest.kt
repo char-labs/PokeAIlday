@@ -41,7 +41,9 @@ class DeviceSessionServiceTest {
         assertEquals(userId, result.userId)
         assertEquals(43, result.token.length)
         assertTrue(result.expiresAt.isAfter(before.plusSeconds(29L * 24 * 60 * 60)))
-        verify(repository).insertSession(userId, deviceId, "Mac", TokenHash.sha256(result.token), result.expiresAt)
+        val verifiedAt = result.expiresAt.minusSeconds(30L * 24 * 60 * 60)
+        assertTrue(!verifiedAt.isBefore(before))
+        verify(repository).insertSession(userId, deviceId, "Mac", TokenHash.sha256(result.token), result.expiresAt, verifiedAt)
     }
 
     @Test

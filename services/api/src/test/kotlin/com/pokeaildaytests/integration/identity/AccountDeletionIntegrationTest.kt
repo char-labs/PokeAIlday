@@ -38,9 +38,8 @@ class AccountDeletionIntegrationTest
             val battle = UUID.randomUUID()
             for ((index, user) in listOf(owner, other).withIndex()) {
                 dsl.execute(
-                    "INSERT INTO app_users(id, provider_subject, nickname) VALUES (?, ?, ?)",
+                    "INSERT INTO app_users(id, nickname) VALUES (?, ?)",
                     user,
-                    (900000L + index).toString(),
                     "test-$index",
                 )
                 dsl.execute("INSERT INTO game_saves(user_id, version, schema_version, state) VALUES (?, 1, 1, '{}'::jsonb)", user)

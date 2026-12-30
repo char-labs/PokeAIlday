@@ -1,5 +1,6 @@
 package com.pokeailday.identity.infrastructure.persistence
 
+import com.pokeailday.identity.application.OAuthAttempt
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -45,7 +46,7 @@ class JooqIdentityRepositoryIntegrationTest
             repository.insertOAuthState("github", "valid-state", device, "Mac", "pokeailday://auth/callback", future)
             repository.insertOAuthState("github", "expired-state", device, "Mac", "pokeailday://auth/callback", past)
             assertEquals(
-                Triple(device, "Mac", "pokeailday://auth/callback"),
+                OAuthAttempt(device, "Mac", "pokeailday://auth/callback"),
                 repository.consumeOAuthState("github", "valid-state"),
             )
             assertNull(repository.consumeOAuthState("github", "valid-state"))

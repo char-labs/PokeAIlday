@@ -85,7 +85,7 @@ class PvpBattleIntegrationTest
 
         private fun user(): UUID {
             val id = UUID.randomUUID()
-            dsl.execute("INSERT INTO app_users(id,provider_subject,nickname) VALUES(?,?,?)", id, id.toString(), "pvp-$id")
+            dsl.execute("INSERT INTO app_users(id,nickname) VALUES(?,?)", id, "pvp-$id")
             val published = wild.active()
             val species = published.rules.species.first { it.dexNumber == 1 }
             val nature = published.rules.natures.first()
