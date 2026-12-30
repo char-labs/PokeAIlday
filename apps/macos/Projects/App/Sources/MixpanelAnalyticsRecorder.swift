@@ -54,7 +54,8 @@ final class MixpanelAnalyticsRecorder: AnalyticsRecorder {
         let options = MixpanelOptions(token: token, instanceName: instanceName, trackAutomaticEvents: true,
                                       superProperties: trafficProperties, serverURL: serverURL)
         mixpanel = Mixpanel.initialize(options: options)
-        identity = AnalyticsIdentity(userID: mixpanel.userId)
+        identity = AnalyticsIdentity(userID: mixpanel.userId,
+                                     productionDefaults: !isQA && environment == "production" ? .standard : nil)
         defaults = .standard
         self.linkedQAID = isQA ? linkedQAID : nil
         qaDistinctID = isQA ? UUID().uuidString : nil
@@ -70,7 +71,7 @@ final class MixpanelAnalyticsRecorder: AnalyticsRecorder {
             // reset clears super properties. Restore the traffic filter before identifying the next profile.
             mixpanel.registerSuperProperties(trafficProperties)
             profilePetSettings = nil
-        }, identify: { mixpanel.identify(distinctId: $0) })
+        }, identify: { id, completion in mixpanel.identify(distinctId: id, completion: completion) })
     }
 
     /// Spec 2026-12-17-pet-settings-analytics: read again before each event; the SDK queue keeps the order.

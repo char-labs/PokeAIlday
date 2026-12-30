@@ -1,3 +1,4 @@
+import Foundation
 import PetDomain
 
 /// Product analytics boundary. Callers record only after the local save has succeeded,
@@ -16,11 +17,25 @@ extension AnalyticsRecorder {
 
 /// The SDK changes its user ID asynchronously. Keep the last queued identity for subsequent calls.
 struct AnalyticsIdentity {
+    private static let migrationKey = "analytics-device-migration-v1"
     private(set) var userID: String?
+    private var pendingMigration: UserDefaults?
 
-    mutating func select(_ next: String, reset: () -> Void, identify: (String) -> Void) {
-        if let userID, userID != next { reset() }
-        identify(next)
+    init(userID: String?, productionDefaults: UserDefaults? = nil) {
+        self.userID = userID
+        if let productionDefaults, !productionDefaults.bool(forKey: Self.migrationKey) {
+            pendingMigration = productionDefaults
+        }
+    }
+
+    mutating func select(_ next: String, reset: () -> Void, identify: (String, (() -> Void)?) -> Void) {
+        let migration = pendingMigration
+        pendingMigration = nil
+        // Older SDK state can still pair this profile with another profile's device ID.
+        if let userID, userID != next || migration != nil { reset() }
+        identify(next, migration.map { defaults in
+            { defaults.set(true, forKey: Self.migrationKey) }
+        })
         userID = next
     }
 }

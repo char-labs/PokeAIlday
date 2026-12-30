@@ -21,6 +21,8 @@
 상세 설계와 키 운영 문서는 저장소 밖에서 관리한다.
 제품 분석은 `AnalyticsRecorder` 경계 뒤에 있다. 시작 시 세이브에 분석 프로필을 저장하고, 로컬 저장이 성공한 뒤에만 이벤트를 Mixpanel SDK 큐(`~/Library/Caches/compokeaildaymacosanalytics_MPDB.sqlite`. SDK가 번들 ID 기반 instance 이름의 점을 뺀다)에 넣는다. Debug 빌드는 `POKEAILDAY_MIXPANEL_SERVER_URL`로 전송 주소를 바꿀 수 있다([전송 검증](../qa/2026-11-11-analytics-delivery.md)). 화면 표시 이벤트는 `PetView`가 `TokenUsageViewState.recordDisplay(_:)`로 보고하고, 최초 1회 표시는 세이브의 표시 마커를 저장으로 소비한 뒤에 기록한다. 프로젝트 토큰이 없는 빌드는 아무것도 보내지 않는다. 토큰 주입과 결정은 [지표 계측 계획](../plans/2026-11-11-product-value-metrics-instrumentation.md)을 따른다.
 
+세이브의 분석 UUID가 바뀌면 SDK를 초기화하고 트래픽 속성을 복원한 뒤 다시 식별한다. [기존 기기 ID 일회 교체](../specs/2026-11-26-release-analytics-profiles.md)에서는 운영 macOS의 첫 식별에 한해 기존 SDK 사용자 ID가 있으면 같은 프로필이라도 초기화한다. 신규 설치는 초기화하지 않는다. 두 경우 모두 SDK 식별 완료 콜백에서 로컬 완료 표시를 남긴다. 개발·QA 실행은 이 표시에 영향을 주지 않는다.
+
 GitHub 프로필 펫은 서버 없이 앱이 GitHub API를 직접 부른다. 사용자가 펫 메뉴에서 기기 코드로 연결한 뒤에만, 첫 파티 슬롯의 GIF(`pokeailday-pet.gif`)와 README 블록을 `<아이디>/<아이디>` 저장소에 쓴다. 보내는 것은 펫 그림, 종 이름, 레벨, 이로치 여부와 마지막으로 연결한 Mac을 구분하는 임의 ID뿐이며 세이브·토큰 사용 기록·대화는 보내지 않는다. 토큰은 키체인 `github-profile-pet-tokens`에 두고, GitHub App Client ID는 Git 제외 xcconfig(`POKEAILDAY_GITHUB_APP_CLIENT_ID`)로 넣는다. Client ID가 빈 빌드는 네트워크 요청을 하지 않고 **GIF로 저장**만 연다([명세](../specs/2026-12-21-github-readme-pet-gif.md)).
 명령은 게임 복사본에 적용하고 저장 성공 후 UI에 발행한다. 실패 시 원본 상태를 유지한다.
 

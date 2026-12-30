@@ -23,12 +23,50 @@ struct AnalyticsRuntimeTests {
     @Test func onlySwitchingIdentifiedProfilesResetsTheDeviceBeforeIdentify() {
         var calls: [String] = []
         var identity = AnalyticsIdentity(userID: nil)
-        identity.select("first", reset: { calls.append("reset") }, identify: { calls.append($0) })
+        identity.select("first", reset: { calls.append("reset") }, identify: { id, _ in calls.append(id) })
         var relaunched = AnalyticsIdentity(userID: identity.userID)
         for id in ["first", "second", "second", "first"] {
-            relaunched.select(id, reset: { calls.append("reset") }, identify: { calls.append($0) })
+            relaunched.select(id, reset: { calls.append("reset") }, identify: { id, _ in calls.append(id) })
         }
         #expect(calls == ["first", "first", "reset", "second", "second", "reset", "first"])
+    }
+
+    @Test(arguments: [nil, "first", "other"] as [String?])
+    func productionDeviceMigrationRunsOnceOnExistingInstalls(previous: String?) throws {
+        let suite = "identity-\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        var calls: [String] = []
+        var finish: (() -> Void)?
+        var identity = AnalyticsIdentity(userID: previous, productionDefaults: defaults)
+        identity.select("first", reset: { calls.append("reset") }) { id, completion in
+            calls.append(id)
+            finish = completion
+        }
+        let expected = previous == nil ? ["first"] : ["reset", "first"]
+        #expect(calls == expected)
+        // Repeated selection can arrive before the asynchronous SDK callback.
+        identity.select("first", reset: { calls.append("reset") }) { id, _ in calls.append(id) }
+        let complete = try #require(finish)
+        complete()
+        var relaunched = AnalyticsIdentity(userID: "first", productionDefaults: defaults)
+        relaunched.select("first", reset: { calls.append("reset") }) { id, _ in calls.append(id) }
+        relaunched.select("second", reset: { calls.append("reset") }) { id, _ in calls.append(id) }
+        #expect(calls == expected + ["first", "first", "reset", "second"])
+    }
+
+    @Test func interruptedDeviceMigrationRetriesAndQAStaysSeparate() throws {
+        let suite = "identity-\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        var resets = 0
+        for store in [nil, defaults, defaults] {
+            var identity = AnalyticsIdentity(userID: "first", productionDefaults: store)
+            identity.select("first", reset: { resets += 1 }) { _, completion in
+                #expect((completion == nil) == (store == nil))
+            }
+        }
+        #expect(resets == 2)
     }
 
     @Test func stoneEvolutionDoesNotSpendTheItemUntilTheSaveSucceeds() throws {
@@ -437,6 +475,38 @@ struct AnalyticsRuntimeTests {
         #expect(summaries.map { $0.properties["speciesId"] } == [.int(1), .int(7)])
         #expect(summaries.map { $0.properties["xpGained"] } == [.int(18), .int(72)])
         #expect(summaries.map { $0.properties["tokenUsageBucket"] } == [.string("10000_to_39999"), .string("40000_to_99999")])
+    }
+
+    @Test func deviceMigrationPreservesTheSavedAdventureAndBackup() throws {
+        let suite = "identity-save-\(UUID())"
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite); try? FileManager.default.removeItem(at: folder) }
+        let save = LocalGameSaveStore(url: folder.appendingPathComponent("game.json"), cipher: LocalSaveKey.cipher)
+        var game = TrainerGame()
+        let id = UUID()
+        _ = game.assignAnalyticsProfileIfNeeded(id: id)
+        game.chooseLocalStarter("Bulbasaur", seed: 1, tokenBaseline: 0)
+        try save.save(game)
+        _ = game.applyTokens(5_000_000)
+        try save.save(game)
+        let primary = try Data(contentsOf: save.url)
+        let backup = try Data(contentsOf: save.backupURL)
+        let snapshot = try save.decode(primary)
+
+        var resets = 0
+        for _ in 0..<2 {
+            let recorder = RecordingAnalytics()
+            _ = try makeStore(suite, url: save.url, analytics: recorder)
+            let profile = try #require(recorder.identified.first)
+            #expect(profile.id == id)
+            var identity = AnalyticsIdentity(userID: id.uuidString, productionDefaults: defaults)
+            identity.select(profile.id.uuidString, reset: { resets += 1 }) { _, finish in finish?() }
+            #expect(try Data(contentsOf: save.url) == primary)
+            #expect(try Data(contentsOf: save.backupURL) == backup)
+            #expect(try save.load()?.snapshot == snapshot)
+        }
+        #expect(resets == 1)
     }
 
     @Test func firstLaunchPersistsOneProfileAcrossRestarts() throws {
