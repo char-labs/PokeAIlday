@@ -496,7 +496,7 @@ paths:
   /v1/auth/github/callback:
     get:
       operationId: completeGitHubLogin
-      summary: Complete GitHub OAuth and return a one-time code to the app.
+      summary: Complete GitHub OAuth for sign-in or explicit account linking.
       security: []
       parameters:
         - name: code
@@ -512,7 +512,7 @@ paths:
           required: true
           schema: { type: string }
       responses:
-        "302": { description: Redirect to the app with a one-time code or invalid_state or access_denied or authentication_failed. }
+        "302": { description: Redirect with code for login or linkCode for linking. Errors are invalid_state or access_denied or authentication_failed. }
         "400": { description: Missing state. }
         "503": { description: GitHub OAuth is not configured. }
   /v1/auth/google/start:
@@ -537,7 +537,7 @@ paths:
   /v1/auth/google/callback:
     get:
       operationId: completeGoogleLogin
-      summary: Complete Google OAuth and return a one-time code to the app.
+      summary: Complete Google OAuth for sign-in or explicit account linking.
       security: []
       parameters:
         - name: code
@@ -553,9 +553,74 @@ paths:
           required: true
           schema: { type: string }
       responses:
-        "302": { description: Redirect to the app with a one-time code or invalid_state or access_denied or authentication_failed. }
+        "302": { description: Redirect with code for login or linkCode for linking. Errors are invalid_state or access_denied or authentication_failed. }
         "400": { description: Missing state. }
         "503": { description: Google OAuth is not configured. }
+  /v1/auth/providers:
+    get:
+      operationId: listLinkedProviders
+      summary: List the signed-in game account's login providers.
+      responses:
+        "200":
+          description: Linked provider names only.
+          content:
+            application/json:
+              schema:
+                type: array
+                uniqueItems: true
+                items: { type: string, enum: [github, google] }
+        "401": { description: Device session required. }
+  /v1/auth/{provider}/link/start:
+    post:
+      operationId: startProviderLink
+      summary: Authorize another provider for the current game account.
+      description: Requires a session issued by a login code exchange within ten minutes. Open authorizationUrl without forwarding the session token.
+      parameters:
+        - name: provider
+          in: path
+          required: true
+          schema: { type: string, enum: [github, google] }
+      responses:
+        "200":
+          description: The registered callback returns a linkCode to the app.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [authorizationUrl]
+                properties:
+                  authorizationUrl: { type: string, format: uri }
+        "401": { description: Device session required. }
+        "403": { description: Sign in again. Refresh is insufficient. }
+        "404": { description: Unknown provider. }
+        "409": { description: Provider already linked to this game account. }
+        "429": { description: Shared pending OAuth capacity reached. }
+        "503": { description: Provider not configured. }
+  /v1/auth/{provider}/link/confirm:
+    post:
+      operationId: confirmProviderLink
+      summary: Confirm a user-requested link from the initiating device session.
+      description: Send the one-time linkCode within 120 seconds after user confirmation. A conflict consumes the proof without moving saves.
+      parameters:
+        - name: provider
+          in: path
+          required: true
+          schema: { type: string, enum: [github, google] }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [linkCode]
+              properties:
+                linkCode: { type: string, writeOnly: true }
+      responses:
+        "204": { description: Login provider attached. No new session issued. }
+        "400": { description: Missing or invalid proof for this session and provider. }
+        "401": { description: Active initiating session required. }
+        "404": { description: Unknown provider. }
+        "409": { description: Identity or provider already linked. Accounts were not merged. }
   /v1/auth/session/exchange:
     post:
       operationId: exchangeLoginCode
