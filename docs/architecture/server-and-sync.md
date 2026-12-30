@@ -90,7 +90,7 @@ WebSocket·APNs 전달 보장은 추가하지 않는다. 상대 선택은 확정
 
 ### 기존 게임·인증 데이터
 
-- `app_users`: 제공자와 제공자별 고유 식별자, 표시 이름, 제품 사용자 ID.
+- `app_users`: 최초 제공자, 표시 이름, 제품 사용자 ID. `login_identities`는 제공자별 식별자를 제품 사용자 ID에 매핑한다.
 - `device_sessions`: 해시된 기기 세션 토큰, 기기 식별자, 폐기/만료 시각.
 - `game_saves`: 계정별 JSON 스냅샷, 스키마 버전, optimistic lock 버전.
 - `oauth_states`, `login_codes`: 짧은 만료 시간을 갖는 일회성 OAuth state와 앱 교환 코드.
@@ -132,7 +132,7 @@ macOS 로그인은 `ASWebAuthenticationSession`을 사용하고 `pokeailday://au
 릴리스 빌드의 `PokeAIldayAPIBaseURL`에는 실제 API 주소를 설정한다. 개발 중에는 `POKEAILDAY_API_URL` 환경 변수로 덮어쓸 수 있다.
 Google 웹 애플리케이션 클라이언트는 `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_CALLBACK_URL`을 사용한다. HTTPS 콜백은 `/v1/auth/google/callback`에 등록한다. 설정이 없는 제공자만 503을 반환한다.
 두 제공자는 `/v1/auth/{provider}/start`에서 시작한다. Google은 openid 범위만 요청하고 공개키로 서명을 확인한 ID 토큰의 발급자·대상·만료·발급 시각·nonce를 검사한다. GitHub는 사용자 API의 숫자 ID와 로그인 이름을 사용한다.
-V21은 기존 사용자 UUID를 유지하면서 식별자를 (provider, provider_subject)로 전환한다. Google sub는 문자열 그대로 저장하고 임의의 게임 표시 이름을 부여한다. 제공자가 다르면 별도 계정과 세이브가 생성된다. 자동 연결은 없다. 열 이름이 바뀌므로 구 서버와 새 서버를 같은 스키마에서 동시에 실행하지 않는다.
+V21은 기존 사용자 UUID를 유지하면서 식별자를 (provider, provider_subject)로 전환한다. Google sub는 문자열 그대로 저장하고 임의의 게임 표시 이름을 부여한다. 미연결 제공자로 일반 로그인하면 별도 계정과 세이브가 생성된다. 연결하려면 아래 절차를 먼저 사용한다. 열 이름이 바뀌므로 구 서버와 새 서버를 같은 스키마에서 동시에 실행하지 않는다.
 OAuth 시작 상태는 10분 만료이며 같은 제공자의 콜백에서 한 번만 사용된다. 취소와 상류 인증 실패도 상태를 소비한다.
 시작 요청과 60초 주기 정리에서 만료 상태를 삭제한다. API 인스턴스는 DB에서
 승인을 직렬화하며, 동시에 유효한 상태가 10,000개면 신규 시작에 HTTP 429를 반환한다.
@@ -189,3 +189,13 @@ macOS의 첫 포켓몬 진입은 새 모험과 기존 모험 불러오기를 분
 ### 공통 야생 조우 진행
 
 `EncounterActivityService`가 CLI의 신규 credit와 Desktop의 서버 인정 초를 같은 `EncounterProgressPolicy`에 전달한다. typed 세이브의 `encounterXP`, `encounterProgressRemainder`, `encounterProgressVersion`에 정수/분수/카탈로그 버전을 보존한다. `DesktopActivityDecision.acceptedSeconds`는 성장 XP의 일일 상한과 독립적이다. 유효 epoch 및 활동 확인, 계정 잠금, 기존 receipt 트랜잭션 안에서 하나의 조우만 생성한다. 이전 Desktop 활동 수집 클라이언트는 epoch 전환 시 관측 기준점을 지워 이전 활동을 다음 조우에 소급하지 않는다.
+
+## 서버의 추가 로그인 수단 연결
+
+[연결 명세](../specs/2026-12-30-linked-login-providers.md)와 [OpenAPI](../../packages/api-contracts/openapi.yaml)를 따른다. 현재 앱의 로컬 전용 정책은 유지한다.
+
+- 로그인한 사용자는 `GET /v1/auth/providers`에서 자신의 제공자 이름만 확인한다. 외부 계정 ID는 공개하지 않는다.
+- `POST /v1/auth/{provider}/link/start`는 로그인 코드 교환 후 10분 이내의 세션을 요구한다. 갱신된 세션과 V22 이전 세션은 기존 제공자로 다시 로그인해야 한다. 앱은 응답의 authorizationUrl만 브라우저에서 열고 Bearer 토큰을 전달하지 않는다.
+- 기존 콜백은 로그인에는 code, 연결에는 linkCode를 돌려준다. linkCode로는 로그인할 수 없다. 앱은 자신이 시작한 연결에서만 사용자 확인 후 같은 세션으로 `POST /v1/auth/{provider}/link/confirm`에 linkCode를 보낸다. 2분 이내 한 번만 사용할 수 있다.
+- 계정별로 GitHub 하나와 Google 하나까지 연결한다. 각 외부 계정은 게임 계정 하나에만 속한다. 충돌하면 409로 거절하고 양쪽 저장을 보존한다. 최초 제공자만 표시 이름을 갱신할 수 있다. 서로 다른 기존 계정의 병합과 개별 연결 해제는 지원하지 않는다.
+- V22는 기존 식별자를 login_identities로 이전한다. 기존 게임 계정 UUID와 세이브는 유지된다. 이전 서버의 쓰기를 중지하고 마이그레이션해야 한다. 탈퇴 트랜잭션에서 연결과 미완료 인증을 함께 삭제한다.
