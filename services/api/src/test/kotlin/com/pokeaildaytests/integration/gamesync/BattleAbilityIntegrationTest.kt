@@ -357,9 +357,9 @@ class BattleAbilityIntegrationTest
                     table("app_users"),
                 ).columns(
                     field("id", SQLDataType.UUID),
-                    field("github_user_id", SQLDataType.BIGINT),
-                    field("github_login", SQLDataType.VARCHAR),
-                ).values(owner, owner.mostSignificantBits, "ability-$owner")
+                    field("provider_subject", SQLDataType.VARCHAR),
+                    field("nickname", SQLDataType.VARCHAR),
+                ).values(owner, owner.mostSignificantBits.toString(), "ability-$owner")
                 .execute()
             dsl
                 .insertInto(table("game_saves"))

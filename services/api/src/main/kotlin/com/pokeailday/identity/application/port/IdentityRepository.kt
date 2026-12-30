@@ -47,6 +47,7 @@ interface IdentityRepository {
     fun hasOAuthStateCapacity(maximum: Int): Boolean
 
     fun insertOAuthState(
+        provider: String,
         hash: String,
         deviceId: UUID,
         deviceName: String,
@@ -54,11 +55,15 @@ interface IdentityRepository {
         expires: Instant,
     )
 
-    fun consumeOAuthState(hash: String): Triple<UUID, String, String>?
+    fun consumeOAuthState(
+        provider: String,
+        hash: String,
+    ): Triple<UUID, String, String>?
 
-    fun upsertGitHubUser(
-        githubId: Long,
-        login: String,
+    fun upsertUser(
+        provider: String,
+        subject: String,
+        displayName: String?,
     ): UUID
 
     fun insertLoginCode(

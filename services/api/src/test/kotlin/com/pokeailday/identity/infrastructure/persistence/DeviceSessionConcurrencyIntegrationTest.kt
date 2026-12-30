@@ -73,7 +73,7 @@ class DeviceSessionConcurrencyIntegrationTest
             val principal =
                 transactions.execute {
                     repository.insertSession(
-                        repository.upsertGitHubUser(10001L, "concurrent-refresh"),
+                        repository.upsertUser("github", 10001L.toString(), "concurrent-refresh"),
                         UUID.randomUUID(),
                         "Concurrent Mac",
                         TokenHash.sha256(token),
@@ -96,7 +96,7 @@ class DeviceSessionConcurrencyIntegrationTest
             val token = UUID.randomUUID().toString()
             val principal =
                 transactions.execute {
-                    val owner = repository.upsertGitHubUser(10002L, "refresh-delete")
+                    val owner = repository.upsertUser("github", 10002L.toString(), "refresh-delete")
                     repository.insertSession(
                         owner,
                         UUID.randomUUID(),
@@ -139,7 +139,7 @@ class DeviceSessionConcurrencyIntegrationTest
             val revokerToken = UUID.randomUUID().toString()
             val (principal, revoker) =
                 transactions.execute {
-                    val owner = repository.upsertGitHubUser(10003L, "refresh-revoke")
+                    val owner = repository.upsertUser("github", 10003L.toString(), "refresh-revoke")
                     val device = UUID.randomUUID()
                     val expires = Instant.now().plusSeconds(600)
                     repository.insertSession(owner, device, "Target Mac", TokenHash.sha256(token), expires)

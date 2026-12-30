@@ -42,15 +42,15 @@ class JooqIdentityRepositoryIntegrationTest
             assertNull(repository.consumeLoginCode("expired-code"))
             assertNull(repository.consumeLoginCode("missing-code"))
 
-            repository.insertOAuthState("valid-state", device, "Mac", "pokeailday://auth/callback", future)
-            repository.insertOAuthState("expired-state", device, "Mac", "pokeailday://auth/callback", past)
+            repository.insertOAuthState("github", "valid-state", device, "Mac", "pokeailday://auth/callback", future)
+            repository.insertOAuthState("github", "expired-state", device, "Mac", "pokeailday://auth/callback", past)
             assertEquals(
                 Triple(device, "Mac", "pokeailday://auth/callback"),
-                repository.consumeOAuthState("valid-state"),
+                repository.consumeOAuthState("github", "valid-state"),
             )
-            assertNull(repository.consumeOAuthState("valid-state"))
-            assertNull(repository.consumeOAuthState("expired-state"))
-            assertNull(repository.consumeOAuthState("missing-state"))
+            assertNull(repository.consumeOAuthState("github", "valid-state"))
+            assertNull(repository.consumeOAuthState("github", "expired-state"))
+            assertNull(repository.consumeOAuthState("github", "missing-state"))
         }
 
         @Test
@@ -101,8 +101,8 @@ class JooqIdentityRepositoryIntegrationTest
         @Test
         fun `GitHub user upsert keeps the original internal identity`() {
             val githubId = 987654321L
-            val initial = repository.upsertGitHubUser(githubId, "original-login")
-            val updated = repository.upsertGitHubUser(githubId, "renamed-login")
+            val initial = repository.upsertUser("github", githubId.toString(), "original-login")
+            val updated = repository.upsertUser("github", githubId.toString(), "renamed-login")
             assertEquals(initial, updated)
         }
 

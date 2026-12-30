@@ -41,8 +41,9 @@ class JooqIdentityRepository(
     private val createdAt = field(name("created_at"), SQLDataType.INSTANT)
     private val lastSeenAt = field(name("last_seen_at"), SQLDataType.INSTANT)
     private val updatedAt = field(name("updated_at"), SQLDataType.INSTANT)
-    private val githubUserId = field(name("github_user_id"), SQLDataType.BIGINT)
-    private val githubLogin = field(name("github_login"), SQLDataType.VARCHAR)
+    private val provider = field(name("provider"), SQLDataType.VARCHAR)
+    private val providerSubject = field(name("provider_subject"), SQLDataType.VARCHAR)
+    private val nickname = field(name("nickname"), SQLDataType.VARCHAR)
     private val now = currentTimestamp().cast(SQLDataType.INSTANT)
 
     override fun profiles(ids: Set<UUID>): Map<UUID, AccountProfile> =
@@ -50,10 +51,10 @@ class JooqIdentityRepository(
             emptyMap()
         } else {
             dsl
-                .select(id, githubLogin)
+                .select(id, nickname)
                 .from(users)
                 .where(id.`in`(ids))
-                .fetch { AccountProfile(it[id]!!, it[githubLogin]!!) }
+                .fetch { AccountProfile(it[id]!!, it[nickname]!!) }
                 .associateBy { it.id }
         }
 
@@ -191,6 +192,7 @@ class JooqIdentityRepository(
     }
 
     override fun insertOAuthState(
+        provider: String,
         hash: String,
         deviceId: UUID,
         deviceName: String,
@@ -199,30 +201,34 @@ class JooqIdentityRepository(
     ) {
         dsl
             .insertInto(oauthStates)
-            .columns(stateHash, this.deviceId, this.deviceName, this.callbackUri, expiresAt)
-            .values(hash, deviceId, deviceName, callbackUri, expires)
+            .columns(this.provider, stateHash, this.deviceId, this.deviceName, this.callbackUri, expiresAt)
+            .values(provider, hash, deviceId, deviceName, callbackUri, expires)
             .execute()
     }
 
-    override fun consumeOAuthState(hash: String): Triple<UUID, String, String>? =
+    override fun consumeOAuthState(
+        provider: String,
+        hash: String,
+    ): Triple<UUID, String, String>? =
         dsl
             .deleteFrom(oauthStates)
-            .where(stateHash.eq(hash).and(expiresAt.gt(now)))
+            .where(this.provider.eq(provider), stateHash.eq(hash), expiresAt.gt(now))
             .returningResult(deviceId, deviceName, callbackUri)
             .fetchOne { Triple(it.value1()!!, it.value2()!!, it.value3()!!) }
 
-    override fun upsertGitHubUser(
-        githubId: Long,
-        login: String,
+    override fun upsertUser(
+        provider: String,
+        subject: String,
+        displayName: String?,
     ): UUID =
         dsl
             .insertInto(users)
-            .columns(id, githubUserId, githubLogin)
-            .values(UUID.randomUUID(), githubId, login)
-            .onConflict(githubUserId)
+            .columns(id, this.provider, providerSubject, nickname)
+            .values(UUID.randomUUID(), provider, subject, displayName ?: "Trainer-${UUID.randomUUID().toString().take(8)}")
+            .onConflict(this.provider, providerSubject)
             .doUpdate()
-            .set(githubLogin, excluded(githubLogin))
             .set(updatedAt, now)
+            .apply { if (displayName != null) set(nickname, excluded(nickname)) }
             .returningResult(id)
             .fetchSingle(id)!!
 

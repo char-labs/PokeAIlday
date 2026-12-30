@@ -63,9 +63,9 @@ class BattleInvitationIntegrationTest
                 .insertInto(table("app_users"))
                 .columns(
                     field("id", SQLDataType.UUID),
-                    field("github_user_id", SQLDataType.BIGINT),
-                    field("github_login", SQLDataType.VARCHAR),
-                ).values(value, value.mostSignificantBits, "trainer-${value.toString().take(8)}")
+                    field("provider_subject", SQLDataType.VARCHAR),
+                    field("nickname", SQLDataType.VARCHAR),
+                ).values(value, value.mostSignificantBits.toString(), "trainer-${value.toString().take(8)}")
                 .execute()
             return value
         }

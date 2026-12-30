@@ -53,6 +53,7 @@ class GitHubOAuthService(
                 throw ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Too many pending OAuth requests")
             }
             repository.insertOAuthState(
+                "github",
                 TokenHash.sha256(state),
                 deviceId,
                 deviceName.take(120),
@@ -82,7 +83,7 @@ class GitHubOAuthService(
     ): String {
         requireConfigured()
         val stateRow =
-            repository.consumeOAuthState(TokenHash.sha256(state))
+            repository.consumeOAuthState("github", TokenHash.sha256(state))
                 ?: return "pokeailday://auth/callback?error=invalid_state"
 
         val tokenResponse =
@@ -115,7 +116,7 @@ class GitHubOAuthService(
         val githubId = profile.path("id").asLong()
         val login = profile.path("login").asString().take(100)
         require(githubId > 0 && login.isNotBlank())
-        val userId = repository.upsertGitHubUser(githubId, login)
+        val userId = repository.upsertUser("github", githubId.toString(), login)
         val oneTimeCode = randomSecret()
         repository.insertLoginCode(
             TokenHash.sha256(oneTimeCode),
