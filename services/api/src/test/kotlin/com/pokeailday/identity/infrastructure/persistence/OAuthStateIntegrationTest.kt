@@ -1,8 +1,8 @@
 package com.pokeailday.identity.infrastructure.persistence
 
 import com.pokeailday.identity.DeviceSessionFilter
-import com.pokeailday.identity.api.controller.GitHubOAuthController
-import com.pokeailday.identity.application.GitHubOAuthService
+import com.pokeailday.identity.api.controller.OAuthController
+import com.pokeailday.identity.application.OAuthService
 import org.jooq.DSLContext
 import org.jooq.impl.DSL.field
 import org.jooq.impl.DSL.name
@@ -40,12 +40,12 @@ import java.util.concurrent.TimeUnit
     ],
 )
 @ActiveProfiles("test")
-class GitHubOAuthStateIntegrationTest
+class OAuthStateIntegrationTest
     @Autowired
     constructor(
-        controller: GitHubOAuthController,
+        controller: OAuthController,
         authentication: DeviceSessionFilter,
-        private val service: GitHubOAuthService,
+        private val service: OAuthService,
         private val dsl: DSLContext,
     ) {
         private val mvc = MockMvcBuilders.standaloneSetup(controller).addFilters<StandaloneMockMvcBuilder>(authentication).build()
