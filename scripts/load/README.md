@@ -63,3 +63,13 @@ k6 run --no-usage-report scripts/load/pvp-k6.js
 ```
 
 fixture 형식은 `[{"battle":"배틀 UUID","token":"시험용 세션 토큰"}, ...]`이며 원소 하나가 VU 하나다. `k6 inspect`로 정적 검사할 때는 `--include-system-env-vars`도 전달한다. 토큰과 fixture 내용을 로그로 출력하지 않는다.
+
+### 저비용 서버 비교
+
+```sh
+PVP_LOAD_SMALL=1 PVP_LOAD_CURSOR=1 PVP_LOAD_STAGES=50,100,150 PVP_LOAD_SECONDS=60 make api-load-k6
+```
+
+`PVP_LOAD_SMALL=1`은 Corretto 25 Alpine ARM64, API 1 GiB, PostgreSQL 512 MiB, JVM 128~512 MiB로 제한한다. CPU 두 개를 공유한다. 설정하지 않으면 기존 12 GiB 프로필이다.
+`PVP_LOAD_CURSOR=1`은 k6의 각 사용자가 직전 GET 응답의 eventCursor를 다음 GET의 after로 넘기고 이벤트 개수와 위치가 일치하는지 검사한다. POST는 기존처럼 전체 응답을 받는다. 조회 주기와 행동 주기는 바뀌지 않는다.
+기존 조회 방식을 비교하려면 PVP_LOAD_CURSOR를 생략한다. summary.json의 received_bytes는 예열 20건을 포함한 k6 수신량이다.

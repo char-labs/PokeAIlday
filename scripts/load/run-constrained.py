@@ -13,7 +13,9 @@ import urllib.request
 import uuid
 
 ROOT = Path(__file__).resolve().parents[2]
-RUNTIME_IMAGE = "eclipse-temurin:25-jdk"
+SMALL = os.environ.get("PVP_LOAD_SMALL") == "1"
+RUNTIME_IMAGE = "amazoncorretto:25-alpine-jdk" if SMALL else "eclipse-temurin:25-jdk"
+API_MB, DB_MB, HEAP_MB = (1024, 512, 512) if SMALL else (8192, 4096, 4096)
 DB_IMAGE = "postgres:18-alpine"
 STAGES = [int(value) for value in os.environ.get("PVP_LOAD_STAGES", "50,100,150,200,300").split(",")]
 SECONDS = int(os.environ.get("PVP_LOAD_SECONDS", "60"))
@@ -103,7 +105,7 @@ jars = [p for p in (ROOT / "services/api/build/libs").glob("*.jar") if not p.nam
 assert len(jars) == 1, "Expected exactly one Spring Boot artifact"
 jar = jars[0].resolve()
 summary = {"run_id": RUN_ID, "kind": "local ARM simulation, not Oracle measurement", "shared_cpu_set": "0,1",
-           "driver": DRIVER, "api_memory_gib": 8, "database_memory_gib": 4, "api_heap_max_gib": 4, "images": images,
+           "driver": DRIVER, "api_memory_gib": API_MB / 1024, "database_memory_gib": DB_MB / 1024, "api_heap_max_gib": HEAP_MB / 1024, "images": images,
            "artifact_sha256": hashlib.sha256(jar.read_bytes()).hexdigest(),
            "generator_sha256": hashlib.sha256((ROOT / "scripts/load" / GENERATOR_FILE).read_bytes()).hexdigest(), "stages": []}
 
@@ -117,7 +119,7 @@ for users in STAGES:
         docker("network", "create", network)
         password = uuid.uuid4().hex
         docker("run", "-d", "--name", db, "--network", network, "--network-alias", "database",
-               "--label", f"pokeailday.load-run={RUN_ID}", "--cpuset-cpus", "0,1", "--memory", "4g", "--memory-swap", "4g",
+               "--label", f"pokeailday.load-run={RUN_ID}", "--cpuset-cpus", "0,1", "--memory", f"{DB_MB}m", "--memory-swap", f"{DB_MB}m",
                "-p", "127.0.0.1::5432", "-e", "POSTGRES_DB=pvp_load_test", "-e", "POSTGRES_USER=pvp_load_test",
                "-e", f"POSTGRES_PASSWORD={password}", images[DB_IMAGE])
         containers.append(db)
@@ -133,19 +135,19 @@ for users in STAGES:
             assert fixture.exists()
             # The fixture JVM has exited before any measured traffic begins.
             docker("run", "-d", "--name", api, "--network", network,
-                   "--label", f"pokeailday.load-run={RUN_ID}", "--cpuset-cpus", "0,1", "--memory", "8g", "--memory-swap", "8g",
+                   "--label", f"pokeailday.load-run={RUN_ID}", "--cpuset-cpus", "0,1", "--memory", f"{API_MB}m", "--memory-swap", f"{API_MB}m",
                    "-p", "127.0.0.1::8080", "-v", f"{jar}:/app/app.jar:ro", "-e", "SPRING_PROFILES_ACTIVE=test",
                    "-e", "JDBC_DATABASE_URL=jdbc:postgresql://database:5432/pvp_load_test",
                    "-e", "JDBC_DATABASE_USERNAME=pvp_load_test", "-e", f"JDBC_DATABASE_PASSWORD={password}",
-                   images[RUNTIME_IMAGE], "java", "-Xms512m", "-Xmx4g", "-jar", "/app/app.jar")
+                   images[RUNTIME_IMAGE], "java", ("-Xms128m" if SMALL else "-Xms512m"), f"-Xmx{HEAP_MB}m", "-jar", "/app/app.jar")
             containers.append(api)
             base = f"http://127.0.0.1:{published_port(api, 8080)}"
             wait_until(lambda: healthy(base + "/actuator/health/readiness"))
-            limits = {"api": constraints(api, 8 * 1024**3), "database": constraints(db, 4 * 1024**3)}
+            limits = {"api": constraints(api, API_MB * 1024**2), "database": constraints(db, DB_MB * 1024**2)}
             command(["docker", "exec", api, "java", "-XshowSettings:system", "-version"], log=stage_dir / "jvm-container-settings.log")
             before = {"api": cgroup(api), "database": cgroup(db)}
             window_start = time.monotonic()
-            print(f"{users} users: measuring {SECONDS}s on shared 2 CPUs / 12 GiB", flush=True)
+            print(f"{users} users: measuring {SECONDS}s on shared 2 CPUs / {(API_MB + DB_MB) / 1024} GiB", flush=True)
             if DRIVER == "node":
                 generator = command(["node", "scripts/load/pvp-client.mjs", base, str(fixture), str(SECONDS), str(stage_dir / "http.json")],
                                     log=stage_dir / "client.log", timeout=SECONDS + 90)
@@ -163,6 +165,10 @@ for users in STAGES:
             result["final_state"] = json.loads(docker("exec", db, "psql", "-U", "pvp_load_test", "-d", "pvp_load_test", "-At", "-c", sql))
             result["constraints"] = limits
             result["driver"] = DRIVER
+            if DRIVER == "k6":
+                result["cursor"] = os.environ.get("PVP_LOAD_CURSOR") == "1"
+                metrics = json.loads((stage_dir / "http.json.k6-summary.json").read_text())["metrics"]
+                result["received_bytes"] = metrics["data_received"]["values"]["count"]
             result["generator_exit_code"] = generator.returncode
             result["resources"] = {"window_seconds_including_warmup": window_seconds,
                 "mean_cpu_cores": {key: (after[key]["usage_usec"] - before[key]["usage_usec"]) / 1e6 / window_seconds for key in after},

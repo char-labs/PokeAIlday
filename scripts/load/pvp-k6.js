@@ -30,6 +30,8 @@ for (const player of players) {
   )
     throw new Error("Invalid player fixture");
 }
+const incremental = __ENV.PVP_LOAD_CURSOR === "1";
+let cursor = 0;
 const kinds = ["poll", "action"];
 const latency = Object.fromEntries(
   kinds.map((k) => [k, new Trend(`pvp_${k}_ms`, true)]),
@@ -77,7 +79,7 @@ function request(player, body, measured = true) {
   const started = Date.now();
   const response = http.request(
     body ? "POST" : "GET",
-    `${base}/v1/pvp/${player.battle}${body ? "/actions" : ""}`,
+    `${base}/v1/pvp/${player.battle}${body ? "/actions" : incremental ? `?after=${cursor}` : ""}`,
     body ? JSON.stringify(body) : null,
     {
       headers: {
@@ -112,6 +114,13 @@ function request(player, body, measured = true) {
   ) {
     if (measured) invalidState.add(1);
     return null;
+  }
+  if (incremental && measured && !body) {
+    if (!Array.isArray(state.events) || state.eventCursor !== cursor + state.events.length) {
+      invalidState.add(1);
+      return null;
+    }
+    cursor = state.eventCursor;
   }
   return state;
 }
