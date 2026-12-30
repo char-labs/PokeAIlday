@@ -217,6 +217,23 @@ class PvpBattleIntegrationTest
             assertEquals(1, dsl.fetchCount(dsl.selectFrom("pvp_failures").where("battle_id = ?", match.id)))
         }
 
+        @Test fun `poll reuses a waiting snapshot and resolves an expired turn with incremental events`() {
+            val match = start()
+            val a = match.participants.first().owner
+            val waiting = service.get(a, match.id)
+            service.submit(a, match.id, action(1))
+            tx.executeWithoutResult {
+                val row = matches.find(match.id, true)!!
+                row.deadline = Instant.now().minusSeconds(1)
+                matches.save(row)
+            }
+            val result = service.get(a, match.id, waiting.eventCursor)
+            assertEquals("FINISHED", result.status)
+            assertEquals(a, result.winner)
+            assertEquals(waiting.eventCursor + result.events.size, result.eventCursor)
+            assertEquals(emptyList<Any>(), service.get(a, match.id, result.eventCursor).events)
+        }
+
         @Test fun `deadline and forfeit are normal results without refunds`() {
             val match = start()
             val a = match.participants[0].owner

@@ -101,8 +101,7 @@ class PvpBattleService(
 
     fun latest(owner: UUID): PvpBattleResponse? {
         val match = matches.latest(owner) ?: return null
-        settle(match.id)
-        return view(matches.find(match.id)!!, owner)
+        return view(current(match, owner), owner)
     }
 
     fun get(
@@ -112,8 +111,16 @@ class PvpBattleService(
     ): PvpBattleResponse {
         if (after != null && after < 0) fail("PVP_INVALID_CURSOR", HttpStatus.BAD_REQUEST)
         val match = owned(owner, id)
-        settle(match.id)
-        return view(owned(owner, id), owner, after)
+        return view(current(match, owner), owner, after)
+    }
+
+    private fun current(
+        match: PvpMatch,
+        owner: UUID,
+    ): PvpMatch {
+        if (!needsSettlement(match)) return match
+        settle(match)
+        return owned(owner, match.id)
     }
 
     fun submit(
@@ -158,12 +165,19 @@ class PvpBattleService(
 
     fun settle(id: UUID) {
         val observed = matches.find(id) ?: return
-        if (observed.status != "ACTIVE") return
+        if (needsSettlement(observed)) settle(observed)
+    }
+
+    private fun needsSettlement(match: PvpMatch): Boolean =
+        match.status == "ACTIVE" &&
+            (match.failureCode != null || match.ready(Instant.now()) || match.choices().any { it.request.kind == "FORFEIT" })
+
+    private fun settle(observed: PvpMatch) {
+        val id = observed.id
         if (observed.failureCode != null) {
             compensate(id)
             return
         }
-        if (!observed.ready(Instant.now()) && observed.choices().none { it.request.kind == "FORFEIT" }) return
         val expectedTurn = observed.turn
         val expectedVersion = observed.version
         try {
