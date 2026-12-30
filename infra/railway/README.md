@@ -30,3 +30,7 @@ only. Each provider can be configured independently. V21 and V22 change
 account columns. Stop older API instances before migrating a shared database.
 V22 preserves game account IDs and moves provider identities to login_identities.
 Both providers reuse their registered callback URLs for explicit linking.
+
+V23 records login provenance and invalidates pending links on unlink.
+Stop older writers before enabling unlink. Existing sessions without a
+recorded origin are revoked on successful unlink for that account.
