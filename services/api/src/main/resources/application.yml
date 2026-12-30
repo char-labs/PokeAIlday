@@ -39,6 +39,10 @@ pokeailday:
   game-policy:
     roster:
       maximum-pokemon-count: ${GAME_POLICY_ROSTER_MAXIMUM_POKEMON_COUNT:6}
+  google:
+    client-id: ${GOOGLE_CLIENT_ID:}
+    client-secret: ${GOOGLE_CLIENT_SECRET:}
+    callback-url: ${GOOGLE_CALLBACK_URL:}
   github:
     client-id: ${GITHUB_CLIENT_ID:}
     client-secret: ${GITHUB_CLIENT_SECRET:}
