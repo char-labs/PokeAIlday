@@ -22,6 +22,7 @@ import org.springframework.test.annotation.DirtiesContext
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.setup.MockMvcBuilders
@@ -33,6 +34,7 @@ import org.testcontainers.junit.jupiter.Container
 import org.testcontainers.junit.jupiter.Testcontainers
 import org.testcontainers.postgresql.PostgreSQLContainer
 import tools.jackson.databind.ObjectMapper
+import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
@@ -50,23 +52,34 @@ class ProviderLinkIntegrationTest
         private val deletion: AccountDeletionService,
         private val mapper: ObjectMapper,
         private val dsl: DSLContext,
-        manager: PlatformTransactionManager,
+        private val manager: PlatformTransactionManager,
         filter: DeviceSessionFilter,
     ) {
-        private fun strategy(name: String) =
-            object : OAuthStrategy {
-                override val provider = name
-                override val clientId = "test"
-                override val callbackUrl = "https://test.invalid/v1/auth/$name/callback"
-                override val hasSecret = true
+        private val inFlight = CountDownLatch(1)
+        private val finishCallback = CountDownLatch(1)
 
-                override fun authorizationUrl(state: String) = "https://test.invalid/?state=$state"
+        private fun strategy(
+            name: String,
+            configured: Boolean = true,
+        ) = object : OAuthStrategy {
+            override val provider = name
+            override val clientId = "test"
+            override val callbackUrl = "https://test.invalid/v1/auth/$name/callback"
+            override val hasSecret = configured
 
-                override fun authenticate(
-                    code: String,
-                    state: String,
-                ) = OAuthIdentity(code, if (provider == "github") "trainer-$code" else null)
+            override fun authorizationUrl(state: String) = "https://test.invalid/?state=$state"
+
+            override fun authenticate(
+                code: String,
+                state: String,
+            ): OAuthIdentity {
+                if (code == "paused-link") {
+                    inFlight.countDown()
+                    check(finishCallback.await(10, TimeUnit.SECONDS))
+                }
+                return OAuthIdentity(code, if (provider == "github") "trainer-$code" else null)
             }
+        }
 
         private val oauth = OAuthService(repository, listOf(strategy("github"), strategy("google")), manager)
         private val mvc =
@@ -75,14 +88,19 @@ class ProviderLinkIntegrationTest
                 .addFilters<StandaloneMockMvcBuilder>(filter)
                 .build()
 
+        private fun loginCode(
+            provider: String,
+            subject: String,
+        ): String {
+            val url = oauth.start(provider, UUID.randomUUID(), "Mac", "pokeailday://auth/callback")
+            val redirect = oauth.callback(provider, subject, url.substringAfter("state="))
+            return redirect.substringAfter("?code=")
+        }
+
         private fun login(
             provider: String,
             subject: String,
-        ): DeviceSessionResponse {
-            val url = oauth.start(provider, UUID.randomUUID(), "Mac", "pokeailday://auth/callback")
-            val redirect = oauth.callback(provider, subject, url.substringAfter("state="))
-            return sessions.exchange(redirect.substringAfter("?code="))
-        }
+        ): DeviceSessionResponse = sessions.exchange(loginCode(provider, subject))
 
         private fun start(
             token: String,
@@ -234,6 +252,135 @@ class ProviderLinkIntegrationTest
                 val results = futures.map { it.get(10, TimeUnit.SECONDS) }
                 assertEquals(listOf(204, 409), results.sorted())
                 assertEquals(accounts[results.indexOf(204)].userId, login("google", "contested").userId)
+            } finally {
+                pool.shutdownNow()
+            }
+        }
+
+        private fun unlink(
+            token: String,
+            provider: String,
+        ) = mvc
+            .perform(delete("/v1/auth/providers/$provider").header("Authorization", "Bearer $token"))
+            .andReturn()
+            .response.status
+
+        @Test
+        fun `the last provider stays usable and removing an absent provider does not change the owner`() {
+            val anonymous = mvc.perform(delete("/v1/auth/providers/github")).andReturn()
+            assertEquals(401, anonymous.response.status)
+            for (provider in listOf("github", "google")) {
+                val account = login(provider, "only")
+                val missing = if (provider == "github") "google" else "github"
+                assertEquals(404, unlink(account.token, missing))
+                assertEquals(404, unlink(account.token, "unknown"))
+                assertEquals(409, unlink(account.token, provider))
+                assertEquals(listOf(provider), repository.linkedProviders(account.userId))
+                assertEquals(account.userId, sessions.authenticate(account.token)?.userId)
+                assertEquals(account.userId, login(provider, "only").userId)
+            }
+        }
+
+        @Test
+        fun `unlink revokes only affected grants and allows explicit relinking without touching saves`() {
+            for ((first, second) in listOf("github" to "google", "google" to "github")) {
+                val subject = UUID.randomUUID().toString()
+                val original = login(first, subject)
+                val owner = original.userId
+                val outsider = login(first, UUID.randomUUID().toString())
+                val display = repository.profiles(setOf(owner))
+                dsl.execute("INSERT INTO game_saves(user_id,version,schema_version,state) VALUES (?,9,1,'{}'::jsonb)", owner)
+                val stale = proof(original.token, second, "not-selected")
+                assertEquals(204, confirm(original.token, second, proof(original.token, second, subject)))
+                val kept = login(second, subject)
+                val rotated = sessions.refresh(original.token, sessions.authenticate(original.token)!!)
+                val oldCode = loginCode(first, subject)
+                val keptCode = loginCode(second, subject)
+                repository.insertSession(owner, UUID.randomUUID(), "legacy", TokenHash.sha256(subject), Instant.now().plusSeconds(60))
+                assertEquals(403, unlink(rotated.token, first))
+                assertEquals(204, unlink(kept.token, first))
+                assertEquals(null, sessions.authenticate(rotated.token))
+                assertEquals(null, sessions.authenticate(subject))
+                assertEquals(owner, sessions.authenticate(kept.token)?.userId)
+                assertEquals(outsider.userId, sessions.authenticate(outsider.token)?.userId)
+                assertThrows(ResponseStatusException::class.java) { sessions.exchange(oldCode) }
+                assertEquals(owner, sessions.exchange(keptCode).userId)
+                assertEquals(404, unlink(kept.token, first))
+                assertEquals(409, unlink(kept.token, second))
+                assertEquals(listOf(second), repository.linkedProviders(owner))
+                assertEquals(display, repository.profiles(setOf(owner)))
+                assertEquals(second, dsl.fetchOne("SELECT primary_provider FROM app_users WHERE id=?", owner)!!.get(0))
+                assertEquals(9, dsl.fetchOne("SELECT version FROM game_saves WHERE user_id=?", owner)!!.get(0, Int::class.java))
+                assertEquals(204, confirm(kept.token, first, proof(kept.token, first, subject)))
+                assertEquals(owner, login(first, subject).userId)
+                assertEquals(204, unlink(kept.token, second))
+                assertEquals(null, sessions.authenticate(kept.token))
+                assertNotEquals(owner, login(second, subject).userId)
+                assertEquals(400, confirm(login(first, subject).token, second, stale))
+            }
+        }
+
+        @Test
+        fun `expired recent login and disabled fallback leave both providers intact`() {
+            val initial = login("github", "fallback")
+            assertEquals(204, confirm(initial.token, "google", proof(initial.token, "google", "fallback")))
+            val principal = sessions.authenticate(initial.token)!!
+            val disabled = OAuthService(repository, listOf(strategy("github"), strategy("google", false)), manager)
+            val failure = assertThrows(ResponseStatusException::class.java) { disabled.unlink("github", principal) }
+            assertEquals(503, failure.statusCode.value())
+            dsl.execute("UPDATE device_sessions SET login_verified_at=now()-interval '11 min' WHERE id=?", principal.sessionId)
+            assertEquals(403, unlink(initial.token, "github"))
+            assertEquals(listOf("github", "google"), repository.linkedProviders(initial.userId))
+            assertEquals(initial.userId, sessions.authenticate(initial.token)?.userId)
+        }
+
+        @Test
+        fun `unlink cancels pending proofs and callbacks already talking to the provider`() {
+            val original = login("github", "in-flight")
+            val token = original.token
+            val stale = proof(token, "google", "stale")
+            val waiting = start(token, "google")
+            val state = start(token, "google")
+            val pool = Executors.newSingleThreadExecutor()
+            try {
+                val callback = pool.submit<String> { oauth.callback("google", "paused-link", state) }
+                check(inFlight.await(5, TimeUnit.SECONDS))
+                assertEquals(204, confirm(token, "google", proof(token, "google", "selected-for-unlink")))
+                assertEquals(204, unlink(token, "google"))
+                finishCallback.countDown()
+                val invalid = "pokeailday://auth/callback?error=invalid_state"
+                assertEquals(invalid, callback.get(10, TimeUnit.SECONDS))
+                assertEquals(invalid, oauth.callback("google", "late", waiting))
+                assertEquals(400, confirm(token, "google", stale))
+                assertEquals(listOf("github"), repository.linkedProviders(original.userId))
+            } finally {
+                finishCallback.countDown()
+                pool.shutdownNow()
+            }
+        }
+
+        @Test
+        fun `concurrent unlink from two devices leaves exactly one provider`() {
+            val a = login("github", "concurrent-unlink")
+            assertEquals(204, confirm(a.token, "google", proof(a.token, "google", "concurrent-unlink")))
+            val b = login("google", "concurrent-unlink")
+            val gate = CountDownLatch(1)
+            val pool = Executors.newFixedThreadPool(2)
+            try {
+                val requests = listOf(a.token to "github", b.token to "google")
+                val futures =
+                    requests.map { (token, provider) ->
+                        pool.submit<Int> {
+                            gate.await(5, TimeUnit.SECONDS)
+                            unlink(token, provider)
+                        }
+                    }
+                gate.countDown()
+                val results = futures.map { it.get(10, TimeUnit.SECONDS) }
+                assertEquals(listOf(204, 409), results.sorted())
+                val kept = requests[results.indexOf(409)].second
+                assertEquals(listOf(kept), repository.linkedProviders(a.userId))
+                assertEquals(a.userId, login(kept, "concurrent-unlink").userId)
             } finally {
                 pool.shutdownNow()
             }
