@@ -22,7 +22,7 @@ class DeviceSessionService(
         val login =
             repository.consumeLoginCode(TokenHash.sha256(code))
                 ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED, "Login code is invalid or expired")
-        return createSession(login.first, login.second, login.third, Instant.now())
+        return createSession(login.userId, login.deviceId, login.deviceName, login.provider, Instant.now())
     }
 
     @Transactional
@@ -37,7 +37,7 @@ class DeviceSessionService(
         if (!repository.revokeToken(principal.sessionId, TokenHash.sha256(token))) {
             throw ResponseStatusException(HttpStatus.UNAUTHORIZED)
         }
-        return createSession(principal.userId, principal.deviceId, repository.deviceName(principal.sessionId))
+        return createSession(principal.userId, principal.deviceId, repository.deviceName(principal.sessionId), principal.loginProvider)
     }
 
     fun sessions(principal: AuthenticatedDevice): List<DeviceInfoResponse> = repository.sessions(principal.userId)
@@ -67,11 +67,12 @@ class DeviceSessionService(
         userId: UUID,
         deviceId: UUID,
         deviceName: String,
+        provider: String?,
         verifiedAt: Instant? = null,
     ): DeviceSessionResponse {
         val token = Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(32).also(SecureRandom()::nextBytes))
         val expires = (verifiedAt ?: Instant.now()).plusSeconds(60L * 60 * 24 * 30)
-        repository.insertSession(userId, deviceId, deviceName.take(120), TokenHash.sha256(token), expires, verifiedAt)
+        repository.insertSession(userId, deviceId, deviceName.take(120), TokenHash.sha256(token), expires, verifiedAt, provider)
         return DeviceSessionResponse(token, expires, userId)
     }
 }

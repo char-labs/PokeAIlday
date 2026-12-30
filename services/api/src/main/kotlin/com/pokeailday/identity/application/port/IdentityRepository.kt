@@ -2,6 +2,7 @@ package com.pokeailday.identity.application.port
 
 import com.pokeailday.identity.AuthenticatedDevice
 import com.pokeailday.identity.api.response.DeviceInfoResponse
+import com.pokeailday.identity.application.LoginGrant
 import com.pokeailday.identity.application.OAuthAttempt
 import java.time.Instant
 import java.util.UUID
@@ -11,7 +12,7 @@ interface IdentityRepository {
 
     fun deleteAccount(userId: UUID)
 
-    fun consumeLoginCode(hash: String): Triple<UUID, UUID, String>?
+    fun consumeLoginCode(hash: String): LoginGrant?
 
     fun revokeToken(
         sessionId: UUID,
@@ -36,6 +37,7 @@ interface IdentityRepository {
         tokenHash: String,
         expires: Instant,
         verifiedAt: Instant? = null,
+        loginProvider: String? = null,
     )
 
     fun authenticate(hash: String): AuthenticatedDevice?
@@ -62,6 +64,14 @@ interface IdentityRepository {
         provider: String,
         hash: String,
     ): OAuthAttempt?
+
+    fun linkRevision(owner: UUID): Long
+
+    fun unlinkProvider(
+        owner: UUID,
+        provider: String,
+        replacement: String,
+    )
 
     fun linkedProviders(userId: UUID): List<String>
 
@@ -94,7 +104,7 @@ interface IdentityRepository {
         provider: String,
         subject: String,
         displayName: String?,
-    ): UUID
+    ): UUID?
 
     fun insertLoginCode(
         hash: String,
@@ -102,5 +112,6 @@ interface IdentityRepository {
         deviceId: UUID,
         deviceName: String,
         expires: Instant,
+        loginProvider: String? = null,
     )
 }

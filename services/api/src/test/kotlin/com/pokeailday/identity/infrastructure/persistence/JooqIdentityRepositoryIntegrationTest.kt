@@ -1,5 +1,6 @@
 package com.pokeailday.identity.infrastructure.persistence
 
+import com.pokeailday.identity.application.LoginGrant
 import com.pokeailday.identity.application.OAuthAttempt
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -32,13 +33,13 @@ class JooqIdentityRepositoryIntegrationTest
     ) {
         @Test
         fun `login codes and OAuth states are consumed once and reject expired records`() {
-            val user = UUID.randomUUID()
+            val user = checkNotNull(repository.upsertUser("github", "code-owner", "Mac"))
             val device = UUID.randomUUID()
             val future = Instant.now().plusSeconds(600)
             val past = Instant.now().minusSeconds(600)
             repository.insertLoginCode("valid-code", user, device, "Mac", future)
             repository.insertLoginCode("expired-code", user, device, "Mac", past)
-            assertEquals(Triple(user, device, "Mac"), repository.consumeLoginCode("valid-code"))
+            assertEquals(LoginGrant(user, device, "Mac", null), repository.consumeLoginCode("valid-code"))
             assertNull(repository.consumeLoginCode("valid-code"))
             assertNull(repository.consumeLoginCode("expired-code"))
             assertNull(repository.consumeLoginCode("missing-code"))

@@ -6,4 +6,5 @@ data class AuthenticatedDevice(
     val userId: UUID,
     val sessionId: UUID,
     val deviceId: UUID,
+    val loginProvider: String? = null,
 )

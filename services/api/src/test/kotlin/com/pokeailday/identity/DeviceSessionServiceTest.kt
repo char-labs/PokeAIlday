@@ -1,6 +1,7 @@
 package com.pokeailday.identity
 
 import com.pokeailday.identity.application.DeviceSessionService
+import com.pokeailday.identity.application.LoginGrant
 import com.pokeailday.identity.application.TokenHash
 import com.pokeailday.identity.application.port.IdentityRepository
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -33,7 +34,7 @@ class DeviceSessionServiceTest {
         val userId = UUID.randomUUID()
         val deviceId = UUID.randomUUID()
         `when`(repository.consumeLoginCode(TokenHash.sha256("one-time-code")))
-            .thenReturn(Triple(userId, deviceId, "Mac"))
+            .thenReturn(LoginGrant(userId, deviceId, "Mac", "github"))
         val before = Instant.now()
 
         val result = service.exchange("one-time-code")
@@ -43,7 +44,7 @@ class DeviceSessionServiceTest {
         assertTrue(result.expiresAt.isAfter(before.plusSeconds(29L * 24 * 60 * 60)))
         val verifiedAt = result.expiresAt.minusSeconds(30L * 24 * 60 * 60)
         assertTrue(!verifiedAt.isBefore(before))
-        verify(repository).insertSession(userId, deviceId, "Mac", TokenHash.sha256(result.token), result.expiresAt, verifiedAt)
+        verify(repository).insertSession(userId, deviceId, "Mac", TokenHash.sha256(result.token), result.expiresAt, verifiedAt, "github")
     }
 
     @Test

@@ -4,6 +4,7 @@ import com.pokeailday.identity.AccountDirectory
 import com.pokeailday.identity.AccountProfile
 import com.pokeailday.identity.AuthenticatedDevice
 import com.pokeailday.identity.api.response.DeviceInfoResponse
+import com.pokeailday.identity.application.LoginGrant
 import com.pokeailday.identity.application.OAuthAttempt
 import com.pokeailday.identity.application.port.IdentityRepository
 import org.jooq.DSLContext
@@ -30,6 +31,8 @@ class JooqIdentityRepository(
     private val linkUser = field(name("link_user_id"), SQLDataType.UUID)
     private val linkSession = field(name("link_session_id"), SQLDataType.UUID)
     private val loginVerifiedAt = field(name("login_verified_at"), SQLDataType.INSTANT)
+    private val loginProvider = field(name("login_provider"), SQLDataType.VARCHAR)
+    private val revision = field(name("link_revision"), SQLDataType.BIGINT)
     private val primaryProvider = field(name("primary_provider"), SQLDataType.VARCHAR)
     private val users = table(name("app_users"))
     private val id = field(name("id"), SQLDataType.UUID)
@@ -91,13 +94,22 @@ class JooqIdentityRepository(
         dsl.deleteFrom(users).where(id.eq(userId)).execute()
     }
 
-    override fun consumeLoginCode(hash: String): Triple<UUID, UUID, String>? =
-        dsl
+    override fun consumeLoginCode(hash: String): LoginGrant? {
+        // Exchange, unlink and deletion lock the account before touching the one-time code.
+        val owner =
+            dsl
+                .select(userId)
+                .from(loginCodes)
+                .where(codeHash.eq(hash), consumedAt.isNull, expiresAt.gt(now))
+                .fetchOne(userId) ?: return null
+        if (!lockExistingAccount(owner)) return null
+        return dsl
             .update(loginCodes)
             .set(consumedAt, now)
-            .where(codeHash.eq(hash).and(consumedAt.isNull).and(expiresAt.gt(now)))
-            .returningResult(userId, deviceId, deviceName)
-            .fetchOne { Triple(it.value1()!!, it.value2()!!, it.value3()!!) }
+            .where(userId.eq(owner), codeHash.eq(hash), consumedAt.isNull, expiresAt.gt(now))
+            .returningResult(userId, deviceId, deviceName, loginProvider)
+            .fetchOne { LoginGrant(it.value1()!!, it.value2()!!, it.value3()!!, it.value4()) }
+    }
 
     override fun revokeToken(
         sessionId: UUID,
@@ -158,20 +170,21 @@ class JooqIdentityRepository(
         tokenHash: String,
         expires: Instant,
         verifiedAt: Instant?,
+        loginProvider: String?,
     ) {
         dsl
             .insertInto(sessions)
-            .columns(id, this.userId, this.deviceId, this.deviceName, this.tokenHash, expiresAt, loginVerifiedAt)
-            .values(UUID.randomUUID(), userId, deviceId, deviceName, tokenHash, expires, verifiedAt)
+            .columns(id, this.userId, this.deviceId, this.deviceName, this.tokenHash, expiresAt, loginVerifiedAt, this.loginProvider)
+            .values(UUID.randomUUID(), userId, deviceId, deviceName, tokenHash, expires, verifiedAt, loginProvider)
             .execute()
     }
 
     override fun authenticate(hash: String): AuthenticatedDevice? =
         dsl
-            .select(userId, id, deviceId)
+            .select(userId, id, deviceId, loginProvider)
             .from(sessions)
             .where(tokenHash.eq(hash).and(revokedAt.isNull).and(expiresAt.gt(now)))
-            .fetchOne { AuthenticatedDevice(it.value1()!!, it.value2()!!, it.value3()!!) }
+            .fetchOne { AuthenticatedDevice(it.value1()!!, it.value2()!!, it.value3()!!, it.value4()) }
 
     override fun touch(sessionId: UUID) {
         dsl
@@ -213,10 +226,11 @@ class JooqIdentityRepository(
         expires: Instant,
         linkOwner: AuthenticatedDevice?,
     ) {
+        val generation = linkOwner?.let { linkRevision(it.userId) } ?: 0L
         dsl
             .insertInto(oauthStates)
-            .columns(this.provider, stateHash, this.deviceId, this.deviceName, this.callbackUri, expiresAt, linkUser, linkSession)
-            .values(provider, hash, deviceId, deviceName, callbackUri, expires, linkOwner?.userId, linkOwner?.sessionId)
+            .columns(this.provider, stateHash, this.deviceId, this.deviceName, this.callbackUri, expiresAt, linkUser, linkSession, revision)
+            .values(provider, hash, deviceId, deviceName, callbackUri, expires, linkOwner?.userId, linkOwner?.sessionId, generation)
             .execute()
     }
 
@@ -227,12 +241,48 @@ class JooqIdentityRepository(
         dsl
             .deleteFrom(oauthStates)
             .where(this.provider.eq(provider), stateHash.eq(hash), expiresAt.gt(now))
-            .returningResult(deviceId, deviceName, callbackUri, linkUser, linkSession)
+            .returningResult(deviceId, deviceName, callbackUri, linkUser, linkSession, revision)
             .fetchOne { row ->
                 val device = row.value1()!!
                 val principal = row.value4()?.let { AuthenticatedDevice(it, row.value5()!!, device) }
-                OAuthAttempt(device, row.value2()!!, row.value3()!!, principal)
+                OAuthAttempt(device, row.value2()!!, row.value3()!!, principal, row.value6()!!)
             }
+
+    override fun linkRevision(owner: UUID): Long =
+        dsl
+            .select(revision)
+            .from(users)
+            .where(id.eq(owner))
+            .fetchSingle(revision)!!
+
+    override fun unlinkProvider(
+        owner: UUID,
+        provider: String,
+        replacement: String,
+    ) {
+        val removed =
+            dsl
+                .deleteFrom(identities)
+                .where(userId.eq(owner), this.provider.eq(provider))
+                .execute()
+        check(removed == 1)
+        dsl
+            .update(users)
+            .set(primaryProvider, replacement)
+            .set(revision, revision.plus(1L))
+            .set(updatedAt, now)
+            .where(id.eq(owner))
+            .execute()
+        val affected = userId.eq(owner).and(loginProvider.eq(provider).or(loginProvider.isNull))
+        dsl
+            .update(sessions)
+            .set(revokedAt, now)
+            .where(affected, revokedAt.isNull)
+            .execute()
+        dsl.deleteFrom(loginCodes).where(affected, consumedAt.isNull).execute()
+        dsl.deleteFrom(linkCodes).where(userId.eq(owner)).execute()
+        dsl.deleteFrom(oauthStates).where(linkUser.eq(owner)).execute()
+    }
 
     override fun linkedProviders(userId: UUID): List<String> =
         dsl
@@ -300,7 +350,7 @@ class JooqIdentityRepository(
         provider: String,
         subject: String,
         displayName: String?,
-    ): UUID {
+    ): UUID? {
         // Reserve the unique identity first. Only the winner creates a game account in this transaction.
         val candidate = UUID.randomUUID()
         if (attachIdentity(candidate, provider, subject)) {
@@ -311,13 +361,15 @@ class JooqIdentityRepository(
                 .execute()
             return candidate
         }
+        val identity = this.provider.eq(provider).and(providerSubject.eq(subject))
         val owner =
             dsl
                 .select(userId)
                 .from(identities)
-                .where(this.provider.eq(provider), providerSubject.eq(subject))
-                .fetchSingle(userId)!!
-        check(lockExistingAccount(owner))
+                .where(identity)
+                .fetchOne(userId) ?: return null
+        // A concurrent unlink can commit while the callback waits for the account lock.
+        if (!lockExistingAccount(owner) || !dsl.fetchExists(identities, identity.and(userId.eq(owner)))) return null
         if (displayName != null) {
             dsl
                 .update(users)
@@ -335,11 +387,12 @@ class JooqIdentityRepository(
         deviceId: UUID,
         deviceName: String,
         expires: Instant,
+        loginProvider: String?,
     ) {
         dsl
             .insertInto(loginCodes)
-            .columns(codeHash, this.userId, this.deviceId, this.deviceName, expiresAt)
-            .values(hash, userId, deviceId, deviceName, expires)
+            .columns(codeHash, this.userId, this.deviceId, this.deviceName, expiresAt, this.loginProvider)
+            .values(hash, userId, deviceId, deviceName, expires, loginProvider)
             .execute()
     }
 }

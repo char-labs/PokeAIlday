@@ -117,7 +117,9 @@ class OAuthService(
         if (principal != null) {
             val issued =
                 transaction.execute {
-                    if (!lockSession(principal)) return@execute false
+                    if (!lockSession(principal) || repository.linkRevision(principal.userId) != stateRow.linkRevision) {
+                        return@execute false
+                    }
                     repository.insertLinkCode(
                         principal,
                         provider,
@@ -129,17 +131,41 @@ class OAuthService(
                 }
             return if (issued == true) "${stateRow.callbackUri}?linkCode=$oneTimeCode" else "${stateRow.callbackUri}?error=invalid_state"
         }
+        val issued =
+            transaction.execute {
+                val userId = repository.upsertUser(provider, identity.subject, identity.displayName) ?: return@execute false
+                repository.insertLoginCode(
+                    TokenHash.sha256(oneTimeCode),
+                    userId,
+                    stateRow.deviceId,
+                    stateRow.deviceName,
+                    Instant.now().plusSeconds(120),
+                    provider,
+                )
+                true
+            }
+        return if (issued == true) "${stateRow.callbackUri}?code=$oneTimeCode" else "${stateRow.callbackUri}?error=invalid_state"
+    }
+
+    fun unlink(
+        provider: String,
+        principal: AuthenticatedDevice,
+    ) {
+        if (provider !in providers) throw ResponseStatusException(HttpStatus.NOT_FOUND)
         transaction.executeWithoutResult {
-            val userId = repository.upsertUser(provider, identity.subject, identity.displayName)
-            repository.insertLoginCode(
-                TokenHash.sha256(oneTimeCode),
-                userId,
-                stateRow.deviceId,
-                stateRow.deviceName,
-                Instant.now().plusSeconds(120),
-            )
+            // All identity mutations take the same account lock before counting or changing providers.
+            if (!lockSession(principal)) throw ResponseStatusException(HttpStatus.UNAUTHORIZED)
+            val linked = linkedProviders(principal)
+            if (provider !in linked) throw ResponseStatusException(HttpStatus.NOT_FOUND)
+            val remaining =
+                linked.firstOrNull { it != provider }
+                    ?: throw ResponseStatusException(HttpStatus.CONFLICT, "Cannot remove the last login provider")
+            if (!repository.lockActiveSession(principal, Instant.now().minusSeconds(600))) {
+                throw ResponseStatusException(HttpStatus.FORBIDDEN, "Recent sign-in required")
+            }
+            strategy(remaining)
+            repository.unlinkProvider(principal.userId, provider, remaining)
         }
-        return "${stateRow.callbackUri}?code=$oneTimeCode"
     }
 
     private fun lockSession(principal: AuthenticatedDevice): Boolean =

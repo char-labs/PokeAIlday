@@ -8,4 +8,5 @@ data class OAuthAttempt(
     val deviceName: String,
     val callbackUri: String,
     val linkOwner: AuthenticatedDevice? = null,
+    val linkRevision: Long = 0,
 )
