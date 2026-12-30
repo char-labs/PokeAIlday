@@ -17,7 +17,7 @@
 
 ## 보존된 서버 구현의 책임 (이행 전)
 
-Spring Boot 서버는 GitHub 인증, 기기 세션, 활동 크레딧 중복 제거, 게임 상태 동기화와 전투 결과를 담당한다. 다기기 활성화 이후 성장·조우는 서버가 계산한다. 다만 로컬 CLI 활동은 클라이언트가 보고하는 것으로 서버가 실제 토큰 사용의 진위를 증명하지는 않는다.
+Spring Boot 서버는 GitHub·Google 인증, 기기 세션, 활동 크레딧 중복 제거, 게임 상태 동기화와 전투 결과를 담당한다. 다기기 활성화 이후 성장·조우는 서버가 계산한다. 다만 로컬 CLI 활동은 클라이언트가 보고하는 것으로 서버가 실제 토큰 사용의 진위를 증명하지는 않는다.
 
 ## 영속성 및 삭제
 
@@ -50,14 +50,14 @@ JPA Open Session in View는 비활성화한다. HTTP 응답은 DTO로 구성하�
 
 ### 레거시 세이브와 공통 원칙
 
-1. GitHub OAuth로 계정을 연결하고 기기별 세션을 발급한다. GitHub access token은 보관하지 않는다.
+1. 서버는 GitHub OAuth와 Google OpenID Connect로 기기별 세션을 발급한다. 제공자 토큰을 저장하지 않는다. 현재 macOS 온라인 코드에는 GitHub 경로만 있고 로컬 전용 빌드에서 로그인은 비활성이다.
 2. macOS 앱은 게임 데이터를 로컬에 먼저 저장한 뒤, 저장 문서 전체를 `expectedVersion`과 함께 전송한다.
 3. 서버는 인증 세션의 사용자 ID를 기준으로 버전을 검사하고 DB 트랜잭션에서 저장한다.
 4. 버전이 다르면 `409 STALE_STATE_VERSION`과 서버 스냅샷을 반환한다. 클라이언트는 로컬/서버본을 보존해 사용자가 선택하게 한다.
 5. 재시도 중에도 로컬 데이터는 지우지 않는다. AI 원본 로그와 토큰별 카운터는 서버로 전송하지 않는다.
 6. 서버본과 로컬본이 모두 있으면 최초 로그인에서도 사용자 선택을 받는다. 변경되지 않은 세이브는
    지문으로 판별해 업로드하지 않으며, 실패한 변경은 앱 활성 중 30초 간격으로 재시도한다.
-7. 세션은 30일 만료이며 만료 7일 전부터 API 요청 시 회전한다. 이미 만료된 세션은 GitHub 로그인을 다시 한다.
+7. 세션은 30일 만료이며 만료 7일 전부터 API 요청 시 회전한다. 이미 만료된 세션은 기존 제공자로 로그인을 다시 한다.
 8. 게임 정책은 서버가 버전과 함께 제공하고 쓰기 경계에서 다시 검사한다. 클라이언트는 정책을 표시할 수 있지만 최종 규칙 판정을 하지 않는다.
 9. 야생 조우·볼 구매·포획은 `/v1/game/commands`를 사용한다. 서버 명령이 적용된 이후의
    잔액·아이템·조우·전투·파티 구성·HP·개체값은 전체 세이브 PUT으로 덮어쓸 수 없다.
@@ -90,7 +90,7 @@ WebSocket·APNs 전달 보장은 추가하지 않는다. 상대 선택은 확정
 
 ### 기존 게임·인증 데이터
 
-- `app_users`: GitHub 식별자와 제품 사용자 ID.
+- `app_users`: 제공자와 제공자별 고유 식별자, 표시 이름, 제품 사용자 ID.
 - `device_sessions`: 해시된 기기 세션 토큰, 기기 식별자, 폐기/만료 시각.
 - `game_saves`: 계정별 JSON 스냅샷, 스키마 버전, optimistic lock 버전.
 - `oauth_states`, `login_codes`: 짧은 만료 시간을 갖는 일회성 OAuth state와 앱 교환 코드.
@@ -118,23 +118,25 @@ WebSocket·APNs 전달 보장은 추가하지 않는다. 상대 선택은 확정
 하나의 트랜잭션에서 삭제한다. identity의 동기 `AccountDeleting` 이벤트를 각 모듈이 처리한다.
 토큰 갱신·기기 폐기·회원탈퇴는 세션 행보다 계정 행을 먼저 잠근다. 기기 폐기가 갱신을 기다린 경우 새로 발급된 세션도 폐기한다. 탈퇴가 먼저 커밋되면 갱신은 401을 반환하고, 갱신이 먼저 커밋되면 탈퇴가 후속 세션까지 삭제한다.
 탈퇴 성공 후 요청한 Mac의 로컬 게임도 초기화한다. 다른 기기의 로컬 파일과 원본 CLI 로그,
-GitHub 계정 자체는 이 기능의 삭제 대상이 아니다. 실패 시 로컬 초기화하지 않는다.
+GitHub·Google 계정 자체는 이 기능의 삭제 대상이 아니다. 실패 시 로컬 초기화하지 않는다.
 백업 보관본의 즉시 삭제는 보장하지 않는다. [정책](../specs/2026-11-05-account-lifecycle.md)
 
 초기 세이브 PUT과 지연 실시간 버전 이벤트도 같은 계정 행을 먼저 잠근다.
 탈퇴가 먼저 커밋된 계정의 PUT은 401로 종료되고, 지연 이벤트는 버전 프로젝션을 만들지 않고 완료된다.
 
-### GitHub OAuth 운영 설정
+### GitHub 및 Google 로그인 설정
 
 API 환경에 `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GITHUB_CALLBACK_URL`을 설정한다.
 Callback URL은 API의 `/v1/auth/github/callback`이어야 한다. 앱에는 client secret을 포함하지 않는다.
 macOS 로그인은 `ASWebAuthenticationSession`을 사용하고 `pokeailday://auth/callback`으로 복귀한다.
 릴리스 빌드의 `PokeAIldayAPIBaseURL`에는 실제 API 주소를 설정한다. 개발 중에는 `POKEAILDAY_API_URL` 환경 변수로 덮어쓸 수 있다.
-DB에는 GitHub 숫자 ID/로그인 이름, 해시된 일회용 코드와 세션만 보관하고 GitHub access token은 폐기한다.
-OAuth 시작 상태는 10분 만료이며 성공한 교환에서 한 번만 사용된다.
+Google 웹 애플리케이션 클라이언트는 `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_CALLBACK_URL`을 사용한다. HTTPS 콜백은 `/v1/auth/google/callback`에 등록한다. 설정이 없는 제공자만 503을 반환한다.
+두 제공자는 `/v1/auth/{provider}/start`에서 시작한다. Google은 openid 범위만 요청하고 공개키로 서명을 확인한 ID 토큰의 발급자·대상·만료·발급 시각·nonce를 검사한다. GitHub는 사용자 API의 숫자 ID와 로그인 이름을 사용한다.
+V21은 기존 사용자 UUID를 유지하면서 식별자를 (provider, provider_subject)로 전환한다. Google sub는 문자열 그대로 저장하고 임의의 게임 표시 이름을 부여한다. 제공자가 다르면 별도 계정과 세이브가 생성된다. 자동 연결은 없다. 열 이름이 바뀌므로 구 서버와 새 서버를 같은 스키마에서 동시에 실행하지 않는다.
+OAuth 시작 상태는 10분 만료이며 같은 제공자의 콜백에서 한 번만 사용된다. 취소와 상류 인증 실패도 상태를 소비한다.
 시작 요청과 60초 주기 정리에서 만료 상태를 삭제한다. API 인스턴스는 DB에서
 승인을 직렬화하며, 동시에 유효한 상태가 10,000개면 신규 시작에 HTTP 429를 반환한다.
-만료된 콜백은 GitHub에 요청하지 않고 `invalid_state`로 돌아간다.
+만료된 콜백은 제공자에 요청하지 않고 `invalid_state`로 돌아간다.
 
 ## Virtual threads and save locking
 

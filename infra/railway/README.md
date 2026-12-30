@@ -22,3 +22,9 @@ Never use the public deterministic test vector from the test profile, and do not
 activate the `test` Spring profile in a deployed service. Check only whether the
 secret is configured; never paste its value into issues, build logs or screenshots.
 Changing an existing key requires a migration plan for encrypted battle seeds.
+
+For Google sign-in, register a Web application OAuth client with the exact
+redirect URI `https://<api-host>/v1/auth/google/callback`. Set
+`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `GOOGLE_CALLBACK_URL` on the API
+only. Each provider can be configured independently. V21 renames account
+columns, so stop older API instances before migrating a shared database.

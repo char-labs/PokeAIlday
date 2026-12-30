@@ -2,7 +2,7 @@ openapi: 3.1.1
 info:
   title: PokeAIlday API
   version: 0.1.0
-  description: GitHub account sessions and versioned game-save synchronization.
+  description: GitHub and Google account sessions and versioned game-save synchronization.
   license:
     name: Proprietary
     identifier: LicenseRef-Proprietary
@@ -490,31 +490,72 @@ paths:
           schema: { type: string, maxLength: 120 }
       responses:
         "302": { description: Redirects to GitHub authorization. }
-        "200": { description: OAuth flow started. }
         "400": { description: Invalid device parameters. }
         "429": { description: The shared capacity for pending OAuth attempts has been reached. }
         "503": { description: GitHub OAuth is not configured. }
   /v1/auth/github/callback:
     get:
       operationId: completeGitHubLogin
-      summary: Complete GitHub OAuth and return a device session to the app.
+      summary: Complete GitHub OAuth and return a one-time code to the app.
       security: []
       parameters:
         - name: code
           in: query
-          required: true
+          required: false
+          schema: { type: string }
+        - name: error
+          in: query
+          required: false
           schema: { type: string }
         - name: state
           in: query
           required: true
           schema: { type: string }
       responses:
-        "302":
-          {
-            description: Redirects to the app with a one-time session code or an invalid_state error.,
-          }
-        "200": { description: OAuth flow completed. }
-        "400": { description: Invalid or expired OAuth state. }
+        "302": { description: Redirect to the app with a one-time code or invalid_state or access_denied or authentication_failed. }
+        "400": { description: Missing state. }
+        "503": { description: GitHub OAuth is not configured. }
+  /v1/auth/google/start:
+    get:
+      operationId: startGoogleLogin
+      summary: Start Google OAuth for a macOS device.
+      security: []
+      parameters:
+        - name: deviceId
+          in: query
+          required: true
+          schema: { type: string, format: uuid }
+        - name: deviceName
+          in: query
+          required: true
+          schema: { type: string, maxLength: 120 }
+      responses:
+        "302": { description: Redirects to Google authorization. }
+        "400": { description: Invalid device parameters. }
+        "429": { description: The shared capacity for pending OAuth attempts has been reached. }
+        "503": { description: Google OAuth is not configured. }
+  /v1/auth/google/callback:
+    get:
+      operationId: completeGoogleLogin
+      summary: Complete Google OAuth and return a one-time code to the app.
+      security: []
+      parameters:
+        - name: code
+          in: query
+          required: false
+          schema: { type: string }
+        - name: error
+          in: query
+          required: false
+          schema: { type: string }
+        - name: state
+          in: query
+          required: true
+          schema: { type: string }
+      responses:
+        "302": { description: Redirect to the app with a one-time code or invalid_state or access_denied or authentication_failed. }
+        "400": { description: Missing state. }
+        "503": { description: Google OAuth is not configured. }
   /v1/auth/session/exchange:
     post:
       operationId: exchangeLoginCode

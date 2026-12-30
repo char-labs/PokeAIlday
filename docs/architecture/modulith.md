@@ -10,7 +10,7 @@
 
 ```text
 com.pokeailday
-├─ identity        GitHub OAuth, 사용자, 기기, 세션
+├─ identity        GitHub OAuth·Google OIDC, 사용자, 기기, 세션
 ├─ gamesync        버전이 있는 계정별 게임 저장 문서와 충돌 동기화
 ├─ catalog         버전 고정 종·아이템·기술·전투 규칙 카탈로그
 ├─ usage           사용량 배치 수신·분류·멱등성
