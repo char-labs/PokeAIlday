@@ -3,6 +3,7 @@
 //! apart by `$os = Windows`. This part builds events and payloads and keeps the queue; the shell's worker sends.
 //! Only scalar values leave the PC: never logs, paths, nicknames, save JSON or Pokémon IDs.
 
+pub mod battle_timeout;
 pub mod display;
 pub mod token_growth;
 pub mod transition;
@@ -352,6 +353,24 @@ pub fn korean(property: &str, value: &str) -> String {
             ("gym", "관장"),
             ("panel", "패널 열기"),
         ],
+        "panelVisibility" => &[("visible", "보임")],
+        "battlePhase" => &[
+            ("entrance", "배틀 등장"),
+            ("trainer", "트레이너 등장·퇴장"),
+            ("weather", "날씨"),
+            ("confusion", "혼란"),
+            ("residual", "턴 종료 피해·회복"),
+            ("battleExit", "배틀 화면 닫기"),
+            ("defeat", "패배"),
+            ("recall", "포켓몬 불러들이기"),
+            ("sendOut", "포켓몬 내보내기"),
+            ("forcedExit", "포켓몬 강제 퇴장"),
+            ("capture", "포획"),
+            ("faint", "기절"),
+            ("statChange", "능력 변화"),
+            ("experience", "경험치"),
+            ("move", "기술·HP 변화"),
+        ],
         "command" => commands,
         "surface" | "panel" => surfaces,
         "result" => &[
@@ -686,6 +705,41 @@ pub struct Device {
     pub last_event_ms: Option<i64>,
     pub last_version: Option<String>,
     pub process: Option<ProcessStamp>,
+    pub production_id_rotated: bool,
+    pub last_profile: Option<String>,
+}
+
+impl Device {
+    /// Called before anonymous launch events. Legacy device files have no rotation marker.
+    pub fn prepare(&mut self, context: &mut Context) {
+        let production = !context.qa && context.environment == "production";
+        if self.id.is_empty() || (production && !self.production_id_rotated) {
+            self.id = new_uuid();
+            self.last_profile = None;
+        }
+        self.production_id_rotated |= production;
+        context.device_id.clone_from(&self.id);
+    }
+
+    /// Only future payloads use the new device. The saved profile and queued JSON stay intact.
+    pub fn identify(&mut self, context: &mut Context, profile: &Profile) {
+        context.profile_origin = Some(profile.origin.clone());
+        if context.qa {
+            return;
+        }
+        if context.environment == "production" {
+            if self
+                .last_profile
+                .as_ref()
+                .is_some_and(|id| id != &profile.id)
+            {
+                self.id = new_uuid();
+                context.device_id.clone_from(&self.id);
+            }
+            self.last_profile = Some(profile.id.clone());
+        }
+        context.distinct_id = Some(profile.id.clone());
+    }
 }
 
 /// Local correlation only. A PID may be reused, so also require the exact Windows creation FILETIME.

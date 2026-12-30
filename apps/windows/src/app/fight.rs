@@ -82,6 +82,7 @@ pub struct View {
     pub trainer: Option<String>,
     /// When the page on screen started, for its `Motion`.
     started: std::time::Instant,
+    timeout: pokeailday::analytics::battle_timeout::Watch,
     /// The named opponent (a Gym Leader, Green, Red or a Johto boss): the gym id and the name.
     pub named: Option<(&'static str, String)>,
     /// `HGSSGymCutInOverlay` before the battle: the leader, when it started and reduced motion.
@@ -207,6 +208,7 @@ impl View {
             gym: false,
             trainer: None,
             started: std::time::Instant::now(),
+            timeout: Default::default(),
             named: None,
             cut_in: None,
             result: None,
@@ -466,6 +468,26 @@ impl View {
         let total = self.cut_in_total();
         let tick = (start.elapsed().as_secs_f64() * 60.0) as u32;
         (tick < total).then_some(tick)
+    }
+
+    pub fn observe_motion(&mut self, visible: bool) -> bool {
+        let moving = self.motion_tick().is_some();
+        let phase = if !moving || !visible || self.learn.is_some() {
+            None
+        } else if self.cut_in_tick().is_some() || self.entrance_tick().is_some() {
+            Some("entrance")
+        } else {
+            self.page
+                .as_ref()
+                .and_then(pokeailday::analytics::battle_timeout::phase)
+        };
+        if let Some(event) = self
+            .timeout
+            .observe(self.started, phase, std::time::Instant::now())
+        {
+            super::record(event);
+        }
+        moving
     }
 
     /// The page's tick, while it or the cut-in still animates.

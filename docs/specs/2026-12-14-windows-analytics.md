@@ -3,6 +3,18 @@
 - 상태: Implemented. 토큰을 넣은 빌드의 실제 전송 확인 남음.
 - 승인: 2026-12-14 사용자 요청. Windows 앱도 macOS와 같은 Mixpanel 이벤트를 보내고, 기기(macOS·Windows)를 구분해 집계하며 두 플랫폼의 값이 겹치지 않게 한다. [Windows 1차 명세](2026-12-06-windows-app.md)의 "제품 분석 전송 제외"를 이 명세가 대체한다.
 
+## 2026-12-30 변경 범위와 검증 기준
+
+- 사용자 승인에 따라 기존 운영 설치의 분석용 기기 ID를 한 번 교체한다. 이후 동일 프로필 재실행과 동일 백업 복구에서는 유지하고 다른 프로필로 전환할 때 교체한다. 운영 기기 수가 일시 증가할 수 있다. 개발·QA 실행은 이 교체를 진행하지 않는다.
+- 분석 스레드에서만 기기 파일을 갱신한다. 기존 큐와 진단 정보, 세이브와 프로필 UUID를 보존한다. 이전 형식 읽기, 재실행, 신규 설치, 프로필 왕복 전환을 호스트 테스트로 검증한다.
+- 배틀 연출 타이머에서 같은 단계가 30초 지속될 때 한 번만 `battle_blocked`를 기록한다. 입력 대기·창 숨김·최소화·잠금·화면 꺼짐은 제외한다. 시간 경계와 단계 변경, 중단, 한글 속성을 테스트하고 Windows 교차 빌드를 확인한다.
+
+### 2026-12-30 검증 결과
+
+- `make windows-check`에서 호스트 테스트 667건 통과, 2건 제외. 호스트와 Windows x64 Clippy 통과. 기존 로컬 통신 테스트는 포트 사용이 허용된 환경에서 재검증했다. 토큰 없이 Windows ARM64 Release 교차 빌드 성공. MSVC 런타임 디버그 심볼 누락 경고가 있었다.
+- 테스트용 파티가 있는 세이브를 메모리에서 복원하고 분석용 ID 교체 전후 직렬화 바이트가 같은지 확인했다. 기존 큐의 이벤트는 이전 기기 ID를 유지한다. 프로필 확인 전의 시작 이벤트는 기기 기준이며 프로필 전환에 따른 새 ID는 식별 시점부터 적용된다.
+- 사용자 지정 범위에 따라 Windows VM을 실행하지 않았다. 실제 설치 업데이트와 암호화 세이브 복구, 화면 상태별 타이머 동작, 장시간 응답성·메모리·핸들·CPU 측정 및 운영 수신은 미검증이다.
+
 ## 계약
 
 - 이벤트·속성 이름과 값, 한글 값 표기(`AnalyticsValueLabel`), `$insert_id`·`time`(ms)·`metricDefinitionVersion`(1)·`eventSchemaVersion`(7)·`profileOrigin`·`clockAnomaly`·`environment`·`traffic_type`은 macOS([계측 계획](../plans/2026-11-11-product-value-metrics-instrumentation.md), [지표 명세](2026-11-09-product-value-metrics.md))와 같다. 같은 Mixpanel 프로젝트(Debug는 개발, Release는 운영)로 보낸다.
@@ -18,7 +30,7 @@
 | --- | --- |
 | 같은 조건으로 보냄 | `startup_result`(`ok`·`recoveredFromBackup`), `save_result`, `starter_selected`, `growth_applied`, `milestone_created`, `starter_level_up`, `encounter_available`, `shiny_encounter_available`, `battle_started`, `battle_resolved`, `capture_completed`, `shiny_capture_completed`, `meaningful_action`, `gym_badge_earned`, `boss_cleared`(그린·레드만, 아래), `token_growth_daily`, `token_growth_window`, `token_growth_evolution`, `encounter_theme_selected`, `lounge_setting_changed`, `lounge_entered`, `lounge_facility_used`, `app_first_ui_opened`, `growth_feedback_shown`, `milestone_shown`, `encounter_opened`, `battle_result_shown`, `battle_blocked`(`rejected`: 배틀 중 명령 뒤 게임이 그대로일 때), `battle_hp_display_mismatch`(HUD가 마지막으로 그린 HP는 페이지가 멈추는 값으로 본다. 넘긴 HP 스크롤 중간값은 비교하지 않는다), `app_update_shown`, `app_update_completed`(`inApp`은 항상 false), `$ae_first_open`, `$ae_updated` |
 | Windows 이벤트 로그로 확인 | `app_crashed` — 승인된 범위에서 토큰이 있는 분석 작업자가 다음 실행 시 Application Error 1000의 실행 경로·PID·생성 시각이 직전 실행과 모두 일치하면 기록한다. QA와 운영은 구분하며 경로와 프로세스 정보는 전송하지 않는다. |
-| Windows에 해당 기능이 없어 보내지 않음 | `app_move_started`·`app_move_completed`·`app_move_failed`(DMG 위치 이동), `app_update_started`·`app_update_failed`(앱 안 설치 없음, 다운로드 페이지를 연다), `login_item_registered`(로그인 항목 없음), `battle_blocked`의 `timeout`(자동 진행 단계 대기 감시 없음), `$ae_session`(앱 활성 시간 기준이 macOS 메뉴 막대 앱과 다르다) |
+| Windows에 해당 기능이 없어 보내지 않음 | `app_move_started`·`app_move_completed`·`app_move_failed`(DMG 위치 이동), `app_update_started`·`app_update_failed`(앱 안 설치 없음, 다운로드 페이지를 연다), `login_item_registered`(로그인 항목 없음), `$ae_session`(앱 활성 시간 기준이 macOS 메뉴 막대 앱과 다르다) |
 
 Windows에 빌드 번호가 없어 `app_update_completed`는 `fromBuild`·`targetBuild` 대신 `fromVersion`·`targetVersion`(문자열)을, `app_update_shown`은 `targetVersion`과 `required: false`·`canReplace: false`를 보낸다. `$ae_updated`에는 `$ae_updated_version`을 붙인다. 해당 기능이 Windows에 들어오면 macOS와 같은 이벤트를 같은 변경에서 추가한다.
 

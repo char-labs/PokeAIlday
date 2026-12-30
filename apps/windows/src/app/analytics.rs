@@ -170,10 +170,7 @@ fn run(folder: &Path, mut context: Context, receiver: &Receiver<Message>) {
     let (queue_path, device_path) = (folder.join("queue.json"), folder.join("device.json"));
     let mut queue: Queue = read(&queue_path);
     let mut device: Device = read(&device_path);
-    if device.id.is_empty() {
-        device.id = analytics::new_uuid();
-    }
-    context.device_id = device.id.clone();
+    device.prepare(&mut context);
     context.os_version = os_version();
     let server = server();
     let previous = std::mem::replace(&mut device.process, super::crash::current());
@@ -214,9 +211,11 @@ fn run(folder: &Path, mut context: Context, receiver: &Receiver<Message>) {
         for message in messages {
             match message {
                 Message::Identify(profile) => {
-                    context.profile_origin = Some(profile.origin.clone());
+                    if context.distinct_id.as_ref() != Some(&profile.id) {
+                        profile_pet = None;
+                    }
+                    device.identify(&mut context, &profile);
                     if !context.qa {
-                        context.distinct_id = Some(profile.id.clone());
                         queue.push(Queued {
                             endpoint: Endpoint::Engage,
                             time_ms: analytics::now_ms(),
@@ -251,7 +250,7 @@ fn run(folder: &Path, mut context: Context, receiver: &Receiver<Message>) {
         if changed || pruned || dirty {
             dirty = !write(&queue_path, &queue);
             if !dirty {
-                write(&device_path, &device);
+                dirty = !write(&device_path, &device);
             }
         }
         for done in flushed {

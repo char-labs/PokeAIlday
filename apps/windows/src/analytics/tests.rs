@@ -549,3 +549,149 @@ fn crash_marker_survives_delivery_and_a_stale_device_file() {
     assert!(empty.items.is_empty());
     assert!(empty.push_crash(&Event::new("app_crashed", vec![]), &context()));
 }
+
+#[test]
+fn production_rotation_preserves_save_and_prior_payloads_across_restore() {
+    let mut save = charmander();
+    save.analytics.assign_profile(true, Some(LEAD));
+    let backup = serde_json::to_vec(&save).unwrap();
+    let mut device: Device = serde_json::from_str(r#"{"id":"D","last_event_ms":42,"last_version":"1.0.0","process":{"pid":10,"created":21,"insert_id":"old"}}"#).unwrap();
+    let old = device.clone();
+    let mut cx = context();
+    let event = Event::new("app_quit", vec![]);
+    let mut queue = Queue::default();
+    queue.push(Queued {
+        endpoint: Endpoint::Track,
+        time_ms: event.time_ms,
+        body: cx.track(&event, false),
+    });
+    device.prepare(&mut cx);
+    let first = cx.device_id.clone();
+    assert_ne!(first, old.id);
+    device.identify(&mut cx, save.analytics.profile.as_ref().unwrap());
+    assert_eq!(device.id, first);
+    assert_eq!(device.last_event_ms, old.last_event_ms);
+    assert_eq!(device.last_version, old.last_version);
+    assert_eq!(device.process, old.process);
+
+    let restored: GameSave = serde_json::from_slice(&backup).unwrap();
+    let profile = restored.analytics.profile.as_ref().unwrap();
+    let mut device: Device = serde_json::from_slice(&serde_json::to_vec(&device).unwrap()).unwrap();
+    let mut cx = context();
+    device.prepare(&mut cx);
+    device.identify(&mut cx, profile);
+    assert_eq!(cx.device_id, first);
+    let other = Profile {
+        id: new_uuid(),
+        origin: "newAdventure".into(),
+    };
+    device.identify(&mut cx, &other);
+    let second = cx.device_id.clone();
+    assert_ne!(second, first);
+    device.identify(&mut cx, &other);
+    assert_eq!(cx.device_id, second);
+    device.identify(&mut cx, profile);
+    assert_ne!(cx.device_id, second);
+    assert_ne!(cx.device_id, first);
+    let payload = cx.track(&event, false);
+    assert_eq!(payload["properties"]["distinct_id"], profile.id);
+    assert_eq!(payload["properties"]["$device_id"], device.id);
+    assert_eq!(queue.items[0].body["properties"]["$device_id"], old.id);
+    assert_eq!(serde_json::to_vec(&restored).unwrap(), backup);
+}
+
+#[test]
+fn new_install_binds_once_and_nonproduction_cannot_consume_rotation() {
+    let profile = Profile {
+        id: new_uuid(),
+        origin: "newAdventure".into(),
+    };
+    let mut device = Device::default();
+    let mut cx = context();
+    device.prepare(&mut cx);
+    let fresh = cx.device_id.clone();
+    assert!(!fresh.is_empty());
+    device.identify(&mut cx, &profile);
+    device.prepare(&mut cx);
+    assert_eq!(device.id, fresh);
+    for qa in [false, true] {
+        let mut device = Device {
+            id: "legacy".into(),
+            ..Default::default()
+        };
+        let old = device.clone();
+        let mut cx = context();
+        cx.qa = qa;
+        if qa {
+            cx.distinct_id = Some("qa".into());
+        } else {
+            cx.environment = "development";
+        }
+        device.prepare(&mut cx);
+        device.identify(&mut cx, &profile);
+        assert_eq!(device, old);
+        if qa {
+            assert_eq!(cx.distinct_id.as_deref(), Some("qa"));
+        }
+        device.prepare(&mut context());
+        assert_ne!(device.id, old.id);
+    }
+}
+
+#[test]
+fn timeout_requires_continuous_animation_and_reports_once_per_step() {
+    use std::time::{Duration, Instant};
+    let start = Instant::now();
+    let at = |s| start + Duration::from_secs(s);
+    let mut watch = battle_timeout::Watch::default();
+    for s in 0..30 {
+        assert!(watch.observe(start, Some("entrance"), at(s)).is_none());
+    }
+    let event = watch.observe(start, Some("entrance"), at(30)).unwrap();
+    assert_eq!(event.name, "battle_blocked");
+    let payload = context().track(&event, false);
+    let props = &payload["properties"];
+    assert_eq!(props["reason"], "시간 초과");
+    assert_eq!(props["battlePhase"], "배틀 등장");
+    assert_eq!(props["panelVisibility"], "보임");
+    for s in 31..65 {
+        assert!(watch.observe(start, Some("entrance"), at(s)).is_none());
+    }
+    for s in 65..93 {
+        assert!(watch.observe(start, Some("move"), at(s)).is_none());
+    }
+    assert!(watch.observe(start, None, at(93)).is_none());
+    for s in 94..120 {
+        assert!(watch.observe(start, Some("move"), at(s)).is_none());
+    }
+    for s in 150..175 {
+        assert!(watch.observe(start, Some("move"), at(s)).is_none());
+    }
+    for s in 175..205 {
+        assert!(watch.observe(at(175), Some("move"), at(s)).is_none());
+    }
+    assert!(watch.observe(at(175), Some("move"), at(205)).is_some());
+}
+
+#[test]
+fn timeout_phase_ignores_plain_text_and_uses_the_playing_feedback() {
+    use crate::ui::feedback::{Feedback, Kind};
+    let mut save = charmander();
+    save.encounter.xp = ENCOUNTER_CREDITS;
+    let ko = crate::l10n::Language::Korean;
+    create_encounter(&mut save, ko, 1_000, 7);
+    command(&mut save, ko, 1_001, 3, &Command::Start);
+    let result = command(&mut save, ko, 1_002, 7, &Command::Fight(0));
+    let first = result.pages.first().unwrap();
+    let mut page =
+        crate::adventure::Page::new("text", first.player.clone(), first.opponent.clone());
+    assert_eq!(battle_timeout::phase(&page), None);
+    page.experience = Some((1, 2));
+    assert_eq!(battle_timeout::phase(&page), Some("experience"));
+    page.feedback = Some(Feedback {
+        kind: Kind::Faint(false),
+        animation: None,
+        frames: None,
+    });
+    assert_eq!(battle_timeout::phase(&page), Some("faint"));
+}

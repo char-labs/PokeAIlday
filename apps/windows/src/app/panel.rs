@@ -6127,11 +6127,14 @@ unsafe extern "system" fn panel_proc(
         }
         WM_TIMER if wparam == TIMER_MOTION => {
             with_panel(|p| {
+                // SAFETY: inspect only our own panel. Other windows may overlap it.
+                let visible = unsafe { IsWindowVisible(p.window) != 0 && IsIconic(p.window) == 0 }
+                    && super::with_app(|app| Some(app.display_on && !app.locked)).unwrap_or(false);
                 let moving = p
                     .loaded
-                    .as_ref()
-                    .and_then(|l| l.battle.as_ref())
-                    .is_some_and(|v| v.motion_tick().is_some());
+                    .as_mut()
+                    .and_then(|l| l.battle.as_mut())
+                    .is_some_and(|v| v.observe_motion(visible));
                 if !moving {
                     // SAFETY: our own timer.
                     unsafe { KillTimer(p.window, TIMER_MOTION) };
