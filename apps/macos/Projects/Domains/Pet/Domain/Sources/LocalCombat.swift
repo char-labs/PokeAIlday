@@ -1032,7 +1032,7 @@ enum LocalCombat {
                 }
                 damage = min(damage,targetConditions["substitute-hp"] ?? target.hp)
                 if let remaining = LocalAdvancedControlEffects.substituteDamage(damage,conditions:&targetConditions) {
-                    logs.append(remaining == 0 ? L10n.t("{name}의 분신이 사라졌다!", ["name": targetName]) : L10n.t("분신이 {name} 대신에 공격을 받았다!", ["name": targetName]))
+                    if effectiveness > 0 { logs.append(remaining == 0 ? L10n.t("{name}의 분신이 사라졌다!", ["name": targetName]) : L10n.t("분신이 {name} 대신에 공격을 받았다!", ["name": targetName])) }
                     hitSubstitute = true
                     target.battleSubstitute = remaining > 0
                 }
@@ -1066,7 +1066,7 @@ enum LocalCombat {
                 }
                 contactReaction = !hitSubstitute && damage > 0 ? (move, critical > 1) : nil
                 if !hitSubstitute, handler == "wake-up-slap", damage > 0, target.status == .sleep { target.status = nil; targetConditions.removeValue(forKey: "sleep") }
-                if critical > 1 { logs.append(L10n.t("급소에 맞았다!")) }
+                if critical > 1, effectiveness > 0 { logs.append(L10n.t("급소에 맞았다!")) }
                 if effectiveness == 0 { noEffect = true; logs.append(LocalStatusEffect.unaffected(targetName)) }
                 else if isMultiHit {}
                 else if effectiveness > 1 { logs.append(L10n.t("효과가 굉장했다!")) }
@@ -1139,7 +1139,8 @@ enum LocalCombat {
                rule.statChanges.allSatisfy({ targetStages[$0.stat, default: 0] >= 6 }) {
                 logs.append(L10n.t("그러나 실패했다!")); return
             }
-            if (!blocksSecondary || rule.selfStats), (!hitSubstitute || rule.selfStats), !rule.statChanges.isEmpty, random.next(100) < LocalAbilityEffects.effectChance(rule.statChance == 0 ? 100 : rule.statChance, user: user), rule.selfStats || effectiveness > 0 {
+            // MOVE_STATUS_NO_EFFECT is part of MOVE_STATUS_DID_NOT_HIT: no secondary effect follows, the user's own included.
+            if (!blocksSecondary || rule.selfStats), (!hitSubstitute || rule.selfStats), !rule.statChanges.isEmpty, random.next(100) < LocalAbilityEffects.effectChance(rule.statChance == 0 ? 100 : rule.statChance, user: user), effectiveness > 0 {
                 for change in rule.statChanges {
                     if !rule.selfStats, change.change < 0, targetConditions["mist"] != nil { continue }
                     let before = (rule.selfStats ? ownStages : targetStages)[change.stat, default: 0]
@@ -1181,7 +1182,7 @@ enum LocalCombat {
             if handler == "charge" { moveAnimationAllowed = true; ownConditions["charge"] = 2 }
             if handler == "memento" { user.hp = 0 }
             if !hitSubstitute, !blocksSecondary, targetConditions["safeguard"] == nil, targetAbility != "own-tempo", rule.ailment == "confusion", target.hp > 0, targetConditions["confusion"] == nil,
-               random.next(100) < LocalAbilityEffects.effectChance(rule.ailmentChance == 0 ? 100 : rule.ailmentChance, user: user) {
+               random.next(100) < LocalAbilityEffects.effectChance(rule.ailmentChance == 0 ? 100 : rule.ailmentChance, user: user), effectiveness > 0 {
                 moveAnimationAllowed = true
                 targetConditions["confusion"] = 2 + random.next(4)
                 onConfusion(logs.count, .init(isPlayer: !playerActs, phase: .inflicted))

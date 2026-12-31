@@ -65,7 +65,7 @@ macOS는 레벨·진화 변경을 감지해 `refreshLearning` 명령을 요청�
 - `gamesync.application`: 학습 대기열, 소유권·버전·PP 검증, 턴 실행 및 저장 오케스트레이션. JPA 저장·명령 receipt와 기존 트랜잭션 경계를 유지한다.
 - HTTP 컨트롤러/요청/응답은 각각 `gamesync.api.controller`, `api.request`, `api.response`.
 
-클라이언트는 서버 receipt의 상성·급소·명중 실패·랭크 변화 이벤트를 그대로 재생한다. 빗나가거나 무효인 공격에 타격 이펙트를 만들지 않는다. 랭크 변화에는 상승/하락 이펙트와 실제 변화량을 표시한다.
+클라이언트는 서버 receipt의 상성·급소·명중 실패·랭크 변화 이벤트를 그대로 재생한다. 빗나가거나 무효인 공격에 타격 이펙트를 만들지 않는다. 무효인 공격은 "효과가 없는 것 같다…"만 표시하고 급소·분신 문구와 쓴 쪽을 포함한 부가 효과를 적용하지 않는다(원작 `MOVE_STATUS_DID_NOT_HIT`). 한 턴에 이미 보여 준 문구는 상대가 교체되거나 배틀이 끝날 때 결과 페이지로 다시 붙이지 않는다. 랭크 변화에는 상승/하락 이펙트와 실제 변화량을 표시한다.
 
 참고: [PokéAPI 문서](https://pokeapi.co/docs/v2), [고정 CSV 원본](https://github.com/PokeAPI/pokeapi/tree/e5b79b2e15d7c50735a945936afd4cd1cfd94eae/data/v2/csv), [Smogon 4세대 계산 구현](https://github.com/smogon/damage-calc/blob/master/calc/src/mechanics/gen4.ts), [원본 배틀 스크립트](https://github.com/pret/pokeheartgold/tree/master/files/battledata/script).
 

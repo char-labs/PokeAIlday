@@ -34,6 +34,16 @@ struct LocalBattleResultPagesTests {
         #expect(steps.map(\.message) == ["A", "B", "B"])
     }
 
+    /// A trainer who switches keeps the whole turn log as the message while the opponent changes.
+    @Test func aTwoLinePageIsNotRepeatedAfterTheOpponentSwitches() {
+        var (before, after) = games(message: "earthquake\nname\nno effect", battleContinues: true)
+        before.battle?.wild = GamePokemon(species: "Geodude", level: 4)
+        after.battle?.wild = wild
+        let steps = LocalBattleResultPages.appending(to: [turn("earthquake"), turn("name\nno effect")], before: before, after: after,
+                                                     publishesResultPages: true, capturing: false, ranFromOffer: false)
+        #expect(steps.map(\.message) == ["earthquake", "name\nno effect"])
+    }
+
     @Test func captureKeepsTheWholeMessageOnOnePage() {
         let (before, after) = games(message: "A\nB")
         let steps = LocalBattleResultPages.appending(to: [turn("throw")], before: before, after: after,

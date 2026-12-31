@@ -12,7 +12,9 @@ public enum LocalBattleResultPages {
            publishesResultPages, !steps.contains(where: { $0.defeatStage != nil }) {
             let opponent = steps.last?.opponent ?? oldOpponent
             let resultPlayer = steps.last?.player ?? player
-            for page in (capturing ? [after.message] : after.message.split(separator: "\n").map(String.init)) where !steps.contains(where: { $0.message == page }) {
+            // The message can be the whole turn log, whose two-line pages arrive here as separate lines.
+            let shown = Set(steps.flatMap { [$0.message] + $0.message.split(separator: "\n").map(String.init) })
+            for page in (capturing ? [after.message] : after.message.split(separator: "\n").map(String.init)) where !shown.contains(page) {
                 steps.append(.init(player: resultPlayer, opponent: opponent,
                                    message: String(page), gymID: before.battle?.gym?.gymId))
             }

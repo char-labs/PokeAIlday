@@ -2380,14 +2380,17 @@ pub fn attack(
                     }
                     dmg = dmg.min(other.get("substitute-hp").unwrap_or(target.hp));
                     if let Some(remaining) = control::substitute_damage(dmg, other) {
-                        logs.push(if remaining == 0 {
+                        let line = if remaining == 0 {
                             cx.t("{name}의 분신이 사라졌다!", &[("name", &target_name)])
                         } else {
                             cx.t(
                                 "분신이 {name} 대신에 공격을 받았다!",
                                 &[("name", &target_name)],
                             )
-                        });
+                        };
+                        if effectiveness > 0.0 {
+                            logs.push(line);
+                        }
                         hit_substitute = true;
                         target.battle_substitute = Some(remaining > 0);
                     }
@@ -2484,7 +2487,7 @@ pub fn attack(
                         target.status = None;
                         other.remove("sleep");
                     }
-                    if critical > 1.0 {
+                    if critical > 1.0 && effectiveness > 0.0 {
                         logs.push(cx.s("급소에 맞았다!"));
                     }
                     if effectiveness == 0.0 {
@@ -2662,7 +2665,8 @@ pub fn attack(
                             },
                             user,
                         )
-                    && (r.self_stats || effectiveness > 0.0)
+                    // MOVE_STATUS_NO_EFFECT is part of MOVE_STATUS_DID_NOT_HIT: no secondary effect follows, the user's own included.
+                    && effectiveness > 0.0
                 {
                     for (stat, change) in &r.stat_changes {
                         if !r.self_stats && *change < 0 && other.has("mist") {
@@ -2765,6 +2769,7 @@ pub fn attack(
                             },
                             user,
                         )
+                    && effectiveness > 0.0
                 {
                     anim = true;
                     other.set("confusion", 2 + rnd(random, 4));

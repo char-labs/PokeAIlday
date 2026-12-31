@@ -364,7 +364,9 @@ extension PetView {
             if step.trainerAppearance?.slidesIn == true { return (currentLocalPlaybackFrame ?? localDialogueFrame)?.message ?? "" }
             // Confusion and residual pages show their message only at the original point in the subscript.
             if step.confusion != nil || step.residual != nil || step.weather?.healsHP == true || step.weather?.phase == .overworldStart, let frame = localPlayback.frame { return frame.message }
-            if step.confusion?.phase == .inflicted || step.weather?.phase == .overworldStart, localPlayback.completedStepID != step.id { return "" }
+            // Before their first frame, the pages that animate first stay blank instead of flashing the line.
+            if step.confusion?.phase == .inflicted || step.weather?.phase == .overworldStart || step.weather?.healsHP == true
+                || step.residual.map({ $0.order != .messageFirst }) == true, localPlayback.completedStepID != step.id { return "" }
             if LocalBattleDialoguePresentation.holdsStatStageMessage(step), localPlayback.completedStepID != step.id { return "" }
             return step.message
         }

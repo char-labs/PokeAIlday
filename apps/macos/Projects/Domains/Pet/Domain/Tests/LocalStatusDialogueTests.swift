@@ -11,7 +11,7 @@ struct LocalStatusDialogueTests {
         return pet
     }
     private func turn(_ move: Int, target: String = "Snorlax", status: BattleStatus? = nil,
-                      conditions: [String: Int] = [:], stages: [String: Int] = [:], ability: String? = nil) throws -> (GamePokemon, BattleState, [LocalBattleStep]) {
+                      conditions: [String: Int] = [:], stages: [String: Int] = [:], ability: String? = nil, seed: UInt64 = 1) throws -> (GamePokemon, BattleState, [LocalBattleStep]) {
         var user = try pokemon("Meowth", move)
         var foe = try pokemon(target, 150)
         foe.status = status
@@ -20,7 +20,7 @@ struct LocalStatusDialogueTests {
             foe.ability = .init(catalogVersion: "local-abilities-v1", dexNumber: foe.serverStats!.dexNumber, slot: 1, abilityId: value.id, identifier: ability, displayName: value.displayName, supported: true)
         }
         var battle = BattleState(wild: foe, log: "")
-        battle.localRandomState = 1
+        battle.localRandomState = seed
         battle.playerStages = ["accuracy": 6]
         battle.opponentConditions = conditions
         battle.opponentStages = stages
@@ -84,6 +84,30 @@ struct LocalStatusDialogueTests {
         #expect(growl.contains { $0.statChange?.stat == "attack" })
         let (_, _, sand) = try turn(28, target: "Gastly", ability: "levitate")
         #expect(sand.contains { $0.statChange?.stat == "accuracy" })
+    }
+
+    /// MOVE_STATUS_NO_EFFECT is part of MOVE_STATUS_DID_NOT_HIT: the original never reaches the critical hit, the
+    /// substitute or a secondary effect, so the reason is the only line after the announcement.
+    @Test @MainActor func aMoveWithoutEffectShowsOnlyTheReason() throws {
+        let types = ["ground": "Pidgey", "normal": "Gastly", "fighting": "Gastly", "electric": "Geodude", "psychic": "Umbreon", "poison": "Steelix", "ghost": "Snorlax"]
+        var reached = Set<Int>(), wrong = Set<String>()
+        for move in LocalMoveCatalog.data.moves where move.damageClass != "status" {
+            guard let id = move.moveId, let type = move.type, let species = types[type] else { continue }
+            for conditions in [[:], ["substitute-hp": 30]] as [[String: Int]] {
+                for seed in UInt64(1)...40 {
+                    let (_, _, steps) = try turn(id, target: species, conditions: conditions, seed: seed * 7919)
+                    let action: [String] = Array(steps.drop { $0.move?.moveId != id }.dropFirst().prefix { $0.move == nil }).map(\.message)
+                    guard let reason = action.firstIndex(where: { $0.contains("효과가 없는") }) else { continue }
+                    reached.insert(id)
+                    // Magnitude announces its strength first.
+                    if action.prefix(reason).contains(where: { !$0.contains("매그니튜드") }) || action.count > reason + 1 {
+                        wrong.insert("\(id) \(move.name): \(action)")
+                    }
+                }
+            }
+        }
+        #expect(reached.count > 50)
+        #expect(wrong.isEmpty, "\(wrong.sorted().joined(separator: "\n"))")
     }
 
     @Test func swaggerAnnouncesStatBeforeConfusion() throws {
