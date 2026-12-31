@@ -1,4 +1,10 @@
 {
+  "대표 펫과 배지, 보스 기록을 담은 모험 표창장을 이미지로 저장할 수 있어요. 펫을 우클릭하고 '모험 카드 저장…'을 골라 주세요.": "You can now save an Adventure Award image with your lead Pokémon, badges and boss records. Right-click your pet and choose 'Save Adventure Card…'.",
+  "배틀에서 같은 문구가 두 번 나오던 문제를 고쳤어요.": "Fixed battle messages that could appear twice.",
+  "오늘의 소식! 모험을 기리는\n표창장을 받을 수 있대요!": "Today's news! You can now receive\nan award for your adventure!",
+  "짜잔! 파트너의 늠름한 모습과\n모아 온 배지가 함께 담긴대요!": "Ta-da! It shows your proud partner\nand all the Badges you've earned!",
+  "사천왕에게 이긴 기록도\n빠짐없이 적어 준다니, 멋지죠?": "It even lists your wins against\nthe Elite Four. Isn't that great?",
+  "여러분의 표창장에는\n어떤 모험이 담겨 있을까요?": "What kind of adventure\nwill your award tell?",
  "Windows용 PokeAIlday 시험판이 나왔어요. pokeailday.com에서 받을 수 있어요.": "The PokeAIlday beta for Windows is out. Get it at pokeailday.com.",
  "근처의 Windows PC와도 교환하고 대전할 수 있어요. 대전하려면 두 기기 모두 1.0.0으로 업데이트해 주세요.": "Trade and battle with nearby Windows PCs too. To battle, update both devices to 1.0.0.",
  "Cursor, Gemini CLI 등 더 많은 AI 코딩 도구의 작업에도 펫이 반응하고 경험치를 얻어요.": "Your pet now reacts to more AI coding tools, such as Cursor and Gemini CLI, and earns Exp. Points from them.",
