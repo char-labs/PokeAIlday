@@ -86,7 +86,7 @@ private struct AdventureAward: View {
                         }
                         VStack(spacing: 4) {
                             label(boss.name ?? L10n.t("미조우"), 12)
-                            label(boss.name == nil ? "—" : L10n.t(boss.cleared ? "격파" : "도전 중"), 11)
+                            label(boss.name == nil ? "—" : boss.cleared ? L10n.t("격파") : L10n.t("도전 중"), 11)
                                 .foregroundStyle(boss.cleared ? paper : ink)
                                 .padding(.horizontal, 4).padding(.vertical, 1)
                                 .background(boss.cleared ? vermilion : Color.clear)
