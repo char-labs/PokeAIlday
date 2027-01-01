@@ -225,6 +225,7 @@ struct RecoveryItemPanel<Sprite: View>: View {
         guard yes else { return }
         guard store.game.pokemon.contains(where: target.matches) else { cancelStaleTarget(); return }
         if target.move != nil, item.ppRestoreAmount != nil {
+            animating = true
             Task { await restorePP(target) }
         } else { apply(target.id, target.slot) }
     }
@@ -237,11 +238,9 @@ struct RecoveryItemPanel<Sprite: View>: View {
 
     /// Apply only on the next input, and only to the move originally confirmed.
     @MainActor private func restorePP(_ target: RecoveryItemTarget) async {
-        guard let slot = target.slot, !animating else { return }
-        guard let pet = store.game.pokemon.first(where: target.matches) else { cancelStaleTarget(); return }
-        let move = pet.moves[slot]
-        animating = true
         defer { animating = false }
+        guard let slot = target.slot, let pet = store.game.pokemon.first(where: target.matches) else { cancelStaleTarget(); return }
+        let move = pet.moves[slot]
         message = L10n.t("PP가 회복되었다.")
         for pp in HGSSBattleRestorePPScreen<EmptyView>.countUp(item, pp: move.pp, maxPP: move.maxPP) {
             do { try await Task.sleep(for: .seconds(1.0 / 60)) } catch { return }
@@ -302,10 +301,9 @@ struct RecoveryItemPanel<Sprite: View>: View {
     }
 
     @MainActor private func updateDisplay() async {
-        // In battle the count-up and result line belong to restoreInBattle/restorePP until the next input uses the item.
-        // A party change meanwhile (token experience for the lead) must not count the card back to the saved HP or
-        // replace the line with `recoveryMessage`, which still holds the last battle turn (0.3.7 report 2026-12-07).
-        if store.game.battle != nil, animating || onNextInput != nil { return }
+        // PP in the bag and restoration in battle are previews until the next input.
+        // A party refresh (e.g. token XP) would animate back to the still-unrestored save.
+        if item.ppRestoreAmount != nil || store.game.battle != nil, animating || onNextInput != nil { return }
         let target = store.game.pokemon
         guard !displayed.isEmpty else { displayed = target; return }
         let before = displayed

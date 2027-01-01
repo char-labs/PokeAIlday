@@ -211,17 +211,20 @@ struct RecoveryItemConfirmationTests {
     /// ran too. The card fell back to the saved HP and the result line became the last battle's leftover line
     /// ("야생 두두의 더블어택!") until the next input used the item. The report came with a double click on YES, which
     /// must also leave the same result line waiting for the next input.
-    @Test func theBattleResultStaysThroughAPartyChangeOrADoubleClick() async throws {
+    @Test(.serialized, arguments: [InventoryItem.potion, .ether, .maxEther])
+    func recoveryPreviewSurvivesPartyChangesAndDoubleClicks(item: InventoryItem) async throws {
         var pet = try HGSSBattleFixture.pokemon("Gyarados", level: 33, moves: ["Bite"])
-        pet.hp = pet.maxHP - 20
+        let fieldPP = item.ppRestoreAmount != nil
+        if fieldPP { pet.moves[0].pp = 1 } else { pet.hp = pet.maxHP - 20 }
+        let target = fieldPP ? RecoveryItemTarget(id: pet.id, slot: 0, move: pet.moves[0]) : RecoveryItemTarget(id: pet.id)
         let bundle = Bundle(for: RecoveryConfirmationResources.self)
         func resultScreen(changingThePartyMidway: Bool = false, doubleClickingYes: Bool = false) async throws -> (Data, uses: Int) {
-            let store = try FakeRecoveryStore(party: [pet], item: .potion,
-                battle: HGSSBattleFixture.pokemon("Rattata", level: 5, moves: ["Tackle"]))
+            let store = try FakeRecoveryStore(party: [pet], item: item,
+                battle: fieldPP ? nil : HGSSBattleFixture.pokemon("Rattata", level: 5, moves: ["Tackle"]))
             store.recoveryMessage = "야생 두두의 더블어택!\n급소에 맞았다!"
             var uses = 0
-            let view = RecoveryItemPanel(store: store, item: .potion, selectedPokemonID: .constant(pet.id),
-                sprite: { _ in Color.clear }, onBack: {}, onUse: { _, _ in uses += 1 }, pending: .init(id: pet.id))
+            let view = RecoveryItemPanel(store: store, item: item, selectedPokemonID: .constant(pet.id),
+                sprite: { _ in Color.clear }, onBack: {}, onUse: { _, _ in uses += 1 }, pending: target)
                 .frame(width: 512, height: 384).background(HGSS.aqua).environment(\.hgssAssetBundle, bundle)
             let host = NSHostingView(rootView: view)
             let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 512, height: 384), styleMask: .borderless, backing: .buffered, defer: false)
@@ -250,7 +253,16 @@ struct RecoveryItemConfirmationTests {
             host.layoutSubtreeIfNeeded()
             let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
             host.cacheDisplay(in: host.bounds, to: bitmap)
-            return (try #require(bitmap.representation(using: .png, properties: [:])), uses)
+            let pixels = try #require(bitmap.representation(using: .png, properties: [:]))
+            if fieldPP && changingThePartyMidway {
+                // Also refresh while the result waits for input. The saved PP is still 1.
+                store.game = store.game.gainingExperience(pet.id)
+                try await Task.sleep(for: .milliseconds(800))
+                host.cacheDisplay(in: host.bounds, to: bitmap)
+                #expect(bitmap.representation(using: .png, properties: [:]) == pixels)
+                #expect(store.game.pokemon.first?.moves.first?.pp == 1)
+            }
+            return (pixels, uses)
         }
         let steady = try await resultScreen()
         let changed = try await resultScreen(changingThePartyMidway: true)
