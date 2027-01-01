@@ -11,6 +11,23 @@ enum AnalyticsTransition {
         return LocalTrainerClass.with(gymID: gym.gymId) == nil ? "gym" : "trainer"
     }
 
+    static let battleKey = "battleAttempt"
+
+    static func battleProperties(_ battle: BattleState, game: TrainerGame) -> [String: AnalyticsEvent.Value] {
+        var properties: [String: AnalyticsEvent.Value] = ["battleKind": .string(battleKind(battle))]
+        properties["kantoBadgeCount"] = .int(game.gymBadgeTier)
+        if let id = game.analyticsMilestoneID(key: battleKey) {
+            properties["battleAttemptId"] = .string(id.uuidString)
+        }
+        if battle.gym == nil, let dex = battle.wild.serverStats?.dexNumber {
+            properties["alreadyCaught"] = .bool(game.caughtSpecies.contains(dex))
+        }
+        if let gym = battle.gym, gym.badge != nil {
+            properties["kantoRematch"] = .bool(gym.isRematch)
+        }
+        return properties
+    }
+
     /// Commands that represent a deliberate user action (spec: "의미 있는 행동", 2026-11-11 decision).
     private static let actionKinds: [String: String] = [
         "startBattle": "battle", "strike": "battle", "capture": "battle", "runAway": "battle", "switchGym": "battle",
@@ -30,8 +47,14 @@ enum AnalyticsTransition {
         events += growthEvents(previous: previous, next: &next, command: command, steps: steps)
         events += encounterAndBattleEvents(previous: previous, next: &next, command: command, steps: steps)
         if let command, let kind = actionKind(command: command, inBattle: previous.battle != nil) {
-            events.append(AnalyticsEvent(name: "meaningful_action",
-                                         properties: ["actionKind": .string(kind), "command": .string(command)]))
+            var properties: [String: AnalyticsEvent.Value] = ["actionKind": .string(kind), "command": .string(command)]
+            if command == "capture", let attempt = steps.lazy.compactMap({ $0.capture }).first, !attempt.deflected {
+                if let battle = previous.battle {
+                    properties.merge(battleProperties(battle, game: previous)) { current, _ in current }
+                }
+                properties["captureSucceeded"] = .bool(attempt.result.success)
+            }
+            events.append(AnalyticsEvent(name: "meaningful_action", properties: properties))
         }
         return events
     }
@@ -141,17 +164,21 @@ enum AnalyticsTransition {
             }
         }
         if previous.battle == nil, let battle = next.battle {
-            var properties: [String: AnalyticsEvent.Value] = ["battleKind": .string(battleKind(battle))]
+            let id = UUID()
+            next.consumeAnalyticsMilestone(key: battleKey)
+            next.registerAnalyticsMilestone(key: battleKey, id: id)
+            var properties = battleProperties(battle, game: next)
             if let id = previous.pendingEncounter?.analyticsID { properties["encounterId"] = .string(id.uuidString) }
-            events.append(AnalyticsEvent(name: "battle_started", properties: properties))
+            events.append(AnalyticsEvent(name: "battle_started", properties: properties, eventID: id))
         }
         if let battle = previous.battle, next.battle == nil {
             let wildID = battle.wild.id
             let captured = next.pokemon.contains { $0.id == wildID } || next.pendingCapturedPokemon?.id == wildID
             let result = outcome(command: command, steps: steps, capturedWildID: captured)
-            events.append(AnalyticsEvent(name: "battle_resolved", properties: [
-                "battleKind": .string(battleKind(battle)), "outcome": .string(result),
-            ]))
+            var properties = battleProperties(battle, game: previous)
+            next.consumeAnalyticsMilestone(key: battleKey)
+            properties["outcome"] = .string(result)
+            events.append(AnalyticsEvent(name: "battle_resolved", properties: properties))
             if captured { events.append(AnalyticsEvent(name: "capture_completed")) }
             if captured, battle.wild.isShiny { events.append(shinyEvent("shiny_capture_completed", battle.wild, encounterID: nil)) }
         }

@@ -11,6 +11,44 @@ struct AnalyticsTransitionTests {
 
     private func names(_ events: [AnalyticsEvent]) -> [String] { events.map(\.name) }
 
+    @Test func kantoBadgeChallengeAndDeflectedBall() throws {
+        let initial = starter()
+        var next = initial
+        next.performLocalCommand(.startGym(.boulder)) { _ in }
+        let started = AnalyticsTransition.prepare(previous: initial, next: &next, command: "startGym", steps: [])
+        #expect(started.first { $0.name == "battle_started" }?.properties["kantoRematch"] == .bool(false))
+        var rematch = try #require(next.battle)
+        rematch.gym = GymChallenge(gymId: GymBadge.boulder.rawValue, rulesVersion: GymRematch.rulesVersion,
+                                   remainingOpponents: [], opponentCount: 1)
+        #expect(AnalyticsTransition.battleProperties(rematch, game: next)["kantoRematch"] == .bool(true))
+        let inGym = next
+        var steps: [LocalBattleStep] = []
+        next.performLocalCommand(.capture(ball: .pokeBall)) { steps.append($0) }
+        #expect(steps.contains { $0.capture?.deflected == true })
+        let rejected = AnalyticsTransition.prepare(previous: inGym, next: &next, command: "capture", steps: steps)
+        #expect(rejected.first { $0.name == "meaningful_action" }?.properties["captureSucceeded"] == nil)
+        next = inGym
+        next.performLocalCommand(.forfeitGym) { _ in }
+        let ended = AnalyticsTransition.prepare(previous: inGym, next: &next, command: "forfeitGym", steps: [])
+        #expect(ended.first { $0.name == "battle_resolved" }?.properties["kantoRematch"] == .bool(false))
+    }
+
+    @Test func missedCaptureIsAnAttemptButAnUnprocessedCommandIsNot() throws {
+        var before = starter()
+        _ = before.applyTokens(5_000_000)
+        before.startBattle()
+        let battle = try #require(before.battle)
+        let missed = CapturePolicy.resolve(currentHP: 100, maxHP: 100, baseCatchRate: 1, ball: .pokeBall, seed: "miss")
+        try #require(!missed.success)
+        let step = LocalBattleStep(player: try #require(before.active), opponent: battle.wild, message: "",
+                                   capture: .init(ball: .pokeBall, result: missed, initialPartyCount: 1))
+        var next = before
+        let events = AnalyticsTransition.prepare(previous: before, next: &next, command: "capture", steps: [step])
+        #expect(events.first { $0.name == "meaningful_action" }?.properties["captureSucceeded"] == .bool(false))
+        let skipped = AnalyticsTransition.prepare(previous: before, next: &next, command: "capture", steps: [])
+        #expect(skipped.first { $0.name == "meaningful_action" }?.properties["captureSucceeded"] == nil)
+    }
+
     @Test func firstStarterIsRecordedOnce() throws {
         let empty = TrainerGame()
         var next = empty
@@ -109,12 +147,26 @@ struct AnalyticsTransitionTests {
         let shiny = try #require(appeared.first { $0.name == "shiny_encounter_available" })
         #expect(shiny.properties == ["speciesId": .int(dex), "encounterId": .string(try #require(pending.analyticsID).uuidString)])
 
+        let offer = next
         next.startBattle()
+        let started = AnalyticsTransition.prepare(previous: offer, next: &next, command: "startBattle", steps: [])
+        let start = try #require(started.first { $0.name == "battle_started" })
+        let id = AnalyticsEvent.Value.string(start.eventID.uuidString)
+        #expect(start.properties["battleAttemptId"] == id)
+        #expect(start.properties["alreadyCaught"] == .bool(false))
+        #expect(start.properties["kantoBadgeCount"] == .int(0))
+        next = try JSONDecoder().decode(TrainerGame.self, from: JSONEncoder().encode(next))
         previous = next
         var steps: [LocalBattleStep] = []
         next.performLocalCommand(.capture(ball: .masterBall)) { steps.append($0) }
         let caught = AnalyticsTransition.prepare(previous: previous, next: &next, command: "capture", steps: steps)
         #expect(caught.contains { $0.name == "capture_completed" })
+        #expect(caught.first { $0.name == "battle_resolved" }?.properties["battleAttemptId"] == id)
+        #expect(caught.first { $0.name == "meaningful_action" }?.properties["battleAttemptId"] == id)
+        #expect(caught.first { $0.name == "meaningful_action" }?.properties["alreadyCaught"] == .bool(false))
+        #expect(next.analyticsMilestoneID(key: AnalyticsTransition.battleKey) == nil)
+        #expect(caught.first { $0.name == "meaningful_action" }?.properties["captureSucceeded"] == .bool(true))
+        #expect(caught.first { $0.name == "battle_resolved" }?.properties["kantoRematch"] == nil)
         #expect(caught.first { $0.name == "shiny_capture_completed" }?.properties == ["speciesId": .int(dex)])
     }
 

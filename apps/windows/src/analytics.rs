@@ -16,7 +16,7 @@ use serde_json::{Map, Value as Json, json};
 
 pub const METRIC_DEFINITION_VERSION: i64 = 1;
 /// macOS `MixpanelAnalyticsRecorder.eventSchemaVersion`: 5 adds the pet settings to every event, 7 `githubPetStatus`.
-pub const EVENT_SCHEMA_VERSION: i64 = 7;
+pub const EVENT_SCHEMA_VERSION: i64 = 9;
 /// What the device properties say this is; macOS's Mixpanel SDK sends `macOS` and `swift`.
 pub const OS: &str = "Windows";
 pub const LIB: &str = "pokeailday-windows";
@@ -193,6 +193,10 @@ impl State {
             self.register(FIRST_UI_KEY, None);
         }
         true
+    }
+
+    pub fn first_ui_pending(&self) -> bool {
+        self.milestone_id(FIRST_UI_KEY).is_some()
     }
 
     pub fn milestone_id(&self, key: &str) -> Option<&str> {

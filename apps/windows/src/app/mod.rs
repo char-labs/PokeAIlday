@@ -452,6 +452,8 @@ pub fn run() {
             ("claudeCodeFound", agent_found(Provider::Claude).into()),
             ("codexFound", agent_found(Provider::Codex).into()),
             ("result", result.into()),
+            ("firstUIPending", game.analytics.first_ui_pending().into()),
+            ("kantoBadgeCount", game.encounter.badges.clamp(0, 8).into()),
         ],
     )];
     let now = unix_now();

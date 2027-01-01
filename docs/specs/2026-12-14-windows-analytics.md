@@ -17,12 +17,16 @@
 
 ## 계약
 
-- 이벤트·속성 이름과 값, 한글 값 표기(`AnalyticsValueLabel`), `$insert_id`·`time`(ms)·`metricDefinitionVersion`(1)·`eventSchemaVersion`(7)·`profileOrigin`·`clockAnomaly`·`environment`·`traffic_type`은 macOS([계측 계획](../plans/2026-11-11-product-value-metrics-instrumentation.md), [지표 명세](2026-11-09-product-value-metrics.md))와 같다. 같은 Mixpanel 프로젝트(Debug는 개발, Release는 운영)로 보낸다.
+- 이벤트·속성 이름과 값, 한글 값 표기(`AnalyticsValueLabel`), `$insert_id`·`time`(ms)·`metricDefinitionVersion`(1)·`eventSchemaVersion`(9)·`profileOrigin`·`clockAnomaly`·`environment`·`traffic_type`은 macOS([계측 계획](../plans/2026-11-11-product-value-metrics-instrumentation.md), [지표 명세](2026-11-09-product-value-metrics.md))와 같다. 같은 Mixpanel 프로젝트(Debug는 개발, Release는 운영)로 보낸다.
 - 기기 구분: Windows 이벤트는 `$os`에 `Windows`를 보낸다. macOS SDK는 이미 `$os`에 `macOS`를 자동으로 붙이므로, 기존 macOS 데이터도 같은 속성으로 나뉜다. `mp_lib`는 `pokeailday-windows`(macOS SDK는 `swift`), `$os_version`은 Windows 빌드 번호, `$app_version_string`은 Windows 앱 버전이다. 앱 버전 문자열은 두 앱이 따로 매기므로 버전으로 집계할 때는 `$os`와 함께 거른다.
 - ID: 분석 프로필 ID(`distinct_id`)와 `$device_id`, 이벤트·마일스톤·조우·성장 구간 ID는 모두 Windows에서 새로 만든 UUID v4다. Windows 세이브는 macOS 세이브를 가져오지 않으므로 macOS 프로필 ID와 겹치지 않는다. 프로필은 세이브(`GameSave.analytics`)에 두어 재실행·백업 복구에서 유지한다. 처음 실행이면 `newAdventure`, 분석 이전 세이브에 포켓몬이 있으면 `existingSave`이며, 사용자 프로필에 `profileOrigin`을 `$set_once`로 등록한다.
 - 토큰: 빌드할 때 `POKEAILDAY_MIXPANEL_TOKEN_DEBUG`(debug 빌드)·`POKEAILDAY_MIXPANEL_TOKEN_RELEASE`(release 빌드) 환경 변수를 실행 파일에 넣는다. 없으면 아무것도 보내지 않는다. `POKEAILDAY_ANALYTICS_QA=1`이면 `traffic_type`이 `qa`이고 무작위 ID로 보낸다. debug 빌드만 `POKEAILDAY_MIXPANEL_SERVER_URL`로 전송 주소를 바꿀 수 있다(`scripts/analytics-capture-server.py`).
 - 전송: 이벤트는 기록 즉시 분석 스레드의 큐로 가고, 그 스레드가 `%LOCALAPPDATA%\PokeAIlday\analytics\queue.json`에 남긴 뒤 WinHTTP로 `api.mixpanel.com/track`에 50건씩 보낸다. 실패하면 60초에서 600초까지 늘려 다시 보낸다. 큐는 최대 2,000건이고 5일이 지난 이벤트는 버린다(서버가 받지 않는다). UI 스레드는 네트워크·파일을 기다리지 않으며, 종료할 때는 큐 파일만 쓰고 전송은 다음 실행에 한다. 큐가 비면 타이머 없이 기다린다.
 - 저장과의 경계: Windows는 게임 변경을 메모리에 먼저 반영하고 저장 스레드가 나중에 쓴다([1차 명세](2026-12-06-windows-app.md) 실패·복구). 그래서 상태 변화 이벤트는 변경이 메모리에 반영된 때(`mark_dirty`) 기록한다. 저장 실패는 `save_result`로 드러난다.
+
+신규 모험에서는 스타팅을 고른 뒤 `startup_result`를 기록한다. 선택창에서 끝낸 실행은 관측되지 않는다. `firstUIPending`은 이때 남은 첫 화면 마커를 뜻한다. 야생 포획 명령 전후 볼 총량이 줄었을 때만 `captureSucceeded`를 기록한다. 관동 배지가 있는 대전 상태의 재대결 여부는 `kantoRematch`로 전달한다. [공통 분모와 누락 기준](2026-11-09-product-value-metrics.md#첫-화면포획관동-진행의-분모)을 따른다.
+
+스키마 9의 [전투 식별과 진행 속성](2026-11-09-product-value-metrics.md#사용자-흐름-집계)은 macOS와 같다. 웹 세션을 받지 않으므로 `webLinked`는 전송하지 않는다. 기존 비동기 저장 전에 종료하면 전투 마커가 남지 않을 수 있다. 도감 등록은 야생 개체의 도감 번호와 도감 목록으로 판정한다. 번호와 개체 ID를 추가로 전송하지 않는다.
 
 ## 이벤트 대응
 

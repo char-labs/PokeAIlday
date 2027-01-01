@@ -258,6 +258,33 @@ fn the_starter_and_token_levels_make_growth_events() {
 }
 
 #[test]
+fn kanto_badge_and_rematch_are_separate() {
+    let mut save = charmander();
+    let initial = Snapshot::of(&save);
+    assert!(crate::adventure::start_gym(
+        &mut save,
+        crate::battle::gym::GymBadge::Boulder
+    ));
+    let started = events(&initial, &mut save, Cause::default(), 1000);
+    assert_eq!(started[0].property("kantoRematch"), Some(&false.into()));
+    assert_eq!(started[0].property("alreadyCaught"), None);
+    assert_eq!(started[0].property("kantoBadgeCount"), Some(&0_u32.into()));
+    let gym = save
+        .encounter
+        .battle
+        .as_mut()
+        .unwrap()
+        .gym
+        .as_mut()
+        .unwrap();
+    gym.rematch = true;
+    let before = Snapshot::of(&save);
+    save.encounter.battle = None;
+    let ended = events(&before, &mut save, Cause::default(), 1001);
+    assert_eq!(ended[0].property("kantoRematch"), Some(&true.into()));
+}
+
+#[test]
 fn an_encounter_battle_and_capture_are_linked() {
     let mut save = charmander();
     save.encounter.xp = ENCOUNTER_CREDITS;
@@ -301,6 +328,58 @@ fn an_encounter_battle_and_capture_are_linked() {
         save.analytics.milestone_id(&key).is_none(),
         "a passed encounter drops its marker"
     );
+
+    assert_eq!(started[0].property("kantoRematch"), None);
+    let mut missed = save.clone();
+    missed.inventory.add("pokeBall", 1);
+    let before = Snapshot::of(&missed);
+    let cause = Cause {
+        command: Some("capture"),
+        lost: false,
+    };
+    let rejected = events(&before, &mut missed, cause, 1_002);
+    assert_eq!(rejected.last().unwrap().property("captureSucceeded"), None);
+    assert!(missed.inventory.consume("pokeBall", 1));
+    let failed = events(&before, &mut missed, cause, 1_003);
+    assert_eq!(
+        failed.last().unwrap().property("captureSucceeded"),
+        Some(&false.into())
+    );
+
+    let mut caught = save.clone();
+    caught.inventory.add("masterBall", 1);
+    let before = Snapshot::of(&caught);
+    command(
+        &mut caught,
+        ko,
+        1_002,
+        4,
+        &Command::Capture("masterBall".into()),
+    );
+    let capture = events(
+        &before,
+        &mut caught,
+        Cause {
+            command: Some("capture"),
+            lost: false,
+        },
+        1_002,
+    );
+    let action = capture
+        .iter()
+        .find(|e| e.name == "meaningful_action")
+        .unwrap();
+    assert_eq!(action.property("captureSucceeded"), Some(&true.into()));
+    let id = Value::from(started[0].id.clone());
+    assert_eq!(started[0].property("battleAttemptId"), Some(&id));
+    assert_eq!(action.property("battleAttemptId"), Some(&id));
+    let end = capture
+        .iter()
+        .find(|e| e.name == "battle_resolved")
+        .unwrap();
+    assert_eq!(end.property("battleAttemptId"), Some(&id));
+    assert_eq!(end.property("alreadyCaught"), Some(&false.into()));
+    assert_eq!(caught.analytics.milestone_id("battleAttempt"), None);
 
     let before = Snapshot::of(&save);
     command(&mut save, ko, 1_002, 4, &Command::Run);
@@ -450,7 +529,9 @@ fn first_displays_count_once_and_growth_only_when_it_moved() {
     let mut save = charmander();
     save.analytics.assign_profile(false, None);
     let mut tracker = Tracker::new(&save);
+    assert!(save.analytics.first_ui_pending());
     let opened = tracker.resolve(Display::Panel(Surface::Status, true), &mut save);
+    assert!(!save.analytics.first_ui_pending());
     assert_eq!(names(&opened), ["app_first_ui_opened", "meaningful_action"]);
     let again = tracker.resolve(Display::Panel(Surface::Bag, true), &mut save);
     assert!(

@@ -238,8 +238,14 @@ final class TokenUsageStore: TokenUsageViewState {
                 analyticsProfileIDAtLaunch = profile.id
                 self.analytics.identify(profile)
             }
-            self.analytics.record(AnalyticsEvent(name: "startup_result",
-                properties: Self.agentFolderProperties().merging(["result": .string(connectionIssue == nil ? "ok" : "recoveredFromBackup")]) { $1 }))
+            var startup = Self.agentFolderProperties()
+            startup["result"] = .string(connectionIssue == nil ? "ok" : "recoveredFromBackup")
+            startup["firstUIPending"] = .bool(game.analyticsMilestoneID(key: AnalyticsTransition.firstUIKey) != nil)
+            startup["kantoBadgeCount"] = .int(game.gymBadgeTier)
+            if loaded == nil, let profile = game.analyticsProfile, profile.origin == .newAdventure {
+                startup["webLinked"] = .bool(profile.id == initialAnalyticsID)
+            }
+            self.analytics.record(AnalyticsEvent(name: "startup_result", properties: startup))
             recordClears()
             guidePokemonID = AdventureOnboardingPolicy.guideID(storedID: defaults.string(forKey: "local-first-pokemon-guide-id"), ownedIDs: game.pokemon.map(\.id))
         } catch {

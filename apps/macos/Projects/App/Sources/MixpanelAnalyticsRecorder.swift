@@ -9,7 +9,7 @@ final class MixpanelAnalyticsRecorder: AnalyticsRecorder {
     static let tokenInfoKey = "PokeAIldayMixpanelToken"
     static let serverURLInfoKey = "PokeAIldayMixpanelServerURL"
     static let metricDefinitionVersion = 1
-    static let eventSchemaVersion = 7
+    static let eventSchemaVersion = 9
     static let isQARun = ProcessInfo.processInfo.environment["POKEAILDAY_ANALYTICS_QA"] == "1"
 
     private static let lastEventTimeKey = "analytics-last-event-time"

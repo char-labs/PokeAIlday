@@ -346,10 +346,9 @@ extension TokenUsageStore {
             localBattleSteps = steps
             if before.battle != nil, game.battle == nil, let last = steps.last, let battle = before.battle {
                 let captured = game.pokemon.contains { $0.id == battle.wild.id } || game.pendingCapturedPokemon?.id == battle.wild.id
-                displayTracker.expectBattleResult(stepID: last.id, properties: [
-                    "battleKind": .string(AnalyticsTransition.battleKind(battle)),
-                    "outcome": .string(AnalyticsTransition.outcome(command: action, steps: steps, capturedWildID: captured)),
-                ])
+                var properties = AnalyticsTransition.battleProperties(battle, game: before)
+                properties["outcome"] = .string(AnalyticsTransition.outcome(command: action, steps: steps, capturedWildID: captured))
+                displayTracker.expectBattleResult(stepID: last.id, properties: properties)
             }
         }
 #if DEBUG

@@ -33,6 +33,9 @@ pub struct Snapshot {
     members: Vec<Member>,
     encounter: Option<Wild>,
     battle: Option<(&'static str, Wild)>,
+    kanto_rematch: Option<bool>,
+    already_caught: Option<bool>,
+    balls: u16,
     badges: u32,
     /// Green and Red, once beaten (`defeatedSpecialTrainers`).
     bosses: Vec<&'static str>,
@@ -48,7 +51,22 @@ fn wild(f: &crate::battle::fighter::Fighter) -> Wild {
     }
 }
 
+const BATTLE_KEY: &str = "battleAttempt";
+
 impl Snapshot {
+    fn battle_context(&self, properties: &mut Vec<(&'static str, Value)>, id: Option<String>) {
+        properties.push(("kantoBadgeCount", self.badges.into()));
+        if let Some(caught) = self.already_caught {
+            properties.push(("alreadyCaught", caught.into()));
+        }
+        if let Some(rematch) = self.kanto_rematch {
+            properties.push(("kantoRematch", rematch.into()));
+        }
+        if let Some(id) = id {
+            properties.push(("battleAttemptId", id.into()));
+        }
+    }
+
     pub fn of(game: &GameSave) -> Snapshot {
         let members = game
             .party
@@ -75,6 +93,18 @@ impl Snapshot {
             members,
             encounter: e.pending.as_ref().map(wild),
             battle: e.battle.as_ref().map(|b| (battle_kind(b), wild(&b.wild))),
+            already_caught: e.battle.as_ref().filter(|b| b.gym.is_none()).and_then(|b| {
+                let dex = b.wild.stats.as_ref()?.dex;
+                Some(e.caught.contains(&dex))
+            }),
+            kanto_rematch: e.battle.as_ref().and_then(|b| {
+                let gym = b.gym.as_ref()?;
+                gym.badge.map(|_| gym.rematch)
+            }),
+            balls: ["pokeBall", "greatBall", "ultraBall", "masterBall"]
+                .iter()
+                .map(|item| u16::from(game.inventory.quantity(item)))
+                .sum(),
             badges: e.badges.clamp(0, 8) as u32,
             bosses: cleared_bosses(game),
             gauge: (e.gauge_units(), e.desktop_units),
@@ -191,16 +221,30 @@ pub fn events(before: &Snapshot, game: &mut GameSave, cause: Cause, now: i64) ->
         game.party.iter().any(|m| m.id == id) || game.encounter.storage.find_ref(id).is_some()
     };
     let state = &mut game.analytics;
+    let attempt = if before.battle.is_some() && cause.command == Some("capture") {
+        state
+            .milestone_id(BATTLE_KEY)
+            .and_then(crate::link::message::uuid)
+    } else {
+        None
+    };
     events.extend(encounter_and_battle(
         before, &after, state, cause, owns, &mut dex,
     ));
     if let Some(command) = cause.command
         && let Some(kind) = action_kind(command, before.battle.is_some())
     {
-        events.push(Event::new(
-            "meaningful_action",
-            vec![("actionKind", kind.into()), ("command", command.into())],
-        ));
+        let mut properties = vec![("actionKind", kind.into()), ("command", command.into())];
+        if command == "capture"
+            && matches!(before.battle, Some(("wild", _)))
+            && after.balls < before.balls
+        {
+            let caught = events.iter().any(|e| e.name == "capture_completed");
+            before.battle_context(&mut properties, attempt);
+            properties.push(("battleKind", "wild".into()));
+            properties.push(("captureSucceeded", caught.into()));
+        }
+        events.push(Event::new("meaningful_action", properties));
     }
     events.extend(badge_events(state, after.badges, Some(before.badges)));
     events.extend(boss_events(state, &after.bosses, Some(&before.bosses)));
@@ -365,7 +409,11 @@ fn encounter_and_battle(
         {
             p.push(("encounterId", id.clone().into()));
         }
-        events.push(Event::new("battle_started", p));
+        let mut started = Event::new("battle_started", p);
+        state.consume(BATTLE_KEY);
+        let id = state.register(BATTLE_KEY, Some(started.id.clone()));
+        after.battle_context(&mut started.properties, id);
+        events.push(started);
     }
     if let Some((kind, w)) = &before.battle
         && after.battle.is_none()
@@ -378,10 +426,13 @@ fn encounter_and_battle(
             Some("forfeitGym") => "forfeited",
             _ => "won",
         };
-        events.push(Event::new(
-            "battle_resolved",
-            vec![("battleKind", (*kind).into()), ("outcome", outcome.into())],
-        ));
+        let mut p = vec![("battleKind", (*kind).into()), ("outcome", outcome.into())];
+        let id = state
+            .consume(BATTLE_KEY)
+            .as_deref()
+            .and_then(crate::link::message::uuid);
+        before.battle_context(&mut p, id);
+        events.push(Event::new("battle_resolved", p));
         if captured {
             events.push(Event::new("capture_completed", vec![]));
             if w.shiny {

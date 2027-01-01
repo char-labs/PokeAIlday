@@ -100,13 +100,13 @@ struct AnalyticsRuntimeTests {
         #expect(persisted.inventory.quantity(of: .waterStone) == 0)
     }
 
-    private func makeStore(_ suite: String, url: URL, analytics: RecordingAnalytics, isQARun: Bool = false) throws -> TokenUsageStore {
+    private func makeStore(_ suite: String, url: URL, analytics: RecordingAnalytics, isQARun: Bool = false, webID: UUID? = nil) throws -> TokenUsageStore {
         let defaults = try #require(UserDefaults(suiteName: suite))
         let folder = url.deletingLastPathComponent()
         return TokenUsageStore(defaults: defaults, localSaveURL: url,
             notificationTransport: AnalyticsTestNotificationTransport(),
             reader: LocalTokenUsageReader(claudeRoot: folder.appendingPathComponent("claude"), codexRoot: folder.appendingPathComponent("codex")),
-            analytics: analytics, isQARun: isQARun, readDesktopSample: { .init(bundleID: nil, idleSeconds: 0, sessionActive: false) })
+            analytics: analytics, firstLaunchAnalyticsID: webID, isQARun: isQARun, readDesktopSample: { .init(bundleID: nil, idleSeconds: 0, sessionActive: false) })
     }
 
     private func bossClearFixture(_ cleared: [SpecialTrainer], badges: Int = 0, battle: BattleState? = nil) throws -> TrainerGame {
@@ -550,12 +550,19 @@ struct AnalyticsRuntimeTests {
         let first = RecordingAnalytics()
         let second = RecordingAnalytics()
 
+        let unopened = RecordingAnalytics()
+        _ = try makeStore(suite, url: url, analytics: unopened, webID: UUID())
+        #expect(unopened.events.first?.properties["webLinked"] == .bool(true))
+        #expect(unopened.events.first?.properties["firstUIPending"] == .bool(true))
         let store = try makeStore(suite, url: url, analytics: first)
         store.recordDisplay(.panel(.status, byUser: false))
         store.recordDisplay(.panel(.status, byUser: true))
         try makeStore(suite, url: url, analytics: second).recordDisplay(.panel(.status, byUser: true))
 
         #expect(first.events.map(\.name) == ["startup_result", "app_first_ui_opened", "meaningful_action"])
+        #expect(first.events.first?.properties["webLinked"] == nil)
+        #expect(first.events.first?.properties["firstUIPending"] == .bool(true))
+        #expect(second.events.first?.properties["firstUIPending"] == .bool(false))
         #expect(first.events[2].properties["actionKind"] == .string("panel"))
         #expect(second.events.map(\.name) == ["startup_result", "meaningful_action"])
     }

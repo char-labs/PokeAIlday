@@ -6,6 +6,10 @@
 
 ## 명시된 승인·설계·검토 상태
 
+- [첫 화면·포획·관동 진행 분모](2027-01-01-analytics-denominators.md)와 [사용자 흐름과 반복 사용 분석](2027-01-01-product-metrics-followup.md) — 두 앱 구현과 기존 데이터 검산 완료, 신규 버전 수신 검증 남음
+
+- [GitHub 프로필 펫 전용 브랜치](2027-01-01-github-pet-branch.md) — macOS·Windows 기존 연결 자동 전환, 실제 계정 확인 남음
+
 - [웹 첫 방문과 모험 카드](2026-12-29-discovery-and-adventure-card.md) — Implemented (로컬 웹과 Debug 앱 확인, 웹 배포와 운영 수신 미확인)
 
 - [루기아·칠색조·세레비·뮤·뮤츠 출현 조건 조정](2026-12-28-legendary-encounter-conditions.md) — Implemented (2026-12-28 테스트, 실제 앱 확인 남음) — 루기아·칠색조·세레비는 성도 배지 8개, 뮤는 관동 배지 8개와 중앙값 50에서 Lv.50으로, 뮤츠는 기존 조건에서 Lv.70으로 나온다.
