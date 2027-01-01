@@ -1,29 +1,29 @@
 {
-  "version": "1.0.1",
-  "build": 68,
+  "version": "1.0.2",
+  "build": 69,
   "downloadPage": {
     "ko": "https://pokeailday.vercel.app/#download",
     "en": "https://pokeailday.vercel.app/en/#download"
   },
   "notes": {
-    "ko": "대표 펫과 배지, 보스 기록을 담은 모험 표창장을 이미지로 저장할 수 있어요. 펫을 우클릭하고 '모험 카드 저장…'을 골라 주세요. 배틀에서 같은 문구가 두 번 나오던 문제를 고쳤어요. 효과가 없는 기술에 급소 문구가 나오거나 기술을 쓴 포켓몬의 능력치가 바뀌던 문제도 고쳤어요. 대전하려면 두 기기 모두 1.0.1로 업데이트해 주세요.",
-    "en": "You can now save an Adventure Award image with your lead Pokémon, badges and boss records. Right-click your pet and choose 'Save Adventure Card…'. Fixed battle messages that could appear twice. Moves that have no effect no longer show a critical hit or change the user's stats. To battle, update both devices to 1.0.1."
+    "ko": "버그를 수정했어요.",
+    "en": "Fixed bugs."
   },
   "artifact": {
-    "url": "https://github.com/char-yb/PokeAIlday-downloads/releases/download/v1.0.1/pokeAIlday.dmg",
-    "bytes": 34763916,
-    "sha256": "60b72472c44ae2616da1070df1a832b74f821118d661d700951f1d0a160f98a5",
-    "edSignature": "0ROIYprRQcBWRhZI0Ex1VH8kR9sHbkzu7zOUSoQl+j0LDcoWm5ogQMz4jr31KyocSKsZh9TxcLG2a9GAs2YJDw=="
+    "url": "https://github.com/char-yb/PokeAIlday-downloads/releases/download/v1.0.2/pokeAIlday.dmg",
+    "bytes": 34798140,
+    "sha256": "ffbb60367222c6de306747b73765c8f4c6963b1a66a014d04b6d679bd9ab8c43",
+    "edSignature": "LQCLfLwsV8fcR9R0gHWTte77r15UBEETpMkAc2ZMqRRdAsh5s7GB6T36MgLetu1T1eU83qlgJdjMsF6FaUQ9DQ=="
   },
   "windows": {
-    "version": "1.0.1",
+    "version": "1.0.2",
     "downloadPage": {
       "ko": "https://pokeailday.com/#download",
       "en": "https://pokeailday.com/en/#download"
     },
     "notes": {
-      "ko": "대표 펫과 배지, 보스 기록을 담은 모험 표창장을 이미지로 저장할 수 있어요. 펫을 우클릭하고 '모험 카드 저장…'을 골라 주세요. 배틀에서 같은 문구가 두 번 나오던 문제를 고쳤어요. 효과가 없는 기술에 급소 문구가 나오거나 기술을 쓴 포켓몬의 능력치가 바뀌던 문제도 고쳤어요. 대전하려면 두 기기 모두 1.0.1로 업데이트해 주세요.",
-      "en": "You can now save an Adventure Award image with your lead Pokémon, badges and boss records. Right-click your pet and choose 'Save Adventure Card…'. Fixed battle messages that could appear twice. Moves that have no effect no longer show a critical hit or change the user's stats. To battle, update both devices to 1.0.1."
+      "ko": "버그를 수정했어요.",
+      "en": "Fixed bugs."
     }
   }
 }
