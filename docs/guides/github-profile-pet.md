@@ -22,6 +22,15 @@ PokeAIlday에서 키우는 대표 펫을 GitHub 프로필에 띄울 수 있어�
 - 앱이 꺼져 있거나 인터넷이 끊겼을 때 생긴 변화는 다음에 앱을 켜거나 연결이 돌아오면 마지막 상태로 한 번에 반영해요.
 - GitHub 서버와 브라우저가 이전 이미지를 각각 최대 5분 동안 보관해 두기 때문에 새 그림이 최대 10분 늦게 보일 수 있어요. 그동안은 강력 새로고침을 해도 이전 그림이 나올 수 있으니, 10분 뒤에 프로필을 새로고침해 주세요.
 
+## 펫이 바뀔 때마다 기본 브랜치에 커밋이 생기나요?
+
+앱은 프로필 저장소에 `pokeailday` 브랜치를 만들고 여기에 GIF를 올려요. 처음 연결하거나 기존 연결을 전환할 때 기본 브랜치의 README에 이미지 주소를 넣어요. 이후 레벨업이나 대표 펫 변경으로 생기는 커밋은 `pokeailday` 브랜치에만 쌓여요. 소유 기기를 바꾸거나 펫을 제거할 때는 기본 브랜치도 바뀔 수 있어요.
+
+- 이미 연결했다면 자동 반영이 켜진 기기에서 앱을 업데이트하고 실행하면 돼요. 펫이 그대로여도 기존 블록 안의 이미지 주소가 한 번 바뀌어요. 자동 반영을 껐다면 **지금 반영**을 누르거나 다시 켜면 전환돼요.
+- 기존 기본 브랜치의 GIF와 커밋 이력은 그대로 남아요. 구버전 앱은 계속 기본 브랜치에 올릴 수 있으니 연결한 기기를 모두 업데이트해 주세요.
+- README에서 앱의 표시 줄을 지웠거나 직접 다른 주소를 넣었다면 자동으로 고치지 않아요. 아래 예시의 `내아이디` 두 곳을 GitHub 아이디로 바꿔 사용하세요.
+- 기본 브랜치 이름이 `pokeailday`이거나 같은 이름의 다른 브랜치가 있으면 덮어쓰지 않아요. 기존 브랜치의 용도를 확인하고 이름 충돌을 해소한 뒤 **지금 반영**을 눌러 주세요.
+
 ## 기기를 여러 대 쓴다면
 
 Mac과 Windows PC를 통틀어 마지막으로 연결한 기기만 프로필을 자동으로 바꿔요. 다른 기기에서 연결하면 이전 기기는 다음에 올리려 할 때 자동 반영을 끄고 "다른 Mac에서 연결해서 자동 반영을 껐어요."(Windows는 "다른 기기에서 연결해서 자동 반영을 껐어요.")를 보여요. 이전 기기의 펫으로 되돌리려면 그 기기에서 **지금 반영**을 누르거나 **자동 반영**을 다시 켜요. 이 기능이 없는 이전 버전의 앱은 멈추지 않으니 업데이트하거나 **자동 반영**을 꺼 주세요.
@@ -37,7 +46,7 @@ Mac과 Windows PC를 통틀어 마지막으로 연결한 기기만 프로필을 
 ```html
 <div align="center">
 <a href="https://pokeailday.com/#github-pet">
-  <img src="./pokeailday-pet.gif" alt="PokeAIlday에서 키우는 내 대표 펫" width="450" />
+  <img src="https://raw.githubusercontent.com/내아이디/내아이디/refs/heads/pokeailday/pokeailday-pet.gif" alt="PokeAIlday에서 키우는 내 대표 펫" width="450" />
 </a>
 </div>
 ```
@@ -50,7 +59,7 @@ Mac과 Windows PC를 통틀어 마지막으로 연결한 기기만 프로필을 
 
 ## 프로필에 들어가는 것
 
-- 저장소 맨 위 폴더의 `pokeailday-pet.gif`
+- `pokeailday` 브랜치의 `pokeailday-pet.gif`와 앱이 만든 브랜치임을 표시하는 `.pokeailday` 파일
 - `README.md` 맨 위에 넣는 아래 블록. 블록을 다른 자리로 옮겨도 앱은 그 자리를 그대로 둬요. README의 다른 내용은 바꾸지 않아요.
 
 ```markdown
@@ -58,7 +67,7 @@ Mac과 Windows PC를 통틀어 마지막으로 연결한 기기만 프로필을 
 <!-- pokeailday-pet:mac <임의 ID> -->
 <div align="center">
 <a href="https://pokeailday.com/#github-pet">
-  <img src="./pokeailday-pet.gif" alt="PokeAIlday에서 키우는 내 대표 펫" width="640" />
+  <img src="https://raw.githubusercontent.com/내아이디/내아이디/refs/heads/pokeailday/pokeailday-pet.gif" alt="PokeAIlday에서 키우는 내 대표 펫" width="640" />
 </a>
 </div>
 <!-- pokeailday-pet:end -->
@@ -72,7 +81,7 @@ Mac과 Windows PC를 통틀어 마지막으로 연결한 기기만 프로필을 
 
 - **자동 반영 끄기**: 지금 그림은 그대로 두고 더는 바꾸지 않아요.
 - **미니 펫**: 켜면 README 펫이 작은 미니 펫 모습으로 바뀌어요. 자동 반영이 켜져 있으면 잠시 뒤 다시 올라가요.
-- **프로필에서 제거**: README 블록과 GIF를 지워요. 지난 커밋 기록에는 남아요.
+- **프로필에서 제거**: README 블록과 전용·기본 브랜치의 펫 GIF를 지워요. 전용 브랜치와 표식은 남아요. 지난 커밋 기록에는 남아요.
 - **연결 해제**: 프로필의 펫도 지울지 먼저 물어요.
   - **펫도 지우기**: README 블록과 GIF를 지운 뒤 연결을 해제해요. 지우지 못하면 연결은 그대로 둬요.
   - **펫은 남기기**: 이 기기에 저장된 GitHub 로그인만 지워요. 프로필의 펫은 그대로 남아요.
@@ -83,7 +92,7 @@ Mac과 Windows PC를 통틀어 마지막으로 연결한 기기만 프로필을 
 펫을 남기고 해제했는데 나중에 지우고 싶다면 둘 중 하나를 하면 돼요.
 
 1. 앱에서 **GitHub 연결**을 다시 하고 **프로필에서 제거**를 눌러요.
-2. GitHub에서 직접 지워요. 프로필 저장소(`내아이디/내아이디`)의 `README.md`에서 `<!-- pokeailday-pet:start -->`부터 `<!-- pokeailday-pet:end -->`까지 지우고, `pokeailday-pet.gif` 파일을 지워요.
+2. GitHub에서 직접 지워요. 프로필 저장소(`내아이디/내아이디`)의 `README.md`에서 `<!-- pokeailday-pet:start -->`부터 `<!-- pokeailday-pet:end -->`까지 지우고, `pokeailday` 브랜치와 기본 브랜치에 남은 `pokeailday-pet.gif` 파일을 지워요.
 
 ## 연결하기 싫다면
 

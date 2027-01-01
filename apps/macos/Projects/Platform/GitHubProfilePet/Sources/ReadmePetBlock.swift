@@ -5,6 +5,22 @@ import PetDomain
 /// lines; everything outside the markers stays byte for byte.
 public enum ReadmePetBlock {
     public static let gifPath = "pokeailday-pet.gif"
+    public static let branch = "pokeailday"
+
+    /// Only rewrite the image target inside a single managed block, including older Markdown embeds.
+    static func migrated(_ readme: String, login: String) -> String? {
+        guard let from = readme.range(of: start), let to = readme.range(of: end),
+              from.upperBound <= to.lowerBound,
+              !readme[from.upperBound...].contains(start), !readme[to.upperBound...].contains(end) else { return nil }
+        let range = from.upperBound..<to.lowerBound
+        let url = "https://raw.githubusercontent.com/\(login)/\(login)/refs/heads/\(branch)/\(gifPath)"
+        let block = String(readme[range])
+        let updated = block.replacingOccurrences(of: "src=\"./\(gifPath)\"", with: "src=\"\(url)\"")
+            .replacingOccurrences(of: "src='./\(gifPath)'", with: "src='\(url)'")
+            .replacingOccurrences(of: "](./\(gifPath))", with: "](\(url))")
+        return updated == block ? nil : readme.replacingCharacters(in: range, with: updated)
+    }
+
     static let start = "<!-- pokeailday-pet:start -->"
     static let end = "<!-- pokeailday-pet:end -->"
     /// The line naming the Mac that publishes by itself, by a random ID; only the one connected last does.

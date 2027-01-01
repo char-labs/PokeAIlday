@@ -11,6 +11,15 @@ const COMMIT_MESSAGE: &str = "chore: update PokeAIlday pet";
 /// Refresh a little before the access token's end so a request never starts with a dying token.
 const REFRESH_MARGIN: i64 = 60;
 const README: &str = "README.md";
+type Target = (&'static str, Option<&'static str>);
+const PROFILE: Target = (README, None);
+const PET: Target = (readme::GIF_PATH, Some(readme::BRANCH));
+const MARKER: Target = (".pokeailday", Some(readme::BRANCH));
+const SIGNATURE: &str = "PokeAIlday profile pet v1\n";
+
+fn author() -> Value {
+    json!({"name":"pokeailday[bot]", "email":"371698300+pokeailday[bot]@users.noreply.github.com"})
+}
 
 /// Not `Debug`: its headers carry the token.
 pub struct Request {
@@ -214,8 +223,82 @@ impl<T: Transport> Client<T> {
         Ok(false)
     }
 
-    fn file(&self, token: &str, login: &str, path: &str) -> Result<Option<File>, Error> {
-        let json = match self.api("GET", &contents(login, path), token, None) {
+    // A root commit keeps the user's files out of the pet branch. Never move an existing ref.
+    fn pet_branch(
+        &self,
+        token: &str,
+        login: &str,
+        create: bool,
+        initialize: bool,
+    ) -> Result<bool, Error> {
+        let repo = format!("/repos/{login}/{login}");
+        let metadata = self.api("GET", &repo, token, None)?;
+        if text(&metadata, "default_branch")? == readme::BRANCH {
+            return Err(Error::Conflict);
+        }
+        if let Some(file) = self.file(token, login, MARKER)? {
+            return if file.content.as_deref() == Some(SIGNATURE.as_bytes()) {
+                Ok(true)
+            } else {
+                Err(Error::Conflict)
+            };
+        }
+        if !create {
+            return Ok(false);
+        }
+        if initialize {
+            match self.api("GET", &format!("{repo}/commits/HEAD"), token, None) {
+                Err(Error::Conflict) => {
+                    self.change("PUT", token, login, PROFILE, Some(b"\n"), None)?
+                }
+                answer => {
+                    answer?;
+                }
+            }
+        }
+        let post = |path: &str, body: Value| {
+            self.api("POST", &format!("{repo}/git/{path}"), token, Some(&body))
+        };
+        let tree = post(
+            "trees",
+            json!({"tree":[{"path":MARKER.0,"mode":"100644","type":"blob","content":SIGNATURE}]}),
+        )?;
+        let commit = post(
+            "commits",
+            json!({"message":"chore: initialize PokeAIlday pet branch","author":author(),"tree":text(&tree,"sha")?,"parents":[]}),
+        )?;
+        match post(
+            "refs",
+            json!({"ref":format!("refs/heads/{}",readme::BRANCH),"sha":text(&commit,"sha")?}),
+        ) {
+            Err(Error::Conflict) => {
+                if self
+                    .file(token, login, MARKER)?
+                    .and_then(|f| f.content)
+                    .as_deref()
+                    != Some(SIGNATURE.as_bytes())
+                {
+                    return Err(Error::Conflict);
+                }
+            }
+            answer => {
+                answer?;
+            }
+        }
+        Ok(true)
+    }
+
+    fn file(
+        &self,
+        token: &str,
+        login: &str,
+        (path, branch): Target,
+    ) -> Result<Option<File>, Error> {
+        let mut url = contents(login, path);
+        if let Some(branch) = branch {
+            url.push_str(&format!("?ref={branch}"));
+        }
+        let json = match self.api("GET", &url, token, None) {
             Err(Error::NotFound) => return Ok(None),
             answer => answer?,
         };
@@ -235,18 +318,18 @@ impl<T: Transport> Client<T> {
         method: &'static str,
         token: &str,
         login: &str,
-        path: &str,
+        (path, branch): Target,
         content: Option<&[u8]>,
         sha: Option<&str>,
     ) -> Result<(), Error> {
         // The GitHub App's bot, so the app's commits do not count on the user's contribution graph.
         let mut body = json!({
             "message": COMMIT_MESSAGE,
-            "author": {
-                "name": "pokeailday[bot]",
-                "email": "371698300+pokeailday[bot]@users.noreply.github.com",
-            },
+            "author": author(),
         });
+        if let Some(branch) = branch {
+            body["branch"] = branch.into();
+        }
         if let Some(content) = content {
             body["content"] = encode_base64(content).into();
         }
@@ -294,7 +377,7 @@ impl<T: Transport> Client<T> {
         &self,
         token: &str,
         login: &str,
-        path: &str,
+        path: Target,
         next: impl Fn(Option<&File>) -> Result<Option<Vec<u8>>, Error>,
     ) -> Result<bool, Error> {
         let mut retried = false;
@@ -325,24 +408,42 @@ impl<T: Transport> Client<T> {
         now: i64,
     ) -> Outcome {
         self.run(tokens, now, &|token, login| {
+            let file = self.file(token, login, PROFILE)?;
+            let text = file.as_ref().map(readme_text).transpose()?.unwrap_or("");
             if mode == Mode::Automatic {
-                let file = self.file(token, login, README)?;
-                let text = file.as_ref().map(readme_text).transpose()?.unwrap_or("");
                 if readme::is_owned_by_another(text, owner) {
                     return Ok(Outcome::TakenOver);
                 }
-                // The file name rather than the markers: the user may have kept only the image.
                 self.readme_shows_pet
                     .set(Some(text.contains(readme::GIF_PATH)));
             }
-            let mut changed =
-                self.write(token, login, readme::GIF_PATH, |_| Ok(Some(gif.to_vec())))?;
-            if mode == Mode::FirstOrManual {
-                changed |= self.write(token, login, README, |current| {
+            self.pet_branch(
+                token,
+                login,
+                true,
+                file.is_none() && mode == Mode::FirstOrManual,
+            )?;
+            let mut changed = self.write(token, login, PET, |_| Ok(Some(gif.to_vec())))?;
+            if mode == Mode::FirstOrManual || readme::migrated(text, login).is_some() {
+                changed |= self.write(token, login, PROFILE, |current| {
                     let text = current.map(readme_text).transpose()?;
-                    Ok(readme::inserting(text, language, owner, gif).map(String::into_bytes))
+                    if mode == Mode::Automatic
+                        && readme::is_owned_by_another(text.unwrap_or(""), owner)
+                    {
+                        return Ok(None);
+                    }
+                    let inserted = if mode == Mode::FirstOrManual {
+                        readme::inserting(text, language, owner, gif)
+                    } else {
+                        None
+                    };
+                    let migrated =
+                        readme::migrated(inserted.as_deref().or(text).unwrap_or(""), login);
+                    Ok(migrated.or(inserted).map(String::into_bytes))
                 })?;
-                self.readme_shows_pet.set(Some(true));
+                if mode == Mode::FirstOrManual {
+                    self.readme_shows_pet.set(Some(true));
+                }
             }
             Ok(if changed {
                 Outcome::Published
@@ -355,14 +456,19 @@ impl<T: Transport> Client<T> {
     /// Takes the README block and the GIF off the profile; earlier commits keep them in history.
     pub fn remove(&self, tokens: &mut dyn TokenStore, now: i64) -> Outcome {
         self.run(tokens, now, &|token, login| {
-            let mut changed = self.write(token, login, README, |current| {
+            let mut changed = self.write(token, login, PROFILE, |current| {
                 let text = current.map(readme_text).transpose()?;
                 Ok(text.and_then(readme::removing).map(String::into_bytes))
             })?;
-            if let Some(gif) = self.file(token, login, readme::GIF_PATH)? {
-                let path = readme::GIF_PATH;
-                self.change("DELETE", token, login, path, None, Some(&gif.sha))?;
-                changed = true;
+            let managed = self.pet_branch(token, login, false, false)?;
+            for target in [PET, (readme::GIF_PATH, None)] {
+                if target == PET && !managed {
+                    continue;
+                }
+                if let Some(gif) = self.file(token, login, target)? {
+                    self.change("DELETE", token, login, target, None, Some(&gif.sha))?;
+                    changed = true;
+                }
             }
             Ok(if changed {
                 Outcome::Published
@@ -565,6 +671,10 @@ pub mod tests {
         pub token: RefCell<Vec<Value>>,
         pub installed: RefCell<bool>,
         pub repo: bool,
+        pub branch: Cell<bool>,
+        pub unmanaged: bool,
+        pub readme_protected: Cell<bool>,
+        pub empty: bool,
         pub offline: RefCell<bool>,
         pub valid: RefCell<String>,
         pub conflicts: RefCell<u32>,
@@ -578,6 +688,10 @@ pub mod tests {
                 token: RefCell::default(),
                 installed: RefCell::new(true),
                 repo: true,
+                branch: Cell::new(true),
+                unmanaged: false,
+                readme_protected: Cell::new(false),
+                empty: false,
                 offline: RefCell::new(false),
                 valid: RefCell::new("a1".into()),
                 conflicts: RefCell::new(0),
@@ -637,15 +751,40 @@ pub mod tests {
                     };
                     ok(json!({"repositories": [{"full_name": name}]}))
                 }
+                "/repos/me/me/commits/HEAD" if self.empty => fail(409),
+                "/repos/me/me/commits/HEAD" => ok(json!({})),
+                "/repos/me/me/git/trees" => ok(json!({"sha":"tree"})),
+                "/repos/me/me/git/commits" => ok(json!({"sha":"commit"})),
+                "/repos/me/me/git/refs" => {
+                    if self.branch.replace(true) {
+                        return fail(422);
+                    }
+                    ok(json!({}))
+                }
+                "/repos/me/me/contents/.pokeailday?ref=pokeailday" => {
+                    if !self.branch.get() || self.unmanaged {
+                        return fail(404);
+                    }
+                    ok(
+                        json!({"sha":"marker","encoding":"base64","content":encode_base64(SIGNATURE.as_bytes())}),
+                    )
+                }
                 "/repos/me/me" => {
                     if self.repo {
-                        ok(json!({}))
+                        ok(json!({"default_branch":"main"}))
                     } else {
                         fail(404)
                     }
                 }
                 path => {
-                    let name = path.strip_prefix("/repos/me/me/contents/")?.to_owned();
+                    let path = path.strip_prefix("/repos/me/me/contents/")?;
+                    if r.method == "GET" && path == readme::GIF_PATH {
+                        return fail(404);
+                    }
+                    let name = path
+                        .strip_suffix("?ref=pokeailday")
+                        .unwrap_or(path)
+                        .to_owned();
                     let mut files = self.files.borrow_mut();
                     let sha = files.get(&name).map(|c| blob_sha(c));
                     if r.method == "GET" {
@@ -661,6 +800,17 @@ pub mod tests {
                         };
                     }
                     let body: Value = serde_json::from_slice(&r.body).ok()?;
+                    assert_eq!(
+                        body["branch"].as_str(),
+                        if name == README {
+                            None
+                        } else {
+                            Some(readme::BRANCH)
+                        }
+                    );
+                    if name == README && self.readme_protected.get() {
+                        return fail(403);
+                    }
                     assert_eq!(body["message"], COMMIT_MESSAGE);
                     if *self.conflicts.borrow() > 0 {
                         *self.conflicts.borrow_mut() -= 1;
@@ -766,6 +916,101 @@ pub mod tests {
         assert_eq!(c.remove(&mut store, 0), Outcome::Published);
         assert!(!fake.files.borrow().contains_key(readme::GIF_PATH));
         assert_eq!(c.remove(&mut store, 0), Outcome::Unchanged);
+    }
+
+    #[test]
+    fn migrates_once_without_touching_custom_layout() {
+        let fake = Fake::default();
+        fake.branch.set(false);
+        let (c, mut store) = (client(&fake), tokens(1, 10_000));
+        let old = readme::inserting(Some("outside ./pokeailday-pet.gif"), KO, "m1", GIF)
+            .unwrap()
+            .replace("center", "left");
+        fake.files
+            .borrow_mut()
+            .insert(README.into(), old.as_bytes().to_vec());
+        let publish =
+            |store: &mut Memory, gif: &[u8]| c.publish(store, "m1", gif, KO, Mode::Automatic, 0);
+        assert_eq!(publish(&mut store, GIF), Outcome::Published);
+        assert_eq!(
+            fake.files.borrow()[README],
+            old.replace(
+                "src=\"./",
+                "src=\"https://raw.githubusercontent.com/me/me/refs/heads/pokeailday/"
+            )
+            .as_bytes()
+        );
+        assert_eq!(publish(&mut store, GIF), Outcome::Unchanged);
+        assert_eq!(publish(&mut store, b"other"), Outcome::Published);
+        assert_eq!(
+            fake.sent
+                .borrow()
+                .iter()
+                .filter(|s| s.as_str() == "PUT /repos/me/me/contents/README.md")
+                .count(),
+            1
+        );
+    }
+
+    #[test]
+    fn migration_resumes_after_a_protected_readme_without_rewriting_the_gif() {
+        let fake = Fake::default();
+        let (c, mut store) = (client(&fake), tokens(1, 10_000));
+        let old = readme::inserting(None, KO, "m1", GIF).unwrap();
+        fake.files
+            .borrow_mut()
+            .insert(README.into(), old.as_bytes().to_vec());
+        fake.readme_protected.set(true);
+        let publish = |store: &mut Memory| c.publish(store, "m1", GIF, KO, Mode::Automatic, 0);
+        assert_eq!(publish(&mut store), Outcome::Failed(Error::Forbidden));
+        assert_eq!(fake.files.borrow()[README], old.as_bytes());
+        fake.readme_protected.set(false);
+        fake.sent.borrow_mut().clear();
+        assert_eq!(publish(&mut store), Outcome::Published);
+        assert!(
+            fake.sent
+                .borrow()
+                .iter()
+                .all(|r| !r.starts_with("PUT") || r.ends_with(README))
+        );
+    }
+
+    #[test]
+    fn empty_repository_is_initialized_before_creating_a_ref() {
+        let fake = Fake {
+            empty: true,
+            branch: Cell::new(false),
+            ..Fake::default()
+        };
+        let (c, mut store) = (client(&fake), tokens(1, 10_000));
+        assert_eq!(
+            c.publish(&mut store, "m1", GIF, KO, Mode::FirstOrManual, 0),
+            Outcome::Published
+        );
+        let sent = fake.sent.borrow();
+        assert_eq!(
+            sent.iter().find(|r| !r.starts_with("GET")).unwrap(),
+            "PUT /repos/me/me/contents/README.md"
+        );
+        assert!(fake.branch.get());
+        assert!(
+            String::from_utf8_lossy(&fake.files.borrow()[README])
+                .contains("/refs/heads/pokeailday/")
+        );
+    }
+
+    #[test]
+    fn an_unmanaged_branch_is_never_overwritten() {
+        let fake = Fake {
+            unmanaged: true,
+            ..Fake::default()
+        };
+        let (c, mut store) = (client(&fake), tokens(1, 10_000));
+        assert_eq!(
+            c.publish(&mut store, "m1", GIF, KO, Mode::FirstOrManual, 0),
+            Outcome::Failed(Error::Conflict)
+        );
+        assert!(fake.files.borrow().is_empty());
     }
 
     #[test]

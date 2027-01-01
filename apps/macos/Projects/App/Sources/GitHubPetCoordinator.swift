@@ -424,10 +424,11 @@ final class GitHubPetCoordinator: GitHubPetViewState {
         let look: ProfilePetLook
         /// An update may draw the pet differently, so each version checks its GIF once (same bytes: no commit).
         let appVersion: String
+        let branch: String?
     }
 
     private func shown(_ pet: GamePokemon, language: AppLanguage) -> Shown {
-        Shown(pet: PublicPet(pet: pet, language: language), look: shownLook, appVersion: appVersion)
+        Shown(pet: PublicPet(pet: pet, language: language), look: shownLook, appVersion: appVersion, branch: ReadmePetBlock.branch)
     }
 
     /// The last published state, kept in memory too because `gameChanges` fires on every token tick.

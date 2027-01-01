@@ -4,6 +4,24 @@
 use crate::l10n::Language;
 
 pub const GIF_PATH: &str = "pokeailday-pet.gif";
+pub const BRANCH: &str = "pokeailday";
+
+/// Keep the user's layout and all text outside a single managed block.
+pub fn migrated(readme: &str, login: &str) -> Option<String> {
+    let (before, rest) = readme.split_once(START)?;
+    let (block, after) = rest.split_once(END)?;
+    if before.contains(END) || rest.contains(START) || after.contains(END) {
+        return None;
+    }
+    let url =
+        format!("https://raw.githubusercontent.com/{login}/{login}/refs/heads/{BRANCH}/{GIF_PATH}");
+    let updated = block
+        .replace(&format!("src=\"./{GIF_PATH}\""), &format!("src=\"{url}\""))
+        .replace(&format!("src='./{GIF_PATH}'"), &format!("src='{url}'"))
+        .replace(&format!("](./{GIF_PATH})"), &format!("]({url})"));
+    (updated != block).then(|| format!("{before}{START}{updated}{END}{after}"))
+}
+
 const START: &str = "<!-- pokeailday-pet:start -->";
 const END: &str = "<!-- pokeailday-pet:end -->";
 /// Shared with the macOS app, so a Mac and a PC see each other's ownership.

@@ -12,7 +12,7 @@ public protocol GitHubTokenStore: Sendable {
 public enum PublishMode: Sendable {
     /// The first connection and 「지금 반영」: the GIF, the README block if missing, and this Mac as the block's owner.
     case firstOrManual
-    /// A change of the public pet: the GIF only, so a block the user removed stays removed, and only while no other
+    /// A change of the public pet: the GIF and any legacy image URL, so a block the user removed stays removed, and only while no other
     /// Mac connected later.
     case automatic
 }
@@ -49,20 +49,26 @@ public actor GitHubPetPublisher {
 
     public func publish(gif: Data, language: AppLanguage, mode: PublishMode) async -> PublishOutcome {
         await run { token, login in
+            let current = try await self.client.file(token: token, login: login, path: Self.readme)
+            let readme = current.map { String(decoding: $0.content, as: UTF8.self) } ?? ""
             if mode == .automatic {
-                let readme = try await self.client.file(token: token, login: login, path: Self.readme)
-                    .map { String(decoding: $0.content, as: UTF8.self) } ?? ""
                 if ReadmePetBlock.isOwnedByAnother(readme, than: self.owner) { return .takenOver }
-                // The file name rather than the markers: the user may have kept only the image.
                 self.readmeShowsPet = readme.contains(ReadmePetBlock.gifPath)
             }
-            var changed = try await self.write(token: token, login: login, path: ReadmePetBlock.gifPath) { $0 == gif ? nil : gif }
-            if mode == .firstOrManual {
-                changed = try await self.write(token: token, login: login, path: Self.readme) { current in
-                    ReadmePetBlock.inserting(into: current.map { String(decoding: $0, as: UTF8.self) }, language: language, owner: self.owner, gif: gif)
-                        .map { Data($0.utf8) }
+            _ = try await self.client.petBranch(token: token, login: login, create: true,
+                                                initialize: current == nil && mode == .firstOrManual)
+            var changed = try await self.write(token: token, login: login, path: ReadmePetBlock.gifPath,
+                                               branch: ReadmePetBlock.branch) { $0 == gif ? nil : gif }
+            if mode == .firstOrManual || ReadmePetBlock.migrated(readme, login: login) != nil {
+                changed = try await self.write(token: token, login: login, path: Self.readme) { data in
+                    let text = data.map { String(decoding: $0, as: UTF8.self) }
+                    if mode == .automatic, ReadmePetBlock.isOwnedByAnother(text ?? "", than: self.owner) { return nil }
+                    let inserted = mode == .firstOrManual
+                        ? ReadmePetBlock.inserting(into: text, language: language, owner: self.owner, gif: gif) : nil
+                    let migrated = ReadmePetBlock.migrated(inserted ?? text ?? "", login: login)
+                    return (migrated ?? inserted).map { Data($0.utf8) }
                 } || changed
-                self.readmeShowsPet = true
+                if mode == .firstOrManual { self.readmeShowsPet = true }
             }
             return changed ? .published : .unchanged
         }
@@ -73,6 +79,11 @@ public actor GitHubPetPublisher {
         await run { token, login in
             var changed = try await self.write(token: token, login: login, path: Self.readme) { current in
                 current.flatMap { ReadmePetBlock.removing(from: String(decoding: $0, as: UTF8.self)) }.map { Data($0.utf8) }
+            }
+            if try await self.client.petBranch(token: token, login: login, create: false),
+               let file = try await self.client.file(token: token, login: login, path: ReadmePetBlock.gifPath, branch: ReadmePetBlock.branch) {
+                try await self.client.delete(token: token, login: login, path: ReadmePetBlock.gifPath, sha: file.sha, branch: ReadmePetBlock.branch)
+                changed = true
             }
             if let gif = try await self.client.file(token: token, login: login, path: ReadmePetBlock.gifPath) {
                 try await self.client.delete(token: token, login: login, path: ReadmePetBlock.gifPath, sha: gif.sha)
@@ -123,14 +134,14 @@ public actor GitHubPetPublisher {
     }
 
     /// Replaces a file with what `next` makes of its current bytes (nil: leave it), re-reading once on a conflict.
-    private func write(token: String, login: String, path: String, _ next: (Data?) -> Data?) async throws -> Bool {
+    private func write(token: String, login: String, path: String, branch: String? = nil, _ next: (Data?) -> Data?) async throws -> Bool {
         for attempt in 0..<2 {
-            let current = try await client.file(token: token, login: login, path: path)
+            let current = try await client.file(token: token, login: login, path: path, branch: branch)
             guard let content = next(current?.content) else { return false }
             // GitHub returns no content for a file over 1 MB, so the same GIF is recognised by its blob SHA instead.
             if current?.sha == Self.blobSHA(content) { return false }
             do {
-                try await client.put(token: token, login: login, path: path, content: content, sha: current?.sha)
+                try await client.put(token: token, login: login, path: path, content: content, sha: current?.sha, branch: branch)
                 return true
             } catch GitHubError.conflict where attempt == 0 {
                 continue

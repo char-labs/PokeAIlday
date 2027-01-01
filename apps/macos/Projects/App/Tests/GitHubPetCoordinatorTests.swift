@@ -398,6 +398,26 @@ struct GitHubPetCoordinatorTests {
         #expect(await publisher.gifs == ["Pikachu-5"])
     }
 
+    @Test func legacyConnectionPublishesOnceEvenAtSameVersion() async throws {
+        let defaults = UserDefaults(suiteName: "github-pet-\(UUID())")!
+        let key = GitHubPetCoordinator.publishedKey
+        let initial = coordinator(FakePublisher(), defaults: defaults)
+        initial.petChanged(pet("Pikachu", level: 5))
+        try await Task.sleep(for: settle)
+        let data = try #require(defaults.data(forKey: key))
+        var legacy = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        legacy.removeValue(forKey: "branch")
+        defaults.set(try JSONSerialization.data(withJSONObject: legacy), forKey: key)
+        for (enabled, expected) in [(false, 0), (true, 1), (true, 0)] {
+            defaults.set(enabled, forKey: GitHubPetCoordinator.autoPublishKey)
+            let publisher = FakePublisher()
+            let sync = coordinator(publisher, defaults: defaults)
+            sync.petChanged(pet("Pikachu", level: 5))
+            try await Task.sleep(for: settle)
+            #expect(await publisher.gifs.count == expected)
+        }
+    }
+
     /// 2026-12-22 user request: an app update that draws the pet differently reaches the README by itself.
     @Test func anAppUpdatePublishesOnceWithoutTheUser() async throws {
         let defaults = UserDefaults(suiteName: "github-pet-\(UUID())")!

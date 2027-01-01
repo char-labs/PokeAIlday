@@ -6,6 +6,9 @@ import Testing
 final class FakeGitHub: HTTPTransport, @unchecked Sendable {
     private let lock = NSLock()
     var files: [String: (Data, String)] = [:]
+    var branchExists = true
+    var hasMarker = true
+    var empty = false
     var repoExists = true
     var installed = true
     var validToken = "a1"
@@ -30,11 +33,29 @@ final class FakeGitHub: HTTPTransport, @unchecked Sendable {
         if path == "/user" { return (200, #"{"login":"ash"}"#) }
         if path == "/user/installations" { return (200, installed ? #"{"installations":[{"id":1}]}"# : #"{"installations":[]}"#) }
         if path == "/user/installations/1/repositories" { return (200, #"{"repositories":[{"full_name":"ash/ash"}]}"#) }
-        if path == "/repos/ash/ash" { return repoExists ? (200, "{}") : (404, "{}") }
+        if path == "/repos/ash/ash" { return repoExists ? (200, #"{"default_branch":"main"}"#) : (404, "{}") }
+        if path == "/repos/ash/ash/commits/HEAD" { return (empty ? 409 : 200, "{}") }
+        if path == "/repos/ash/ash/git/trees" { return (201, #"{"sha":"tree"}"#) }
+        if path == "/repos/ash/ash/git/commits" { return (201, #"{"sha":"commit"}"#) }
+        if path == "/repos/ash/ash/git/refs" {
+            guard !branchExists else { return (422, "{}") }
+            branchExists = true
+            return (201, "{}")
+        }
         let prefix = "/repos/ash/ash/contents/"
         guard path.hasPrefix(prefix) else { return (500, "{}") }
         let name = String(path.dropFirst(prefix.count))
         let body = (request.httpBody.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]) ?? [:]
+        let branch = request.httpMethod == "GET" ? request.url?.query == "ref=pokeailday" : body["branch"] as? String == "pokeailday"
+        if name == ".pokeailday" {
+            guard branch && branchExists && hasMarker else { return (404, "{}") }
+            let content = Data("PokeAIlday profile pet v1\n".utf8).base64EncodedString()
+            return (200, #"{"content":"\#(content)","sha":"marker"}"#)
+        }
+        if name == "README.md" && branch { return (400, "{}") }
+        if name == "pokeailday-pet.gif" && !branch {
+            return (request.httpMethod == "GET" ? 404 : 400, "{}")
+        }
         switch request.httpMethod {
         case "PUT":
             if !putStatus.isEmpty, case let status = putStatus.removeFirst(), status != 200 { return (status, "{}") }
@@ -81,7 +102,40 @@ struct GitHubPetPublisherTests {
         let outcome = await publisher(github, MemoryTokenStore(fresh)).publish(gif: gif, language: .korean, mode: .firstOrManual)
         #expect(outcome == .published)
         #expect(github.writes == ["PUT pokeailday-pet.gif", "PUT README.md"])
-        #expect(github.text("README.md") == ReadmePetBlock.block(language: .korean, owner: "m1", gif: gif) + "\n\n# Hi\n")
+        #expect(github.text("README.md") == ReadmePetBlock.block(language: .korean, owner: "m1", gif: gif)
+            .replacingOccurrences(of: "./pokeailday-pet.gif", with: "https://raw.githubusercontent.com/ash/ash/refs/heads/pokeailday/pokeailday-pet.gif") + "\n\n# Hi\n")
+    }
+
+    @Test func migrationResumesAfterReadmeFailureAndPreservesCustomizations() async {
+        let github = FakeGitHub()
+        github.branchExists = false
+        let pet = publisher(github, MemoryTokenStore(fresh))
+        let legacy = "outside ./pokeailday-pet.gif\r\n" + ReadmePetBlock.block(language: .korean, owner: "m1", gif: gif)
+            .replacingOccurrences(of: "center", with: "left")
+        github.files["README.md"] = (Data(legacy.utf8), "old")
+        github.putStatus = [200, 403]
+        #expect(await pet.publish(gif: gif, language: .korean, mode: .automatic) == .failed(.forbidden))
+        #expect(github.text("README.md") == legacy)
+        #expect(await pet.publish(gif: gif, language: .korean, mode: .automatic) == .published)
+        #expect(github.text("README.md") == legacy.replacingOccurrences(of: "src=\"./", with: "src=\"https://raw.githubusercontent.com/ash/ash/refs/heads/pokeailday/"))
+        #expect(await pet.publish(gif: gif, language: .korean, mode: .automatic) == .unchanged)
+        #expect(await pet.publish(gif: Data("next".utf8), language: .korean, mode: .automatic) == .published)
+        #expect(github.writes == ["PUT pokeailday-pet.gif", "PUT README.md", "PUT pokeailday-pet.gif"])
+    }
+
+    @Test func existingUnmanagedBranchIsNeverOverwritten() async {
+        let github = FakeGitHub()
+        github.hasMarker = false
+        #expect(await publisher(github, MemoryTokenStore(fresh)).publish(gif: gif, language: .korean, mode: .firstOrManual) == .failed(.conflict))
+        #expect(github.writes.isEmpty)
+    }
+
+    @Test func emptyRepositoryStartsWithReadme() async {
+        let github = FakeGitHub()
+        github.empty = true
+        github.branchExists = false
+        #expect(await publisher(github, MemoryTokenStore(fresh)).publish(gif: gif, language: .korean, mode: .firstOrManual) == .published)
+        #expect(github.writes == ["PUT README.md", "PUT pokeailday-pet.gif", "PUT README.md"])
     }
 
     /// Automatic updates only swap the picture, so a block the user deleted stays deleted.

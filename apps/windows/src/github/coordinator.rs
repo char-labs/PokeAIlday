@@ -52,6 +52,7 @@ pub struct Shown {
     pub pet: Pet,
     pub look: Look,
     version: String,
+    branch: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -568,6 +569,7 @@ impl<T: Transport, S: TokenStore, H: Host> Coordinator<T, S, H> {
                 shows_level: self.shows_level,
             },
             version: self.version.clone(),
+            branch: Some(readme::BRANCH.into()),
         })
     }
 
@@ -1068,6 +1070,25 @@ mod tests {
         c.handle(pet("Pikachu", 8));
         c.handle(pet("Pikachu", 7));
         assert_eq!(c.deadline(), None);
+    }
+
+    #[test]
+    fn legacy_connection_publishes_once_even_at_the_same_version() {
+        let fake = Fake::default();
+        let mut first = connected(&fake, None, "1");
+        first.handle(pet("Pikachu", 5));
+        pass(&mut first, 60);
+        let mut json = serde_json::to_value(first.host.stored.as_ref().unwrap()).unwrap();
+        json["published"].as_object_mut().unwrap().remove("branch");
+        let mut stored: Settings = serde_json::from_value(json).unwrap();
+        for (enabled, expected) in [(false, 0), (true, 1), (true, 0)] {
+            stored.auto = enabled;
+            let mut c = connected(&fake, Some(stored), "1");
+            c.handle(pet("Pikachu", 5));
+            pass(&mut c, 60);
+            assert_eq!(c.host.rendered.len(), expected);
+            stored = c.settings;
+        }
     }
 
     #[test]

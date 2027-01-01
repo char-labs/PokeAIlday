@@ -110,25 +110,70 @@ public struct GitHubClient: Sendable {
         return false
     }
 
-    public func file(token: String, login: String, path: String) async throws -> (content: Data, sha: String)? {
+    /// An independent root keeps the user's files out of the pet branch. Never move an existing ref.
+    func petBranch(token: String, login: String, create: Bool, initialize: Bool = false) async throws -> Bool {
+        let repo = "repos/\(login)/\(login)"
+        let branch = ReadmePetBlock.branch
+        let metadata = try await json(api(repo, token: token))
+        guard let main = metadata["default_branch"] as? String, main != branch else { throw GitHubError.conflict }
+        let marker = ".pokeailday"
+        let signature = "PokeAIlday profile pet v1\n"
+        if let file = try await file(token: token, login: login, path: marker, branch: branch) {
+            guard file.content == Data(signature.utf8) else { throw GitHubError.conflict }
+            return true
+        }
+        guard create else { return false }
+        if initialize {
+            do {
+                _ = try await json(api("\(repo)/commits/HEAD", token: token))
+            } catch GitHubError.conflict {
+                // GitHub cannot create a ref in an empty repository. No SHA means create only.
+                try await put(token: token, login: login, path: "README.md", content: Data("\n".utf8), sha: nil)
+            }
+        }
+        let tree = try await json(api("\(repo)/git/trees", token: token, method: "POST", body: [
+            "tree": [["path": marker, "mode": "100644", "type": "blob", "content": signature]]
+        ]))
+        guard let treeID = tree["sha"] as? String else { throw GitHubError.malformed }
+        let commit = try await json(api("\(repo)/git/commits", token: token, method: "POST", body: [
+            "message": "chore: initialize PokeAIlday pet branch", "author": Self.author, "tree": treeID, "parents": []
+        ]))
+        guard let sha = commit["sha"] as? String else { throw GitHubError.malformed }
         do {
-            let json = try await json(api("repos/\(login)/\(login)/contents/\(path)", token: token))
+            _ = try await json(api("\(repo)/git/refs", token: token, method: "POST",
+                                   body: ["ref": "refs/heads/\(branch)", "sha": sha]))
+        } catch GitHubError.conflict {
+            guard try await file(token: token, login: login, path: marker, branch: branch)?.content == Data(signature.utf8)
+            else { throw GitHubError.conflict }
+        }
+        return true
+    }
+
+    public func file(token: String, login: String, path: String, branch: String? = nil) async throws -> (content: Data, sha: String)? {
+        do {
+            let query = branch.map { "?ref=\($0)" } ?? ""
+            let json = try await json(api("repos/\(login)/\(login)/contents/\(path)\(query)", token: token))
             guard let sha = json["sha"] as? String, let encoded = json["content"] as? String,
                   let content = Data(base64Encoded: encoded, options: .ignoreUnknownCharacters) else { throw GitHubError.malformed }
+            if path == "README.md", json["encoding"] as? String == "none" || String(data: content, encoding: .utf8) == nil {
+                throw GitHubError.malformed
+            }
             return (content, sha)
         } catch GitHubError.notFound {
             return nil
         }
     }
 
-    public func put(token: String, login: String, path: String, content: Data, sha: String?) async throws {
+    public func put(token: String, login: String, path: String, content: Data, sha: String?, branch: String? = nil) async throws {
         var body: [String: Any] = ["message": Self.commitMessage, "content": content.base64EncodedString(), "author": Self.author]
+        if let branch { body["branch"] = branch }
         if let sha { body["sha"] = sha }
         _ = try await json(api("repos/\(login)/\(login)/contents/\(path)", token: token, method: "PUT", body: body))
     }
 
-    public func delete(token: String, login: String, path: String, sha: String) async throws {
-        let body: [String: Any] = ["message": Self.commitMessage, "sha": sha, "author": Self.author]
+    public func delete(token: String, login: String, path: String, sha: String, branch: String? = nil) async throws {
+        var body: [String: Any] = ["message": Self.commitMessage, "sha": sha, "author": Self.author]
+        if let branch { body["branch"] = branch }
         _ = try await json(api("repos/\(login)/\(login)/contents/\(path)", token: token, method: "DELETE", body: body))
     }
 
